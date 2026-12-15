@@ -5,7 +5,7 @@ import { PyqDiscovery } from './pyq-discovery';
 import { StudyPlanner } from './study-planner';
 import { ExamSchedulePlanner } from './exam-schedule-planner';
 
-type WorkspaceSection = Exclude<Section, 'home'>;
+type WorkspaceSection = Exclude<Section, 'home' | 'hackathons'>;
 type WorkspaceCard = { title: string; body: string; icon: LucideIcon };
 
 const descriptions: Record<WorkspaceSection, { eyebrow: string; title: string; lead: string; cards: WorkspaceCard[] }> = {

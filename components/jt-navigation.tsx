@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { Search } from 'lucide-react';
 import type { AuthStatus } from '@/lib/supabase/config';
 
-export type Section = 'home' | 'academics' | 'resources' | 'exams' | 'placements' | 'campus' | 'community';
+export type Section = 'home' | 'academics' | 'resources' | 'exams' | 'placements' | 'campus' | 'community' | 'hackathons';
 
-const sections: Section[] = ['academics', 'resources', 'exams', 'placements', 'campus', 'community'];
+const sections: Section[] = ['academics', 'resources', 'exams', 'placements', 'campus', 'community', 'hackathons'];
 
 export function JTNavigation({ section, query, authStatus, onNavigate, onQueryChange }: {
   section: Section;
