@@ -15,6 +15,7 @@ import {
   GraduationCap,
   Send,
   ShieldCheck,
+  Trophy,
   Users,
 } from 'lucide-react';
 import type { Section } from './jt-navigation';
@@ -139,6 +140,14 @@ const carouselTabs: Record<'academics' | 'campus', CarouselItem[]> = {
       target: 'placements',
       surface: 'obsidian',
       icon: BriefcaseBusiness,
+    },
+    {
+      title: 'Verified Hackathons',
+      subtitle: 'SIH, NCR & JIIT campus sprints',
+      tag: 'Hackathons',
+      target: 'hackathons',
+      surface: 'gold',
+      icon: Trophy,
     },
     {
       title: 'Campus Guide',
@@ -367,6 +376,17 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
             <Magnet>
               <button type="button" className="jt-secondary jt-cta-lg" onClick={() => onNavigate('resources')}>
                 Open Study Vault
+              </button>
+            </Magnet>
+            <Magnet>
+              <button
+                type="button"
+                className="jt-secondary jt-cta-lg"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                onClick={() => onNavigate('hackathons')}
+              >
+                <Trophy size={16} aria-hidden="true" />
+                Explore Hackathons
               </button>
             </Magnet>
           </div>
