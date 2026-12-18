@@ -1,21 +1,735 @@
-import { BookOpen, BriefcaseBusiness, Building2, CalendarDays, Calculator, GraduationCap, Users } from 'lucide-react';
-import type { Section } from './jt-navigation';
+'use client';
 
-const shortcuts: { name: string; icon: typeof BookOpen; target: Section; description: string }[] = [
-  { name: 'Study Vault', icon: BookOpen, target: 'resources', description: 'Notes, papers and learning material' },
-  { name: 'Academic tools', icon: Calculator, target: 'academics', description: 'Plan your semester and grades' },
-  { name: 'Exam Center', icon: CalendarDays, target: 'exams', description: 'Schedules and preparation' },
-  { name: 'Career', icon: BriefcaseBusiness, target: 'placements', description: 'Placement resources and experiences' },
-  { name: 'Campus', icon: Building2, target: 'campus', description: 'Campus information and utilities' },
-  { name: 'Community', icon: Users, target: 'community', description: 'Student-led spaces and events' },
+import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  BriefcaseBusiness,
+  Building2,
+  CalendarDays,
+  Calculator,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  GraduationCap,
+  Send,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
+import type { Section } from './jt-navigation';
+import { Reveal } from './reveal';
+import { WebGLBackdrop } from './webgl-backdrop';
+import { CountUp, Magnet, SplitText } from './motion-primitives';
+
+type CardTone = 'cream' | 'beige' | 'gold';
+
+const coreFeatures: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  metric: string;
+  numericMetric?: { to: number; suffix: string };
+  metricLabel: string;
+  icon: typeof BookOpen;
+  tone: CardTone;
+  target: Section;
+}[] = [
+  {
+    eyebrow: 'ACADEMIC RESOURCES',
+    title: 'Study Vault & PYQs',
+    description: 'Access external PYQJIIT archives and save verified HTTPS study references locally by subject and year.',
+    metric: 'PYQs',
+    metricLabel: 'Source-aware archive & local tracker',
+    icon: BookOpen,
+    tone: 'cream',
+    target: 'resources',
+  },
+  {
+    eyebrow: 'STUDY & EXAM PREP',
+    title: 'Exam & Study Planner',
+    description: 'Organize exam dates, venues, and revision tasks in one place with one-click iCalendar (.ics) export.',
+    metric: '.ICS',
+    metricLabel: 'Calendar-ready exam schedules',
+    icon: CalendarDays,
+    tone: 'beige',
+    target: 'exams',
+  },
+  {
+    eyebrow: 'PRODUCTIVITY & GROWTH',
+    title: 'Academic Calculators',
+    description: 'Model SGPA, CGPA, and 75% attendance scenarios with instant feedback and private term tracking.',
+    metric: '75%+',
+    numericMetric: { to: 75, suffix: '%+' },
+    metricLabel: 'Attendance & GPA forecasting',
+    icon: Calculator,
+    tone: 'gold',
+    target: 'academics',
+  },
 ];
 
+const marqueeItems = [
+  'SGPA & CGPA ESTIMATOR',
+  '75% ATTENDANCE FORECAST',
+  'PYQJIIT ARCHIVE',
+  'ICS EXAM EXPORT',
+  'SECTOR 62 & SECTOR 128',
+  'REVIEWABLE CSV IMPORT',
+  'PERSONAL STUDY TRACKER',
+  'OFFICIAL JIIT SOURCES',
+];
+
+type CarouselItem = {
+  title: string;
+  subtitle: string;
+  tag: string;
+  target: Section;
+  surface: 'obsidian' | 'gold' | 'cream' | 'beige' | 'charcoal';
+  icon: typeof BookOpen;
+};
+
+const carouselTabs: Record<'academics' | 'campus', CarouselItem[]> = {
+  academics: [
+    {
+      title: 'Study Vault',
+      subtitle: 'PYQJIIT papers & personal references',
+      tag: 'Resources',
+      target: 'resources',
+      surface: 'obsidian',
+      icon: BookOpen,
+    },
+    {
+      title: 'Academic Tools',
+      subtitle: 'SGPA, CGPA & 75% attendance planner',
+      tag: 'Calculators',
+      target: 'academics',
+      surface: 'gold',
+      icon: Calculator,
+    },
+    {
+      title: 'Exam Center',
+      subtitle: 'Study tasks & .ics calendar export',
+      tag: 'Schedules',
+      target: 'exams',
+      surface: 'charcoal',
+      icon: CalendarDays,
+    },
+    {
+      title: 'Grade Records',
+      subtitle: 'Private term history & CSV import',
+      tag: 'Account',
+      target: 'academics',
+      surface: 'cream',
+      icon: GraduationCap,
+    },
+    {
+      title: 'Source Verification',
+      subtitle: 'Direct links to official JIIT notices',
+      tag: 'Trusted Links',
+      target: 'resources',
+      surface: 'beige',
+      icon: ShieldCheck,
+    },
+  ],
+  campus: [
+    {
+      title: 'Placement Archive',
+      subtitle: 'Company prep, OAs & interview notes',
+      tag: 'Career',
+      target: 'placements',
+      surface: 'obsidian',
+      icon: BriefcaseBusiness,
+    },
+    {
+      title: 'Campus Guide',
+      subtitle: 'Sector 62 & Sector 128 utilities',
+      tag: 'Campus',
+      target: 'campus',
+      surface: 'gold',
+      icon: Building2,
+    },
+    {
+      title: 'Student Community',
+      subtitle: 'Team finder, discussions & clubs',
+      tag: 'Community',
+      target: 'community',
+      surface: 'charcoal',
+      icon: Users,
+    },
+    {
+      title: 'Shuttle & Routes',
+      subtitle: 'Verified campus transit & timings',
+      tag: 'Transit',
+      target: 'campus',
+      surface: 'cream',
+      icon: Compass,
+    },
+    {
+      title: 'Study Vault',
+      subtitle: 'Notes, papers & learning material',
+      tag: 'Resources',
+      target: 'resources',
+      surface: 'beige',
+      icon: BookOpen,
+    },
+  ],
+};
+
+const slotStyles = [
+  { scale: 0.74, zIndex: 1, opacity: 0.52, translateY: 26, rotateY: 16, blur: 1.0 },
+  { scale: 0.86, zIndex: 2, opacity: 0.78, translateY: 12, rotateY: 8, blur: 0.3 },
+  { scale: 1, zIndex: 5, opacity: 1, translateY: 0, rotateY: 0, blur: 0 },
+  { scale: 0.86, zIndex: 2, opacity: 0.78, translateY: 12, rotateY: -8, blur: 0.3 },
+  { scale: 0.74, zIndex: 1, opacity: 0.52, translateY: 26, rotateY: -16, blur: 1.0 },
+];
+
+const visionCards = [
+  {
+    icon: BookOpen,
+    title: 'Academic Excellence',
+    description: 'PYQ links, SGPA/CGPA planners, and attendance calculators in one place.',
+    tone: 'cream',
+  },
+  {
+    icon: BriefcaseBusiness,
+    title: 'Career Opportunities',
+    description: 'Placements, OA preparation, and student interview experiences organized.',
+    tone: 'beige',
+  },
+  {
+    icon: Users,
+    title: 'Student Community',
+    description: 'Connecting JIIT students for hackathons, projects, and peer discussions.',
+    tone: 'gold',
+  },
+  {
+    icon: Building2,
+    title: 'Campus Life',
+    description: 'Sector 62 and Sector 128 utilities, study spaces, and verified notices.',
+    tone: 'obsidian',
+  },
+] as const;
+
+const commandPreviews = {
+  attendance: {
+    label: 'Attendance Forecast',
+    value: '78.4%',
+    note: 'Safe margin above 75% target — up to 2 classes buffer.',
+    target: 'academics' as Section,
+  },
+  sgpa: {
+    label: 'SGPA Estimator',
+    value: '8.72',
+    note: 'Credit-weighted calculation across your semester courses.',
+    target: 'academics' as Section,
+  },
+  exams: {
+    label: 'Exam Export',
+    value: 'T3 · .ICS',
+    note: 'Export exam dates, venues, and timings to Google or Apple Calendar.',
+    target: 'exams' as Section,
+  },
+};
+
+const faqs = [
+  {
+    question: 'Does JIIT Toppers ask for my JIIT WebKiosk password?',
+    answer: 'Never. Sign-in uses a one-time email link via Supabase Auth, and calculators, study tasks, and exam planners work locally without institutional credentials.',
+  },
+  {
+    question: 'Are the SGPA, CGPA, and attendance numbers official?',
+    answer: 'No. They are personal planning estimates calculated from your own inputs or imported CSV rows, and are separate from official JIIT records.',
+  },
+  {
+    question: 'Where do previous-year question papers (PYQs) come from?',
+    answer: 'Study Vault links out to existing external archives like PYQJIIT and lets you save your own verified HTTPS references locally with full source visibility.',
+  },
+];
+
+function handleTiltMove(event: MouseEvent<HTMLElement>) {
+  if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const el = event.currentTarget;
+  const rect = el.getBoundingClientRect();
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
+  const rx = ((y / rect.height) - 0.5) * -7;
+  const ry = ((x / rect.width) - 0.5) * 7;
+  el.style.setProperty('--mx', `${x}px`);
+  el.style.setProperty('--my', `${y}px`);
+  el.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
+  el.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
+}
+
+function handleTiltLeave(event: MouseEvent<HTMLElement>) {
+  const el = event.currentTarget;
+  el.style.setProperty('--rx', '0deg');
+  el.style.setProperty('--ry', '0deg');
+}
+
 export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void }) {
-  return <section>
-    <div className="jt-hero"><div><span className="jt-kicker">JIIT STUDENT WORKSPACE</span><h1>Your JIIT,<br/><em>in one place.</em></h1><p>Academics, study material, exams, campus utilities, placements and student community — organised around your semester.</p><div className="jt-actions"><button className="jt-primary" onClick={() => onNavigate('academics')}>Explore Academics</button><button className="jt-secondary" onClick={() => onNavigate('resources')}>Open Study Vault</button></div></div>
-      <div className="jt-hero-card"><GraduationCap size={34}/><strong>Semester Command Center</strong><span>Bring your courses, resources and plans together.</span><div className="jt-stat-row"><b>01<small>Choose a semester</small></b><b>02<small>Find resources</small></b><b>03<small>Plan ahead</small></b></div></div>
+  const [activeTab, setActiveTab] = useState<'academics' | 'campus'>('academics');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [hoveredSlot, setHoveredSlot] = useState<number | null>(null);
+  const [isPaused, setIsPaused] = useState(false);
+  const [previewMode, setPreviewMode] = useState<keyof typeof commandPreviews>('attendance');
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [contactName, setContactName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactMessage, setContactMessage] = useState('');
+  const [contactStatus, setContactStatus] = useState('');
+  const dragStartX = useRef<number | null>(null);
+
+  const items = carouselTabs[activeTab];
+  const total = items.length;
+
+  const prevSlide = useCallback(() => {
+    setActiveIndex(prev => (prev - 1 + total) % total);
+  }, [total]);
+
+  const nextSlide = useCallback(() => {
+    setActiveIndex(prev => (prev + 1) % total);
+  }, [total]);
+
+  useEffect(() => {
+    if (isPaused) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex(prev => (prev + 1) % total);
+    }, 3600);
+    return () => window.clearInterval(timer);
+  }, [isPaused, total]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - window.innerHeight;
+      if (max <= 0) {
+        setScrollProgress(0);
+        return;
+      }
+      setScrollProgress(Math.min(1, Math.max(0, window.scrollY / max)));
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const visibleIndices = Array.from({ length: 5 }, (_, slot) => (activeIndex - 2 + slot + total) % total);
+
+  const handlePointerDown = (clientX: number) => {
+    dragStartX.current = clientX;
+  };
+  const handlePointerEnd = (clientX: number) => {
+    if (dragStartX.current === null) return;
+    const delta = clientX - dragStartX.current;
+    dragStartX.current = null;
+    if (Math.abs(delta) > 40) {
+      if (delta < 0) nextSlide();
+      else prevSlide();
+    }
+  };
+
+  const handleConnectSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!contactName.trim() || !contactEmail.trim() || !contactMessage.trim()) return;
+    setContactStatus(`Thank you, ${contactName.trim()}. Your note has been drafted locally for review—use the GitHub repository issues to submit public suggestions.`);
+    setContactName('');
+    setContactEmail('');
+    setContactMessage('');
+  };
+
+  const preview = commandPreviews[previewMode];
+
+  return (
+    <div className="jt-home jt-enter">
+      <div className="jt-scroll-progress" aria-hidden="true">
+        <span style={{ transform: `scaleX(${scrollProgress})` }} />
+      </div>
+
+      {/* 1. WebGL-backed Cream, Gold & Black Hero Stage */}
+      <section className="jt-hero-stage" aria-labelledby="jt-hero-title">
+        <WebGLBackdrop />
+        <div className="jt-hero-centered">
+          <span className="jt-kicker jt-kicker-pill">JIIT STUDENT WORKSPACE</span>
+          <h1 id="jt-hero-title">
+            <SplitText text="JIIT Toppers" />
+          </h1>
+          <p className="jt-hero-subtitle">
+            Academics, study vaults, exam schedules, and campus utilities — crafted in one calm workspace around your semester.
+          </p>
+
+          <div className="jt-hero-cta-row">
+            <Magnet>
+              <button type="button" className="jt-primary jt-cta-lg" onClick={() => onNavigate('academics')}>
+                Explore Academics
+              </button>
+            </Magnet>
+            <Magnet>
+              <button type="button" className="jt-secondary jt-cta-lg" onClick={() => onNavigate('resources')}>
+                Open Study Vault
+              </button>
+            </Magnet>
+          </div>
+
+          <div className="jt-grid jt-three jt-pillars">
+            {coreFeatures.map(({ eyebrow, title, description, metric, numericMetric, metricLabel, icon: Icon, tone, target }, index) => (
+              <Reveal key={eyebrow} delayMs={index * 70}>
+                <button
+                  type="button"
+                  className={`jt-pillar-card jt-tilt-card jt-glare-card jt-tone-${tone}`}
+                  onMouseMove={handleTiltMove}
+                  onMouseLeave={handleTiltLeave}
+                  onClick={() => onNavigate(target)}
+                >
+                  <div className="jt-pillar-head">
+                    <span className="jt-icon-badge">
+                      <Icon size={22} />
+                    </span>
+                    <span className="jt-pillar-eyebrow">{eyebrow}</span>
+                    <strong>{title}</strong>
+                    <p>{description}</p>
+                  </div>
+                  <div className="jt-pillar-stat">
+                    <b>
+                      {numericMetric ? <CountUp to={numericMetric.to} suffix={numericMetric.suffix} /> : metric}
+                    </b>
+                    <span>{metricLabel}</span>
+                  </div>
+                </button>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Infinite Marquee Strip (Obsidian & Gold) */}
+      <div className="jt-marquee" aria-label="Workspace capabilities">
+        <div className="jt-marquee-track">
+          {[...marqueeItems, ...marqueeItems].map((label, idx) => (
+            <span className="jt-marquee-item" key={`${label}-${idx}`}>
+              <span className="jt-marquee-dot" aria-hidden="true" />
+              {label}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* 2. Interactive 3D Coverflow Showcase */}
+      <section
+        className="jt-coverflow-section"
+        aria-labelledby="jt-carousel-title"
+        onMouseEnter={() => setIsPaused(true)}
+        onMouseLeave={() => setIsPaused(false)}
+      >
+        <Reveal>
+          <div className="jt-section-head jt-section-head-centered">
+            <span className="jt-kicker">WORKSPACE SHOWCASE</span>
+            <h2 id="jt-carousel-title">Everything students need, connected.</h2>
+            <div className="jt-coverflow-tabs" role="tablist" aria-label="Workspace categories">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'academics'}
+                className={activeTab === 'academics' ? 'active' : ''}
+                onClick={() => {
+                  setActiveTab('academics');
+                  setActiveIndex(0);
+                }}
+              >
+                Academics &amp; Prep
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'campus'}
+                className={activeTab === 'campus' ? 'active' : ''}
+                onClick={() => {
+                  setActiveTab('campus');
+                  setActiveIndex(0);
+                }}
+              >
+                Campus &amp; Career
+              </button>
+            </div>
+            <div className="jt-title-bar" aria-hidden="true" />
+          </div>
+
+          <div
+            className="jt-coverflow-stage"
+            tabIndex={0}
+            aria-label="Interactive workspace showcase. Use left and right arrow keys to navigate."
+            onKeyDown={event => {
+              if (event.key === 'ArrowLeft') prevSlide();
+              if (event.key === 'ArrowRight') nextSlide();
+            }}
+            onMouseDown={event => handlePointerDown(event.clientX)}
+            onMouseUp={event => handlePointerEnd(event.clientX)}
+            onMouseLeave={() => { dragStartX.current = null; }}
+            onTouchStart={event => handlePointerDown(event.touches[0].clientX)}
+            onTouchEnd={event => handlePointerEnd(event.changedTouches[0].clientX)}
+          >
+            <button
+              type="button"
+              className="jt-cf-arrow jt-cf-prev"
+              aria-label="Previous workspace"
+              onClick={prevSlide}
+            >
+              <ChevronLeft size={18} />
+            </button>
+
+            <div className="jt-cf-track">
+              {visibleIndices.map((itemIdx, slot) => {
+                const item = items[itemIdx];
+                const style = slotStyles[slot];
+                const isCenter = slot === 2;
+                const isHovered = hoveredSlot === slot;
+                const scale = isHovered && !isCenter ? style.scale * 1.04 : style.scale;
+                const Icon = item.icon;
+
+                return (
+                  <button
+                    key={`${activeTab}-${item.title}`}
+                    type="button"
+                    className={`jt-cf-card jt-cf-surface-${item.surface} ${isCenter ? 'is-center' : ''}`}
+                    onClick={() => {
+                      if (isCenter) onNavigate(item.target);
+                      else if (slot < 2) prevSlide();
+                      else nextSlide();
+                    }}
+                    onMouseEnter={() => setHoveredSlot(slot)}
+                    onMouseLeave={() => setHoveredSlot(null)}
+                    style={{
+                      opacity: style.opacity,
+                      transform: `perspective(1100px) rotateY(${style.rotateY}deg) scale(${scale}) translateY(${style.translateY}px)`,
+                      zIndex: isHovered ? 10 : style.zIndex,
+                      filter: style.blur > 0 ? `blur(${style.blur}px)` : 'none',
+                    }}
+                  >
+                    <div className="jt-cf-card-top">
+                      <span className="jt-cf-tag">{item.tag}</span>
+                      <span className="jt-cf-icon">
+                        <Icon size={24} />
+                      </span>
+                    </div>
+                    <div className="jt-cf-card-bottom">
+                      <strong>{item.title}</strong>
+                      <span>{item.subtitle}</span>
+                      {isCenter && <em className="jt-cf-open">Open workspace →</em>}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              className="jt-cf-arrow jt-cf-next"
+              aria-label="Next workspace"
+              onClick={nextSlide}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
+
+          <div className="jt-cf-dots">
+            {items.map((item, idx) => (
+              <button
+                key={item.title}
+                type="button"
+                aria-label={`Show ${item.title}`}
+                className={idx === activeIndex ? 'active' : ''}
+                onClick={() => setActiveIndex(idx)}
+              />
+            ))}
+          </div>
+        </Reveal>
+      </section>
+
+      {/* 3. About & Interactive Semester Command Center */}
+      <section className="jt-about-section" aria-labelledby="jt-about-title">
+        <Reveal>
+          <div className="jt-about-card">
+            <div className="jt-about-grid">
+              <div>
+                <span className="jt-kicker">ABOUT THE WORKSPACE</span>
+                <h2 id="jt-about-title">Built for JIIT, around your semester.</h2>
+                <p>
+                  Instead of hunting across scattered links for PYQs, calculating attendance manually, or losing track of exam dates, JIIT Toppers brings your essential academic planning tools into one focused interface.
+                </p>
+                <p>
+                  Official JIIT sources stay clearly labelled, and personal records remain strictly under your control.
+                </p>
+                <Magnet>
+                  <button type="button" className="jt-primary" onClick={() => onNavigate('resources')}>
+                    Browse Study Vault
+                  </button>
+                </Magnet>
+              </div>
+
+              <div className="jt-command-card">
+                <div className="jt-command-head">
+                  <div className="jt-hero-card-badge">
+                    <GraduationCap size={24} />
+                  </div>
+                  <div className="jt-command-pills" role="tablist" aria-label="Command center preview">
+                    {(['attendance', 'sgpa', 'exams'] as const).map(mode => (
+                      <button
+                        key={mode}
+                        type="button"
+                        role="tab"
+                        aria-selected={previewMode === mode}
+                        className={previewMode === mode ? 'active' : ''}
+                        onClick={() => setPreviewMode(mode)}
+                      >
+                        {mode}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="jt-command-body" key={previewMode}>
+                  <span className="jt-kicker">{preview.label}</span>
+                  <strong className="jt-command-metric">{preview.value}</strong>
+                  <p>{preview.note}</p>
+                </div>
+                <div className="jt-stat-row">
+                  <b>01<small>Choose a semester</small></b>
+                  <b>02<small>Find resources</small></b>
+                  <b>03<small>Plan ahead</small></b>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+      </section>
+
+      {/* 4. Vision Section (Cream, Beige, Gold, Obsidian) */}
+      <section className="jt-vision-section" aria-labelledby="jt-vision-title">
+        <Reveal>
+          <div className="jt-section-head jt-section-head-centered">
+            <span className="jt-kicker">OUR VISION</span>
+            <h2 id="jt-vision-title">One student-first platform.</h2>
+            <p className="jt-vision-lead">
+              Centralizing academics, career preparation, peer community, and campus utilities with transparent source boundaries.
+            </p>
+          </div>
+        </Reveal>
+
+        <div className="jt-vision-grid">
+          {visionCards.map(({ icon: Icon, title, description, tone }, index) => (
+            <Reveal key={title} delayMs={index * 60}>
+              <div
+                className={`jt-vision-card jt-tilt-card jt-glare-card jt-vision-${tone}`}
+                onMouseMove={handleTiltMove}
+                onMouseLeave={handleTiltLeave}
+              >
+                <div className="jt-vision-icon">
+                  <Icon size={22} />
+                </div>
+                <h3>{title}</h3>
+                <p>{description}</p>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      {/* 5. FAQ Accordion */}
+      <section className="jt-faq-section" aria-labelledby="jt-faq-title">
+        <Reveal>
+          <div className="jt-section-head jt-section-head-centered">
+            <span className="jt-kicker">QUESTIONS &amp; CLARITY</span>
+            <h2 id="jt-faq-title">How JIIT Toppers works.</h2>
+            <div className="jt-title-bar" aria-hidden="true" />
+          </div>
+          <div className="jt-faq-list">
+            {faqs.map((item, index) => {
+              const isOpen = openFaq === index;
+              return (
+                <div className={`jt-faq-item ${isOpen ? 'open' : ''}`} key={item.question}>
+                  <button
+                    type="button"
+                    className="jt-faq-trigger"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaq(isOpen ? null : index)}
+                  >
+                    <span>{item.question}</span>
+                    <ChevronDown size={18} className="jt-faq-chevron" aria-hidden="true" />
+                  </button>
+                  <div className="jt-faq-panel" hidden={!isOpen}>
+                    <p>{item.answer}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Reveal>
+      </section>
+
+      {/* 6. Connect & Contribute Section */}
+      <section className="jt-connect-section" aria-labelledby="jt-connect-title">
+        <Reveal>
+          <div className="jt-connect-grid">
+            <form className="jt-connect-form" onSubmit={handleConnectSubmit}>
+              <span className="jt-kicker">SUGGESTIONS &amp; FEEDBACK</span>
+              <h2 id="jt-connect-title">Send a note</h2>
+              <label>
+                Your Name
+                <input
+                  type="text"
+                  value={contactName}
+                  onChange={e => setContactName(e.target.value)}
+                  placeholder="Enter your name"
+                  required
+                />
+              </label>
+              <label>
+                Email Address
+                <input
+                  type="email"
+                  value={contactEmail}
+                  onChange={e => setContactEmail(e.target.value)}
+                  placeholder="Enter your email"
+                  required
+                />
+              </label>
+              <label>
+                Message
+                <textarea
+                  rows={4}
+                  value={contactMessage}
+                  onChange={e => setContactMessage(e.target.value)}
+                  placeholder="Share a syllabus link, feature idea, or correction"
+                  required
+                />
+              </label>
+              <button type="submit" className="jt-primary jt-connect-submit">
+                <Send size={15} aria-hidden="true" />
+                Draft Note
+              </button>
+              {contactStatus && <p className="jt-connect-status" role="status">{contactStatus}</p>}
+            </form>
+
+            <div className="jt-connect-aside">
+              <span className="jt-kicker">OPEN SOURCE &amp; VERIFIED</span>
+              <h3>Ready to Connect?</h3>
+              <p>
+                JIIT Toppers is open source and built for JIIT Noida students. Explore the repository, verify official university notices, or jump straight into PYQJIIT.
+              </p>
+              <div className="jt-connect-links">
+                <a href="https://github.com/kaustubhdua/Jiit-toppers-" target="_blank" rel="noopener noreferrer">
+                  GitHub Repository <ArrowUpRight size={15} aria-hidden="true" />
+                </a>
+                <a href="https://pyqjiit.rushilk.dev/" target="_blank" rel="noopener noreferrer">
+                  PYQJIIT Archive <ArrowUpRight size={15} aria-hidden="true" />
+                </a>
+                <a href="https://www.jiit.ac.in/" target="_blank" rel="noopener noreferrer">
+                  Official JIIT Portal <ArrowUpRight size={15} aria-hidden="true" />
+                </a>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+      </section>
     </div>
-    <div className="jt-section-head"><div><span className="jt-kicker">QUICK ACCESS</span><h2>Everything students need, connected.</h2></div></div>
-    <div className="jt-grid jt-six">{shortcuts.map(({name, icon: Icon, target, description}) => <button className="jt-feature" key={name} onClick={() => onNavigate(target)}><Icon size={23}/><strong>{name}</strong><span>{description} <span aria-hidden="true">→</span></span></button>)}</div>
-  </section>;
+  );
 }
