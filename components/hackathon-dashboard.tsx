@@ -1,29 +1,38 @@
 'use client';
 
 import {
+  Award,
   CalendarCheck,
   CalendarPlus,
+  CheckCircle2,
   Compass,
   Download,
+  ExternalLink,
   Filter,
   Flame,
   Globe2,
+  KeyRound,
+  LogOut,
   MapPin,
+  Pencil,
   Plus,
-  RotateCcw,
   Search,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
   Trophy,
-  Upload,
   Users,
   X,
+  XCircle,
 } from 'lucide-react';
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { buildHackathonsIcs } from '@/lib/hackathon-ics';
+import { dedupeHackathons, type StoredHackathonRecord } from '@/lib/hackathon-moderation';
+import type { ValidatedHackathonPayload } from '@/lib/hackathon-validation';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import {
   DEFAULT_HACKATHON_FILTERS,
   DEFAULT_LOCATION_PREFS,
-  SEED_HACKATHONS,
   daysUntilDate,
   filterHackathons,
   getTabCounts,
@@ -41,10 +50,12 @@ import { HackathonCard } from './hackathon-card';
 import { HackathonEditorModal } from './hackathon-editor-modal';
 import './hackathon-hub.css';
 
-const STORAGE_ITEMS_KEY = 'jiit_hackathon_hub_items_v1';
 const STORAGE_PREFS_KEY = 'jiit_hackathon_hub_prefs_v1';
-
+const STORAGE_PERSONAL_KEY = 'jiit_hackathon_personal_v1';
 const QUICK_CITIES = ['Noida', 'New Delhi', 'Lucknow', 'Jaipur', 'Mumbai', 'Bengaluru'];
+
+type PersonalBookmark = { pinned?: boolean; status?: ParticipationStatus };
+type PersonalMap = Record<string, PersonalBookmark>;
 
 function downloadBlob(filename: string, content: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
@@ -56,19 +67,6 @@ function downloadBlob(filename: string, content: string, mimeType: string) {
   URL.revokeObjectURL(url);
 }
 
-function isHackathonList(value: unknown): value is HackathonItem[] {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (entry) =>
-        Boolean(entry) &&
-        typeof entry === 'object' &&
-        typeof (entry as HackathonItem).id === 'string' &&
-        typeof (entry as HackathonItem).title === 'string',
-    )
-  );
-}
-
 function isLocationPrefs(value: unknown): value is StudentLocationPrefs {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<StudentLocationPrefs>;
@@ -78,23 +76,119 @@ function isLocationPrefs(value: unknown): value is StudentLocationPrefs {
   );
 }
 
+function isPersonalMap(value: unknown): value is PersonalMap {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
 export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: string }) {
-  const [items, setItems] = useLocalStorageState<HackathonItem[]>(
-    STORAGE_ITEMS_KEY,
-    SEED_HACKATHONS,
-    isHackathonList,
-  );
+  const [serverItems, setServerItems] = useState<HackathonItem[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<StoredHackathonRecord[]>([]);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminAuthConfigured, setAdminAuthConfigured] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
   const [prefs, setPrefs] = useLocalStorageState<StudentLocationPrefs>(
     STORAGE_PREFS_KEY,
     DEFAULT_LOCATION_PREFS,
     isLocationPrefs,
   );
+  const [personalMap, setPersonalMap] = useLocalStorageState<PersonalMap>(
+    STORAGE_PERSONAL_KEY,
+    {},
+    isPersonalMap,
+  );
 
   const [filters, setFilters] = useState<HackathonFilters>(DEFAULT_HACKATHON_FILTERS);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState<'STUDENT_REQUEST' | 'ADMIN_EDIT' | 'ADMIN_APPROVE' | null>(
+    null,
+  );
   const [editingItem, setEditingItem] = useState<HackathonItem | null>(null);
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [adminKeyInput, setAdminKeyInput] = useState('');
+  const [adminLoginError, setAdminLoginError] = useState('');
   const [notice, setNotice] = useState('');
-  const importInputRef = useRef<HTMLInputElement>(null);
+
+  const showNotice = useCallback((text: string) => {
+    setNotice(text);
+    setTimeout(() => {
+      setNotice((current) => (current === text ? '' : current));
+    }, 4500);
+  }, []);
+
+  const applySnapshot = useCallback(
+    (data: {
+      hackathons: HackathonItem[];
+      isAdmin: boolean;
+      adminAuthConfigured: boolean;
+      pendingRequests: StoredHackathonRecord[];
+    }) => {
+      setServerItems(data.hackathons ?? []);
+      setIsAdmin(Boolean(data.isAdmin));
+      setAdminAuthConfigured(Boolean(data.adminAuthConfigured));
+      setPendingRequests(data.pendingRequests ?? []);
+      setLoadError('');
+    },
+    [],
+  );
+
+  const fetchHackathons = useCallback(async () => {
+    try {
+      const response = await fetch('/api/hackathons', { cache: 'no-store' });
+      if (!response.ok) throw new Error('Failed to load hackathons');
+      const data = (await response.json()) as {
+        hackathons: HackathonItem[];
+        isAdmin: boolean;
+        adminAuthConfigured: boolean;
+        pendingRequests: StoredHackathonRecord[];
+      };
+      applySnapshot(data);
+    } catch {
+      setLoadError('Could not load verified hackathons from server.');
+    } finally {
+      setLoading(false);
+    }
+  }, [applySnapshot]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/hackathons', { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Failed to load hackathons');
+        return (await response.json()) as {
+          hackathons: HackathonItem[];
+          isAdmin: boolean;
+          adminAuthConfigured: boolean;
+          pendingRequests: StoredHackathonRecord[];
+        };
+      })
+      .then((data) => {
+        if (active) applySnapshot(data);
+      })
+      .catch(() => {
+        if (active) setLoadError('Could not load verified hackathons from server.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [applySnapshot]);
+
+  // Merge server-verified catalog with the user's private local shortlist/status bookmarks
+  const items = useMemo(
+    () =>
+      dedupeHackathons(serverItems).map((item) => {
+        const personal = personalMap[item.id];
+        return {
+          ...item,
+          pinned: personal?.pinned ?? item.pinned,
+          status: personal?.status ?? item.status,
+        };
+      }),
+    [serverItems, personalMap],
+  );
 
   const combinedQuery = useMemo(() => {
     const localQ = filters.query.trim();
@@ -152,54 +246,121 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
     };
   }, [items]);
 
-  function showNotice(text: string) {
-    setNotice(text);
-    setTimeout(() => {
-      setNotice((current) => (current === text ? '' : current));
-    }, 3000);
-  }
-
   function handleClearFilters() {
     setFilters(DEFAULT_HACKATHON_FILTERS);
   }
 
-  function handleSaveHackathon(saved: HackathonItem) {
-    setItems((prev) => {
-      const exists = prev.some((item) => item.id === saved.id);
-      if (exists) {
-        return prev.map((item) => (item.id === saved.id ? saved : item));
-      }
-      return [saved, ...prev];
-    });
-    setModalOpen(false);
-    setEditingItem(null);
-    showNotice(`Saved "${saved.title}".`);
-  }
-
   function handleTogglePin(id: string) {
-    setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, pinned: !item.pinned } : item)),
-    );
+    setPersonalMap((prev) => ({
+      ...prev,
+      [id]: { ...prev[id], pinned: !(prev[id]?.pinned ?? false) },
+    }));
   }
 
   function handleStatusChange(id: string, status: ParticipationStatus) {
-    setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, status } : item)),
-    );
+    setPersonalMap((prev) => ({
+      ...prev,
+      [id]: { ...prev[id], status },
+    }));
   }
 
-  function handleDelete(id: string) {
-    const target = items.find((item) => item.id === id);
-    setItems((prev) => prev.filter((item) => item.id !== id));
-    if (target) showNotice(`Removed "${target.title}".`);
-  }
+  async function handleModalSubmit(
+    payload: ValidatedHackathonPayload,
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (modalMode === 'STUDENT_REQUEST') {
+      const res = await fetch('/api/hackathons', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const body = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) {
+        return { ok: false, error: body.message || body.error || 'Submission rejected.' };
+      }
+      setModalMode(null);
+      setEditingItem(null);
+      showNotice(
+        body.message ||
+          'Request sent to Admin for verification. It will show after Admin approval.',
+      );
+      await fetchHackathons();
+      return { ok: true };
+    }
 
-  function handleResetCurated() {
-    setItems((prev) => {
-      const customOnly = prev.filter((item) => item.isCustom);
-      return [...customOnly, ...SEED_HACKATHONS];
+    if (!editingItem) return { ok: false, error: 'Missing target hackathon.' };
+    const action = modalMode === 'ADMIN_APPROVE' ? 'APPROVE' : 'UPDATE';
+    const res = await fetch(`/api/hackathons/${encodeURIComponent(editingItem.id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, updates: payload }),
     });
-    showNotice('Restored curated national & campus hackathons (custom entries kept).');
+    const body = (await res.json()) as { message?: string; error?: string };
+    if (!res.ok) {
+      return { ok: false, error: body.message || body.error || 'Admin update failed.' };
+    }
+    setModalMode(null);
+    setEditingItem(null);
+    showNotice(action === 'APPROVE' ? 'Verified and published hackathon.' : 'Updated hackathon.');
+    await fetchHackathons();
+    return { ok: true };
+  }
+
+  async function handleAdminQuickAction(id: string, action: 'APPROVE' | 'REJECT') {
+    const res = await fetch(`/api/hackathons/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action }),
+    });
+    const body = (await res.json()) as { message?: string; error?: string };
+    if (!res.ok) {
+      showNotice(body.message || body.error || 'Admin action failed or unauthorized.');
+      return;
+    }
+    showNotice(
+      action === 'APPROVE'
+        ? 'Hackathon verified and published to dashboard.'
+        : 'Request rejected.',
+    );
+    await fetchHackathons();
+  }
+
+  async function handleAdminDelete(id: string) {
+    const res = await fetch(`/api/hackathons/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) {
+      showNotice('Only Admin can delete hackathons.');
+      return;
+    }
+    showNotice('Deleted hackathon entry.');
+    await fetchHackathons();
+  }
+
+  async function handleAdminSignIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAdminLoginError('');
+    const res = await fetch('/api/hackathons/admin-session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminKey: adminKeyInput }),
+    });
+    const body = (await res.json()) as { message?: string; error?: string };
+    if (!res.ok) {
+      setAdminLoginError(body.message || body.error || 'Invalid Admin key.');
+      return;
+    }
+    setAdminKeyInput('');
+    setAdminModalOpen(false);
+    showNotice('Admin moderation session active.');
+    await fetchHackathons();
+  }
+
+  async function handleAdminSignOut() {
+    await fetch('/api/hackathons/admin-session', { method: 'DELETE' });
+    setIsAdmin(false);
+    setPendingRequests([]);
+    showNotice('Signed out of Admin mode.');
+    await fetchHackathons();
   }
 
   function handleExportJson() {
@@ -208,7 +369,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
       JSON.stringify(items, null, 2),
       'application/json;charset=utf-8',
     );
-    showNotice('Exported your hackathon list as JSON.');
+    showNotice('Exported verified hackathon list as JSON.');
   }
 
   function handleExportVisibleIcs() {
@@ -223,28 +384,6 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
     const slug = item.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40);
     downloadBlob(`${slug || 'hackathon'}.ics`, ics, 'text/calendar;charset=utf-8');
     showNotice(`Exported "${item.title}" to .ics calendar.`);
-  }
-
-  function handleImportJson(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result));
-        if (!Array.isArray(parsed)) throw new Error('Invalid list');
-        const valid = parsed.filter(
-          (entry) => entry && typeof entry.id === 'string' && typeof entry.title === 'string',
-        ) as HackathonItem[];
-        if (valid.length === 0) throw new Error('Empty list');
-        setItems(valid);
-        showNotice(`Imported ${valid.length} hackathons.`);
-      } catch {
-        showNotice('Could not import JSON. Make sure it is an exported hackathon file.');
-      }
-    };
-    reader.readAsText(file);
-    event.target.value = '';
   }
 
   const tabs: { id: LocationTab; label: string; count: number }[] = [
@@ -272,8 +411,8 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
               <h1>Hackathons</h1>
             </div>
             <p className="jt-hack-subtitle">
-              Track National Hackathons (SIH, IITs, corporate challenges), JIIT Sector 62/128
-              campus sprints, Delhi-NCR events, and outstation cities.
+              Admin-verified National Hackathons, JIIT Sector 62/128 campus sprints, and Delhi-NCR
+              events. Completed hackathons are removed automatically after their end date.
             </p>
           </div>
 
@@ -282,12 +421,12 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
               type="button"
               onClick={() => {
                 setEditingItem(null);
-                setModalOpen(true);
+                setModalMode('STUDENT_REQUEST');
               }}
               className="jt-hack-btn-primary"
             >
               <Plus size={16} />
-              Add Hackathon
+              Request Hackathon
             </button>
             <button
               type="button"
@@ -297,6 +436,29 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
               <CalendarPlus size={16} />
               Export .ICS
             </button>
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={handleAdminSignOut}
+                className="jt-hack-btn-glass"
+                title="Sign out of Admin moderation"
+              >
+                <LogOut size={15} />
+                Admin Active
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setAdminLoginError('');
+                  setAdminModalOpen(true);
+                }}
+                className="jt-hack-btn-glass"
+              >
+                <KeyRound size={15} />
+                Admin
+              </button>
+            )}
           </div>
         </div>
 
@@ -307,7 +469,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
                 <Trophy size={17} />
               </div>
             </div>
-            <p className="jt-hack-kpi-label">Tracked Hackathons</p>
+            <p className="jt-hack-kpi-label">Verified Hackathons</p>
             <p className="jt-hack-kpi-value">{stats.total}</p>
           </div>
 
@@ -337,7 +499,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
                 <Users size={17} />
               </div>
             </div>
-            <p className="jt-hack-kpi-label">Team Forming / Registered</p>
+            <p className="jt-hack-kpi-label">My Shortlist / Teams</p>
             <p className="jt-hack-kpi-value">{stats.committedCount}</p>
           </div>
         </div>
@@ -347,6 +509,154 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
         <div role="status" className="jt-hack-notice">
           {notice}
         </div>
+      )}
+
+      {loadError && (
+        <div role="alert" className="jt-hack-modal-error" style={{ marginTop: 14 }}>
+          {loadError}
+        </div>
+      )}
+
+      <div className="jt-hack-contrib-banner">
+        <div className="jt-hack-contrib-copy">
+          <Award size={18} aria-hidden="true" />
+          <span>
+            Know a verified hackathon? Suggest it — once Admin verifies it,{' '}
+            <strong>your name is shown on your suggested hackathon card</strong>!
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setEditingItem(null);
+            setModalMode('STUDENT_REQUEST');
+          }}
+          className="jt-hack-btn-soft"
+        >
+          <Plus size={13} />
+          Suggest &amp; Get Credited
+        </button>
+      </div>
+
+      {isAdmin && (
+        <section className="jt-hack-admin-queue" aria-label="Admin verification queue">
+          <div className="jt-hack-admin-head">
+            <div>
+              <h2>
+                <ShieldCheck
+                  size={18}
+                  style={{ display: 'inline', marginRight: 7, verticalAlign: '-3px' }}
+                />
+                Admin Verification Queue ({pendingRequests.length})
+              </h2>
+              <p>
+                Nothing is published automatically. Inspect details and URL checks before approving.
+              </p>
+            </div>
+          </div>
+
+          {pendingRequests.length === 0 ? (
+            <p style={{ margin: 0, fontSize: 13, color: '#cfe0ec' }}>
+              No pending hackathon requests right now.
+            </p>
+          ) : (
+            <div className="jt-hack-queue-list">
+              {pendingRequests.map((req) => (
+                <article key={req.id} className="jt-hack-queue-card">
+                  <div className="jt-hack-queue-top">
+                    <div>
+                      <div className="jt-hack-badges">
+                        <span
+                          className={`jt-hack-badge ${
+                            req.sourceKind === 'SYSTEM_REQUEST'
+                              ? 'jt-hack-badge-system'
+                              : 'jt-hack-badge-regional'
+                          }`}
+                        >
+                          {req.sourceKind === 'SYSTEM_REQUEST'
+                            ? 'System Request'
+                            : 'Student Request'}
+                        </span>
+                        <span
+                          className={`jt-hack-badge ${
+                            req.urlCheckStatus === 'VERIFIED_REACHABLE'
+                              ? 'jt-hack-badge-verified'
+                              : 'jt-hack-badge-warn'
+                          }`}
+                        >
+                          {req.urlCheckStatus}
+                        </span>
+                        <span className="jt-hack-badge jt-hack-badge-mode">{req.level}</span>
+                        <span className="jt-hack-badge jt-hack-badge-mode">{req.mode}</span>
+                      </div>
+                      <h3>{req.title}</h3>
+                      <p className="jt-hack-org">
+                        {req.organizer} · {req.city}, {req.state} · Submitted by:{' '}
+                        {req.submittedByName || 'Student'}
+                      </p>
+                    </div>
+
+                    <a
+                      href={req.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="jt-hack-open-link"
+                    >
+                      Verify URL
+                      <ExternalLink size={12} />
+                    </a>
+                  </div>
+
+                  <p className="jt-hack-desc" style={{ marginBottom: 8 }}>
+                    {req.description}
+                  </p>
+                  <p style={{ margin: 0, fontSize: 12, color: '#466076' }}>
+                    Reg: {req.registrationDeadline} · Event: {req.eventStartDate} to{' '}
+                    {req.eventEndDate} · Team: {req.teamMin}-{req.teamMax} · Prize: {req.prizePool}
+                  </p>
+
+                  <div className="jt-hack-queue-actions">
+                    <button
+                      type="button"
+                      onClick={() => handleAdminQuickAction(req.id, 'APPROVE')}
+                      className="jt-hack-btn-approve"
+                    >
+                      <CheckCircle2 size={14} />
+                      Verify &amp; Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingItem(req);
+                        setModalMode('ADMIN_APPROVE');
+                      }}
+                      className="jt-hack-btn-soft"
+                    >
+                      <Pencil size={13} />
+                      Edit &amp; Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAdminQuickAction(req.id, 'REJECT')}
+                      className="jt-hack-btn-reject"
+                    >
+                      <XCircle size={14} />
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAdminDelete(req.id)}
+                      className="jt-hack-btn-soft"
+                    >
+                      <Trash2 size={13} />
+                      Delete
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       <section aria-label="Campus and city preferences" className="jt-hack-panel">
@@ -507,7 +817,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
 
         <div className="jt-hack-filter-footer">
           <span className="jt-hack-filter-status" role="status">
-            Showing {visibleItems.length} of {items.length} hackathons
+            Showing {visibleItems.length} of {items.length} verified hackathons
             {externalQuery.trim() ? ` · Top search: "${externalQuery.trim()}"` : ''}
           </span>
 
@@ -526,48 +836,33 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
               <Download size={13} />
               Export JSON
             </button>
-            <button
-              type="button"
-              onClick={() => importInputRef.current?.click()}
-              className="jt-hack-btn-soft"
-            >
-              <Upload size={13} />
-              Import JSON
-            </button>
-            <input
-              ref={importInputRef}
-              type="file"
-              accept="application/json"
-              onChange={handleImportJson}
-              hidden
-            />
-            <button
-              type="button"
-              onClick={handleResetCurated}
-              className="jt-hack-btn-soft"
-              title="Restore default national and campus hackathons without removing your custom additions"
-            >
-              <RotateCcw size={13} />
-              Reset Defaults
-            </button>
           </div>
         </div>
       </section>
 
-      {visibleItems.length > 0 ? (
+      {loading ? (
+        <div className="jt-hack-empty">
+          <p>Loading verified hackathons...</p>
+        </div>
+      ) : visibleItems.length > 0 ? (
         <section aria-label="Hackathon cards" className="jt-hack-cards-grid">
           {visibleItems.map((item) => (
             <HackathonCard
               key={item.id}
               item={item}
               campus={prefs.campus}
+              isAdmin={isAdmin}
               onTogglePin={handleTogglePin}
               onStatusChange={handleStatusChange}
-              onEdit={(target) => {
-                setEditingItem(target);
-                setModalOpen(true);
-              }}
-              onDelete={handleDelete}
+              onEdit={
+                isAdmin
+                  ? (target) => {
+                      setEditingItem(target);
+                      setModalMode('ADMIN_EDIT');
+                    }
+                  : undefined
+              }
+              onDelete={isAdmin ? handleAdminDelete : undefined}
               onExportIcs={handleExportSingleIcs}
             />
           ))}
@@ -577,7 +872,8 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
           <Globe2 size={32} />
           <h2>No matching hackathons</h2>
           <p>
-            Try clearing active filters, switching location categories, or adding a new hackathon.
+            Try clearing active filters, switching categories, or requesting a new hackathon for
+            Admin review.
           </p>
           <div className="jt-hack-empty-actions">
             {hasActiveFilters && (
@@ -594,32 +890,109 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
               type="button"
               onClick={() => {
                 setEditingItem(null);
-                setModalOpen(true);
+                setModalMode('STUDENT_REQUEST');
               }}
               className="jt-hack-btn-primary"
             >
               <Plus size={15} />
-              Add Hackathon Here
+              Request Hackathon
             </button>
           </div>
         </div>
       )}
 
       <footer className="jt-hack-footnote">
-        Dates and details shown in the default seed list are student-editable planning entries.
-        Always verify official registration deadlines and problem statements on SIH, Devfolio,
-        Unstop, or JIIT SPOC notices. Changes are saved automatically in your browser.
+        Only Admin-verified hackathons appear on this dashboard. Student submissions and automated
+        feed discoveries are sent as pending requests for Admin verification. Completed hackathons
+        are automatically deleted after their end date.
       </footer>
 
-      {modalOpen && (
+      {modalMode && (
         <HackathonEditorModal
+          modeType={modalMode}
           initialItem={editingItem}
           onClose={() => {
-            setModalOpen(false);
+            setModalMode(null);
             setEditingItem(null);
           }}
-          onSave={handleSaveHackathon}
+          onSubmit={handleModalSubmit}
         />
+      )}
+
+      {adminModalOpen && (
+        <div
+          className="jt-hack-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-login-title"
+        >
+          <div className="jt-hack-modal" style={{ maxWidth: 440 }}>
+            <div className="jt-hack-modal-head">
+              <div>
+                <h2 id="admin-login-title">Admin Verification Access</h2>
+                <p>Only Admins can verify, edit, or delete hackathons.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdminModalOpen(false)}
+                className="jt-hack-icon-btn"
+                aria-label="Close modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {adminAuthConfigured ? (
+              <form onSubmit={handleAdminSignIn} className="jt-hack-modal-form">
+                {adminLoginError && <p className="jt-hack-modal-error">{adminLoginError}</p>}
+                <label className="jt-hack-field">
+                  <span>Admin Key</span>
+                  <input
+                    type="password"
+                    required
+                    value={adminKeyInput}
+                    onChange={(e) => setAdminKeyInput(e.target.value)}
+                    placeholder="Enter server HACKATHON_ADMIN_KEY"
+                    autoComplete="current-password"
+                  />
+                </label>
+                <div className="jt-hack-modal-actions">
+                  <button
+                    type="button"
+                    onClick={() => setAdminModalOpen(false)}
+                    className="jt-hack-btn-soft"
+                  >
+                    Cancel
+                  </button>
+                  <button type="submit" className="jt-hack-btn-primary">
+                    Unlock Admin Queue
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="jt-hack-modal-form">
+                <p className="jt-hack-modal-hint">
+                  <ShieldAlert
+                    size={14}
+                    style={{ display: 'inline', marginRight: 6, verticalAlign: '-2px' }}
+                  />
+                  Admin sign-in requires either a Supabase account with <code>ADMIN</code> role in
+                  PostgreSQL or <code>HACKATHON_ADMIN_KEY</code> (min 16 chars) configured in{' '}
+                  <code>.env.local</code>.
+                </p>
+                <div className="jt-hack-modal-actions">
+                  <button
+                    type="button"
+                    onClick={() => setAdminModalOpen(false)}
+                    className="jt-hack-btn-primary"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </section>
   );

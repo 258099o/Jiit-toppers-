@@ -33,6 +33,8 @@ export interface HackathonItem {
   lookingForRoles: string[];
   notes: string;
   isCustom: boolean;
+  sourceKind?: 'CURATED' | 'STUDENT_REQUEST' | 'SYSTEM_REQUEST';
+  submittedByName?: string;
 }
 
 export interface StudentLocationPrefs {

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Award,
   Calendar,
   CalendarPlus,
   Check,
@@ -9,6 +10,7 @@ import {
   MapPin,
   Pencil,
   Pin,
+  ShieldCheck,
   Trash2,
   Trophy,
   Users,
@@ -21,14 +23,16 @@ import {
   type HackathonLevel,
   type ParticipationStatus,
 } from '@/lib/hackathons';
+import { validateOfficialHackathonUrl } from '@/lib/hackathon-validation';
 
 interface HackathonCardProps {
   item: HackathonItem;
   campus: string;
+  isAdmin: boolean;
   onTogglePin: (id: string) => void;
   onStatusChange: (id: string, status: ParticipationStatus) => void;
-  onEdit: (item: HackathonItem) => void;
-  onDelete: (id: string) => void;
+  onEdit?: (item: HackathonItem) => void;
+  onDelete?: (id: string) => void;
   onExportIcs: (item: HackathonItem) => void;
 }
 
@@ -42,6 +46,7 @@ const LEVEL_BADGE_CLASS: Record<HackathonLevel, string> = {
 export function HackathonCard({
   item,
   campus,
+  isAdmin,
   onTogglePin,
   onStatusChange,
   onEdit,
@@ -50,6 +55,7 @@ export function HackathonCard({
 }: HackathonCardProps) {
   const [copied, setCopied] = useState(false);
   const daysLeft = daysUntilDate(item.registrationDeadline);
+  const safeUrl = validateOfficialHackathonUrl(item.url);
 
   const deadlineText =
     daysLeft === null
@@ -85,9 +91,10 @@ export function HackathonCard({
           <div className="jt-hack-badges">
             <span className={LEVEL_BADGE_CLASS[item.level]}>{item.level}</span>
             <span className="jt-hack-badge jt-hack-badge-mode">{item.mode}</span>
-            {item.isCustom && (
-              <span className="jt-hack-badge jt-hack-badge-custom">Custom</span>
-            )}
+            <span className="jt-hack-badge jt-hack-badge-verified" title="Verified by Admin">
+              <ShieldCheck size={11} style={{ display: 'inline', marginRight: 3, verticalAlign: '-1px' }} />
+              Verified
+            </span>
           </div>
 
           <div className="jt-hack-icon-actions">
@@ -96,33 +103,43 @@ export function HackathonCard({
               onClick={() => onTogglePin(item.id)}
               className={`jt-hack-icon-btn${item.pinned ? ' active' : ''}`}
               aria-label={item.pinned ? 'Unpin hackathon' : 'Pin hackathon'}
-              title={item.pinned ? 'Pinned to top' : 'Pin to top'}
+              title={item.pinned ? 'Pinned to your shortlist' : 'Pin to your shortlist'}
             >
               <Pin size={15} />
             </button>
-            <button
-              type="button"
-              onClick={() => onEdit(item)}
-              className="jt-hack-icon-btn"
-              aria-label={`Edit ${item.title}`}
-              title="Edit hackathon details"
-            >
-              <Pencil size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={() => onDelete(item.id)}
-              className="jt-hack-icon-btn danger"
-              aria-label={`Remove ${item.title}`}
-              title="Remove from list"
-            >
-              <Trash2 size={15} />
-            </button>
+            {isAdmin && onEdit && (
+              <button
+                type="button"
+                onClick={() => onEdit(item)}
+                className="jt-hack-icon-btn"
+                aria-label={`Edit ${item.title}`}
+                title="Admin: Edit hackathon details"
+              >
+                <Pencil size={15} />
+              </button>
+            )}
+            {isAdmin && onDelete && (
+              <button
+                type="button"
+                onClick={() => onDelete(item.id)}
+                className="jt-hack-icon-btn danger"
+                aria-label={`Remove ${item.title}`}
+                title="Admin: Delete hackathon"
+              >
+                <Trash2 size={15} />
+              </button>
+            )}
           </div>
         </div>
 
         <h3>{item.title}</h3>
         <p className="jt-hack-org">{item.organizer}</p>
+        {(item.sourceKind === 'STUDENT_REQUEST' || item.submittedByName) && (
+          <p className="jt-hack-suggested-by">
+            <Award size={12} aria-hidden="true" />
+            Suggested by {item.submittedByName || 'JIIT Student'}
+          </p>
+        )}
         <p className="jt-hack-desc">{item.description}</p>
 
         <div className="jt-hack-meta">
@@ -149,7 +166,7 @@ export function HackathonCard({
             <Users size={14} />
             <span>
               Team: {item.teamMin === item.teamMax ? item.teamMax : `${item.teamMin}-${item.teamMax}`}{' '}
-              members (You: {item.teamCurrentCount}/{item.teamMax})
+              members
             </span>
           </div>
         </div>
@@ -164,16 +181,12 @@ export function HackathonCard({
           </div>
         )}
 
-        {item.lookingForRoles.length > 0 && (
-          <p className="jt-hack-roles">Looking for: {item.lookingForRoles.join(', ')}</p>
-        )}
-
         {item.notes && <p className="jt-hack-note">Note: {item.notes}</p>}
       </div>
 
       <div className="jt-hack-card-foot">
         <select
-          aria-label={`Participation status for ${item.title}`}
+          aria-label={`Personal status for ${item.title}`}
           value={item.status}
           onChange={(e) => onStatusChange(item.id, e.target.value as ParticipationStatus)}
           className="jt-hack-select"
@@ -206,9 +219,9 @@ export function HackathonCard({
             .ICS
           </button>
 
-          {item.url && (
+          {safeUrl.ok && (
             <a
-              href={item.url}
+              href={safeUrl.url}
               target="_blank"
               rel="noopener noreferrer"
               className="jt-hack-open-link"
