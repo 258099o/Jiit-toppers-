@@ -1,5 +1,6 @@
 import { BookOpen, BriefcaseBusiness, Building2, CalendarDays, Calculator, GraduationCap, Library, MapPin, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
 import type { Section } from './jt-navigation';
+import { Reveal } from './reveal';
 import { AcademicCalculators } from './academic-calculators';
 import { PyqDiscovery } from './pyq-discovery';
 import { PersonalPyqTracker } from './personal-pyq-tracker';
@@ -9,6 +10,7 @@ import { OfficialJiitLinks } from './official-jiit-links';
 
 type WorkspaceSection = Exclude<Section, 'home'>;
 type WorkspaceCard = { title: string; body: string; icon: LucideIcon };
+const cardTones = ['yellow', 'orange', 'amber'] as const;
 
 const descriptions: Record<WorkspaceSection, { eyebrow: string; title: string; lead: string; cards: WorkspaceCard[] }> = {
   academics: { eyebrow: 'ACADEMICS', title: 'Academic Explorer', lead: 'Explore your programme, curriculum and courses. Connect a verified curriculum before relying on course details.', cards: [{title:'Programme & curriculum',body:'Programme, branch, admission batch and curriculum version.',icon:GraduationCap},{title:'Attendance planner',body:'Estimate attendance scenarios from your own inputs; no institutional attendance is connected.',icon:Calculator},{title:'Timetable',body:'A workspace for your class schedule once you add or connect your timetable.',icon:CalendarDays}] },
@@ -23,14 +25,55 @@ export function JTWorkspace({ section, query }: { section: WorkspaceSection; que
   const page = descriptions[section];
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const cards = page.cards.filter(card => !normalizedQuery || `${card.title} ${card.body}`.toLocaleLowerCase().includes(normalizedQuery));
-  return <section className="jt-page"><span className="jt-kicker">{page.eyebrow}</span><h1>{page.title}</h1><p className="jt-lead">{page.lead}</p>
-    {normalizedQuery && <p role="status" className="jt-lead" style={{fontSize:13}}>Showing {cards.length} matching workspace item{cards.length === 1 ? '' : 's'}.</p>}
-    {cards.length ? <div className="jt-grid jt-three">{cards.map(({title,body,icon:Icon})=><article className="jt-card" key={title}><Icon size={22}/><h3>{title}</h3><p>{body}</p><span className="jt-pill">{section === 'resources' && title === 'Previous-year papers' ? 'External source' : 'Planned / foundation'}</span></article>)}</div> : <div className="jt-card" role="status"><h3>No matching items</h3><p>Try a different search term.</p></div>}
-    {section === 'academics' && <AcademicCalculators />}
-    {section === 'resources' && <><PyqDiscovery /><PersonalPyqTracker /></>}
-    {section === 'exams' && <StudyPlanner />}
-    {section === 'exams' && <ExamSchedulePlanner />}
-    <OfficialJiitLinks section={section} />
-    {section !== 'resources' && <p className="jt-lead" style={{fontSize:13,marginTop:24}}>This workspace includes planning surfaces and verified source links, but its placeholder cards are not live JIIT services or official records.</p>}
-  </section>;
+
+  return (
+    <section className="jt-page jt-enter" key={section}>
+      <div className="jt-workspace-hero">
+        <span className="jt-kicker jt-kicker-pill">{page.eyebrow}</span>
+        <h1>{page.title}</h1>
+        <p className="jt-lead">{page.lead}</p>
+      </div>
+
+      {normalizedQuery && (
+        <p role="status" className="jt-lead" style={{ fontSize: 13 }}>
+          Showing {cards.length} matching workspace item{cards.length === 1 ? '' : 's'}.
+        </p>
+      )}
+
+      {cards.length ? (
+        <div className="jt-grid jt-three">
+          {cards.map(({ title, body, icon: Icon }, index) => (
+            <Reveal key={title} delayMs={index * 60}>
+              <article className={`jt-card jt-tone-${cardTones[index % cardTones.length]}`}>
+                <span className="jt-icon-badge jt-icon-badge-sm">
+                  <Icon size={20} />
+                </span>
+                <h3>{title}</h3>
+                <p>{body}</p>
+                <div className="jt-card-foot">
+                  <span className="jt-pill">{section === 'resources' && title === 'Previous-year papers' ? 'External source' : 'Planned / foundation'}</span>
+                </div>
+              </article>
+            </Reveal>
+          ))}
+        </div>
+      ) : (
+        <div className="jt-card" role="status">
+          <h3>No matching items</h3>
+          <p>Try a different search term.</p>
+        </div>
+      )}
+
+      {section === 'academics' && <AcademicCalculators />}
+      {section === 'resources' && <><PyqDiscovery /><PersonalPyqTracker /></>}
+      {section === 'exams' && <StudyPlanner />}
+      {section === 'exams' && <ExamSchedulePlanner />}
+      <OfficialJiitLinks section={section} />
+      {section !== 'resources' && (
+        <p className="jt-lead" style={{ fontSize: 13, marginTop: 24 }}>
+          This workspace includes planning surfaces and verified source links, but its placeholder cards are not live JIIT services or official records.
+        </p>
+      )}
+    </section>
+  );
 }
