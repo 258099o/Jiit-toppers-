@@ -5,6 +5,7 @@ import type { AuthStatus } from '@/lib/supabase/config';
 import { JTHome } from './jt-home';
 import { JTNavigation, type Section } from './jt-navigation';
 import { JTWorkspace } from './jt-workspace';
+import { HackathonDashboard } from './hackathon-dashboard';
 
 const footerLinks: { label: string; section: Section }[] = [
   { label: 'Home', section: 'home' },
@@ -14,6 +15,7 @@ const footerLinks: { label: string; section: Section }[] = [
   { label: 'Placements', section: 'placements' },
   { label: 'Campus', section: 'campus' },
   { label: 'Community', section: 'community' },
+  { label: 'Hackathons', section: 'hackathons' },
 ];
 
 export function JIITToppersApp({ authStatus }: { authStatus: AuthStatus }) {
@@ -29,7 +31,13 @@ export function JIITToppersApp({ authStatus }: { authStatus: AuthStatus }) {
     <div className="jt-shell">
       <JTNavigation section={section} query={query} authStatus={authStatus} onNavigate={navigate} onQueryChange={setQuery} />
       <main className="jt-container">
-        {section === 'home' ? <JTHome onNavigate={navigate} /> : <JTWorkspace section={section} query={query} />}
+        {section === 'home' ? (
+          <JTHome onNavigate={navigate} />
+        ) : section === 'hackathons' ? (
+          <HackathonDashboard externalQuery={query} />
+        ) : (
+          <JTWorkspace section={section} query={query} />
+        )}
       </main>
       <footer className="jt-footer">
         <div className="jt-container">
