@@ -489,6 +489,8 @@
 }
 
 .jt-hack-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -496,9 +498,15 @@
   padding: 20px;
   background: #fffdf7;
   border: 1px solid #dfd6c1;
+  border-top: 3px solid #dfd6c1;
   box-shadow: 0 8px 22px rgba(17, 17, 17, 0.05);
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
+
+.jt-hack-level-national { border-top-color: #eab308; }
+.jt-hack-level-college { border-top-color: #111111; }
+.jt-hack-level-regional { border-top-color: #d97706; }
+.jt-hack-level-corporate { border-top-color: #475569; }
 
 .jt-hack-card:hover {
   transform: translateY(-2px);
@@ -682,6 +690,19 @@
 
 .jt-hack-deadline-soon {
   color: #a63729;
+  font-weight: 700;
+}
+
+.jt-hack-deadline-soon::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #dc2626;
+  margin-right: 6px;
+  vertical-align: 1px;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
 }
 
 .jt-hack-deadline-closed {

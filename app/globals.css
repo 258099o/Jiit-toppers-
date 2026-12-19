@@ -38,6 +38,7 @@ body {
   display: flex;
   flex-direction: column;
   background: var(--bg);
+  overflow-x: clip;
 }
 .jt-shell > main { flex: 1; }
 .jt-container {
@@ -374,7 +375,14 @@ body {
 }
 
 /* 1. WebGL Hero Stage */
-.jt-home { padding: 28px 0 56px; display: grid; gap: 36px; }
+.jt-home {
+  padding: 28px 0 56px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 36px;
+  min-width: 0;
+}
+.jt-home > * { min-width: 0; max-width: 100%; }
 .jt-hero-stage {
   position: relative;
   overflow: hidden;
@@ -472,8 +480,8 @@ body {
 }
 
 .jt-grid { display: grid; gap: 20px; }
-.jt-three { grid-template-columns: repeat(3, 1fr); }
-.jt-two { grid-template-columns: repeat(2, 1fr); }
+.jt-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.jt-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .jt-pillar-card,
 .jt-card,
@@ -859,7 +867,7 @@ body {
 }
 .jt-stat-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border-top: 1px solid #292524;
   margin-top: 22px;
   padding-top: 18px;
@@ -883,7 +891,7 @@ body {
   font-size: 15px;
   line-height: 1.65;
 }
-.jt-vision-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.jt-vision-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 .jt-vision-card {
   position: relative;
   overflow: hidden;
@@ -1148,7 +1156,8 @@ body {
   .jt-container { width: min(100% - 24px, 1200px); }
   .jt-brand small { display: none; }
   .jt-search { width: 40px; padding: 9px; justify-content: center; }
-  .jt-search input { display: none; }
+  .jt-search input,
+  .jt-search-kbd { display: none; }
   .jt-hero-stage { padding: 28px 18px; border-radius: 20px; }
   .jt-workspace-hero { padding: 24px 20px; border-radius: 20px; }
   .jt-three, .jt-two, .jt-vision-grid, .jt-form-grid { grid-template-columns: 1fr; }
@@ -1156,6 +1165,114 @@ body {
   .jt-vision-section { padding: 36px 18px; }
   .jt-page { padding-top: 24px; }
   .jt-cf-track { gap: 8px; }
+}
+
+.jt-cta-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--gradient-gold);
+  color: #111111;
+  border: 1px solid #d97706;
+  box-shadow: 0 10px 24px rgba(202, 138, 4, 0.24);
+}
+@media (hover: hover) and (pointer: fine) {
+  .jt-cta-gold:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.04);
+    box-shadow: 0 14px 28px rgba(202, 138, 4, 0.34);
+  }
+}
+
+.jt-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: -10px auto 24px;
+}
+.jt-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.88);
+  border: 1px solid var(--border);
+  color: var(--ink-soft);
+  font: 600 12px var(--font-sans), sans-serif;
+}
+.jt-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--gold);
+}
+
+.jt-editorial-em {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 400;
+  color: var(--gold-deep);
+}
+
+.jt-cf-hint {
+  margin: 12px auto 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.jt-search-wrap { position: relative; }
+.jt-search-kbd {
+  font: 700 10px var(--font-display), sans-serif;
+  color: var(--muted);
+  background: var(--bg-cream);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 5px;
+  flex-shrink: 0;
+}
+.jt-quick-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(320px, 88vw);
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid var(--border-gold);
+  box-shadow: var(--shadow-lg);
+  padding: 8px;
+  z-index: 60;
+}
+.jt-quick-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ink);
+  transition: background-color 140ms ease;
+}
+.jt-quick-item:hover { background: var(--bg-cream); }
+.jt-quick-item strong { display: block; font-size: 13px; }
+.jt-quick-item small { display: block; font-size: 11px; color: var(--muted); }
+.jt-quick-tag {
+  font: 700 10px var(--font-display), sans-serif;
+  color: var(--amber);
+  background: #fffbeb;
+  border: 1px solid var(--border-gold);
+  border-radius: 999px;
+  padding: 3px 8px;
+  flex-shrink: 0;
 }
 
 /* Accessible interaction and resilient fallback surfaces */

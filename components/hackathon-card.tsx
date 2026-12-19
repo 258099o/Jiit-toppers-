@@ -85,7 +85,9 @@ export function HackathonCard({
   }
 
   return (
-    <article className={`jt-hack-card${item.pinned ? ' pinned' : ''}`}>
+    <article
+      className={`jt-hack-card jt-hack-level-${item.level.toLowerCase()}${item.pinned ? ' pinned' : ''}`}
+    >
       <div>
         <div className="jt-hack-card-top">
           <div className="jt-hack-badges">
