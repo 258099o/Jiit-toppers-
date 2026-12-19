@@ -23,7 +23,7 @@ import { Reveal } from './reveal';
 import { WebGLBackdrop } from './webgl-backdrop';
 import { CountUp, Magnet, SplitText } from './motion-primitives';
 
-type CardTone = 'cream' | 'beige' | 'gold';
+type CardTone = 'cream' | 'apricot' | 'forest';
 
 const coreFeatures: {
   eyebrow: string;
@@ -32,6 +32,7 @@ const coreFeatures: {
   metric: string;
   numericMetric?: { to: number; suffix: string };
   metricLabel: string;
+  ctaLabel: string;
   icon: typeof BookOpen;
   tone: CardTone;
   target: Section;
@@ -39,9 +40,10 @@ const coreFeatures: {
   {
     eyebrow: 'ACADEMIC RESOURCES',
     title: 'Study Vault & PYQs',
-    description: 'Access external PYQJIIT archives and save verified HTTPS study references locally by subject and year.',
+    description: 'Access PYQJIIT archives and save verified HTTPS study references by subject and semester.',
     metric: 'PYQs',
-    metricLabel: 'Source-aware archive & local tracker',
+    metricLabel: 'Verified archive & tracker',
+    ctaLabel: 'Open Vault',
     icon: BookOpen,
     tone: 'cream',
     target: 'resources',
@@ -49,22 +51,24 @@ const coreFeatures: {
   {
     eyebrow: 'STUDY & EXAM PREP',
     title: 'Exam & Study Planner',
-    description: 'Organize exam dates, venues, and revision tasks in one place with one-click iCalendar (.ics) export.',
+    description: 'Organize T1/T2/T3 exam dates, rooms, and revision tasks with one-click .ICS export.',
     metric: '.ICS',
-    metricLabel: 'Calendar-ready exam schedules',
+    metricLabel: 'Calendar-ready schedules',
+    ctaLabel: 'Plan Exams',
     icon: CalendarDays,
-    tone: 'beige',
+    tone: 'apricot',
     target: 'exams',
   },
   {
     eyebrow: 'PRODUCTIVITY & GROWTH',
     title: 'Academic Calculators',
-    description: 'Model SGPA, CGPA, and 75% attendance scenarios with instant feedback and private term tracking.',
+    description: 'Model SGPA, CGPA, and 75% attendance scenarios with instant buffer forecasting.',
     metric: '75%+',
     numericMetric: { to: 75, suffix: '%+' },
-    metricLabel: 'Attendance & GPA forecasting',
+    metricLabel: 'Attendance & GPA engine',
+    ctaLabel: 'Forecast GPA',
     icon: Calculator,
-    tone: 'gold',
+    tone: 'forest',
     target: 'academics',
   },
 ];
@@ -551,7 +555,7 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
           </div>
 
           <div className="jt-grid jt-three jt-pillars">
-            {coreFeatures.map(({ eyebrow, title, description, metric, numericMetric, metricLabel, icon: Icon, tone, target }, index) => (
+            {coreFeatures.map(({ eyebrow, title, description, metric, numericMetric, metricLabel, ctaLabel, icon: Icon, tone, target }, index) => (
               <Reveal key={eyebrow} delayMs={index * 70}>
                 <button
                   type="button"
@@ -561,18 +565,25 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
                   onClick={() => onNavigate(target)}
                 >
                   <div className="jt-pillar-head">
-                    <span className="jt-icon-badge">
-                      <Icon size={22} />
-                    </span>
-                    <span className="jt-pillar-eyebrow">{eyebrow}</span>
+                    <div className="jt-pillar-top">
+                      <span className="jt-pillar-eyebrow">{eyebrow}</span>
+                      <span className="jt-icon-badge">
+                        <Icon size={20} />
+                      </span>
+                    </div>
                     <strong>{title}</strong>
                     <p>{description}</p>
                   </div>
                   <div className="jt-pillar-stat">
-                    <b>
-                      {numericMetric ? <CountUp to={numericMetric.to} suffix={numericMetric.suffix} /> : metric}
-                    </b>
-                    <span>{metricLabel}</span>
+                    <div>
+                      <b>
+                        {numericMetric ? <CountUp to={numericMetric.to} suffix={numericMetric.suffix} /> : metric}
+                      </b>
+                      <span>{metricLabel}</span>
+                    </div>
+                    <span className="jt-pillar-cta">
+                      {ctaLabel} <ArrowUpRight size={14} aria-hidden="true" />
+                    </span>
                   </div>
                 </button>
               </Reveal>

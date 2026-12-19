@@ -28,25 +28,28 @@
   display: inline-flex;
   padding: 4px;
   border-radius: 999px;
-  background: #ffffff;
-  border: 1px solid var(--border, #e6dccb);
+  background: rgba(226, 217, 198, 0.76);
+  border: 1.5px solid #c9bba1;
+  box-shadow: var(--shadow-3d-tray, inset 0 2px 6px rgba(24, 18, 10, 0.13));
   gap: 4px;
 }
 
 .jt-place-seg button {
-  border: 0;
+  border: 1.5px solid transparent;
   border-radius: 999px;
-  padding: 7px 14px;
+  padding: 7px 15px;
   font: 700 12.5px var(--font-sans), sans-serif;
   background: transparent;
   color: var(--ink-soft, #292524);
   cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 140ms ease;
 }
 
 .jt-place-seg button.active {
-  background: var(--ink, #111111);
+  background: var(--gradient-ink, linear-gradient(180deg, #272927 0%, #141514 100%));
+  border-color: #141311;
   color: #fde68a;
+  box-shadow: var(--shadow-3d-pill-dark, 0 8px 18px -4px rgba(17, 17, 17, 0.34));
 }
 
 .jt-place-meta {
@@ -86,19 +89,22 @@
   gap: 6px;
   padding: 7px 13px;
   border-radius: 999px;
-  border: 1px solid var(--border, #e6dccb);
-  background: #ffffff;
+  border: 1.5px solid #c8baa0;
+  background: linear-gradient(180deg, #ffffff 0%, #f4eee1 100%);
   color: var(--ink, #111111);
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
-  transition: border-color 160ms ease, background-color 160ms ease;
+  box-shadow: 0 5px 12px -4px rgba(24, 18, 10, 0.14), inset 0 1.5px 0 #ffffff, inset 0 -2px 0 rgba(196, 182, 158, 0.5);
+  transition: border-color 160ms ease, background-color 160ms ease, transform 140ms ease, box-shadow 160ms ease;
 }
 
 .jt-place-btn:hover {
+  transform: translateY(-1.5px);
   border-color: var(--gold, #ca8a04);
-  background: #fffbeb;
+  background: linear-gradient(180deg, #ffffff 0%, #fffbeb 100%);
+  box-shadow: 0 8px 16px -4px rgba(202, 138, 4, 0.22), inset 0 1.5px 0 #ffffff, inset 0 -2px 0 rgba(213, 175, 96, 0.5);
 }
 
 .jt-place-btn.active-sync {
