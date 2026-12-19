@@ -9,7 +9,8 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const CACHE_TTL_MS = 5 * 60 * 1000;
+const CACHE_TTL_MS = 2 * 60 * 1000;
+const PARTIAL_CACHE_TTL_MS = 45 * 1000;
 const responseCache = new Map<PlacementSeason, { expiresAt: number; payload: PlacementsApiResponse }>();
 
 export async function GET(request: NextRequest) {
@@ -21,17 +22,21 @@ export async function GET(request: NextRequest) {
     const cached = responseCache.get(season);
     if (cached && cached.expiresAt > now) {
       return NextResponse.json(cached.payload, {
-        headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' },
+        headers: { 'Cache-Control': 'no-store' },
       });
     }
   }
 
   const payload = await fetchLivePlacements(season);
-  if (payload.sourceStatus === 'LIVE') {
-    responseCache.set(season, { expiresAt: now + CACHE_TTL_MS, payload });
+  if (payload.sourceStatus === 'LIVE' || payload.officialStatus === 'LIVE') {
+    const ttl =
+      payload.sourceStatus === 'LIVE' && payload.officialStatus === 'LIVE'
+        ? CACHE_TTL_MS
+        : PARTIAL_CACHE_TTL_MS;
+    responseCache.set(season, { expiresAt: now + ttl, payload });
   }
 
   return NextResponse.json(payload, {
-    headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' },
+    headers: { 'Cache-Control': 'no-store' },
   });
 }

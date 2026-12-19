@@ -4,6 +4,8 @@ import {
   Award,
   BarChart3,
   Building2,
+  CalendarRange,
+  CheckCircle2,
   ExternalLink,
   RefreshCw,
   TrendingUp,
@@ -11,24 +13,52 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  buildYearlyTrends,
+  OFFICIAL_JIIT_PLACEMENT_URL,
+  VERIFIED_OFFICIAL_BATCH_SNAPSHOTS,
   VERIFIED_PLACEMENT_SNAPSHOTS,
   type PlacementSeason,
   type PlacementsApiResponse,
 } from '@/lib/placements-data';
 import './placements-analytics.css';
 
+function formatSyncTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Baseline';
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function getStatusPillText(status: string): string {
+  if (status === 'LIVE_ONGOING') return 'Live Ongoing';
+  if (status === 'ARCHIVED_TRACKER') return 'Batch Summary';
+  if (status === 'OFFICIAL_NIRF') return 'Official NIRF';
+  if (status === 'OFFICIAL_LIVE') return 'Official Live';
+  return 'Official T&P';
+}
+
+const INITIAL_TRENDS = buildYearlyTrends({
+  liveDatasets: VERIFIED_PLACEMENT_SNAPSHOTS,
+  officialBatches: VERIFIED_OFFICIAL_BATCH_SNAPSHOTS,
+});
+
 export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: string }) {
   const [season, setSeason] = useState<PlacementSeason>('202627');
   const [payload, setPayload] = useState<PlacementsApiResponse>(() => ({
     season: '202627',
     sourceStatus: 'SNAPSHOT_FALLBACK',
+    officialStatus: 'SNAPSHOT_FALLBACK',
+    autoSyncIntervalSeconds: 120,
     fetchedAt: VERIFIED_PLACEMENT_SNAPSHOTS['202627'].generatedAt,
     data: VERIFIED_PLACEMENT_SNAPSHOTS['202627'],
+    officialBatches: VERIFIED_OFFICIAL_BATCH_SNAPSHOTS,
+    yearlyTrends: INITIAL_TRENDS,
   }));
   const [selectedBranch, setSelectedBranch] = useState<string>('ALL');
   const [recruiterTab, setRecruiterTab] = useState<'package' | 'hires'>('package');
+  const [trendMetric, setTrendMetric] = useState<'rate' | 'packages'>('rate');
   const [companyFilter, setCompanyFilter] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [autoSync, setAutoSync] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -40,10 +70,31 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
         }
       })
       .catch(() => undefined);
+
+    if (!autoSync) {
+      return () => {
+        active = false;
+      };
+    }
+
+    const intervalMs = Math.max(60, payload.autoSyncIntervalSeconds || 120) * 1000;
+    const timerId = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      fetch(`/api/placements?season=${season}`, { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json: PlacementsApiResponse | null) => {
+          if (active && json?.data) {
+            setPayload(json);
+          }
+        })
+        .catch(() => undefined);
+    }, intervalMs);
+
     return () => {
       active = false;
+      window.clearInterval(timerId);
     };
-  }, [season]);
+  }, [season, autoSync, payload.autoSyncIntervalSeconds]);
 
   async function handleManualRefresh() {
     setRefreshing(true);
@@ -63,6 +114,18 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
   }
 
   const dataset = payload.data;
+  const activeOfficialBatch = useMemo(() => {
+    const targetAcademicYear = season === '202627' ? '2026-27' : '2025-26';
+    return (
+      payload.officialBatches?.find((b) => b.academicYear === targetAcademicYear) ?? null
+    );
+  }, [payload.officialBatches, season]);
+
+  const yearlyTrends = useMemo(
+    () => (payload.yearlyTrends?.length ? payload.yearlyTrends : INITIAL_TRENDS),
+    [payload.yearlyTrends],
+  );
+
   const activeBranchStat = useMemo(
     () =>
       selectedBranch === 'ALL'
@@ -86,15 +149,22 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
   const displayMedian = activeBranchStat
     ? activeBranchStat.medianPackageLpa
     : dataset.overview.medianPackageLpa;
-  const displayHighest = activeBranchStat
+  const trackerHighest = activeBranchStat
     ? activeBranchStat.highestPackageLpa
     : dataset.overview.highestPackageLpa;
+  const displayHighest =
+    selectedBranch === 'ALL' &&
+    activeOfficialBatch &&
+    activeOfficialBatch.highestPackageLpa > trackerHighest
+      ? activeOfficialBatch.highestPackageLpa
+      : trackerHighest;
   const displayOffers = activeBranchStat
     ? activeBranchStat.totalOffers
     : dataset.overview.totalOffers;
 
   const maxBandStudents = Math.max(1, ...dataset.packageBands.map((b) => b.students));
   const maxTimelineOffers = Math.max(1, ...dataset.timeline.map((t) => t.offers));
+  const maxTrendHighest = Math.max(1, ...yearlyTrends.map((y) => y.highestPackageLpa));
 
   const effectiveSearch = (companyFilter || externalQuery).trim().toLowerCase();
   const recruiters = useMemo(() => {
@@ -142,13 +212,31 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
               className={`jt-place-dot${payload.sourceStatus === 'LIVE' ? '' : ' fallback'}`}
               aria-hidden="true"
             />
-            {payload.sourceStatus === 'LIVE'
-              ? 'Live API Connected'
-              : 'Verified Baseline Snapshot'}
+            {payload.sourceStatus === 'LIVE' ? 'Tracker Live' : 'Tracker Baseline'}
+          </span>
+
+          <span className="jt-place-status">
+            <span
+              className={`jt-place-dot${payload.officialStatus === 'LIVE' ? '' : ' fallback'}`}
+              aria-hidden="true"
+            />
+            {payload.officialStatus === 'LIVE'
+              ? 'Official JIIT Synced'
+              : 'Official JIIT Baseline'}
           </span>
         </div>
 
         <div className="jt-place-meta">
+          <button
+            type="button"
+            className={`jt-place-btn${autoSync ? ' active-sync' : ''}`}
+            aria-pressed={autoSync}
+            onClick={() => setAutoSync((prev) => !prev)}
+            title="Automatically re-sync placement figures every 2 minutes"
+          >
+            <CheckCircle2 size={13} />
+            {autoSync ? 'Auto-Sync: 2m ON' : 'Auto-Sync: OFF'}
+          </button>
           <button
             type="button"
             className="jt-place-btn"
@@ -156,8 +244,16 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
             onClick={() => void handleManualRefresh()}
           >
             <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
-            {refreshing ? 'Syncing...' : 'Refresh Live'}
+            {refreshing ? 'Syncing...' : `Sync Now (${formatSyncTime(payload.fetchedAt)})`}
           </button>
+          <a
+            href={OFFICIAL_JIIT_PLACEMENT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="jt-place-btn"
+          >
+            Official JIIT T&amp;P <ExternalLink size={12} />
+          </a>
           <a
             href={dataset.studentsDirectoryUrl}
             target="_blank"
@@ -225,11 +321,17 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
               <span>Highest Package</span>
               <Award size={15} aria-hidden="true" />
             </div>
-            <strong className="jt-place-kpi-val">{displayHighest} LPA</strong>
+            <strong className="jt-place-kpi-val">₹{displayHighest} LPA</strong>
             <span className="jt-place-kpi-note">
-              {selectedBranch === 'ALL'
-                ? `Top offer: ${dataset.overview.topCompanyName}`
-                : `${selectedBranch} peak offer`}
+              {selectedBranch === 'ALL' && activeOfficialBatch
+                ? `${activeOfficialBatch.highestPackageDetail}${
+                    activeOfficialBatch.highestPackageLpa !== trackerHighest
+                      ? ` · Tracker feed: ₹${trackerHighest} LPA (${dataset.overview.topCompanyName})`
+                      : ''
+                  }`
+                : selectedBranch === 'ALL'
+                  ? `Top offer: ${dataset.overview.topCompanyName}`
+                  : `${selectedBranch} peak offer`}
             </span>
           </div>
 
@@ -261,6 +363,392 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
               {displayPlaced.toLocaleString()} unique students
             </span>
           </div>
+        </div>
+
+        {activeOfficialBatch ? (
+          <div className="jt-official-strip" aria-label="Official JIIT Training and Placement cell highlights">
+            <div className="jt-official-strip-head">
+              <span>
+                OFFICIAL JIIT T&amp;P PORTAL · {activeOfficialBatch.label.toUpperCase()}
+              </span>
+              <a
+                href={OFFICIAL_JIIT_PLACEMENT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Verified on jiit.ac.in <ExternalLink size={11} />
+              </a>
+            </div>
+            <div className="jt-official-facts">
+              <div>
+                <strong>{activeOfficialBatch.companiesVisited}</strong>
+                <span>Quality companies visited</span>
+              </div>
+              <div>
+                <strong>₹{activeOfficialBatch.highestPackageLpa} L</strong>
+                <span>{activeOfficialBatch.highestPackageDetail}</span>
+              </div>
+              {activeOfficialBatch.secondHighestLpa > 0 ? (
+                <div>
+                  <strong>₹{activeOfficialBatch.secondHighestLpa} L</strong>
+                  <span>{activeOfficialBatch.secondHighestDetail}</span>
+                </div>
+              ) : null}
+              {activeOfficialBatch.thirdHighestLpa > 0 ? (
+                <div>
+                  <strong>₹{activeOfficialBatch.thirdHighestLpa} L</strong>
+                  <span>{activeOfficialBatch.thirdHighestDetail}</span>
+                </div>
+              ) : null}
+              <div>
+                <strong>
+                  ₹{activeOfficialBatch.averagePackageLpa}L / ₹{activeOfficialBatch.medianPackageLpa}L
+                </strong>
+                <span>Official Avg / Median CTC</span>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Multi-Year Placement Rate & Package Trend Graph */}
+      <div className="jt-place-panel">
+        <div className="jt-place-panel-head">
+          <div>
+            <h3>
+              <CalendarRange
+                size={17}
+                style={{ display: 'inline', verticalAlign: '-3px', marginRight: 7 }}
+              />
+              Every-Year Placement Trend &amp; Rate History
+            </h3>
+            <small>
+              Combines official JIIT NIRF/T&amp;P reports with live DuckDNS batch feeds — auto-updates when new batches publish
+            </small>
+          </div>
+          <div className="jt-place-seg" role="tablist" aria-label="Multi-year chart metric">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={trendMetric === 'rate'}
+              className={trendMetric === 'rate' ? 'active' : ''}
+              onClick={() => setTrendMetric('rate')}
+            >
+              Placement Rate (%)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={trendMetric === 'packages'}
+              className={trendMetric === 'packages' ? 'active' : ''}
+              onClick={() => setTrendMetric('packages')}
+            >
+              Packages (LPA)
+            </button>
+          </div>
+        </div>
+
+        <div className="jt-trend-chart-box">
+          {(() => {
+            const count = Math.max(1, yearlyTrends.length);
+            const svgWidth = 640;
+            const slotW = (svgWidth - 40) / count;
+            const chartBottom = 166;
+            const chartMaxH = 122;
+
+            const ratePoints = yearlyTrends
+              .map((row, idx) => {
+                if (row.placementPercentage === null) return null;
+                const cx = 20 + idx * slotW + slotW / 2;
+                const h = Math.max(8, Math.round((row.placementPercentage / 100) * chartMaxH));
+                return `${cx},${chartBottom - h}`;
+              })
+              .filter(Boolean)
+              .join(' ');
+
+            return (
+              <svg
+                className="jt-trend-svg"
+                viewBox={`0 0 ${svgWidth} 204`}
+                role="img"
+                aria-label={
+                  trendMetric === 'rate'
+                    ? 'Multi-year placement rate trend chart'
+                    : 'Multi-year package comparison chart'
+                }
+              >
+                {/* Horizontal reference gridlines */}
+                {[0.25, 0.5, 0.75, 1].map((ratio) => {
+                  const gy = chartBottom - Math.round(chartMaxH * ratio);
+                  return (
+                    <line
+                      key={ratio}
+                      x1="18"
+                      y1={gy}
+                      x2={svgWidth - 18}
+                      y2={gy}
+                      stroke="#ebe2d0"
+                      strokeDasharray="3 4"
+                    />
+                  );
+                })}
+
+                {trendMetric === 'rate' && ratePoints ? (
+                  <polyline
+                    fill="none"
+                    stroke="#ca8a04"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={ratePoints}
+                  />
+                ) : null}
+
+                {yearlyTrends.map((row, idx) => {
+                  const centerX = 20 + idx * slotW + slotW / 2;
+                  const isLive = row.status === 'LIVE_ONGOING' || row.status === 'OFFICIAL_LIVE';
+
+                  if (trendMetric === 'rate') {
+                    const pct = row.placementPercentage;
+                    const barW = Math.min(44, slotW * 0.48);
+                    const barH = pct !== null ? Math.max(10, Math.round((pct / 100) * chartMaxH)) : 14;
+                    const barY = chartBottom - barH;
+                    return (
+                      <g key={row.academicYear}>
+                        <rect
+                          x={centerX - barW / 2}
+                          y={barY}
+                          width={barW}
+                          height={barH}
+                          rx={7}
+                          fill={
+                            pct === null
+                              ? '#f3ece0'
+                              : isLive
+                                ? '#ca8a04'
+                                : '#111111'
+                          }
+                          stroke={isLive ? '#111111' : 'none'}
+                          strokeDasharray={isLive || pct === null ? '4 2' : undefined}
+                        />
+                        {pct !== null ? (
+                          <circle cx={centerX} cy={barY} r={4} fill="#fde047" stroke="#111111" strokeWidth="1.5" />
+                        ) : null}
+                        <text
+                          x={centerX}
+                          y={barY - 8}
+                          textAnchor="middle"
+                          fontSize="11"
+                          fontWeight="800"
+                          fill="#111111"
+                        >
+                          {pct !== null ? `${pct}%` : 'NIRF n/a'}
+                        </text>
+                        <text
+                          x={centerX}
+                          y={186}
+                          textAnchor="middle"
+                          fontSize="11"
+                          fontWeight="700"
+                          fill="#111111"
+                        >
+                          {row.academicYear}
+                        </text>
+                        <text
+                          x={centerX}
+                          y={199}
+                          textAnchor="middle"
+                          fontSize="9.5"
+                          fontWeight="600"
+                          fill={isLive ? '#a16207' : '#78716c'}
+                        >
+                          {getStatusPillText(row.status)}
+                        </text>
+                      </g>
+                    );
+                  }
+
+                  const groupW = Math.min(54, slotW * 0.64);
+                  const singleW = Math.max(9, Math.floor((groupW - 6) / 3));
+                  const highH = Math.max(8, Math.round((row.highestPackageLpa / maxTrendHighest) * chartMaxH));
+                  const avgH =
+                    row.averagePackageLpa !== null
+                      ? Math.max(6, Math.round((row.averagePackageLpa / maxTrendHighest) * chartMaxH))
+                      : 0;
+                  const medH =
+                    row.medianPackageLpa !== null
+                      ? Math.max(6, Math.round((row.medianPackageLpa / maxTrendHighest) * chartMaxH))
+                      : 0;
+                  const startX = centerX - (singleW * 3 + 6) / 2;
+
+                  return (
+                    <g key={row.academicYear}>
+                      <rect
+                        x={startX}
+                        y={chartBottom - highH}
+                        width={singleW}
+                        height={highH}
+                        rx={4}
+                        fill="#111111"
+                      />
+                      {avgH > 0 ? (
+                        <rect
+                          x={startX + singleW + 3}
+                          y={chartBottom - avgH}
+                          width={singleW}
+                          height={avgH}
+                          rx={4}
+                          fill="#ca8a04"
+                        />
+                      ) : null}
+                      {medH > 0 ? (
+                        <rect
+                          x={startX + (singleW + 3) * 2}
+                          y={chartBottom - medH}
+                          width={singleW}
+                          height={medH}
+                          rx={4}
+                          fill="#fde047"
+                          stroke="#a16207"
+                          strokeWidth="0.8"
+                        />
+                      ) : null}
+                      <text
+                        x={centerX}
+                        y={chartBottom - highH - 6}
+                        textAnchor="middle"
+                        fontSize="10.5"
+                        fontWeight="800"
+                        fill="#111111"
+                      >
+                        ₹{row.highestPackageLpa}L
+                      </text>
+                      <text
+                        x={centerX}
+                        y={186}
+                        textAnchor="middle"
+                        fontSize="11"
+                        fontWeight="700"
+                        fill="#111111"
+                      >
+                        {row.academicYear}
+                      </text>
+                      <text
+                        x={centerX}
+                        y={199}
+                        textAnchor="middle"
+                        fontSize="9.5"
+                        fontWeight="600"
+                        fill={isLive ? '#a16207' : '#78716c'}
+                      >
+                        {getStatusPillText(row.status)}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            );
+          })()}
+
+          {trendMetric === 'packages' ? (
+            <div className="jt-trend-legend" aria-hidden="true">
+              <span><i style={{ background: '#111111' }} /> Highest CTC</span>
+              <span><i style={{ background: '#ca8a04' }} /> Average CTC</span>
+              <span><i style={{ background: '#fde047', border: '1px solid #a16207' }} /> Median CTC</span>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="jt-trend-table-wrap">
+          <table className="jt-trend-table">
+            <thead>
+              <tr>
+                <th>Academic Year</th>
+                <th>Status</th>
+                <th>Placement Rate</th>
+                <th>Highest Offer</th>
+                <th>Avg / Median</th>
+                <th>Top Offer &amp; Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...yearlyTrends].reverse().map((row) => {
+                const canInspect = row.seasonId === '202627' || row.seasonId === '202526';
+                const isSelected = row.seasonId === season;
+                return (
+                  <tr key={row.academicYear} className={isSelected ? 'selected' : ''}>
+                    <td>
+                      <strong>{row.academicYear}</strong>
+                      <div className="jt-trend-sub">Batch {row.graduatingBatchYear}</div>
+                    </td>
+                    <td>
+                      <span
+                        className={`jt-trend-badge${
+                          row.status === 'LIVE_ONGOING' || row.status === 'OFFICIAL_LIVE'
+                            ? ' live'
+                            : ''
+                        }`}
+                      >
+                        {getStatusPillText(row.status)}
+                      </span>
+                    </td>
+                    <td>
+                      {row.placementPercentage !== null ? (
+                        <>
+                          <strong>{row.placementPercentage}%</strong>
+                          {row.placedStudents && row.totalStudents ? (
+                            <div className="jt-trend-sub">
+                              {row.placedStudents}/{row.totalStudents} placed
+                            </div>
+                          ) : null}
+                        </>
+                      ) : (
+                        <span className="jt-trend-sub">Not published</span>
+                      )}
+                    </td>
+                    <td>
+                      <strong>₹{row.highestPackageLpa} LPA</strong>
+                      {row.trackerHighestLpa &&
+                      row.officialHighestLpa &&
+                      row.officialHighestLpa !== row.trackerHighestLpa ? (
+                        <div className="jt-trend-sub">
+                          Tracker: ₹{row.trackerHighestLpa}L
+                        </div>
+                      ) : null}
+                    </td>
+                    <td>
+                      <span>
+                        {row.averagePackageLpa ? `₹${row.averagePackageLpa}L avg` : '—'}
+                      </span>
+                      <div className="jt-trend-sub">
+                        {row.medianPackageLpa ? `₹${row.medianPackageLpa}L median` : '—'}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="jt-trend-source-cell">
+                        <div>
+                          <div>{row.topCompany}</div>
+                          <div className="jt-trend-sub">{row.sourceLabel}</div>
+                        </div>
+                        {canInspect ? (
+                          <button
+                            type="button"
+                            className="jt-place-btn"
+                            onClick={() => {
+                              setSeason(row.seasonId as PlacementSeason);
+                              setSelectedBranch('ALL');
+                            }}
+                          >
+                            {isSelected ? 'Viewing' : 'Inspect'}
+                          </button>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
 
