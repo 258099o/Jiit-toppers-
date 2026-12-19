@@ -6,3 +6,4 @@ node_modules
 prisma/*.db
 coverage
 .DS_Store
+.data
