@@ -46,10 +46,10 @@
 }
 
 .jt-place-seg button.active {
-  background: var(--gradient-ink, linear-gradient(180deg, #272927 0%, #141514 100%));
-  border-color: #141311;
-  color: #fde68a;
-  box-shadow: var(--shadow-3d-pill-dark, 0 8px 18px -4px rgba(17, 17, 17, 0.34));
+  background: var(--gradient-forest, linear-gradient(180deg, #175c43 0%, #0d402d 100%));
+  border-color: #0e4431;
+  color: #fef3c7;
+  box-shadow: 0 8px 18px -4px rgba(14, 68, 49, 0.36), inset 0 1.5px 0 rgba(255, 255, 255, 0.24);
 }
 
 .jt-place-meta {
@@ -113,14 +113,14 @@
   color: #166534;
 }
 
-/* Main Rate Banner + 4 KPI Cards */
+/* Main Rate Banner + 4 KPI Cards (Warm Porcelain Light Bento) */
 .jt-place-hero {
-  border-radius: 24px;
-  padding: 24px;
-  background: var(--gradient-ink, linear-gradient(135deg, #111111 0%, #292524 100%));
-  color: #fffdf8;
-  border: 1px solid #292524;
-  box-shadow: var(--shadow-lg, 0 24px 54px rgba(17, 17, 17, 0.14));
+  border-radius: 28px;
+  padding: 26px;
+  background: linear-gradient(155deg, #fffefb 0%, #f6efe0 58%, #eaf3ec 100%);
+  color: var(--ink, #141311);
+  border: 1.5px solid #cfc2aa;
+  box-shadow: 0 24px 48px -14px rgba(24, 18, 10, 0.14), 0 8px 16px -6px rgba(24, 18, 10, 0.07), inset 0 2px 0 #ffffff, inset 0 -4px 0 rgba(204, 190, 165, 0.48);
 }
 
 .jt-place-rate-row {
@@ -135,20 +135,21 @@
   font: 800 clamp(34px, 4.5vw, 48px) var(--font-display), sans-serif;
   letter-spacing: -0.04em;
   line-height: 1;
-  color: #fde68a;
+  color: #0e4431;
   margin: 6px 0;
 }
 
 .jt-place-rate-sub {
   font-size: 13px;
-  color: #d6d3d1;
+  color: #4d473f;
 }
 
 .jt-place-progress-track {
   width: 100%;
-  height: 10px;
+  height: 11px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(20, 19, 17, 0.09);
+  border: 1px solid rgba(20, 19, 17, 0.08);
   overflow: hidden;
   margin-top: 14px;
 }
@@ -156,7 +157,7 @@
 .jt-place-progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--gradient-gold, linear-gradient(135deg, #b45309 0%, #ca8a04 45%, #eab308 100%));
+  background: linear-gradient(90deg, #0e4431 0%, #2b825d 55%, #eab308 100%);
   transition: width 320ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
@@ -168,16 +169,19 @@
 }
 
 .jt-place-kpi {
-  border-radius: 18px;
-  padding: 15px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
+  border-radius: 20px;
+  padding: 16px;
+  border: 1.5px solid #d5cab4;
+  background: linear-gradient(165deg, #ffffff 0%, #f7f3ea 100%);
+  color: var(--ink, #141311);
+  box-shadow: 0 10px 22px -8px rgba(24, 18, 10, 0.1), inset 0 1.5px 0 #ffffff, inset 0 -2.5px 0 rgba(204, 190, 165, 0.42);
 }
 
 .jt-place-kpi-gold {
-  background: var(--gradient-gold, linear-gradient(135deg, #b45309 0%, #ca8a04 45%, #eab308 100%));
-  border-color: #fde047;
-  color: #111111;
+  background: linear-gradient(150deg, #fad4a1 0%, #efaa59 55%, #dc8229 100%);
+  border-color: #d6852a;
+  color: #1f160d;
+  box-shadow: 0 14px 28px -8px rgba(217, 119, 6, 0.28), inset 0 2px 0 rgba(255, 248, 232, 0.85), inset 0 -3px 0 rgba(168, 86, 16, 0.38);
 }
 
 .jt-place-kpi-label {
@@ -299,7 +303,7 @@
 }
 
 .jt-branch-row.active .jt-branch-fill {
-  background: var(--ink, #111111);
+  background: #0e4431;
 }
 
 /* Band Distribution + Timeline SVG Chart */
@@ -326,7 +330,7 @@
 .jt-band-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #111111 0%, #ca8a04 100%);
+  background: linear-gradient(90deg, #0e4431 0%, #ca8a04 100%);
 }
 
 .jt-timeline-wrap {
@@ -407,13 +411,14 @@
   }
 }
 
-/* Official JIIT Highlights Strip inside Hero */
+/* Official JIIT Highlights Strip inside Light Hero */
 .jt-official-strip {
   margin-top: 16px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(253, 224, 71, 0.28);
+  padding: 15px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1.5px solid #b8d1be;
+  box-shadow: 0 8px 20px -8px rgba(14, 68, 49, 0.12), inset 0 1.5px 0 #ffffff;
 }
 
 .jt-official-strip-head {
@@ -425,7 +430,7 @@
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
-  color: #fcd34d;
+  color: #0e4431;
   margin-bottom: 10px;
 }
 
@@ -433,7 +438,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #fffdf8;
+  color: #9a5b08;
   text-decoration: none;
   font-weight: 700;
 }
@@ -449,23 +454,24 @@
 }
 
 .jt-official-facts > div {
-  background: rgba(17, 17, 17, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 9px 11px;
+  background: linear-gradient(165deg, #fbfaf6 0%, #f3efe4 100%);
+  border: 1.5px solid #d5cab4;
+  border-radius: 13px;
+  padding: 10px 12px;
+  box-shadow: inset 0 1.5px 0 #ffffff;
 }
 
 .jt-official-facts strong {
   display: block;
   font: 800 15px var(--font-display), sans-serif;
-  color: #fffdf8;
+  color: #141311;
 }
 
 .jt-official-facts span {
   display: block;
   margin-top: 2px;
   font-size: 11px;
-  color: #d6d3d1;
+  color: #5a534a;
 }
 
 /* Multi-Year Trend Chart & Comparison Table */

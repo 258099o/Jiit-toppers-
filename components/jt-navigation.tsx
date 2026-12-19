@@ -73,8 +73,7 @@ export function JTNavigation({ section, query, authStatus, onNavigate, onQueryCh
         <button className="jt-brand" onClick={() => handleNav('home')} aria-label="JIIT Toppers home">
           <span className="jt-logo">JT</span>
           <span>
-            <strong>JIIT TOPPERS</strong>
-            <small>Your JIIT, in one place</small>
+            <strong>JIIT Toppers</strong>
           </span>
         </button>
 

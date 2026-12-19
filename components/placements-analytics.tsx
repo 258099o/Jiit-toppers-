@@ -277,7 +277,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
       <div className="jt-place-hero">
         <div className="jt-place-rate-row">
           <div>
-            <span className="jt-kicker" style={{ color: '#fcd34d' }}>
+            <span className="jt-kicker" style={{ color: '#b45309' }}>
               {dataset.graduatingBatch.toUpperCase()} ·{' '}
               {activeBranchStat ? activeBranchStat.branch.toUpperCase() : 'ALL BRANCHES'}
             </span>
@@ -526,13 +526,13 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                               ? '#f3ece0'
                               : isLive
                                 ? '#ca8a04'
-                                : '#111111'
+                                : '#0e4431'
                           }
-                          stroke={isLive ? '#111111' : 'none'}
+                          stroke={isLive ? '#0e4431' : 'none'}
                           strokeDasharray={isLive || pct === null ? '4 2' : undefined}
                         />
                         {pct !== null ? (
-                          <circle cx={centerX} cy={barY} r={4} fill="#fde047" stroke="#111111" strokeWidth="1.5" />
+                          <circle cx={centerX} cy={barY} r={4} fill="#fde047" stroke="#0e4431" strokeWidth="1.5" />
                         ) : null}
                         <text
                           x={centerX}
@@ -589,7 +589,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                         width={singleW}
                         height={highH}
                         rx={4}
-                        fill="#111111"
+                        fill="#0e4431"
                       />
                       {avgH > 0 ? (
                         <rect
@@ -652,7 +652,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
 
           {trendMetric === 'packages' ? (
             <div className="jt-trend-legend" aria-hidden="true">
-              <span><i style={{ background: '#111111' }} /> Highest CTC</span>
+              <span><i style={{ background: '#0e4431' }} /> Highest CTC</span>
               <span><i style={{ background: '#ca8a04' }} /> Average CTC</span>
               <span><i style={{ background: '#fde047', border: '1px solid #a16207' }} /> Median CTC</span>
             </div>
@@ -846,7 +846,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                       width={barWidth}
                       height={barHeight}
                       rx={6}
-                      fill={pt.offers === maxTimelineOffers ? '#111111' : '#ca8a04'}
+                      fill={pt.offers === maxTimelineOffers ? '#0e4431' : '#ca8a04'}
                     />
                     <text
                       x={x + barWidth / 2}

@@ -6,6 +6,7 @@ import { JTHome } from './jt-home';
 import { JTNavigation, type Section } from './jt-navigation';
 import { JTWorkspace } from './jt-workspace';
 import { HackathonDashboard } from './hackathon-dashboard';
+import { AskAiPet } from './ask-ai-pet';
 
 const VALID_SECTIONS: Set<string> = new Set([
   'home',
@@ -89,6 +90,7 @@ export function JIITToppersApp({ authStatus }: { authStatus: AuthStatus }) {
           </div>
         </div>
       </footer>
+      <AskAiPet currentSection={section} />
     </div>
   );
 }
