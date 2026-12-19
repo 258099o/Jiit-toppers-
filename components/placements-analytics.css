@@ -101,6 +101,12 @@
   background: #fffbeb;
 }
 
+.jt-place-btn.active-sync {
+  border-color: #16a34a;
+  background: #f0fdf4;
+  color: #166534;
+}
+
 /* Main Rate Banner + 4 KPI Cards */
 .jt-place-hero {
   border-radius: 24px;
@@ -393,4 +399,167 @@
   .jt-band-row {
     grid-template-columns: 105px 1fr auto;
   }
+}
+
+/* Official JIIT Highlights Strip inside Hero */
+.jt-official-strip {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(253, 224, 71, 0.28);
+}
+
+.jt-official-strip-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fcd34d;
+  margin-bottom: 10px;
+}
+
+.jt-official-strip-head a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #fffdf8;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.jt-official-strip-head a:hover {
+  text-decoration: underline;
+}
+
+.jt-official-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+}
+
+.jt-official-facts > div {
+  background: rgba(17, 17, 17, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 9px 11px;
+}
+
+.jt-official-facts strong {
+  display: block;
+  font: 800 15px var(--font-display), sans-serif;
+  color: #fffdf8;
+}
+
+.jt-official-facts span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #d6d3d1;
+}
+
+/* Multi-Year Trend Chart & Comparison Table */
+.jt-trend-chart-box {
+  border-radius: 16px;
+  background: var(--bg-cream, #faf6ee);
+  border: 1px solid var(--border, #e6dccb);
+  padding: 14px 12px 10px;
+}
+
+.jt-trend-svg {
+  width: 100%;
+  height: auto;
+  min-height: 170px;
+  display: block;
+}
+
+.jt-trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-soft, #292524);
+}
+
+.jt-trend-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.jt-trend-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.jt-trend-table-wrap {
+  margin-top: 14px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.jt-trend-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  min-width: 600px;
+}
+
+.jt-trend-table th {
+  text-align: left;
+  padding: 9px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted, #57534e);
+  border-bottom: 1.5px solid var(--border, #e6dccb);
+}
+
+.jt-trend-table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border, #e6dccb);
+  color: var(--ink, #111111);
+  vertical-align: middle;
+}
+
+.jt-trend-table tr.selected td {
+  background: #fffbeb;
+}
+
+.jt-trend-sub {
+  font-size: 11px;
+  color: var(--muted, #57534e);
+}
+
+.jt-trend-badge {
+  display: inline-flex;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--bg-beige, #f3ece0);
+  color: var(--ink-soft, #292524);
+}
+
+.jt-trend-badge.live {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.jt-trend-source-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
