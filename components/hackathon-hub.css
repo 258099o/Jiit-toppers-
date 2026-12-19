@@ -258,12 +258,13 @@
   display: inline-flex;
   padding: 4px;
   border-radius: 999px;
-  background: #efe8d5;
-  border: 1px solid #dfd6c1;
+  background: rgba(226, 217, 198, 0.78);
+  border: 1.5px solid #c9bba1;
+  box-shadow: inset 0 2px 5px rgba(24, 18, 10, 0.12), 0 1px 0 #ffffff;
 }
 
 .jt-hack-segmented button {
-  border: 0;
+  border: 1.5px solid transparent;
   border-radius: 999px;
   padding: 6px 14px;
   font-size: 12px;
@@ -275,8 +276,10 @@
 }
 
 .jt-hack-segmented button.active {
-  background: #111111;
+  background: linear-gradient(180deg, #272927 0%, #141514 100%);
+  border-color: #141311;
   color: #f4c430;
+  box-shadow: 0 7px 16px -4px rgba(17, 17, 17, 0.34), inset 0 1.5px 0 rgba(255, 255, 255, 0.24), inset 0 -2px 0 rgba(0, 0, 0, 0.5);
 }
 
 .jt-hack-input {
@@ -331,27 +334,29 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 15px;
+  padding: 9px 16px;
   border-radius: 999px;
-  border: 1px solid #d5cbb3;
-  background: #fffdf7;
+  border: 1.5px solid #cabda3;
+  background: linear-gradient(180deg, #ffffff 0%, #f5efe2 100%);
   color: #111111;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 7px 16px -5px rgba(24, 18, 10, 0.15), inset 0 1.5px 0 #ffffff, inset 0 -2.5px 0 rgba(196, 182, 158, 0.52);
   transition: all 0.15s ease;
 }
 
 .jt-hack-tab:hover {
-  background: #fdf2c6;
-  border-color: #e5be3b;
+  transform: translateY(-1.5px);
+  background: linear-gradient(180deg, #fffdf6 0%, #fdf2c6 100%);
+  border-color: #d6a444;
 }
 
 .jt-hack-tab.active {
-  background: #111111;
-  border-color: #111111;
+  background: linear-gradient(180deg, #272927 0%, #141514 100%);
+  border-color: #141311;
   color: #fffdf7;
-  box-shadow: 0 3px 0 #f4c430;
+  box-shadow: 0 10px 22px -5px rgba(17, 17, 17, 0.36), 0 3px 0 #d98814, inset 0 1.5px 0 rgba(255, 255, 255, 0.24);
 }
 
 .jt-hack-tab-count {
