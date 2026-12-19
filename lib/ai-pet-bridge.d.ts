@@ -1,0 +1,26 @@
+export type AiPetConnectionMode =
+  | 'connected_handler'
+  | 'connected_endpoint'
+  | 'local_preview';
+
+export interface AiPetChatTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export interface AiPetReplyResult {
+  reply: string;
+  mode: AiPetConnectionMode;
+}
+
+export function resolveAiPetEndpoint(explicitEndpoint?: string): string | null;
+export function hasExternalAiHandler(explicitEndpoint?: string): boolean;
+export function dispatchAiPetEvent(action: string, detail?: Record<string, unknown>): void;
+export function buildLocalAssistantReply(prompt: string, section?: string): string;
+export function sendAiPetMessage(params: {
+  prompt: string;
+  history?: AiPetChatTurn[];
+  section?: string;
+  customEndpoint?: string;
+  fetchImpl?: typeof fetch;
+}): Promise<AiPetReplyResult>;
