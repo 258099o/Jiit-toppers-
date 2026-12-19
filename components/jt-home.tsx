@@ -184,13 +184,12 @@ const carouselTabs: Record<'academics' | 'campus', CarouselItem[]> = {
   ],
 };
 
-const slotStyles = [
-  { scale: 0.74, zIndex: 1, opacity: 0.52, translateY: 26, rotateY: 16, blur: 1.0 },
-  { scale: 0.86, zIndex: 2, opacity: 0.78, translateY: 12, rotateY: 8, blur: 0.3 },
-  { scale: 1, zIndex: 5, opacity: 1, translateY: 0, rotateY: 0, blur: 0 },
-  { scale: 0.86, zIndex: 2, opacity: 0.78, translateY: 12, rotateY: -8, blur: 0.3 },
-  { scale: 0.74, zIndex: 1, opacity: 0.52, translateY: 26, rotateY: -16, blur: 1.0 },
-];
+function normalizeAngle(rad: number): number {
+  const twoPi = Math.PI * 2;
+  let a = ((rad % twoPi) + twoPi) % twoPi;
+  if (a > Math.PI) a -= twoPi;
+  return a;
+}
 
 const visionCards = [
   {
@@ -277,9 +276,9 @@ function handleTiltLeave(event: MouseEvent<HTMLElement>) {
 
 export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void }) {
   const [activeTab, setActiveTab] = useState<'academics' | 'campus'>('academics');
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [hoveredSlot, setHoveredSlot] = useState<number | null>(null);
-  const [isPaused, setIsPaused] = useState(false);
+  const [orbitAngle, setOrbitAngle] = useState(0);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [stageWidth, setStageWidth] = useState(960);
   const [previewMode, setPreviewMode] = useState<keyof typeof commandPreviews>('attendance');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -288,25 +287,75 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
   const [contactMessage, setContactMessage] = useState('');
   const [contactStatus, setContactStatus] = useState('');
   const dragStartX = useRef<number | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const currentAngleRef = useRef(0);
+  const targetAngleRef = useRef(0);
+  const cursorHoverRef = useRef(false);
+  const hoveredCardRef = useRef<number | null>(null);
+  const cursorAnchorRef = useRef(0);
 
   const items = carouselTabs[activeTab];
   const total = items.length;
+  const angleStep = (Math.PI * 2) / total;
+
+  const frontIndex = ((Math.round(-orbitAngle / angleStep) % total) + total) % total;
+
+  const jumpToIndex = useCallback(
+    (targetIdx: number) => {
+      const desired = -targetIdx * angleStep;
+      const delta = normalizeAngle(desired - targetAngleRef.current);
+      targetAngleRef.current += delta;
+      cursorAnchorRef.current = targetAngleRef.current;
+    },
+    [angleStep],
+  );
 
   const prevSlide = useCallback(() => {
-    setActiveIndex(prev => (prev - 1 + total) % total);
-  }, [total]);
+    targetAngleRef.current += angleStep;
+    cursorAnchorRef.current = targetAngleRef.current;
+  }, [angleStep]);
 
   const nextSlide = useCallback(() => {
-    setActiveIndex(prev => (prev + 1) % total);
-  }, [total]);
+    targetAngleRef.current -= angleStep;
+    cursorAnchorRef.current = targetAngleRef.current;
+  }, [angleStep]);
 
   useEffect(() => {
-    if (isPaused) return;
-    const timer = window.setInterval(() => {
-      setActiveIndex(prev => (prev + 1) % total);
-    }, 3600);
-    return () => window.clearInterval(timer);
-  }, [isPaused, total]);
+    const node = stageRef.current;
+    if (!node) return;
+    const measure = () => setStageWidth(node.clientWidth || 960);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let rafId = 0;
+    let lastTime = performance.now();
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (!cursorHoverRef.current && hoveredCardRef.current === null && !prefersReduced) {
+        targetAngleRef.current -= dt * 0.36;
+      }
+
+      const diff = targetAngleRef.current - currentAngleRef.current;
+      if (Math.abs(diff) > 0.0005) {
+        currentAngleRef.current += diff * Math.min(1, dt * 8.5);
+        setOrbitAngle(currentAngleRef.current);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, []);
 
   useEffect(() => {
     const onScroll = () => {
@@ -323,7 +372,27 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const visibleIndices = Array.from({ length: 5 }, (_, slot) => (activeIndex - 2 + slot + total) % total);
+  const handleStageMouseEnter = () => {
+    cursorHoverRef.current = true;
+    cursorAnchorRef.current = targetAngleRef.current;
+  };
+
+  const handleStageMouseMove = (event: MouseEvent<HTMLDivElement>) => {
+    const node = stageRef.current;
+    if (!node) return;
+    if (hoveredCardRef.current !== null) return;
+    const rect = node.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const normX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    targetAngleRef.current = cursorAnchorRef.current - normX * Math.PI * 0.9;
+  };
+
+  const handleStageMouseLeave = () => {
+    cursorHoverRef.current = false;
+    hoveredCardRef.current = null;
+    dragStartX.current = null;
+    setHoveredIdx(null);
+  };
 
   const handlePointerDown = (clientX: number) => {
     dragStartX.current = clientX;
@@ -434,12 +503,10 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
         </div>
       </div>
 
-      {/* 2. Interactive 3D Coverflow Showcase */}
+      {/* 2. Interactive 3D Circular Orbital Showcase */}
       <section
         className="jt-coverflow-section"
         aria-labelledby="jt-carousel-title"
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
       >
         <Reveal>
           <div className="jt-section-head jt-section-head-centered">
@@ -453,7 +520,10 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
                 className={activeTab === 'academics' ? 'active' : ''}
                 onClick={() => {
                   setActiveTab('academics');
-                  setActiveIndex(0);
+                  targetAngleRef.current = 0;
+                  currentAngleRef.current = 0;
+                  cursorAnchorRef.current = 0;
+                  setOrbitAngle(0);
                 }}
               >
                 Academics &amp; Prep
@@ -465,7 +535,10 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
                 className={activeTab === 'campus' ? 'active' : ''}
                 onClick={() => {
                   setActiveTab('campus');
-                  setActiveIndex(0);
+                  targetAngleRef.current = 0;
+                  currentAngleRef.current = 0;
+                  cursorAnchorRef.current = 0;
+                  setOrbitAngle(0);
                 }}
               >
                 Campus &amp; Career
@@ -475,16 +548,19 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
           </div>
 
           <div
+            ref={stageRef}
             className="jt-coverflow-stage"
             tabIndex={0}
-            aria-label="Interactive workspace showcase. Use left and right arrow keys to navigate."
+            aria-label="Interactive 3D circular workspace showcase. Move cursor to steer cards or click any card to open."
             onKeyDown={event => {
               if (event.key === 'ArrowLeft') prevSlide();
               if (event.key === 'ArrowRight') nextSlide();
             }}
+            onMouseEnter={handleStageMouseEnter}
+            onMouseMove={handleStageMouseMove}
+            onMouseLeave={handleStageMouseLeave}
             onMouseDown={event => handlePointerDown(event.clientX)}
             onMouseUp={event => handlePointerEnd(event.clientX)}
-            onMouseLeave={() => { dragStartX.current = null; }}
             onTouchStart={event => handlePointerDown(event.touches[0].clientX)}
             onTouchEnd={event => handlePointerEnd(event.changedTouches[0].clientX)}
           >
@@ -497,32 +573,52 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
               <ChevronLeft size={18} />
             </button>
 
-            <div className="jt-cf-track">
-              {visibleIndices.map((itemIdx, slot) => {
-                const item = items[itemIdx];
-                const style = slotStyles[slot];
-                const isCenter = slot === 2;
-                const isHovered = hoveredSlot === slot;
-                const scale = isHovered && !isCenter ? style.scale * 1.04 : style.scale;
+            <div
+              className="jt-cf-track"
+              style={{
+                position: 'relative',
+                height: stageWidth < 560 ? 310 : 370,
+                width: '100%',
+              }}
+            >
+              {items.map((item, idx) => {
+                const theta = normalizeAngle(orbitAngle + idx * angleStep);
+                const frontFactor = Math.cos(theta); // +1 front center, -1 back center
+                const depthNorm = (frontFactor + 1) / 2; // 0 in back -> 1 in front
+                const radiusX = Math.min(440, Math.max(105, (stageWidth - 220) * 0.5));
+                const translateX = Math.sin(theta) * radiusX;
+                const translateY = (1 - depthNorm) * -42 + depthNorm * 16;
+                const baseScale = 0.72 + depthNorm * 0.28;
+                const isHovered = hoveredIdx === idx;
+                const isFront = idx === frontIndex || frontFactor > 0.65;
+                const scale = isHovered ? Math.max(baseScale, 0.96) + 0.04 : baseScale;
+                const rotateY = -Math.sin(theta) * 26;
+                const zIndex = isHovered ? 50 : Math.round(10 + depthNorm * 25);
                 const Icon = item.icon;
 
                 return (
                   <button
                     key={`${activeTab}-${item.title}`}
                     type="button"
-                    className={`jt-cf-card jt-cf-surface-${item.surface} ${isCenter ? 'is-center' : ''}`}
-                    onClick={() => {
-                      if (isCenter) onNavigate(item.target);
-                      else if (slot < 2) prevSlide();
-                      else nextSlide();
+                    className={`jt-cf-card jt-cf-surface-${item.surface} ${isFront || isHovered ? 'is-center' : ''}`}
+                    onClick={() => onNavigate(item.target)}
+                    onMouseEnter={() => {
+                      hoveredCardRef.current = idx;
+                      setHoveredIdx(idx);
                     }}
-                    onMouseEnter={() => setHoveredSlot(slot)}
-                    onMouseLeave={() => setHoveredSlot(null)}
+                    onMouseLeave={() => {
+                      hoveredCardRef.current = null;
+                      setHoveredIdx(null);
+                    }}
                     style={{
-                      opacity: style.opacity,
-                      transform: `perspective(1100px) rotateY(${style.rotateY}deg) scale(${scale}) translateY(${style.translateY}px)`,
-                      zIndex: isHovered ? 10 : style.zIndex,
-                      filter: style.blur > 0 ? `blur(${style.blur}px)` : 'none',
+                      position: 'absolute',
+                      left: '50%',
+                      top: '50%',
+                      opacity: 1,
+                      filter: 'none',
+                      zIndex,
+                      transition: 'box-shadow 0.25s ease',
+                      transform: `translate(-50%, -50%) translate3d(${translateX.toFixed(1)}px, ${translateY.toFixed(1)}px, 0) perspective(1100px) rotateY(${rotateY.toFixed(1)}deg) scale(${scale.toFixed(3)})`,
                     }}
                   >
                     <div className="jt-cf-card-top">
@@ -534,7 +630,7 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
                     <div className="jt-cf-card-bottom">
                       <strong>{item.title}</strong>
                       <span>{item.subtitle}</span>
-                      {isCenter && <em className="jt-cf-open">Open workspace →</em>}
+                      {(isFront || isHovered) && <em className="jt-cf-open">Open workspace →</em>}
                     </div>
                   </button>
                 );
@@ -557,8 +653,8 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
                 key={item.title}
                 type="button"
                 aria-label={`Show ${item.title}`}
-                className={idx === activeIndex ? 'active' : ''}
-                onClick={() => setActiveIndex(idx)}
+                className={idx === frontIndex ? 'active' : ''}
+                onClick={() => jumpToIndex(idx)}
               />
             ))}
           </div>
