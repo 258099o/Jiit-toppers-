@@ -274,6 +274,31 @@ function handleTiltLeave(event: MouseEvent<HTMLElement>) {
   el.style.setProperty('--ry', '0deg');
 }
 
+function computeOrbitSlotStyle(
+  idx: number,
+  count: number,
+  angle: number,
+  stageWidth: number,
+  isHovered: boolean,
+): { transform: string; zIndex: number } {
+  const step = (Math.PI * 2) / count;
+  const radiusX = Math.min(440, Math.max(105, (stageWidth - 220) * 0.5));
+  const theta = normalizeAngle(angle + idx * step);
+  const frontFactor = Math.cos(theta);
+  const depthNorm = (frontFactor + 1) / 2;
+  const translateX = Math.sin(theta) * radiusX;
+  const translateY = (1 - depthNorm) * -42 + depthNorm * 16;
+  const baseScale = 0.72 + depthNorm * 0.28;
+  const scale = isHovered ? Math.max(baseScale, 0.96) + 0.04 : baseScale;
+  const rotateY = -Math.sin(theta) * 26;
+  const zIndex = isHovered ? 50 : Math.round(10 + depthNorm * 25);
+
+  return {
+    transform: `translate(-50%, -50%) translate3d(${translateX.toFixed(1)}px, ${translateY.toFixed(1)}px, 0) perspective(1100px) rotateY(${rotateY.toFixed(1)}deg) scale(${scale.toFixed(3)})`,
+    zIndex,
+  };
+}
+
 export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void }) {
   const [activeTab, setActiveTab] = useState<'academics' | 'campus'>('academics');
   const [frontIndex, setFrontIndex] = useState(0);
@@ -288,7 +313,7 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
   const [contactStatus, setContactStatus] = useState('');
   const dragStartX = useRef<number | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
   const stageWidthRef = useRef(960);
   const currentAngleRef = useRef(0);
   const targetAngleRef = useRef(0);
@@ -308,25 +333,20 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
     if (count <= 0) return;
     const step = (Math.PI * 2) / count;
     const width = stageWidthRef.current;
-    const radiusX = Math.min(440, Math.max(105, (width - 220) * 0.5));
     const hovered = hoveredCardRef.current;
 
     for (let idx = 0; idx < count; idx += 1) {
-      const el = cardRefs.current[idx];
-      if (!el) continue;
-      const theta = normalizeAngle(angle + idx * step);
-      const frontFactor = Math.cos(theta);
-      const depthNorm = (frontFactor + 1) / 2;
-      const translateX = Math.sin(theta) * radiusX;
-      const translateY = (1 - depthNorm) * -42 + depthNorm * 16;
-      const baseScale = 0.72 + depthNorm * 0.28;
-      const isHovered = hovered === idx;
-      const scale = isHovered ? Math.max(baseScale, 0.96) + 0.04 : baseScale;
-      const rotateY = -Math.sin(theta) * 26;
-      const zIndex = isHovered ? 50 : Math.round(10 + depthNorm * 25);
-
-      el.style.transform = `translate(-50%, -50%) translate3d(${translateX.toFixed(1)}px, ${translateY.toFixed(1)}px, 0) perspective(1100px) rotateY(${rotateY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
-      el.style.zIndex = String(zIndex);
+      const slotEl = slotRefs.current[idx];
+      if (!slotEl) continue;
+      const { transform, zIndex } = computeOrbitSlotStyle(
+        idx,
+        count,
+        angle,
+        width,
+        hovered === idx,
+      );
+      slotEl.style.transform = transform;
+      slotEl.style.zIndex = String(zIndex);
     }
 
     const nextFront = ((Math.round(-angle / step) % count) + count) % count;
@@ -645,48 +665,56 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
                 const isHovered = hoveredIdx === idx;
                 const isFront = idx === frontIndex;
                 const Icon = item.icon;
+                const initialSlot = computeOrbitSlotStyle(idx, total, 0, 960, false);
 
                 return (
-                  <button
+                  <div
                     key={`${activeTab}-${item.title}`}
                     ref={el => {
-                      cardRefs.current[idx] = el;
-                    }}
-                    type="button"
-                    className={`jt-cf-card jt-cf-surface-${item.surface} ${isFront || isHovered ? 'is-center' : ''}`}
-                    onClick={() => onNavigate(item.target)}
-                    onMouseEnter={() => {
-                      hoveredCardRef.current = idx;
-                      setHoveredIdx(idx);
-                    }}
-                    onMouseLeave={() => {
-                      if (hoveredCardRef.current === idx) {
-                        hoveredCardRef.current = null;
-                        setHoveredIdx(null);
-                      }
+                      slotRefs.current[idx] = el;
                     }}
                     style={{
                       position: 'absolute',
                       left: '50%',
                       top: '50%',
-                      opacity: 1,
-                      filter: 'none',
+                      transform: initialSlot.transform,
+                      zIndex: initialSlot.zIndex,
                       willChange: 'transform',
-                      transition: 'box-shadow 0.2s ease',
                     }}
                   >
-                    <div className="jt-cf-card-top">
-                      <span className="jt-cf-tag">{item.tag}</span>
-                      <span className="jt-cf-icon">
-                        <Icon size={24} />
-                      </span>
-                    </div>
-                    <div className="jt-cf-card-bottom">
-                      <strong>{item.title}</strong>
-                      <span>{item.subtitle}</span>
-                      {(isFront || isHovered) && <em className="jt-cf-open">Open workspace →</em>}
-                    </div>
-                  </button>
+                    <button
+                      type="button"
+                      className={`jt-cf-card jt-cf-surface-${item.surface} ${isFront || isHovered ? 'is-center' : ''}`}
+                      onClick={() => onNavigate(item.target)}
+                      onMouseEnter={() => {
+                        hoveredCardRef.current = idx;
+                        setHoveredIdx(idx);
+                      }}
+                      onMouseLeave={() => {
+                        if (hoveredCardRef.current === idx) {
+                          hoveredCardRef.current = null;
+                          setHoveredIdx(null);
+                        }
+                      }}
+                      style={{
+                        opacity: 1,
+                        filter: 'none',
+                        transition: 'box-shadow 0.2s ease',
+                      }}
+                    >
+                      <div className="jt-cf-card-top">
+                        <span className="jt-cf-tag">{item.tag}</span>
+                        <span className="jt-cf-icon">
+                          <Icon size={24} />
+                        </span>
+                      </div>
+                      <div className="jt-cf-card-bottom">
+                        <strong>{item.title}</strong>
+                        <span>{item.subtitle}</span>
+                        {(isFront || isHovered) && <em className="jt-cf-open">Open workspace →</em>}
+                      </div>
+                    </button>
+                  </div>
                 );
               })}
             </div>

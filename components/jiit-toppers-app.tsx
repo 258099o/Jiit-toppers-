@@ -1,11 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AuthStatus } from '@/lib/supabase/config';
 import { JTHome } from './jt-home';
 import { JTNavigation, type Section } from './jt-navigation';
 import { JTWorkspace } from './jt-workspace';
 import { HackathonDashboard } from './hackathon-dashboard';
+
+const VALID_SECTIONS: Set<string> = new Set([
+  'home',
+  'academics',
+  'resources',
+  'exams',
+  'placements',
+  'campus',
+  'community',
+  'hackathons',
+]);
 
 const footerLinks: { label: string; section: Section }[] = [
   { label: 'Home', section: 'home' },
@@ -22,9 +33,28 @@ export function JIITToppersApp({ authStatus }: { authStatus: AuthStatus }) {
   const [section, setSection] = useState<Section>('home');
   const [query, setQuery] = useState('');
 
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hash = window.location.hash.replace(/^#/, '');
+      if (VALID_SECTIONS.has(hash)) {
+        setSection(hash as Section);
+      }
+    };
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, []);
+
   const navigate = (next: Section) => {
     setSection(next);
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof window !== 'undefined') {
+      const nextUrl =
+        next === 'home'
+          ? `${window.location.pathname}${window.location.search}`
+          : `${window.location.pathname}${window.location.search}#${next}`;
+      window.history.replaceState(null, '', nextUrl);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   return (
