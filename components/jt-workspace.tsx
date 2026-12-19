@@ -8,7 +8,7 @@ import { StudyPlanner } from './study-planner';
 import { ExamSchedulePlanner } from './exam-schedule-planner';
 import { OfficialJiitLinks } from './official-jiit-links';
 
-type WorkspaceSection = Exclude<Section, 'home'>;
+type WorkspaceSection = Exclude<Section, 'home' | 'hackathons'>;
 type WorkspaceCard = { title: string; body: string; icon: LucideIcon };
 const cardTones = ['yellow', 'orange', 'amber'] as const;
 

@@ -78,6 +78,18 @@ enum AcademicImportStatus {
   DELETED
 }
 
+enum HackathonModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum HackathonSourceKind {
+  CURATED
+  STUDENT_REQUEST
+  SYSTEM_REQUEST
+}
+
 model User {
   id             String   @id @default(cuid())
   authProviderId String?  @unique
@@ -103,6 +115,8 @@ model User {
   gradeRecords          GradeRecord[]
   attendanceSnapshots   AttendanceSnapshot[]
   academicImports       AcademicImport[]
+  submittedHackathons   Hackathon[]            @relation("HackathonSubmitter")
+  reviewedHackathons    Hackathon[]            @relation("HackathonReviewer")
 
   @@index([campusId, branchId, admissionYear])
   @@index([role])
@@ -477,4 +491,44 @@ model AuditEvent {
 
   @@index([entityType, entityId, createdAt])
   @@index([actorId, createdAt])
+}
+
+model Hackathon {
+  id                   String                    @id @default(cuid())
+  title                String
+  organizer            String
+  level                String
+  mode                 String
+  scope                String
+  city                 String
+  state                String
+  venue                String
+  registrationDeadline String
+  eventStartDate       String
+  eventEndDate         String
+  teamMin              Int
+  teamMax              Int
+  prizePool            String
+  tracks               String[]
+  url                  String
+  description          String
+  notes                String                    @default("")
+  moderationStatus     HackathonModerationStatus @default(PENDING)
+  sourceKind           HackathonSourceKind       @default(STUDENT_REQUEST)
+  urlCheckStatus       String                    @default("UNCHECKED")
+  submittedById        String?
+  submittedByName      String?
+  submittedByEmail     String?
+  reviewedById         String?
+  reviewedAt           DateTime?
+  rejectionReason      String?
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+
+  submittedBy User? @relation("HackathonSubmitter", fields: [submittedById], references: [id], onDelete: SetNull)
+  reviewedBy  User? @relation("HackathonReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([moderationStatus, eventEndDate])
+  @@index([submittedById])
+  @@index([reviewedById])
 }

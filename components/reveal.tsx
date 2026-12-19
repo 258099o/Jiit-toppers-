@@ -25,21 +25,32 @@ export function Reveal({
     const node = ref.current;
     if (!node) return;
 
+    const rect = node.getBoundingClientRect();
+    // Ensure cards above or inside the viewport on a scroll-restored refresh become visible immediately
+    if (rect.top <= window.innerHeight * 1.15) {
+      const timer = window.setTimeout(() => setVisible(true), 0);
+      return () => window.clearTimeout(timer);
+    }
+
     const observer = new IntersectionObserver(
       entries => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
+          if (entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight) {
             setVisible(true);
             observer.disconnect();
             break;
           }
         }
       },
-      { threshold: 0.12, rootMargin: '0px 0px -32px 0px' },
+      { threshold: 0.01, rootMargin: '80px 0px 80px 0px' },
     );
 
     observer.observe(node);
-    return () => observer.disconnect();
+    const fallbackTimer = window.setTimeout(() => setVisible(true), 600);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(fallbackTimer);
+    };
   }, []);
 
   return (
