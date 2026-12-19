@@ -280,7 +280,7 @@ function computeOrbitSlotStyle(
   angle: number,
   stageWidth: number,
   isHovered: boolean,
-): { transform: string; zIndex: number } {
+): { transform: string; zIndex: number; filter: string } {
   const step = (Math.PI * 2) / count;
   const radiusX = Math.min(440, Math.max(105, (stageWidth - 220) * 0.5));
   const theta = normalizeAngle(angle + idx * step);
@@ -292,10 +292,12 @@ function computeOrbitSlotStyle(
   const scale = isHovered ? Math.max(baseScale, 0.96) + 0.04 : baseScale;
   const rotateY = -Math.sin(theta) * 26;
   const zIndex = isHovered ? 50 : Math.round(10 + depthNorm * 25);
+  const brightness = isHovered ? 1 : 0.9 + depthNorm * 0.1;
 
   return {
     transform: `translate(-50%, -50%) translate3d(${translateX.toFixed(1)}px, ${translateY.toFixed(1)}px, 0) perspective(1100px) rotateY(${rotateY.toFixed(1)}deg) scale(${scale.toFixed(3)})`,
     zIndex,
+    filter: `brightness(${brightness.toFixed(3)})`,
   };
 }
 
@@ -338,7 +340,7 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
     for (let idx = 0; idx < count; idx += 1) {
       const slotEl = slotRefs.current[idx];
       if (!slotEl) continue;
-      const { transform, zIndex } = computeOrbitSlotStyle(
+      const { transform, zIndex, filter } = computeOrbitSlotStyle(
         idx,
         count,
         angle,
@@ -347,6 +349,7 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
       );
       slotEl.style.transform = transform;
       slotEl.style.zIndex = String(zIndex);
+      slotEl.style.filter = filter;
     }
 
     const nextFront = ((Math.round(-angle / step) % count) + count) % count;
@@ -511,8 +514,18 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
             <SplitText text="JIIT Toppers" />
           </h1>
           <p className="jt-hero-subtitle">
-            Academics, study vaults, exam schedules, and campus utilities — crafted in one calm workspace around your semester.
+            Academics, study vaults, exam schedules, and campus utilities — crafted in one{' '}
+            <span className="jt-editorial-em">calm workspace</span> around your semester.
           </p>
+
+          <div className="jt-status-strip" aria-label="Workspace highlights">
+            <span className="jt-status-chip">
+              <span className="jt-status-dot" aria-hidden="true" />
+              Sector 62 &amp; 128
+            </span>
+            <span className="jt-status-chip">Admin-Verified Hackathons</span>
+            <span className="jt-status-chip">Offline 75% &amp; GPA Tools</span>
+          </div>
 
           <div className="jt-hero-cta-row">
             <Magnet>
@@ -528,8 +541,7 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
             <Magnet>
               <button
                 type="button"
-                className="jt-secondary jt-cta-lg"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                className="jt-secondary jt-cta-lg jt-cta-gold"
                 onClick={() => onNavigate('hackathons')}
               >
                 <Trophy size={16} aria-hidden="true" />
@@ -589,7 +601,9 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
         <Reveal>
           <div className="jt-section-head jt-section-head-centered">
             <span className="jt-kicker">WORKSPACE SHOWCASE</span>
-            <h2 id="jt-carousel-title">Everything students need, connected.</h2>
+            <h2 id="jt-carousel-title">
+              Everything students need, <span className="jt-editorial-em">connected.</span>
+            </h2>
             <div className="jt-coverflow-tabs" role="tablist" aria-label="Workspace categories">
               <button
                 type="button"
@@ -679,6 +693,7 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
                       top: '50%',
                       transform: initialSlot.transform,
                       zIndex: initialSlot.zIndex,
+                      filter: initialSlot.filter,
                       willChange: 'transform',
                     }}
                   >
@@ -740,6 +755,9 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
               />
             ))}
           </div>
+          <p className="jt-cf-hint">
+            Move cursor across cards to revolve · Click any card to open
+          </p>
         </Reveal>
       </section>
 
