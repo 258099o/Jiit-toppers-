@@ -276,9 +276,9 @@ function handleTiltLeave(event: MouseEvent<HTMLElement>) {
 
 export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void }) {
   const [activeTab, setActiveTab] = useState<'academics' | 'campus'>('academics');
-  const [orbitAngle, setOrbitAngle] = useState(0);
+  const [frontIndex, setFrontIndex] = useState(0);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const [stageWidth, setStageWidth] = useState(960);
+  const [isCompactStage, setIsCompactStage] = useState(false);
   const [previewMode, setPreviewMode] = useState<keyof typeof commandPreviews>('attendance');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -288,17 +288,53 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
   const [contactStatus, setContactStatus] = useState('');
   const dragStartX = useRef<number | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const stageWidthRef = useRef(960);
   const currentAngleRef = useRef(0);
   const targetAngleRef = useRef(0);
   const cursorHoverRef = useRef(false);
   const hoveredCardRef = useRef<number | null>(null);
   const cursorAnchorRef = useRef(0);
+  const frontIndexRef = useRef(0);
+  const totalRef = useRef(5);
 
   const items = carouselTabs[activeTab];
   const total = items.length;
   const angleStep = (Math.PI * 2) / total;
+  const cursorSweep = Math.PI * 1.15;
 
-  const frontIndex = ((Math.round(-orbitAngle / angleStep) % total) + total) % total;
+  const paintCards = useCallback((angle: number) => {
+    const count = totalRef.current;
+    if (count <= 0) return;
+    const step = (Math.PI * 2) / count;
+    const width = stageWidthRef.current;
+    const radiusX = Math.min(440, Math.max(105, (width - 220) * 0.5));
+    const hovered = hoveredCardRef.current;
+
+    for (let idx = 0; idx < count; idx += 1) {
+      const el = cardRefs.current[idx];
+      if (!el) continue;
+      const theta = normalizeAngle(angle + idx * step);
+      const frontFactor = Math.cos(theta);
+      const depthNorm = (frontFactor + 1) / 2;
+      const translateX = Math.sin(theta) * radiusX;
+      const translateY = (1 - depthNorm) * -42 + depthNorm * 16;
+      const baseScale = 0.72 + depthNorm * 0.28;
+      const isHovered = hovered === idx;
+      const scale = isHovered ? Math.max(baseScale, 0.96) + 0.04 : baseScale;
+      const rotateY = -Math.sin(theta) * 26;
+      const zIndex = isHovered ? 50 : Math.round(10 + depthNorm * 25);
+
+      el.style.transform = `translate(-50%, -50%) translate3d(${translateX.toFixed(1)}px, ${translateY.toFixed(1)}px, 0) perspective(1100px) rotateY(${rotateY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+      el.style.zIndex = String(zIndex);
+    }
+
+    const nextFront = ((Math.round(-angle / step) % count) + count) % count;
+    if (nextFront !== frontIndexRef.current) {
+      frontIndexRef.current = nextFront;
+      setFrontIndex(nextFront);
+    }
+  }, []);
 
   const jumpToIndex = useCallback(
     (targetIdx: number) => {
@@ -321,14 +357,24 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
   }, [angleStep]);
 
   useEffect(() => {
+    totalRef.current = total;
+    paintCards(currentAngleRef.current);
+  }, [total, activeTab, hoveredIdx, paintCards]);
+
+  useEffect(() => {
     const node = stageRef.current;
     if (!node) return;
-    const measure = () => setStageWidth(node.clientWidth || 960);
+    const measure = () => {
+      const w = node.clientWidth || 960;
+      stageWidthRef.current = w;
+      setIsCompactStage(w < 560);
+      paintCards(currentAngleRef.current);
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(node);
     return () => ro.disconnect();
-  }, []);
+  }, [paintCards]);
 
   useEffect(() => {
     let rafId = 0;
@@ -341,21 +387,22 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
-      if (!cursorHoverRef.current && hoveredCardRef.current === null && !prefersReduced) {
+      if (!cursorHoverRef.current && !prefersReduced) {
         targetAngleRef.current -= dt * 0.36;
       }
 
       const diff = targetAngleRef.current - currentAngleRef.current;
-      if (Math.abs(diff) > 0.0005) {
-        currentAngleRef.current += diff * Math.min(1, dt * 8.5);
-        setOrbitAngle(currentAngleRef.current);
+      if (Math.abs(diff) > 0.0003) {
+        const smooth = 1 - Math.exp(-dt * 12);
+        currentAngleRef.current += diff * smooth;
+        paintCards(currentAngleRef.current);
       }
       rafId = window.requestAnimationFrame(tick);
     };
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, []);
+  }, [paintCards]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -372,19 +419,30 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const handleStageMouseEnter = () => {
+  const handleStageMouseEnter = (event: MouseEvent<HTMLDivElement>) => {
+    const node = stageRef.current;
     cursorHoverRef.current = true;
-    cursorAnchorRef.current = targetAngleRef.current;
+    targetAngleRef.current = currentAngleRef.current;
+    if (!node) {
+      cursorAnchorRef.current = currentAngleRef.current;
+      return;
+    }
+    const rect = node.getBoundingClientRect();
+    const normX = rect.width > 0 ? ((event.clientX - rect.left) / rect.width) * 2 - 1 : 0;
+    cursorAnchorRef.current = currentAngleRef.current + normX * cursorSweep;
   };
 
   const handleStageMouseMove = (event: MouseEvent<HTMLDivElement>) => {
     const node = stageRef.current;
     if (!node) return;
-    if (hoveredCardRef.current !== null) return;
+    if (!cursorHoverRef.current) {
+      handleStageMouseEnter(event);
+      return;
+    }
     const rect = node.getBoundingClientRect();
     if (rect.width <= 0) return;
     const normX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    targetAngleRef.current = cursorAnchorRef.current - normX * Math.PI * 0.9;
+    targetAngleRef.current = cursorAnchorRef.current - normX * cursorSweep;
   };
 
   const handleStageMouseLeave = () => {
@@ -523,7 +581,8 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
                   targetAngleRef.current = 0;
                   currentAngleRef.current = 0;
                   cursorAnchorRef.current = 0;
-                  setOrbitAngle(0);
+                  frontIndexRef.current = 0;
+                  setFrontIndex(0);
                 }}
               >
                 Academics &amp; Prep
@@ -538,7 +597,8 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
                   targetAngleRef.current = 0;
                   currentAngleRef.current = 0;
                   cursorAnchorRef.current = 0;
-                  setOrbitAngle(0);
+                  frontIndexRef.current = 0;
+                  setFrontIndex(0);
                 }}
               >
                 Campus &amp; Career
@@ -577,28 +637,21 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
               className="jt-cf-track"
               style={{
                 position: 'relative',
-                height: stageWidth < 560 ? 310 : 370,
+                height: isCompactStage ? 310 : 370,
                 width: '100%',
               }}
             >
               {items.map((item, idx) => {
-                const theta = normalizeAngle(orbitAngle + idx * angleStep);
-                const frontFactor = Math.cos(theta); // +1 front center, -1 back center
-                const depthNorm = (frontFactor + 1) / 2; // 0 in back -> 1 in front
-                const radiusX = Math.min(440, Math.max(105, (stageWidth - 220) * 0.5));
-                const translateX = Math.sin(theta) * radiusX;
-                const translateY = (1 - depthNorm) * -42 + depthNorm * 16;
-                const baseScale = 0.72 + depthNorm * 0.28;
                 const isHovered = hoveredIdx === idx;
-                const isFront = idx === frontIndex || frontFactor > 0.65;
-                const scale = isHovered ? Math.max(baseScale, 0.96) + 0.04 : baseScale;
-                const rotateY = -Math.sin(theta) * 26;
-                const zIndex = isHovered ? 50 : Math.round(10 + depthNorm * 25);
+                const isFront = idx === frontIndex;
                 const Icon = item.icon;
 
                 return (
                   <button
                     key={`${activeTab}-${item.title}`}
+                    ref={el => {
+                      cardRefs.current[idx] = el;
+                    }}
                     type="button"
                     className={`jt-cf-card jt-cf-surface-${item.surface} ${isFront || isHovered ? 'is-center' : ''}`}
                     onClick={() => onNavigate(item.target)}
@@ -607,8 +660,10 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
                       setHoveredIdx(idx);
                     }}
                     onMouseLeave={() => {
-                      hoveredCardRef.current = null;
-                      setHoveredIdx(null);
+                      if (hoveredCardRef.current === idx) {
+                        hoveredCardRef.current = null;
+                        setHoveredIdx(null);
+                      }
                     }}
                     style={{
                       position: 'absolute',
@@ -616,9 +671,8 @@ export function JTHome({ onNavigate }: { onNavigate: (section: Section) => void 
                       top: '50%',
                       opacity: 1,
                       filter: 'none',
-                      zIndex,
-                      transition: 'box-shadow 0.25s ease',
-                      transform: `translate(-50%, -50%) translate3d(${translateX.toFixed(1)}px, ${translateY.toFixed(1)}px, 0) perspective(1100px) rotateY(${rotateY.toFixed(1)}deg) scale(${scale.toFixed(3)})`,
+                      willChange: 'transform',
+                      transition: 'box-shadow 0.2s ease',
                     }}
                   >
                     <div className="jt-cf-card-top">
