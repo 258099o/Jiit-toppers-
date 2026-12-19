@@ -7,6 +7,7 @@ import { PersonalPyqTracker } from './personal-pyq-tracker';
 import { StudyPlanner } from './study-planner';
 import { ExamSchedulePlanner } from './exam-schedule-planner';
 import { OfficialJiitLinks } from './official-jiit-links';
+import { PlacementsAnalytics } from './placements-analytics';
 
 type WorkspaceSection = Exclude<Section, 'home' | 'hackathons'>;
 type WorkspaceCard = { title: string; body: string; icon: LucideIcon };
@@ -68,6 +69,7 @@ export function JTWorkspace({ section, query }: { section: WorkspaceSection; que
       {section === 'resources' && <><PyqDiscovery /><PersonalPyqTracker /></>}
       {section === 'exams' && <StudyPlanner />}
       {section === 'exams' && <ExamSchedulePlanner />}
+      {section === 'placements' && <PlacementsAnalytics externalQuery={query} />}
       <OfficialJiitLinks section={section} />
       {section !== 'resources' && (
         <p className="jt-lead" style={{ fontSize: 13, marginTop: 24 }}>
