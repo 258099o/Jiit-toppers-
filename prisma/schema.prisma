@@ -105,6 +105,8 @@ model User {
   campus             Campus?                @relation(fields: [campusId], references: [id], onDelete: SetNull)
   branch             Branch?                @relation(fields: [branchId], references: [id], onDelete: SetNull)
   resources          Resource[]             @relation("ResourceUploader")
+  resourceSubmissions ResourceSubmission[]   @relation("ResourceSubmissionUploader")
+  resourceReports     ResourceReport[]       @relation("ResourceReportReporter")
   reviewedResources  Resource[]             @relation("ResourceReviewer")
   placementExperiences PlacementExperience[]
   discussions        Discussion[]
@@ -329,6 +331,9 @@ model Resource {
   trust          DataTrust      @default(COMMUNITY)
   sourceUrl      String?
   storageKey     String?
+  submissionId   String?
+  checksum       String?
+  duplicateFlag  Boolean        @default(false)
   originalName   String?
   mimeType       String?
   sizeBytes      BigInt?
@@ -348,12 +353,49 @@ model Resource {
   campus   Campus?  @relation(fields: [campusId], references: [id], onDelete: SetNull)
   uploader User?    @relation("ResourceUploader", fields: [uploaderId], references: [id], onDelete: SetNull)
   reviewer User?    @relation("ResourceReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  submission ResourceSubmission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  reports ResourceReport[]
 
   @@index([subjectId, type, status])
   @@index([trust, status])
   @@index([campusId, createdAt])
   @@index([uploaderId, createdAt])
   @@index([reviewerId])
+  @@index([submissionId])
+  @@index([checksum])
+  @@index([status, duplicateFlag, createdAt])
+}
+
+model ResourceSubmission {
+  id          String   @id @default(cuid())
+  uploaderId  String
+  subjectName String
+  semester    Int
+  category    ResourceType
+  createdAt   DateTime @default(now())
+
+  uploader User       @relation("ResourceSubmissionUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
+  resources Resource[]
+
+  @@index([uploaderId, createdAt])
+  @@index([semester, subjectName, category])
+}
+
+model ResourceReport {
+  id          String   @id @default(cuid())
+  resourceId  String
+  reporterId  String
+  reason      String
+  resolvedAt  DateTime?
+  reviewedById String?
+  createdAt   DateTime @default(now())
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  reporter User     @relation("ResourceReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([resourceId, createdAt])
+  @@index([reporterId, createdAt])
+  @@index([resolvedAt, createdAt])
 }
 
 model Exam {
