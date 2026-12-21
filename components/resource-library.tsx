@@ -80,8 +80,8 @@ export function ResourceLibrary() {
   useEffect(() => { void refresh(); }, [refresh]);
 
   const visibleSubmissions = useMemo(() => snapshot.submissions
-    .map(group => ({ ...group, resources: group.resources.filter(file => tab === 'REPORTS' ? Boolean(file.reports?.length) : file.status === tab) }))
-    .filter(group => group.resources.length > 0), [snapshot.submissions, tab]);
+    .map(group => ({ ...group, resources: group.resources.filter(file => snapshot.isAdmin && tab === 'REPORTS' ? Boolean(file.reports?.length) : file.status === (snapshot.isAdmin ? tab : 'APPROVED')) }))
+    .filter(group => group.resources.length > 0), [snapshot.submissions, snapshot.isAdmin, tab]);
 
   function showNotice(message: string) {
     setNotice(message);
