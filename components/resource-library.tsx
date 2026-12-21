@@ -93,7 +93,11 @@ export function ResourceLibrary() {
     }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    // Defer the initial fetch so its async state updates do not run in the effect's synchronous phase.
+    const initialLoad = Promise.resolve().then(() => refresh());
+    return () => { void initialLoad; };
+  }, [refresh]);
 
   const visibleSubmissions = useMemo(() => {
     const query = resourceQuery.trim().toLowerCase();
