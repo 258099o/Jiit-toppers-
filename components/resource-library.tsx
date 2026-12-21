@@ -43,6 +43,18 @@ function formatSize(value: string | null) {
   return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function getMimeType(file: File) {
+  if (file.type) return file.type;
+  const extension = file.name.toLowerCase().split('.').pop();
+  const mimeTypes: Record<string, string> = {
+    pdf: 'application/pdf', doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ppt: 'application/vnd.ms-powerpoint',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  };
+  return mimeTypes[extension || ''] || 'application/octet-stream';
+}
+
 async function fileChecksum(file: File) {
   const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -127,7 +139,7 @@ export function ResourceLibrary() {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-180);
         const storageKey = `${auth.user.id}/${crypto.randomUUID()}-${safeName}`;
         const { error: uploadError } = await supabase.storage.from(BUCKET).upload(storageKey, file, {
-          contentType: file.type || 'application/octet-stream',
+          contentType: getMimeType(file),
           upsert: false,
         });
         if (uploadError) throw new Error(uploadError.message);
@@ -135,7 +147,7 @@ export function ResourceLibrary() {
         metadata.push({
           storageKey,
           originalName: file.name,
-          mimeType: file.type || 'application/octet-stream',
+          mimeType: getMimeType(file),
           sizeBytes: file.size,
           checksum: await fileChecksum(file),
         });
