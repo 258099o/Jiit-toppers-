@@ -160,7 +160,7 @@ export function ResourceLibrary() {
       setError(signedError?.message || 'Could not open this file.');
       return;
     }
-    if (download) window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+    if (download || file.mimeType !== 'application/pdf') window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
     else setPreview({ url: data.signedUrl, name: file.originalName || file.title });
   }
 
