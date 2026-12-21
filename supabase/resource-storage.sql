@@ -34,12 +34,8 @@ USING (
   bucket_id = 'academic-resources'
   AND (
     EXISTS (
-      SELECT 1
-      FROM public."Resource" r
-      JOIN public."User" u ON u."id" = r."uploaderId"
-      WHERE r."storageKey" = name
-        AND u."authProviderId" = auth.uid()::text
-        AND u."role" = 'ADMIN'
+      SELECT 1 FROM public."User" u
+      WHERE u."authProviderId" = auth.uid()::text AND u."role" = 'ADMIN'
     )
     OR EXISTS (
       SELECT 1 FROM public."Resource" r
