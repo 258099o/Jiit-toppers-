@@ -32,7 +32,8 @@ function json(body: unknown, status = 200) {
 
 export async function GET() {
   const appUser = await requireAppUser();
-  const isAdmin = appUser.ok && appUser.user.role === 'ADMIN';
+  if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
+  const isAdmin = appUser.user.role === 'ADMIN';
 
   try {
     const submissions = await prisma.resourceSubmission.findMany({
@@ -47,6 +48,8 @@ export async function GET() {
           select: {
             id: true, title: true, originalName: true, mimeType: true, sizeBytes: true,
             status: true, duplicateFlag: true, rejectionNote: true, createdAt: true,
+            storageKey: true,
+            reports: isAdmin ? { where: { resolvedAt: null }, include: { reporter: { select: { name: true } } } } : false,
           },
         },
       },
@@ -56,7 +59,11 @@ export async function GET() {
       ? await prisma.resourceReport.count({ where: { resolvedAt: null } })
       : 0;
 
-    return json({ submissions, isAdmin, pendingReports });
+    const safeSubmissions = submissions.map(submission => ({
+      ...submission,
+      resources: submission.resources.map(resource => ({ ...resource, sizeBytes: resource.sizeBytes?.toString() ?? null })),
+    }));
+    return json({ submissions: safeSubmissions, isAdmin, pendingReports });
   } catch {
     return json({ error: 'RESOURCES_UNAVAILABLE' }, 503);
   }
@@ -123,7 +130,8 @@ export async function POST(request: NextRequest) {
       });
     });
 
-    return json({ submission, message: 'Files submitted for admin review.' }, 201);
+    if (!submission) return json({ error: 'RESOURCE_SUBMISSION_FAILED' }, 503);
+    return json({ submission: { ...submission, resources: submission.resources.map(resource => ({ ...resource, sizeBytes: resource.sizeBytes?.toString() ?? null })) }, message: 'Files submitted for admin review.' }, 201);
   } catch {
     return json({ error: 'RESOURCE_SUBMISSION_FAILED' }, 503);
   }
