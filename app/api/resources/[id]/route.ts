@@ -12,8 +12,9 @@ function json(body: unknown, status = 200) {
 }
 
 const actionSchema = z.object({
-  action: z.enum(['APPROVE', 'REJECT', 'REMOVE', 'RESOLVE_REPORT']),
+  action: z.enum(['APPROVE', 'REJECT', 'REMOVE', 'UPDATE_TITLE', 'RESOLVE_REPORT']),
   rejectionNote: z.string().trim().max(300).optional(),
+  title: z.string().trim().min(1).max(180).optional(),
   reportId: z.string().optional(),
 }).strict();
 
@@ -35,6 +36,12 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         data: { resolvedAt: new Date(), reviewedById: appUser.user.id },
       });
       return json({ report });
+    }
+
+    if (parsed.data.action === 'UPDATE_TITLE') {
+      if (!parsed.data.title) return json({ error: 'TITLE_REQUIRED' }, 400);
+      const updated = await prisma.resource.update({ where: { id }, data: { title: parsed.data.title } });
+      return json({ resource: { id: updated.id, title: updated.title } });
     }
 
     const status = parsed.data.action === 'APPROVE'
@@ -68,8 +75,15 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   try {
     const resource = await prisma.resource.findUnique({ where: { id }, select: { uploaderId: true, status: true } });
     if (!resource) return json({ error: 'RESOURCE_NOT_FOUND' }, 404);
-    if (resource.uploaderId !== appUser.user.id || resource.status !== ResourceStatus.PENDING) {
+    if (appUser.user.role !== 'ADMIN' && (resource.uploaderId !== appUser.user.id || resource.status !== ResourceStatus.PENDING)) {
       return json({ error: 'PENDING_OWN_SUBMISSION_ONLY' }, 403);
+    }
+    if (appUser.user.role === 'ADMIN') {
+      const supabase = await (await import('@/lib/supabase/server')).createClient();
+      if (supabase) {
+        const record = await prisma.resource.findUnique({ where: { id }, select: { storageKey: true } });
+        if (record?.storageKey) await supabase.storage.from('academic-resources').remove([record.storageKey]);
+      }
     }
     await prisma.resource.delete({ where: { id } });
     return json({ deleted: true });
