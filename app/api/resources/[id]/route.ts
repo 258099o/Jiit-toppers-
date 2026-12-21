@@ -31,11 +31,12 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   try {
     if (parsed.data.action === 'RESOLVE_REPORT') {
       if (!parsed.data.reportId) return json({ error: 'REPORT_ID_REQUIRED' }, 400);
-      const report = await prisma.resourceReport.update({
-        where: { id: parsed.data.reportId },
+      const report = await prisma.resourceReport.updateMany({
+        where: { id: parsed.data.reportId, resourceId: id, resolvedAt: null },
         data: { resolvedAt: new Date(), reviewedById: appUser.user.id },
       });
-      return json({ report });
+      if (report.count === 0) return json({ error: 'REPORT_NOT_FOUND' }, 404);
+      return json({ resolved: true });
     }
 
     if (parsed.data.action === 'UPDATE_TITLE') {
@@ -80,9 +81,11 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     }
     if (appUser.user.role === 'ADMIN') {
       const supabase = await (await import('@/lib/supabase/server')).createClient();
-      if (supabase) {
-        const record = await prisma.resource.findUnique({ where: { id }, select: { storageKey: true } });
-        if (record?.storageKey) await supabase.storage.from('academic-resources').remove([record.storageKey]);
+      if (!supabase) return json({ error: 'STORAGE_NOT_CONFIGURED' }, 503);
+      const record = await prisma.resource.findUnique({ where: { id }, select: { storageKey: true } });
+      if (record?.storageKey) {
+        const { error: storageError } = await supabase.storage.from('academic-resources').remove([record.storageKey]);
+        if (storageError) return json({ error: 'STORAGE_DELETE_FAILED' }, 503);
       }
     }
     await prisma.resource.delete({ where: { id } });
