@@ -42,3 +42,7 @@ CREATE INDEX "ResourceSubmission_semester_subjectName_category_idx" ON "Resource
 CREATE INDEX "ResourceReport_resourceId_createdAt_idx" ON "ResourceReport"("resourceId", "createdAt");
 CREATE INDEX "ResourceReport_reporterId_createdAt_idx" ON "ResourceReport"("reporterId", "createdAt");
 CREATE INDEX "ResourceReport_resolvedAt_createdAt_idx" ON "ResourceReport"("resolvedAt", "createdAt");
+
+-- New metadata tables are server-accessed only, matching the existing deny-by-default policy.
+ALTER TABLE "ResourceSubmission" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ResourceReport" ENABLE ROW LEVEL SECURITY;
