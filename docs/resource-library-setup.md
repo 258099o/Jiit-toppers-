@@ -7,7 +7,7 @@ The community resource library stores Google Drive / Google Docs URLs as resourc
 1. A signed-in student submits one or more resource titles and HTTPS Google Drive / Google Docs links, along with semester, subject and category.
 2. Each link is saved as a pending resource under one grouped submission. The uploader's name is displayed once for the group.
 3. Only users whose Prisma User.role is ADMIN can approve or reject resources.
-4. Approved links become visible to other signed-in students. Pending links are visible to admins for review and to their submitter as submission metadata; only admins can open pending links from the admin view.
+4. Approved links become visible to other signed-in students. Pending links are visible only in the admin review queue; they are not shown to other students.
 5. Students should set Google Drive sharing to **Anyone with the link – Viewer** before submitting. The app validates the link's HTTPS scheme and Google Drive / Google Docs hostname; it does not fetch the URL server-side.
 
 ## Database and environment
