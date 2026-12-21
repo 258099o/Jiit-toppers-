@@ -27,21 +27,45 @@ WITH CHECK (
   AND (storage.foldername(name))[1] = auth.uid()::text
 );
 
+-- SECURITY DEFINER helpers let storage policies safely inspect tables protected by RLS.
+CREATE OR REPLACE FUNCTION public.is_resource_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public."User" u
+    WHERE u."authProviderId" = auth.uid()::text AND u."role" = 'ADMIN'
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_read_resource_object(object_name text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT public.is_resource_admin()
+    OR EXISTS (
+      SELECT 1 FROM public."Resource" r
+      WHERE r."storageKey" = object_name AND r."status" = 'APPROVED'
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.is_resource_admin() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.can_read_resource_object(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_resource_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_read_resource_object(text) TO authenticated;
+
 DROP POLICY IF EXISTS "resource_read_approved_or_admin" ON storage.objects;
 CREATE POLICY "resource_read_approved_or_admin"
 ON storage.objects FOR SELECT TO authenticated
 USING (
   bucket_id = 'academic-resources'
-  AND (
-    EXISTS (
-      SELECT 1 FROM public."User" u
-      WHERE u."authProviderId" = auth.uid()::text AND u."role" = 'ADMIN'
-    )
-    OR EXISTS (
-      SELECT 1 FROM public."Resource" r
-      WHERE r."storageKey" = name AND r."status" = 'APPROVED'
-    )
-  )
+  AND public.can_read_resource_object(name)
 );
 
 DROP POLICY IF EXISTS "resource_delete_own_or_admin" ON storage.objects;
@@ -51,9 +75,6 @@ USING (
   bucket_id = 'academic-resources'
   AND (
     (storage.foldername(name))[1] = auth.uid()::text
-    OR EXISTS (
-      SELECT 1 FROM public."User" u
-      WHERE u."authProviderId" = auth.uid()::text AND u."role" = 'ADMIN'
-    )
+    OR public.is_resource_admin()
   )
 );
