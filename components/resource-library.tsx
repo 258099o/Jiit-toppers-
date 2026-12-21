@@ -174,6 +174,26 @@ export function ResourceLibrary() {
     await refresh();
   }
 
+  async function editTitle(file: ResourceFile) {
+    const title = window.prompt('Edit resource title:', file.title)?.trim();
+    if (!title || title === file.title) return;
+    const response = await fetch(`/api/resources/${encodeURIComponent(file.id)}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'UPDATE_TITLE', title }),
+    });
+    if (!response.ok) { setError('Could not update resource title.'); return; }
+    showNotice('Resource title updated.');
+    await refresh();
+  }
+
+  async function deleteResource(file: ResourceFile) {
+    if (!window.confirm('Permanently delete this resource and its uploaded file?')) return;
+    const response = await fetch(`/api/resources/${encodeURIComponent(file.id)}`, { method: 'DELETE' });
+    if (!response.ok) { setError('Could not delete resource.'); return; }
+    showNotice('Resource deleted.');
+    await refresh();
+  }
+
   async function deletePending(file: ResourceFile) {
     if (!file.storageKey || !window.confirm('Delete this pending file?')) return;
     const supabase = createClient();
@@ -234,7 +254,7 @@ export function ResourceLibrary() {
 
     {snapshot.isAdmin && <div className="jt-resource-admin">
       <div className="jt-resource-tabs" role="tablist" aria-label="Admin resource filters">
-        {(['PENDING', 'APPROVED', 'REJECTED', 'REPORTS'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'active' : ''} onClick={() => setTab(value)}>{value === 'REPORTS' ? `Reports (${snapshot.pendingReports})` : value[0] + value.slice(1).toLowerCase()}</button>)}
+        {(['PENDING', 'APPROVED', 'REJECTED', 'REPORTS'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'active' : ''} onClick={() => setTab(value)}>{value === 'REPORTS' ? `Reports (${snapshot.pendingReports})` : value === 'PENDING' ? `Pending (${snapshot.submissions.reduce((count, group) => count + group.resources.filter(file => file.status === 'PENDING').length, 0)})` : value[0] + value.slice(1).toLowerCase()}</button>)}
       </div>
     </div>}
 
@@ -257,7 +277,7 @@ export function ResourceLibrary() {
           <div className="jt-resource-actions">
             {file.status === 'APPROVED' && <><button type="button" onClick={() => void openFile(file)}>View</button><button type="button" onClick={() => void openFile(file, true)}>Download</button></>}
             {snapshot.isAdmin && file.status === 'PENDING' && <><button type="button" onClick={() => void moderate(file.id, 'APPROVE')}>Approve</button><button type="button" onClick={() => void moderate(file.id, 'REJECT')}>Reject</button></>}
-            {snapshot.isAdmin && file.status === 'APPROVED' && <button type="button" onClick={() => void moderate(file.id, 'REMOVE')}>Remove</button>}
+            {snapshot.isAdmin && <><button type="button" onClick={() => void editTitle(file)}>Edit title</button><button type="button" onClick={() => void deleteResource(file)}>Delete</button></>}
             {!snapshot.isAdmin && file.status === 'PENDING' && <button type="button" onClick={() => void deletePending(file)}>Delete</button>}
             {!snapshot.isAdmin && file.status === 'APPROVED' && <button type="button" onClick={() => { setReportingId(file.id); setReportReason(''); }}>Report</button>}
           </div>
