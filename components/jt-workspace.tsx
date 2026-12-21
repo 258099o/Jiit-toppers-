@@ -8,6 +8,7 @@ import { StudyPlanner } from './study-planner';
 import { ExamSchedulePlanner } from './exam-schedule-planner';
 import { OfficialJiitLinks } from './official-jiit-links';
 import { PlacementsAnalytics } from './placements-analytics';
+import { ResourceLibrary } from './resource-library';
 
 type WorkspaceSection = Exclude<Section, 'home' | 'hackathons'>;
 type WorkspaceCard = { title: string; body: string; icon: LucideIcon };
@@ -15,7 +16,7 @@ const cardTones = ['yellow', 'orange', 'amber'] as const;
 
 const descriptions: Record<WorkspaceSection, { eyebrow: string; title: string; lead: string; cards: WorkspaceCard[] }> = {
   academics: { eyebrow: 'ACADEMICS', title: 'Academic Explorer', lead: 'Explore your programme, curriculum and courses. Connect a verified curriculum before relying on course details.', cards: [{title:'Programme & curriculum',body:'Programme, branch, admission batch and curriculum version.',icon:GraduationCap},{title:'Attendance planner',body:'Estimate attendance scenarios from your own inputs; no institutional attendance is connected.',icon:Calculator},{title:'Timetable',body:'A workspace for your class schedule once you add or connect your timetable.',icon:CalendarDays}] },
-  resources: { eyebrow: 'STUDY VAULT', title: 'Study smarter.', lead: 'Start from existing academic resources and keep source ownership visible. JIIT Toppers links to external archives rather than republishing their content without permission.', cards: [{title:'Notes & tutorials',body:'A future resource directory organised by programme, semester and subject.',icon:BookOpen},{title:'Previous-year papers',body:'Open the existing PYQJIIT archive and browse by year and branch.',icon:Library},{title:'Resource verification',body:'Future contributions must show source, contributor and review status.',icon:ShieldCheck}] },
+  resources: { eyebrow: 'STUDY VAULT', title: 'Study smarter.', lead: 'Share notes, previous-year papers and other academic material. Student uploads are reviewed by admins before becoming available to everyone.', cards: [{title:'Community resource library',body:'Submit and discover admin-approved notes, papers, assignments and study material.',icon:BookOpen},{title:'Previous-year papers',body:'Open the existing PYQJIIT archive and browse by year and branch.',icon:Library},{title:'Resource verification',body:'Future contributions must show source, contributor and review status.',icon:ShieldCheck}] },
   exams: { eyebrow: 'EXAM CENTER', title: 'Prepare with context.', lead: 'Bring schedules, syllabus coverage and past papers into one preparation workflow.', cards: [{title:'Exam schedule',body:'Display dates and rooms only when backed by a published source.',icon:CalendarDays},{title:'PYQ history',body:'Track topics that appeared in available past papers; avoid unsupported predictions.',icon:BookOpen},{title:'Grade planner',body:'Model possible marks and outcomes without presenting estimates as official grades.',icon:Calculator}] },
   placements: { eyebrow: 'CAREER', title: 'Placement Archive', lead: 'A structured collection for company information, preparation resources and student experiences.', cards: [{title:'Company directory',body:'Separate official recruiter information from community submissions.',icon:BriefcaseBusiness},{title:'Interview experiences',body:'Student-submitted experiences with moderation and dates.',icon:Users},{title:'Preparation',body:'Organise OA practice, interview topics and resume resources.',icon:BookOpen}] },
   campus: { eyebrow: 'CAMPUS', title: 'Know your campus.', lead: 'Campus information for Sector 62 and Sector 128, with clear source and freshness labels.', cards: [{title:'Shuttle & routes',body:'Publish route information only after its source and validity are checked.',icon:MapPin},{title:'Library & study spaces',body:'Collect location and access information with last-verified dates.',icon:Library},{title:'Facilities',body:'Campus utilities and facility directory.',icon:Building2}] },
@@ -66,7 +67,7 @@ export function JTWorkspace({ section, query }: { section: WorkspaceSection; que
       )}
 
       {section === 'academics' && <AcademicCalculators />}
-      {section === 'resources' && <><PyqDiscovery /><PersonalPyqTracker /></>}
+      {section === 'resources' && <><ResourceLibrary /><PyqDiscovery /><PersonalPyqTracker /></>}
       {section === 'exams' && <StudyPlanner />}
       {section === 'exams' && <ExamSchedulePlanner />}
       {section === 'placements' && <PlacementsAnalytics externalQuery={query} />}

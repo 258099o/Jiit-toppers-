@@ -1,0 +1,96 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { ResourceStatus } from '@prisma/client';
+import { z } from 'zod';
+import { requireAppUser } from '@/lib/auth/current-user';
+import { prisma } from '@/lib/prisma';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+function json(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
+}
+
+const actionSchema = z.object({
+  action: z.enum(['APPROVE', 'REJECT', 'REMOVE', 'UPDATE_TITLE', 'RESOLVE_REPORT']),
+  rejectionNote: z.string().trim().max(300).optional(),
+  title: z.string().trim().min(1).max(180).optional(),
+  reportId: z.string().optional(),
+}).strict();
+
+export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  if (request.headers.get('origin') !== request.nextUrl.origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
+  const appUser = await requireAppUser();
+  if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
+  if (appUser.user.role !== 'ADMIN') return json({ error: 'ADMIN_ONLY' }, 403);
+
+  const { id } = await context.params;
+  const parsed = actionSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return json({ error: 'INVALID_ADMIN_ACTION' }, 400);
+
+  try {
+    if (parsed.data.action === 'RESOLVE_REPORT') {
+      if (!parsed.data.reportId) return json({ error: 'REPORT_ID_REQUIRED' }, 400);
+      const report = await prisma.resourceReport.updateMany({
+        where: { id: parsed.data.reportId, resourceId: id, resolvedAt: null },
+        data: { resolvedAt: new Date(), reviewedById: appUser.user.id },
+      });
+      if (report.count === 0) return json({ error: 'REPORT_NOT_FOUND' }, 404);
+      return json({ resolved: true });
+    }
+
+    if (parsed.data.action === 'UPDATE_TITLE') {
+      if (!parsed.data.title) return json({ error: 'TITLE_REQUIRED' }, 400);
+      const updated = await prisma.resource.update({ where: { id }, data: { title: parsed.data.title } });
+      return json({ resource: { id: updated.id, title: updated.title } });
+    }
+
+    const status = parsed.data.action === 'APPROVE'
+      ? ResourceStatus.APPROVED
+      : parsed.data.action === 'REJECT'
+        ? ResourceStatus.REJECTED
+        : ResourceStatus.REMOVED;
+
+    const resource = await prisma.resource.update({
+      where: { id },
+      data: {
+        status,
+        reviewerId: appUser.user.id,
+        reviewedAt: new Date(),
+        rejectionNote: parsed.data.action === 'REJECT' ? (parsed.data.rejectionNote || 'Not approved by admin.') : null,
+      },
+      select: { id: true, status: true, title: true, rejectionNote: true },
+    });
+    return json({ resource });
+  } catch {
+    return json({ error: 'RESOURCE_NOT_FOUND_OR_UPDATE_FAILED' }, 404);
+  }
+}
+
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  if (request.headers.get('origin') !== request.nextUrl.origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
+  const appUser = await requireAppUser();
+  if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
+  const { id } = await context.params;
+
+  try {
+    const resource = await prisma.resource.findUnique({ where: { id }, select: { uploaderId: true, status: true } });
+    if (!resource) return json({ error: 'RESOURCE_NOT_FOUND' }, 404);
+    if (appUser.user.role !== 'ADMIN' && (resource.uploaderId !== appUser.user.id || resource.status !== ResourceStatus.PENDING)) {
+      return json({ error: 'PENDING_OWN_SUBMISSION_ONLY' }, 403);
+    }
+    if (appUser.user.role === 'ADMIN') {
+      const supabase = await (await import('@/lib/supabase/server')).createClient();
+      if (!supabase) return json({ error: 'STORAGE_NOT_CONFIGURED' }, 503);
+      const record = await prisma.resource.findUnique({ where: { id }, select: { storageKey: true } });
+      if (record?.storageKey) {
+        const { error: storageError } = await supabase.storage.from('academic-resources').remove([record.storageKey]);
+        if (storageError) return json({ error: 'STORAGE_DELETE_FAILED' }, 503);
+      }
+    }
+    await prisma.resource.delete({ where: { id } });
+    return json({ deleted: true });
+  } catch {
+    return json({ error: 'RESOURCE_DELETE_FAILED' }, 503);
+  }
+}
