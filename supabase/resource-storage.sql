@@ -68,13 +68,37 @@ USING (
   AND public.can_read_resource_object(name)
 );
 
+CREATE OR REPLACE FUNCTION public.can_delete_resource_object(object_name text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT public.is_resource_admin()
+    OR (
+      (storage.foldername(object_name))[1] = auth.uid()::text
+      AND (
+        NOT EXISTS (SELECT 1 FROM public."Resource" r WHERE r."storageKey" = object_name)
+        OR EXISTS (
+          SELECT 1
+          FROM public."Resource" r
+          JOIN public."User" u ON u."id" = r."uploaderId"
+          WHERE r."storageKey" = object_name
+            AND r."status" = 'PENDING'
+            AND u."authProviderId" = auth.uid()::text
+        )
+      )
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.can_delete_resource_object(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.can_delete_resource_object(text) TO authenticated;
+
 DROP POLICY IF EXISTS "resource_delete_own_or_admin" ON storage.objects;
 CREATE POLICY "resource_delete_own_or_admin"
 ON storage.objects FOR DELETE TO authenticated
 USING (
   bucket_id = 'academic-resources'
-  AND (
-    (storage.foldername(name))[1] = auth.uid()::text
-    OR public.is_resource_admin()
-  )
+  AND public.can_delete_resource_object(name)
 );
