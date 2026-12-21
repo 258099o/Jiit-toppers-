@@ -79,15 +79,6 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     if (appUser.user.role !== 'ADMIN' && (resource.uploaderId !== appUser.user.id || resource.status !== ResourceStatus.PENDING)) {
       return json({ error: 'PENDING_OWN_SUBMISSION_ONLY' }, 403);
     }
-    if (appUser.user.role === 'ADMIN') {
-      const supabase = await (await import('@/lib/supabase/server')).createClient();
-      if (!supabase) return json({ error: 'STORAGE_NOT_CONFIGURED' }, 503);
-      const record = await prisma.resource.findUnique({ where: { id }, select: { storageKey: true } });
-      if (record?.storageKey) {
-        const { error: storageError } = await supabase.storage.from('academic-resources').remove([record.storageKey]);
-        if (storageError) return json({ error: 'STORAGE_DELETE_FAILED' }, 503);
-      }
-    }
     await prisma.resource.delete({ where: { id } });
     return json({ deleted: true });
   } catch {

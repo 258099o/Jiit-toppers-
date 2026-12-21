@@ -1,20 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/client';
 
 type ResourceStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REMOVED';
+type ResourceLinkInput = { title: string; url: string };
 type ResourceFile = {
   id: string;
   title: string;
   originalName: string | null;
-  mimeType: string | null;
-  sizeBytes: string | null;
   status: ResourceStatus;
   duplicateFlag: boolean;
   rejectionNote: string | null;
-  storageKey: string | null;
+  sourceUrl: string | null;
   reports?: { id: string; reason: string; reporter: { name: string | null } | null }[];
 };
 type Submission = {
@@ -28,36 +26,21 @@ type Submission = {
 };
 type Snapshot = { submissions: Submission[]; isAdmin: boolean; pendingReports: number };
 
-const BUCKET = 'academic-resources';
-const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const ACCEPTED = /\.(pdf|doc|docx|ppt|pptx)$/i;
 const CATEGORIES = [
   ['NOTE', 'Notes'], ['PYQ', 'Previous-year papers'], ['ASSIGNMENT', 'Assignments'],
   ['LAB', 'Lab files'], ['TUTORIAL', 'Tutorials'], ['BOOK', 'Books'],
   ['CHEAT_SHEET', 'Cheat sheets'], ['OTHER', 'Other'],
 ];
 
-function formatSize(value: string | null) {
-  const bytes = Number(value || 0);
-  if (!Number.isFinite(bytes) || bytes <= 0) return 'Unknown size';
-  return bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function getMimeType(file: File) {
-  if (file.type) return file.type;
-  const extension = file.name.toLowerCase().split('.').pop();
-  const mimeTypes: Record<string, string> = {
-    pdf: 'application/pdf', doc: 'application/msword',
-    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ppt: 'application/vnd.ms-powerpoint',
-    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  };
-  return mimeTypes[extension || ''] || 'application/octet-stream';
-}
-
-async function fileChecksum(file: File) {
-  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+function isGoogleDriveUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:'
+      && ['drive.google.com', 'docs.google.com'].includes(url.hostname.toLowerCase())
+      && !url.username && !url.password && (!url.port || url.port === '443');
+  } catch {
+    return false;
+  }
 }
 
 export function ResourceLibrary() {
@@ -65,19 +48,17 @@ export function ResourceLibrary() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [files, setFiles] = useState<File[]>([]);
+  const [links, setLinks] = useState<ResourceLinkInput[]>([{ title: '', url: '' }]);
   const [semester, setSemester] = useState('1');
   const [subjectName, setSubjectName] = useState('');
   const [category, setCategory] = useState('NOTE');
-  const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [tab, setTab] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'REPORTS'>('PENDING');
   const [reportingId, setReportingId] = useState('');
   const [reportReason, setReportReason] = useState('');
   const [resourceQuery, setResourceQuery] = useState('');
   const [semesterFilter, setSemesterFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
-  const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -94,7 +75,6 @@ export function ResourceLibrary() {
   }, []);
 
   useEffect(() => {
-    // Start the async fetch after the effect's synchronous phase.
     void Promise.resolve().then(() => refresh());
   }, [refresh]);
 
@@ -104,8 +84,14 @@ export function ResourceLibrary() {
       .filter(group => (semesterFilter === 'ALL' || String(group.semester) === semesterFilter)
         && (categoryFilter === 'ALL' || group.category === categoryFilter)
         && (!query || group.subjectName.toLowerCase().includes(query)
-          || group.resources.some(file => (file.originalName || file.title).toLowerCase().includes(query))))
-      .map(group => ({ ...group, resources: group.resources.filter(file => snapshot.isAdmin && tab === 'REPORTS' ? Boolean(file.reports?.length) : file.status === (snapshot.isAdmin ? tab : 'APPROVED')) }))
+          || group.resources.some(resource => resource.title.toLowerCase().includes(query))))
+      .map(group => ({
+        ...group,
+        resources: group.resources.filter(resource =>
+          snapshot.isAdmin && tab === 'REPORTS'
+            ? Boolean(resource.reports?.length)
+            : resource.status === (snapshot.isAdmin ? tab : 'APPROVED')),
+      }))
       .filter(group => group.resources.length > 0);
   }, [snapshot.submissions, snapshot.isAdmin, tab, resourceQuery, semesterFilter, categoryFilter]);
 
@@ -114,84 +100,56 @@ export function ResourceLibrary() {
     window.setTimeout(() => setNotice(current => current === message ? '' : current), 4000);
   }
 
-  function chooseFiles(selected: FileList | null) {
-    const next = Array.from(selected || []);
-    const invalid = next.find(file => !ACCEPTED.test(file.name) || file.size > MAX_FILE_BYTES || file.size === 0);
-    if (invalid) {
-      setError(`${invalid.name}: choose a non-empty PDF, DOC, DOCX, PPT or PPTX file up to 20 MB.`);
-      setFiles([]);
-      return;
-    }
-    setError('');
-    setFiles(next);
+  function updateLink(index: number, field: keyof ResourceLinkInput, value: string) {
+    setLinks(current => current.map((link, linkIndex) => linkIndex === index ? { ...link, [field]: value } : link));
   }
 
-  async function submitFiles(event: FormEvent<HTMLFormElement>) {
+  function addLink() {
+    if (links.length < 30) setLinks(current => [...current, { title: '', url: '' }]);
+  }
+
+  function removeLink(index: number) {
+    setLinks(current => current.length === 1 ? [{ title: '', url: '' }] : current.filter((_, linkIndex) => linkIndex !== index));
+  }
+
+  async function submitLinks(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!files.length || !subjectName.trim()) return;
-    setUploading(true);
+    if (!subjectName.trim() || !links.length) return;
+    const invalidLink = links.find(link => !link.title.trim() || !isGoogleDriveUrl(link.url.trim()));
+    if (invalidLink) {
+      setError('Add a title and a valid HTTPS Google Drive or Google Docs link for every resource.');
+      return;
+    }
+
+    setSubmitting(true);
     setError('');
-    const uploadedKeys: string[] = [];
     try {
-      const supabase = createClient();
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('Sign in before uploading files.');
-
-      const metadata = [];
-      for (const file of files) {
-        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-180);
-        const storageKey = `${auth.user.id}/${crypto.randomUUID()}-${safeName}`;
-        const { error: uploadError } = await supabase.storage.from(BUCKET).upload(storageKey, file, {
-          contentType: getMimeType(file),
-          upsert: false,
-        });
-        if (uploadError) throw new Error(uploadError.message);
-        uploadedKeys.push(storageKey);
-        metadata.push({
-          storageKey,
-          originalName: file.name,
-          mimeType: getMimeType(file),
-          sizeBytes: file.size,
-          checksum: await fileChecksum(file),
-        });
-      }
-
       const response = await fetch('/api/resources', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ semester: Number(semester), subjectName: subjectName.trim(), category, files: metadata }),
+        body: JSON.stringify({
+          semester: Number(semester),
+          subjectName: subjectName.trim(),
+          category,
+          links: links.map(link => ({ title: link.title.trim(), url: link.url.trim() })),
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Submission failed.');
-      setFiles([]);
+      setLinks([{ title: '', url: '' }]);
       setSubjectName('');
-      if (fileInput.current) fileInput.current.value = '';
-      showNotice('Files submitted. They will appear after admin approval.');
+      showNotice('Google Drive links submitted. They will appear after admin approval.');
       await refresh();
     } catch (caught) {
-      if (uploadedKeys.length) {
-        try { await createClient().storage.from(BUCKET).remove(uploadedKeys); } catch { /* orphan cleanup can be retried by an admin */ }
-      }
-      setError(caught instanceof Error ? caught.message : 'Upload failed.');
+      setError(caught instanceof Error ? caught.message : 'Submission failed.');
     } finally {
-      setUploading(false);
+      setSubmitting(false);
     }
   }
 
-  async function openFile(file: ResourceFile, download = false) {
-    if (!file.storageKey) return;
-    const { data, error: signedError } = await createClient().storage.from(BUCKET).createSignedUrl(file.storageKey, 90, download ? { download: file.originalName || true } : {});
-    if (signedError || !data?.signedUrl) {
-      setError(signedError?.message || 'Could not open this file.');
-      return;
-    }
-    if (download || file.mimeType !== 'application/pdf') window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
-    else setPreview({ url: data.signedUrl, name: file.originalName || file.title });
-  }
-
-  async function moderate(fileId: string, action: 'APPROVE' | 'REJECT' | 'REMOVE') {
+  async function moderate(resourceId: string, action: 'APPROVE' | 'REJECT' | 'REMOVE') {
     const rejectionNote = action === 'REJECT' ? window.prompt('Reason for rejection (optional):') || '' : '';
-    const response = await fetch(`/api/resources/${encodeURIComponent(fileId)}`, {
+    const response = await fetch('/api/resources/' + encodeURIComponent(resourceId), {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, rejectionNote }),
     });
@@ -201,10 +159,10 @@ export function ResourceLibrary() {
     await refresh();
   }
 
-  async function editTitle(file: ResourceFile) {
-    const title = window.prompt('Edit resource title:', file.title)?.trim();
-    if (!title || title === file.title) return;
-    const response = await fetch(`/api/resources/${encodeURIComponent(file.id)}`, {
+  async function editTitle(resource: ResourceFile) {
+    const title = window.prompt('Edit resource title:', resource.title)?.trim();
+    if (!title || title === resource.title) return;
+    const response = await fetch('/api/resources/' + encodeURIComponent(resource.id), {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'UPDATE_TITLE', title }),
     });
@@ -213,27 +171,16 @@ export function ResourceLibrary() {
     await refresh();
   }
 
-  async function deleteResource(file: ResourceFile) {
-    if (!window.confirm('Permanently delete this resource and its uploaded file?')) return;
-    const response = await fetch(`/api/resources/${encodeURIComponent(file.id)}`, { method: 'DELETE' });
+  async function deleteResource(resource: ResourceFile) {
+    if (!window.confirm('Permanently delete this resource link?')) return;
+    const response = await fetch('/api/resources/' + encodeURIComponent(resource.id), { method: 'DELETE' });
     if (!response.ok) { setError('Could not delete resource.'); return; }
     showNotice('Resource deleted.');
     await refresh();
   }
 
-  async function deletePending(file: ResourceFile) {
-    if (!file.storageKey || !window.confirm('Delete this pending file?')) return;
-    const supabase = createClient();
-    const { error: storageError } = await supabase.storage.from(BUCKET).remove([file.storageKey]);
-    if (storageError) { setError(storageError.message); return; }
-    const response = await fetch(`/api/resources/${encodeURIComponent(file.id)}`, { method: 'DELETE' });
-    if (!response.ok) { setError('Could not delete this pending submission.'); return; }
-    showNotice('Pending file deleted.');
-    await refresh();
-  }
-
-  async function reportResource(fileId: string) {
-    const response = await fetch(`/api/resources/${encodeURIComponent(fileId)}/report`, {
+  async function reportResource(resourceId: string) {
+    const response = await fetch('/api/resources/' + encodeURIComponent(resourceId) + '/report', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ reason: reportReason }),
     });
@@ -245,8 +192,8 @@ export function ResourceLibrary() {
     await refresh();
   }
 
-  async function resolveReport(fileId: string, reportId: string) {
-    const response = await fetch(`/api/resources/${encodeURIComponent(fileId)}`, {
+  async function resolveReport(resourceId: string, reportId: string) {
+    const response = await fetch('/api/resources/' + encodeURIComponent(resourceId), {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'RESOLVE_REPORT', reportId }),
     });
@@ -262,35 +209,43 @@ export function ResourceLibrary() {
   return <section className="jt-resource-library" aria-labelledby="resource-library-title">
     <div className="jt-source-heading">
       <div><span className="jt-kicker">COMMUNITY STUDY VAULT</span><h2 id="resource-library-title">Academic resources</h2></div>
-      <p>Upload useful material for your classmates. Every file is checked by an admin before students can access it.</p>
+      <p>Share Google Drive resources with classmates. Every link is checked by an admin before students can access it.</p>
     </div>
 
-    <form className="jt-card jt-resource-upload" onSubmit={submitFiles}>
+    <form className="jt-card jt-resource-upload" onSubmit={submitLinks}>
       <h3>Submit resources</h3>
       <div className="jt-resource-form-grid">
-        <label>Semester<select value={semester} onChange={event => setSemester(event.target.value)}>{Array.from({ length: 8 }, (_, i) => <option key={i + 1} value={i + 1}>Semester {i + 1}</option>)}</select></label>
+        <label>Semester<select value={semester} onChange={event => setSemester(event.target.value)}>{Array.from({ length: 8 }, (_, index) => <option key={index + 1} value={index + 1}>Semester {index + 1}</option>)}</select></label>
         <label>Subject<input value={subjectName} onChange={event => setSubjectName(event.target.value)} maxLength={100} placeholder="e.g. Engineering Mathematics" required /></label>
         <label>Category<select value={category} onChange={event => setCategory(event.target.value)}>{CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
-      <label className="jt-resource-file-label">Files (multiple allowed)
-        <input ref={fileInput} type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx" onChange={event => chooseFiles(event.target.files)} />
-      </label>
-      {files.length > 0 && <p className="jt-resource-file-summary">{files.length} file(s) selected · up to 20 MB each</p>}
-      <button className="jt-primary" type="submit" disabled={uploading || files.length === 0 || !subjectName.trim()}>{uploading ? 'Uploading…' : 'Submit for approval'}</button>
+
+      <p className="jt-lead">Paste Google Drive or Google Docs links. Set sharing access to “Anyone with the link – Viewer” so classmates can open approved resources.</p>
+      {links.map((link, index) => <div className="jt-resource-link-entry" key={index}>
+        <div className="jt-resource-form-grid">
+          <label>Resource title<input value={link.title} onChange={event => updateLink(index, 'title', event.target.value)} maxLength={180} placeholder="e.g. Unit 1 notes" required /></label>
+          <label>Google Drive link<input type="url" value={link.url} onChange={event => updateLink(index, 'url', event.target.value)} maxLength={2048} placeholder="https://drive.google.com/..." required /></label>
+        </div>
+        {links.length > 1 && <button type="button" onClick={() => removeLink(index)}>Remove link</button>}
+      </div>)}
+      <div className="jt-resource-actions">
+        <button type="button" onClick={addLink} disabled={links.length >= 30}>Add another link</button>
+        <button className="jt-primary" type="submit" disabled={submitting || !subjectName.trim() || links.some(link => !link.title.trim() || !link.url.trim())}>{submitting ? 'Submitting…' : 'Submit for approval'}</button>
+      </div>
     </form>
 
     <div className="jt-resource-filters">
-      <input aria-label="Search resources" value={resourceQuery} onChange={event => setResourceQuery(event.target.value)} placeholder="Search subject or file name" />
-      <select aria-label="Filter by semester" value={semesterFilter} onChange={event => setSemesterFilter(event.target.value)}><option value="ALL">All semesters</option>{Array.from({ length: 8 }, (_, i) => <option key={i + 1} value={i + 1}>Semester {i + 1}</option>)}</select>
+      <input aria-label="Search resources" value={resourceQuery} onChange={event => setResourceQuery(event.target.value)} placeholder="Search subject or resource title" />
+      <select aria-label="Filter by semester" value={semesterFilter} onChange={event => setSemesterFilter(event.target.value)}><option value="ALL">All semesters</option>{Array.from({ length: 8 }, (_, index) => <option key={index + 1} value={index + 1}>Semester {index + 1}</option>)}</select>
       <select aria-label="Filter by category" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="ALL">All categories</option>{CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
     </div>
+
     {snapshot.isAdmin && <div className="jt-resource-admin">
       <div className="jt-resource-tabs" role="tablist" aria-label="Admin resource filters">
-        {(['PENDING', 'APPROVED', 'REJECTED', 'REPORTS'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'active' : ''} onClick={() => setTab(value)}>{value === 'REPORTS' ? `Reports (${snapshot.pendingReports})` : value === 'PENDING' ? `Pending (${snapshot.submissions.reduce((count, group) => count + group.resources.filter(file => file.status === 'PENDING').length, 0)})` : value[0] + value.slice(1).toLowerCase()}</button>)}
+        {(['PENDING', 'APPROVED', 'REJECTED', 'REPORTS'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'active' : ''} onClick={() => setTab(value)}>{value === 'REPORTS' ? 'Reports (' + snapshot.pendingReports + ')' : value === 'PENDING' ? 'Pending (' + snapshot.submissions.reduce((count, group) => count + group.resources.filter(resource => resource.status === 'PENDING').length, 0) + ')' : value[0] + value.slice(1).toLowerCase()}</button>)}
       </div>
     </div>}
 
-    {preview && <div className="jt-resource-preview-backdrop" role="presentation" onClick={() => setPreview(null)}><section className="jt-resource-preview" role="dialog" aria-modal="true" aria-label={`Preview ${preview.name}`} onClick={event => event.stopPropagation()}><div className="jt-resource-preview-head"><strong>{preview.name}</strong><button type="button" onClick={() => setPreview(null)}>Close</button></div><iframe title={`Preview ${preview.name}`} src={preview.url} /></section></div>}
     {notice && <p className="jt-resource-notice" role="status">{notice}</p>}
     {error && <p className="jt-resource-error" role="alert">{error}</p>}
     {loading ? <p className="jt-lead">Loading resources…</p> : visibleSubmissions.length === 0
@@ -300,22 +255,22 @@ export function ResourceLibrary() {
           <div><span className="jt-kicker">SEMESTER {group.semester} · {group.category.replace('_', ' ')}</span><h3>{group.subjectName}</h3></div>
           <span className="jt-pill">Uploaded by {group.uploader.name || 'JIIT Student'}</span>
         </div>
-        <div className="jt-resource-file-list">{group.resources.map(file => <div className="jt-resource-file" key={file.id}>
+        <div className="jt-resource-file-list">{group.resources.map(resource => <div className="jt-resource-file" key={resource.id}>
           <div className="jt-resource-file-info">
-            <strong>{file.originalName || file.title}</strong>
-            <span>{formatSize(file.sizeBytes)} · {file.status.toLowerCase()}{file.duplicateFlag ? ' · possible duplicate' : ''}</span>
-            {file.rejectionNote && <small>{file.rejectionNote}</small>}
-            {file.duplicateFlag && snapshot.isAdmin && <small className="jt-resource-warning">Duplicate checksum detected — review before approval.</small>}
+            <strong>{resource.title}</strong>
+            <span>{resource.status.toLowerCase()}{resource.duplicateFlag ? ' · possible duplicate' : ''}</span>
+            {resource.rejectionNote && <small>{resource.rejectionNote}</small>}
+            {resource.duplicateFlag && snapshot.isAdmin && <small className="jt-resource-warning">Possible duplicate — review before approval.</small>}
           </div>
           <div className="jt-resource-actions">
-            {file.status === 'APPROVED' && <><button type="button" onClick={() => void openFile(file)}>View</button><button type="button" onClick={() => void openFile(file, true)}>Download</button></>}
-            {snapshot.isAdmin && file.status === 'PENDING' && <><button type="button" onClick={() => void moderate(file.id, 'APPROVE')}>Approve</button><button type="button" onClick={() => void moderate(file.id, 'REJECT')}>Reject</button></>}
-            {snapshot.isAdmin && <><button type="button" onClick={() => void editTitle(file)}>Edit title</button><button type="button" onClick={() => void deleteResource(file)}>Delete</button></>}
-            {!snapshot.isAdmin && file.status === 'PENDING' && <button type="button" onClick={() => void deletePending(file)}>Delete</button>}
-            {!snapshot.isAdmin && file.status === 'APPROVED' && <button type="button" onClick={() => { setReportingId(file.id); setReportReason(''); }}>Report</button>}
+            {resource.sourceUrl && (resource.status === 'APPROVED' || snapshot.isAdmin) && <a href={resource.sourceUrl} target="_blank" rel="noopener noreferrer">Open Google Drive</a>}
+            {snapshot.isAdmin && resource.status === 'PENDING' && <><button type="button" onClick={() => void moderate(resource.id, 'APPROVE')}>Approve</button><button type="button" onClick={() => void moderate(resource.id, 'REJECT')}>Reject</button></>}
+            {snapshot.isAdmin && <><button type="button" onClick={() => void editTitle(resource)}>Edit title</button><button type="button" onClick={() => void deleteResource(resource)}>Delete</button></>}
+            {!snapshot.isAdmin && resource.status === 'PENDING' && <button type="button" onClick={() => void deleteResource(resource)}>Delete</button>}
+            {!snapshot.isAdmin && resource.status === 'APPROVED' && <button type="button" onClick={() => { setReportingId(resource.id); setReportReason(''); }}>Report</button>}
           </div>
-          {reportingId === file.id && <div className="jt-resource-report-form"><label>Why are you reporting this file?<textarea value={reportReason} onChange={event => setReportReason(event.target.value)} maxLength={300} placeholder="Incorrect content, duplicate, inappropriate file…" /></label><button type="button" disabled={reportReason.trim().length < 3} onClick={() => void reportResource(file.id)}>Send report</button><button type="button" onClick={() => setReportingId('')}>Cancel</button></div>}
-          {snapshot.isAdmin && file.reports?.map(report => <div className="jt-resource-report" key={report.id}><span>Report by {report.reporter?.name || 'Student'}: {report.reason}</span><button type="button" onClick={() => void resolveReport(file.id, report.id)}>Mark reviewed</button></div>)}
+          {reportingId === resource.id && <div className="jt-resource-report-form"><label>Why are you reporting this resource?<textarea value={reportReason} onChange={event => setReportReason(event.target.value)} maxLength={300} placeholder="Incorrect content, duplicate, inappropriate link…" /></label><button type="button" disabled={reportReason.trim().length < 3} onClick={() => void reportResource(resource.id)}>Send report</button><button type="button" onClick={() => setReportingId('')}>Cancel</button></div>}
+          {snapshot.isAdmin && resource.reports?.map(report => <div className="jt-resource-report" key={report.id}><span>Report by {report.reporter?.name || 'Student'}: {report.reason}</span><button type="button" onClick={() => void resolveReport(resource.id, report.id)}>Mark reviewed</button></div>)}
         </div>)}</div>
       </article>)}</div>}
   </section>;
