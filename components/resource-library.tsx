@@ -34,7 +34,7 @@ const ACCEPTED = /\.(pdf|doc|docx|ppt|pptx)$/i;
 const CATEGORIES = [
   ['NOTE', 'Notes'], ['PYQ', 'Previous-year papers'], ['ASSIGNMENT', 'Assignments'],
   ['LAB', 'Lab files'], ['TUTORIAL', 'Tutorials'], ['BOOK', 'Books'],
-  ['VIDEO', 'Videos'], ['CHEAT_SHEET', 'Cheat sheets'], ['OTHER', 'Other'],
+  ['CHEAT_SHEET', 'Cheat sheets'], ['OTHER', 'Other'],
 ];
 
 function formatSize(value: string | null) {
