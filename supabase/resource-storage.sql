@@ -49,6 +49,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
   SELECT public.is_resource_admin()
+    OR (storage.foldername(object_name))[1] = auth.uid()::text
     OR EXISTS (
       SELECT 1 FROM public."Resource" r
       WHERE r."storageKey" = object_name AND r."status" = 'APPROVED'
