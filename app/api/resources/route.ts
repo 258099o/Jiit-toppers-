@@ -15,7 +15,7 @@ const allowedExtensions = /\.(pdf|doc|docx|ppt|pptx)$/i;
 const submissionSchema = z.object({
   semester: z.number().int().min(1).max(8),
   subjectName: z.string().trim().min(1).max(100),
-  category: z.nativeEnum(ResourceType),
+  category: z.nativeEnum(ResourceType).refine(category => category !== ResourceType.VIDEO, 'Video resources are not supported.'),
   files: z.array(z.object({
     storageKey: z.string().min(10).max(500),
     originalName: z.string().trim().min(1).max(255).refine(name => allowedExtensions.test(name)),
