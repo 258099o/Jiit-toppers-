@@ -61,6 +61,7 @@ export function ResourceLibrary() {
   const [tab, setTab] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'REPORTS'>('PENDING');
   const [reportingId, setReportingId] = useState('');
   const [reportReason, setReportReason] = useState('');
+  const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
@@ -159,7 +160,8 @@ export function ResourceLibrary() {
       setError(signedError?.message || 'Could not open this file.');
       return;
     }
-    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+    if (download) window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+    else setPreview({ url: data.signedUrl, name: file.originalName || file.title });
   }
 
   async function moderate(fileId: string, action: 'APPROVE' | 'REJECT' | 'REMOVE') {
@@ -258,6 +260,7 @@ export function ResourceLibrary() {
       </div>
     </div>}
 
+    {preview && <div className="jt-resource-preview-backdrop" role="presentation" onClick={() => setPreview(null)}><section className="jt-resource-preview" role="dialog" aria-modal="true" aria-label={`Preview ${preview.name}`} onClick={event => event.stopPropagation()}><div className="jt-resource-preview-head"><strong>{preview.name}</strong><button type="button" onClick={() => setPreview(null)}>Close</button></div><iframe title={`Preview ${preview.name}`} src={preview.url} /></section></div>}
     {notice && <p className="jt-resource-notice" role="status">{notice}</p>}
     {error && <p className="jt-resource-error" role="alert">{error}</p>}
     {loading ? <p className="jt-lead">Loading resources…</p> : visibleSubmissions.length === 0
