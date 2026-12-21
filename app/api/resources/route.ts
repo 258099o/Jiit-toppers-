@@ -9,7 +9,6 @@ import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const BUCKET = 'academic-resources';
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const allowedExtensions = /\.(pdf|doc|docx|ppt|pptx)$/i;
 
@@ -95,6 +94,10 @@ export async function POST(request: NextRequest) {
   if (files.some(file => !file.storageKey.startsWith(`${authId}/`) || file.storageKey.includes('..'))) {
     return json({ error: 'INVALID_STORAGE_KEY' }, 400);
   }
+  const uploaded = await supabase.storage.from('academic-resources').list(authId, { limit: 100 });
+  if (uploaded.error) return json({ error: 'STORAGE_VERIFICATION_FAILED' }, 503);
+  const uploadedNames = new Set((uploaded.data || []).map(item => `${authId}/${item.name}`));
+  if (files.some(file => !uploadedNames.has(file.storageKey))) return json({ error: 'FILE_NOT_FOUND_IN_STORAGE' }, 400);
 
   try {
     const submission = await prisma.$transaction(async tx => {
