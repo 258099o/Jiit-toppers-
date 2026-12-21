@@ -37,13 +37,19 @@ export async function GET() {
 
   try {
     const submissions = await prisma.resourceSubmission.findMany({
-      where: isAdmin ? {} : { resources: { some: { status: ResourceStatus.APPROVED } } },
+      where: isAdmin ? {} : { OR: [
+        { resources: { some: { status: ResourceStatus.APPROVED } } },
+        { uploaderId: appUser.user.id },
+      ] },
       orderBy: { createdAt: 'desc' },
       take: 200,
       include: {
         uploader: { select: { name: true } },
         resources: {
-          where: isAdmin ? {} : { status: ResourceStatus.APPROVED },
+          where: isAdmin ? {} : { OR: [
+            { status: ResourceStatus.APPROVED },
+            { status: ResourceStatus.PENDING, uploaderId: appUser.user.id },
+          ] },
           orderBy: { createdAt: 'asc' },
           select: {
             id: true, title: true, originalName: true, mimeType: true, sizeBytes: true,
