@@ -61,6 +61,9 @@ export function ResourceLibrary() {
   const [tab, setTab] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'REPORTS'>('PENDING');
   const [reportingId, setReportingId] = useState('');
   const [reportReason, setReportReason] = useState('');
+  const [resourceQuery, setResourceQuery] = useState('');
+  const [semesterFilter, setSemesterFilter] = useState('ALL');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -80,9 +83,16 @@ export function ResourceLibrary() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const visibleSubmissions = useMemo(() => snapshot.submissions
-    .map(group => ({ ...group, resources: group.resources.filter(file => snapshot.isAdmin && tab === 'REPORTS' ? Boolean(file.reports?.length) : file.status === (snapshot.isAdmin ? tab : 'APPROVED')) }))
-    .filter(group => group.resources.length > 0), [snapshot.submissions, snapshot.isAdmin, tab]);
+  const visibleSubmissions = useMemo(() => {
+    const query = resourceQuery.trim().toLowerCase();
+    return snapshot.submissions
+      .filter(group => (semesterFilter === 'ALL' || String(group.semester) === semesterFilter)
+        && (categoryFilter === 'ALL' || group.category === categoryFilter)
+        && (!query || group.subjectName.toLowerCase().includes(query)
+          || group.resources.some(file => (file.originalName || file.title).toLowerCase().includes(query))))
+      .map(group => ({ ...group, resources: group.resources.filter(file => snapshot.isAdmin && tab === 'REPORTS' ? Boolean(file.reports?.length) : file.status === (snapshot.isAdmin ? tab : 'APPROVED')) }))
+      .filter(group => group.resources.length > 0);
+  }, [snapshot.submissions, snapshot.isAdmin, tab, resourceQuery, semesterFilter, categoryFilter]);
 
   function showNotice(message: string) {
     setNotice(message);
@@ -254,6 +264,11 @@ export function ResourceLibrary() {
       <button className="jt-primary" type="submit" disabled={uploading || files.length === 0 || !subjectName.trim()}>{uploading ? 'Uploading…' : 'Submit for approval'}</button>
     </form>
 
+    <div className="jt-resource-filters">
+      <input aria-label="Search resources" value={resourceQuery} onChange={event => setResourceQuery(event.target.value)} placeholder="Search subject or file name" />
+      <select aria-label="Filter by semester" value={semesterFilter} onChange={event => setSemesterFilter(event.target.value)}><option value="ALL">All semesters</option>{Array.from({ length: 8 }, (_, i) => <option key={i + 1} value={i + 1}>Semester {i + 1}</option>)}</select>
+      <select aria-label="Filter by category" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="ALL">All categories</option>{CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+    </div>
     {snapshot.isAdmin && <div className="jt-resource-admin">
       <div className="jt-resource-tabs" role="tablist" aria-label="Admin resource filters">
         {(['PENDING', 'APPROVED', 'REJECTED', 'REPORTS'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'active' : ''} onClick={() => setTab(value)}>{value === 'REPORTS' ? `Reports (${snapshot.pendingReports})` : value === 'PENDING' ? `Pending (${snapshot.submissions.reduce((count, group) => count + group.resources.filter(file => file.status === 'PENDING').length, 0)})` : value[0] + value.slice(1).toLowerCase()}</button>)}
