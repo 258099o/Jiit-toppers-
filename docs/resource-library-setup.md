@@ -1,45 +1,28 @@
 # Resource library setup
 
-The resource library uses the existing Supabase Auth connection, Prisma/PostgreSQL metadata, and a private Supabase Storage bucket.
+The community resource library stores Google Drive / Google Docs URLs as resource metadata in the existing PostgreSQL database. It does not upload files to Supabase Storage and does not require a Storage bucket or service-role key.
 
-## 1. Apply the database migration
+## Submission and moderation
 
-From the project root, run:
+1. A signed-in student submits one or more resource titles and HTTPS Google Drive / Google Docs links, along with semester, subject and category.
+2. Each link is saved as a pending resource under one grouped submission. The uploader's name is displayed once for the group.
+3. Only users whose Prisma User.role is ADMIN can approve or reject resources.
+4. Approved links become visible to other signed-in students. Pending links are visible to admins for review and to their submitter as submission metadata; only admins can open pending links from the admin view.
+5. Students should set Google Drive sharing to **Anyone with the link – Viewer** before submitting. The app validates the link's HTTPS scheme and Google Drive / Google Docs hostname; it does not fetch the URL server-side.
 
-```bash
-npx prisma migrate deploy
-npx prisma generate
-```
+## Database and environment
 
-For local development against a disposable/local database, use `npx prisma migrate dev` instead.
+The existing Resource.sourceUrl column stores the Google Drive URL. No additional schema migration is required for this link-based change.
 
-## 2. Configure private file storage
+The app continues to use its existing:
+- NEXT_PUBLIC_SUPABASE_URL
+- NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+- DATABASE_URL
 
-Open the Supabase project SQL Editor and run the complete contents of `supabase/resource-storage.sql`.
+Apply any previously unapplied project migrations as part of the normal deployment process. Do not run migrations against a shared database until its target and backup/approval are confirmed.
 
-This creates the private `academic-resources` bucket with a 20 MB per-file limit and policies that:
-- allow authenticated students to upload only into their own auth-UUID folder;
-- allow signed-in students to read approved resources;
-- allow admins to preview pending resources and delete stored files;
-- prevent public/anonymous access.
+## Verify locally
 
-## 3. Required environment
+Run npm run db:validate, npm run typecheck, npm run lint and npm run build.
 
-The app already uses these public Supabase settings for sign-in and browser uploads:
-
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- `DATABASE_URL`
-
-No service-role key is required by this implementation. Do not expose a service-role key in a `NEXT_PUBLIC_*` variable.
-
-## 4. Verify locally
-
-```bash
-npm run db:validate
-npm run typecheck
-npm run lint
-npm run build
-```
-
-Sign in with a student account, submit a few supported files, then sign in with an account whose Prisma `User.role` is `ADMIN` to approve/reject files and review reports.
+Test with a student account by submitting a Google Drive link. Then test with an account whose Prisma User.role is ADMIN to review, approve or reject it. Confirm that a second student can open the resource only after approval.
