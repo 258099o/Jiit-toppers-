@@ -1,0 +1,10 @@
+export type Flashcard = { id: string; deck: string; front: string; back: string; box: number; due: string; seen?: number };
+export declare const FLASHCARDS_KEY: string;
+export declare const BOX_DAYS: number[];
+export declare const MAX_CARDS: number;
+export declare const MAX_FIELD: number;
+export declare function addDays(date: string, days: number): string;
+export declare function parseCards(text: string, deck: string, today: string, makeId: () => string): Flashcard[];
+export declare function dueCards(cards: Flashcard[], today: string, deck?: string | null): Flashcard[];
+export declare function review(card: Flashcard, knewIt: boolean, today: string): Flashcard;
+export declare function deckStats(cards: Flashcard[], today: string): Array<{ deck: string; total: number; due: number; mastered: number }>;

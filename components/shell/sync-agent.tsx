@@ -68,10 +68,14 @@ export function SyncAgent({ state, userId }: { state: ViewerState; userId: strin
           if (known && known.raw === get(item.key)) { set(item.key, null); announce(item.key); }
         }
         writeMeta({ userId: null, known: {}, lastSync: 0 });
+        // Saved offline copies of pages can show the last person's name and data.
+        navigator.serviceWorker?.controller?.postMessage({ type: 'jt-clear-pages' });
       }
       return;
     }
     if (state !== 'signed-in' || !userId) return;
+    // A different account on this device: drop the previous person's saved pages.
+    if (readMeta().userId && readMeta().userId !== userId) navigator.serviceWorker?.controller?.postMessage({ type: 'jt-clear-pages' });
 
     let alive = true;
     let pushTimer = 0;

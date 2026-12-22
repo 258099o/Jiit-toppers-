@@ -16,3 +16,6 @@ export const HackathonDashboard = dynamic(() => import('./hackathon-dashboard').
 export const AcademicRecordsManager = dynamic(() => import('./academic-records-manager').then(mod => mod.AcademicRecordsManager), { loading });
 export const ResourceLibrary = dynamic(() => import('./resource-library').then(mod => mod.ResourceLibrary), { loading });
 export const ApplicationBoard = dynamic(() => import('./careers/application-board').then(mod => mod.ApplicationBoard), { loading });
+
+export const FocusTimer = dynamic(() => import('@/components/study/focus-timer').then(mod => mod.FocusTimer), { loading: () => <SkeletonCard lines={4} /> });
+export const Flashcards = dynamic(() => import('@/components/study/flashcards').then(mod => mod.Flashcards), { loading: () => <SkeletonCard lines={4} /> });

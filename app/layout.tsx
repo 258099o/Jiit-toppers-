@@ -27,7 +27,6 @@ export const metadata: Metadata = {
   description:
     'Track grades and attendance, plan exams, share verified study resources and prepare for placements — a student-first workspace for JIIT Noida.',
   applicationName: 'JIIT Toppers',
-  manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: 'JIIT Toppers', statusBarStyle: 'default' },
   formatDetection: { telephone: false },
   openGraph: {

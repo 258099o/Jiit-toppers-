@@ -37,6 +37,7 @@ export function SiteFooter() {
               {primaryNav.slice(4).map(item => <li key={item.href}><Link href={item.href}>{item.label}</Link></li>)}
               <li><Link href="/settings">Settings</Link></li>
               <li><Link href="/contact">Contact</Link></li>
+              <li><Link href="/privacy">Privacy</Link></li>
             </ul>
           </div>
           <div>

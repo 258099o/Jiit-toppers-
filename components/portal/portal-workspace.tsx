@@ -9,6 +9,9 @@ import { Tabs, TabPanel } from '@/components/ui/tabs';
 import { useToast } from '@/components/ui/toast';
 import { calculateAttendance, calculateSkippableClasses } from '@/lib/academic-calculations.mjs';
 import { clearPortalSession, saveAttendanceSnapshot } from '@/lib/client/portal-store';
+import { rememberAttendance, rememberTarget, useAttendanceHistory } from '@/lib/client/attendance-history';
+import { recentChange, subjectKey, subjectSeries } from '@/lib/attendance/history.mjs';
+import { Sparkline } from '@/components/attendance/sparkline';
 import dynamic from 'next/dynamic';
 
 // Tabs other than attendance are split out and fetched when opened.
@@ -28,7 +31,9 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
   const [semesters, setSemesters] = useState<PortalSemester[]>([]);
   const [styNumber, setStyNumber] = useState('');
   const [semesterId, setSemesterId] = useState('');
-  const [target, setTarget] = useState(75);
+  const history = useAttendanceHistory();
+  const [target, setTargetState] = useState(() => history?.target ?? 75);
+  const setTarget = (value: number) => { setTargetState(value); rememberTarget(value); };
   const [load, setLoad] = useState<Load<SubjectAttendance[]>>({ state: 'idle' });
 
   const fetchSemester = useCallback(async (semester: PortalSemester, sty: string) => {
@@ -37,6 +42,7 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
     if (!result.ok) { if (result.expired) onExpired(); setLoad({ state: 'error', message: result.message }); return; }
     setLoad({ state: 'ready', data: result.data });
     saveAttendanceSnapshot({ semesterCode: semester.code, savedAt: new Date().toISOString(), subjects: result.data });
+    rememberAttendance(semester.code, result.data);
   }, [call, onExpired]);
 
   useEffect(() => {
@@ -123,6 +129,17 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
                       {counts ? <span>{subject.attended}/{subject.held} classes</span> : <span className="muted">Class counts not provided</span>}
                       {subject.components.map(component => <span key={component.key} className="chip-static">{component.label[0]} {component.percentage === null ? '—' : `${component.percentage.toFixed(0)}%`}</span>)}
                     </div>
+                    {(() => {
+                      const series = subjectSeries(history, subjectKey(subject));
+                      if (series.length < 2) return null;
+                      const change = recentChange(series, 7);
+                      return (
+                        <div className="portal-trend">
+                          <Sparkline points={series.map(point => point.pct)} target={target} label={`${subject.name} attendance over the last ${series.length} visits`} />
+                          {change !== null && <span className={`tiny ${change < 0 ? 'text-danger' : 'muted'}`}>{change > 0 ? '+' : ''}{change} points this week</span>}
+                        </div>
+                      );
+                    })()}
                     <p className={`portal-advice${ok ? '' : ' is-low'}`}>
                       {!counts ? 'Advice needs class counts from the portal.'
                         : ok ? (skip === 0 ? `On the line. Don't miss the next class.` : `You can miss ${skip} more ${skip === 1 ? 'class' : 'classes'} and stay at ${target}%.`)

@@ -1,0 +1,10 @@
+export type AttendanceHistory = { semester: string; target: number; days: Record<string, Record<string, [number, number, string]>> };
+export type AttendanceRow = { key: string; name: string; held: number; attended: number; date?: string };
+export type RiskRow = AttendanceRow & { pct: number; canMiss: number; mustAttend: number | null };
+export declare const ATTENDANCE_HISTORY_KEY: string;
+export declare function subjectKey(subject: { code?: string | null; name?: string | null }): string;
+export declare function recordAttendance(history: AttendanceHistory | null, semester: string, subjects: Array<{ code?: string | null; name?: string | null; held: number | null; attended: number | null }>, date: string, target?: number): AttendanceHistory;
+export declare function subjectSeries(history: AttendanceHistory | null, key: string): Array<{ date: string; pct: number; held: number; attended: number }>;
+export declare function latestSubjects(history: AttendanceHistory | null): AttendanceRow[];
+export declare function attendanceRisk<T extends { held: number; attended: number }>(subjects: T[], target?: number): { below: Array<T & { pct: number; canMiss: number; mustAttend: number | null }>; atRisk: Array<T & { pct: number; canMiss: number; mustAttend: number | null }>; safe: Array<T & { pct: number; canMiss: number; mustAttend: number | null }> };
+export declare function recentChange(series: Array<{ date: string; pct: number }>, days?: number): number | null;

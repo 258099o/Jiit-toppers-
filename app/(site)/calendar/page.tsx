@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/ui/display';
 import { dateRange, KIND, monthLabel, weekday } from '@/lib/calendar/format';
 import { festivalOn, istYmd, nextFestival } from '@/lib/calendar/festivals.mjs';
 import { calendarEntries, daysBetween, entriesOn, JIIT_CALENDAR_SOURCE, type CalendarEntry } from '@/lib/calendar/jiit-calendar.mjs';
+import { LongWeekends } from '@/components/calendar/long-weekends';
 
 export const metadata: Metadata = {
   title: 'Academic calendar',
@@ -85,6 +86,8 @@ export default function CalendarPage() {
           </ul>
         </section>
       </div>
+
+      <LongWeekends today={today} />
 
       <nav className="chip-group cal-months" aria-label="Months">
         {[...months.keys()].map(m => (

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { CalendarClock, CalendarDays, Download, ListTodo, Sparkles } from 'lucide-react';
+import { CalendarClock, CalendarDays, Download, ListTodo, Sparkles, Layers, Timer } from 'lucide-react';
 import { Countdown } from '@/components/exams/countdown';
 import { RevisionPlanner } from '@/components/exams/revision-planner';
 import { ExamSchedulePlanner } from '@/components/exam-schedule-planner';
@@ -7,6 +7,7 @@ import { OfficialJiitLinks } from '@/components/official-jiit-links';
 import { StudyPlanner } from '@/components/study-planner';
 import { EmptyState, PageHeader, SourceLine, TrustBadge, formatDate, hostOf } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
+import { FocusTimer, Flashcards } from '@/components/lazy-panels';
 import { getViewer } from '@/lib/auth/viewer';
 import { loadPublishedExams } from '@/lib/server/exams';
 
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 };
 export const dynamic = 'force-dynamic';
 
-const TABS = ['schedule', 'mine', 'revision', 'planner'] as const;
+const TABS = ['schedule', 'mine', 'revision', 'planner', 'focus', 'cards'] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function ExamsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -44,12 +45,16 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
           { value: 'mine', label: 'My exams', icon: <CalendarClock size={15} /> },
           { value: 'revision', label: 'Revision plan', icon: <Sparkles size={15} /> },
           { value: 'planner', label: 'Study tasks', icon: <ListTodo size={15} /> },
+          { value: 'focus', label: 'Focus timer', icon: <Timer size={15} /> },
+          { value: 'cards', label: 'Flashcards', icon: <Layers size={15} /> },
         ]}
         panels={{
           schedule: <PublishedSchedule exams={exams} semester={semester} />,
           mine: <div className="legacy-ui"><ExamSchedulePlanner /></div>,
           revision: <RevisionPlanner />,
           planner: <div className="legacy-ui"><StudyPlanner /></div>,
+          focus: <FocusTimer />,
+          cards: <Flashcards />,
         }}
       />
 

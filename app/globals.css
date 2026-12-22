@@ -1197,7 +1197,8 @@ button:disabled { cursor: not-allowed; }
   min-width: 0;
 }
 .list-item:last-child { border-bottom: 0; }
-.list-item-body { flex: 1; min-width: 0; }
+.list-item-body { flex: 1; min-width: 0; display: grid; gap: 2px; align-content: center; }
+.list-item-body > * { min-width: 0; }
 .list-item-title { font-weight: 700; color: var(--ink); font-size: 0.92rem; }
 .list-item-meta { color: var(--muted); font-size: 0.8rem; }
 
@@ -2947,3 +2948,26 @@ body { background-attachment: fixed; }
 .cp-forecast strong { font-size: 1.6rem; }
 @media (max-width: 480px) { .cp-subjects li { grid-template-columns: minmax(0, 1fr) 56px 84px; } .cp-subjects li .btn { grid-column: 3; justify-self: end; } }
 .cp-card { align-content: start; }
+
+/* Attendance trends */
+.sparkline { display: block; overflow: visible; }
+.sparkline-target { stroke: currentColor; opacity: 0.35; stroke-dasharray: 3 3; stroke-width: 1; }
+.sparkline-line { fill: none; stroke: var(--honey-500); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.sparkline-line.is-low, .sparkline-dot.is-low { stroke: #c2410c; fill: #c2410c; }
+.sparkline-dot { fill: var(--honey-500); }
+.portal-trend { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* Focus timer and flashcards */
+.focus-clock { font-variant-numeric: tabular-nums; font-size: clamp(3rem, 9vw, 4.5rem); font-weight: 800; line-height: 1; margin: 4px 0; letter-spacing: -0.02em; }
+.focus-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.focus-bars li { display: grid; grid-template-columns: minmax(0, 9rem) 1fr auto; gap: 10px; align-items: center; }
+.focus-bar { height: 8px; border-radius: 99px; background: color-mix(in srgb, currentColor 10%, transparent); overflow: hidden; }
+.focus-bar > span { display: block; height: 100%; background: var(--honey-500); border-radius: inherit; }
+.flashcard { display: grid; gap: 12px; text-align: left; min-height: 180px; padding: 20px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface, transparent); color: inherit; cursor: pointer; font: inherit; }
+.flashcard:focus-visible { outline: 2px solid var(--honey-500); outline-offset: 2px; }
+.flashcard-front { font-size: 1.2rem; font-weight: 700; }
+.flashcard-back { padding-top: 12px; border-top: 1px dashed var(--border); }
+kbd { font: 600 0.72rem/1 var(--font-sans, system-ui); padding: 2px 5px; border-radius: 5px; border: 1px solid currentColor; opacity: 0.7; }
+.focus-week, .study-card { align-content: start; }
+.focus-stats { display: flex; gap: 28px; margin: 0; }
+.focus-stats dd { margin: 2px 0 0; font-size: 1.5rem; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
