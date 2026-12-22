@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, LayoutDashboard, LogIn, LogOut, Menu as MenuIcon, Search, Settings, Shield, UserRound, X } from 'lucide-react';
+import { Bell, ChevronDown, LayoutDashboard, LogIn, LogOut, Menu as MenuIcon, Search, Settings, Shield, UserRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -9,9 +9,14 @@ import type { ShellViewer } from '@/lib/auth/viewer';
 import { dashboardNav, primaryNav } from '@/lib/site/nav';
 import { Menu } from '@/components/ui/interactive';
 import { initials } from '@/components/ui/display';
-import { CommandPalette } from './command-palette';
+import dynamic from 'next/dynamic';
 import { NavIcon } from './nav-icon';
 import { ThemeToggle } from './theme';
+
+// The command palette is opened by few visitors, so its code loads on intent
+// (hovering or focusing Search, or pressing Ctrl K) instead of with every page.
+const loadPalette = () => import('./command-palette').then(mod => mod.CommandPalette);
+const CommandPalette = dynamic(loadPalette);
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -51,6 +56,8 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteUsed, setPaletteUsed] = useState(false);
+  if (paletteOpen && !paletteUsed) setPaletteUsed(true);
   const signedIn = viewer.state === 'signed-in';
   const unread = useUnreadCount(signedIn && Boolean(viewer.userId));
 
@@ -109,7 +116,7 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
           </Link>
 
           <nav className="nav-desktop" aria-label="Main">
-            {primaryNav.filter(item => !item.headerHidden).map(item => {
+            {primaryNav.filter(item => !item.headerHidden && !item.headerMore).map(item => {
               const active = isActive(pathname, item.href);
               return (
                 <Link key={item.href} href={item.href} className="nav-link" aria-current={active ? 'page' : undefined}>
@@ -118,10 +125,17 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
                 </Link>
               );
             })}
+            <Menu label="More sections" align="left" trigger={<span className={`nav-more${primaryNav.some(item => item.headerMore && isActive(pathname, item.href)) ? ' is-active' : ''}`}>More <ChevronDown size={14} aria-hidden="true" /></span>}>
+              {primaryNav.filter(item => item.headerMore).map(item => (
+                <Link key={item.href} role="menuitem" className="menu-item" href={item.href} aria-current={isActive(pathname, item.href) ? 'page' : undefined}>
+                  <NavIcon name={item.icon} size={16} /> {item.label}
+                </Link>
+              ))}
+            </Menu>
           </nav>
 
           <div className="header-actions">
-            <button type="button" className="search-trigger" onClick={() => setPaletteOpen(true)} aria-label="Search pages and actions (Ctrl+K)">
+            <button type="button" className="search-trigger" onClick={() => setPaletteOpen(true)} onPointerEnter={() => void loadPalette()} onFocus={() => void loadPalette()} aria-label="Search pages and actions (Ctrl+K)">
               <Search size={16} aria-hidden="true" />
               <span className="search-label">Search</span>
               <span className="kbd">Ctrl K</span>
@@ -214,13 +228,13 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
       </AnimatePresence>
 
       <nav className="tabbar" aria-label="Quick navigation">
-        {[dashboardNav, ...primaryNav.filter(item => ['/portal', '/academics', '/exams'].includes(item.href))].map(item => {
+        {[dashboardNav, ...primaryNav.filter(item => ['/portal', '/timetable', '/mess'].includes(item.href))].map(item => {
           const active = isActive(pathname, item.href);
           return (
             <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}>
               {active && <motion.span layoutId="tabbar-indicator" className="tabbar-indicator" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
               <NavIcon name={item.icon} size={19} />
-              <span>{item.label === 'Study Vault' ? 'Vault' : item.label}</span>
+              <span>{item.label === 'Mess menu' ? 'Mess' : item.label === 'Study Vault' ? 'Vault' : item.label}</span>
             </Link>
           );
         })}
@@ -230,7 +244,7 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
         </a>
       </nav>
 
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      {paletteUsed && <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />}
     </>
   );
 }

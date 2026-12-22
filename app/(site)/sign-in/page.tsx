@@ -18,7 +18,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <div className="container auth-wrap">
       <section className="card auth-card stack" aria-labelledby="signin-title">
-        <RegionBanner region="dashboard" />
+        <RegionBanner region="portal" />
         <div className="stack stack-sm">
           <h1 id="signin-title" className="h2">Start your semester</h1>
           <p className="muted">Use your Google account (your college Gmail works) or get a one-time link by email. No password to remember.</p>

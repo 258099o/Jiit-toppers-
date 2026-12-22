@@ -47,7 +47,10 @@ import {
   type StudentLocationPrefs,
 } from '@/lib/hackathons';
 import { HackathonCard } from './hackathon-card';
-import { HackathonEditorModal } from './hackathon-editor-modal';
+import dynamic from 'next/dynamic';
+
+// The editor opens on a click, so its code is fetched only then.
+const HackathonEditorModal = dynamic(() => import('./hackathon-editor-modal').then(mod => mod.HackathonEditorModal));
 import './hackathon-hub.css';
 
 const STORAGE_PREFS_KEY = 'jiit_hackathon_hub_prefs_v1';

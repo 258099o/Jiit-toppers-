@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Bricolage_Grotesque, Caveat, Inter } from 'next/font/google';
+import { Cinzel, Inter } from 'next/font/google';
 import { themeInitScript } from '@/lib/site/theme-script';
 import './globals.css';
 
@@ -9,18 +9,11 @@ const inter = Inter({
   display: 'swap',
 });
 
-// Headings: chunky and a little playful, like a quest map's title cartouche.
-const bricolage = Bricolage_Grotesque({
+// Headings and place names: carved-inscription capitals for the fort.
+const cinzel = Cinzel({
   subsets: ['latin'],
+  weight: ['500', '600', '700', '800', '900'],
   variable: '--font-head-loaded',
-  display: 'swap',
-});
-
-// Handwritten map annotations only.
-const caveat = Caveat({
-  subsets: ['latin'],
-  weight: ['500', '700'],
-  variable: '--font-hand-loaded',
   display: 'swap',
 });
 
@@ -57,7 +50,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-IN" className={`${inter.variable} ${bricolage.variable} ${caveat.variable}`} data-theme="light" suppressHydrationWarning>
+    <html lang="en-IN" className={`${inter.variable} ${cinzel.variable}`} data-theme="light" suppressHydrationWarning>
       <head>
         {/* Static, first-party constant (no user input): applies the saved theme before paint. */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />

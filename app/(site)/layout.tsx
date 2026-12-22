@@ -4,11 +4,13 @@ import { SiteFooter } from '@/components/shell/site-footer';
 import { SiteHeader } from '@/components/shell/site-header';
 import { SiteAssistant } from '@/components/shell/site-assistant';
 import { NextStop } from '@/components/shell/next-stop';
+import { WorldBackground } from '@/components/world/world-background';
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
   return (
     <Providers>
+      <WorldBackground />
       <div className="shell">
         <SiteHeader viewer={toShellViewer(viewer)} />
         <main id="main" className="shell-main" tabIndex={-1} style={{ outline: 'none' }}>

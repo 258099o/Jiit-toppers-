@@ -1,6 +1,5 @@
 import { ExternalLink, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { RegionBanner, regionFor } from '@/components/landing/region-banner';
 
 /** Server-safe presentational primitives shared by every page. */
 
@@ -17,9 +16,8 @@ export function PageHeader({
   actions?: ReactNode;
   children?: ReactNode;
 }) {
-  const region = regionFor(eyebrow);
   return (
-    <header className={region ? 'page-head page-head-region' : 'page-head'}>
+    <header className="page-head">
       <div className="page-head-inner">
         <div className="page-head-text">
           <span className="eyebrow">{eyebrow}</span>
@@ -27,7 +25,6 @@ export function PageHeader({
           {lead && <p className="lead">{lead}</p>}
           {actions && <div className="page-head-actions">{actions}</div>}
         </div>
-        {region && <RegionBanner region={region} />}
       </div>
       {children}
     </header>

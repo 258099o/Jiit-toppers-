@@ -9,7 +9,12 @@ import { Tabs, TabPanel } from '@/components/ui/tabs';
 import { useToast } from '@/components/ui/toast';
 import { calculateAttendance, calculateSkippableClasses } from '@/lib/academic-calculations.mjs';
 import { clearPortalSession, saveAttendanceSnapshot } from '@/lib/client/portal-store';
-import { FeesPanel, HostelPanel, SubjectsPanel } from './portal-extra-panels';
+import dynamic from 'next/dynamic';
+
+// Tabs other than attendance are split out and fetched when opened.
+const SubjectsPanel = dynamic(() => import('./portal-extra-panels').then(mod => mod.SubjectsPanel), { loading: () => <SkeletonCard /> });
+const FeesPanel = dynamic(() => import('./portal-extra-panels').then(mod => mod.FeesPanel), { loading: () => <SkeletonCard /> });
+const HostelPanel = dynamic(() => import('./portal-extra-panels').then(mod => mod.HostelPanel), { loading: () => <SkeletonCard /> });
 import { usePortalCall } from './use-portal-call';
 import type { ExamEvent, ExamSlot, PortalSemester, PortalSession, SemesterGrade, SubjectAttendance } from '@/lib/portal/protocol.mjs';
 

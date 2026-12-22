@@ -1,10 +1,15 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
-import { TopperPet } from '@/components/assistant/topper-pet';
+
+// Topper only runs in the browser and is not needed for the first paint.
+const TopperPet = dynamic(() => import('@/components/assistant/topper-pet').then(mod => mod.TopperPet), { ssr: false });
 
 const sectionByPrefix: [string, string][] = [
   ['/portal', 'portal'],
+  ['/timetable', 'timetable'],
+  ['/mess', 'mess'],
   ['/academics', 'academics'],
   ['/vault', 'resources'],
   ['/exams', 'exams'],

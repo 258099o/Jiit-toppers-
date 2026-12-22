@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ArrowRight } from 'lucide-react';
 import { LANDMARKS, type LandmarkKey } from '@/components/landing/landmarks';
 import { primaryNav } from '@/lib/site/nav';
 
 /**
- * At the foot of each section: the next place along the semester route, so
- * the site reads as one journey rather than a pile of pages.
+ * At the foot of each section: the next part of the fort, so the site reads
+ * as one walk through the fort rather than a pile of pages.
  */
 export function NextStop() {
   const pathname = usePathname();
@@ -19,19 +20,19 @@ export function NextStop() {
   if (!place) return null;
 
   return (
-    <nav className="next-stop" aria-label="Next stop on the map">
+    <nav className="next-stop" aria-label="Next part of the fort">
       <div className="container">
         <Link href={next.href} className="next-stop-card">
-          <svg viewBox="0 0 220 90" aria-hidden="true" className="next-stop-art">
-            <path d="M4 80 C40 80 50 56 90 60 S140 82 168 78" pathLength={1} className="next-stop-trail" />
-            <ellipse cx="176" cy="80" rx="34" ry="7" className="quest-place-ground" />
-            <g transform="translate(176 80) scale(0.95)">{place.art}</g>
+          <svg viewBox="-80 -120 160 128" aria-hidden="true" className="next-stop-art">
+            <path d="M-76 4H76" className="fp-line" />
+            {place.art}
           </svg>
           <span className="next-stop-text">
-            <span className="next-stop-kicker">{last ? 'Back to the start' : 'Next stop'}</span>
+            <span className="next-stop-kicker">{last ? 'Back to the gate' : `Next: ${place.place}`}</span>
             <strong>{next.label}</strong>
             <span className="small muted">{next.description}</span>
           </span>
+          <ArrowRight className="next-stop-go" size={22} aria-hidden="true" />
         </Link>
       </div>
     </nav>

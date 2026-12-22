@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { RegionBanner } from '@/components/landing/region-banner';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
@@ -212,7 +211,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="container stack stack-lg">
-      <header className="page-head page-head-region">
+      <header className="page-head">
         <div className="page-head-inner">
           <div className="page-head-text">
             <span className="eyebrow">Dashboard</span>
@@ -224,7 +223,6 @@ export default async function DashboardPage() {
             </p>
             {user && <div className="page-head-actions"><CustomizeDashboard widgets={WIDGETS} active={layout} /></div>}
           </div>
-          <RegionBanner region="dashboard" />
         </div>
       </header>
 
