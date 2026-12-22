@@ -27,4 +27,6 @@ export function sendAiPetMessage(params: {
   section?: string;
   customEndpoint?: string;
   fetchImpl?: typeof fetch;
+  /** Spoken conversation: ask for short, plain replies. */
+  voice?: boolean;
 }): Promise<AiPetReplyResult>;

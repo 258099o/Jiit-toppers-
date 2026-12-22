@@ -10,4 +10,4 @@ export declare const KIND_LABEL: Record<LinkKind, string>;
 export declare function isDriveLink(value: string): boolean;
 export declare function subjectKey(name: string): string;
 export declare function catalogProblems(catalog?: CatalogSubject[]): string[];
-export declare function subjectsFor<U extends { semester: number; subjectName: string }>(semester: number, uploads?: U[], catalog?: CatalogSubject[]): SemesterSubject<U>[];
+export declare function subjectsFor<U extends { semester: number; subjectName: string }>(semester: number, uploads?: U[], catalog?: CatalogSubject[], branch?: string | null): SemesterSubject<U>[];

@@ -27,8 +27,10 @@ const kindLabel = (kind: string) => KIND_LABEL[kind as LinkKind] ?? 'Other';
  * curated links for it alongside material students have shared (approved by
  * a moderator, credited to whoever shared it).
  */
-export function SemesterBrowser({ initialSemester = 1 }: { initialSemester?: number }) {
+export function SemesterBrowser({ initialSemester = 1, mySemester = null, branch = null }: { initialSemester?: number; mySemester?: number | null; branch?: { code: string; short: string } | null }) {
   const [semester, setSemester] = useState(SEMESTERS.includes(initialSemester) ? initialSemester : 1);
+  const [onlyMine, setOnlyMine] = useState(Boolean(branch));
+  const branchFilter = onlyMine && branch ? branch.code : null;
   const [open, setOpen] = useState<string | null>(null);
   const [state, setState] = useState<State>({ status: 'loading' });
 
@@ -51,8 +53,8 @@ export function SemesterBrowser({ initialSemester = 1 }: { initialSemester?: num
   }, []);
 
   const uploads = useMemo(() => (state.status === 'ok' ? state.uploads : []), [state]);
-  const subjects = useMemo(() => subjectsFor(semester, uploads), [semester, uploads]);
-  const counts = useMemo(() => new Map(SEMESTERS.map(s => [s, subjectsFor(s, uploads).length])), [uploads]);
+  const subjects = useMemo(() => subjectsFor(semester, uploads, undefined, branchFilter), [semester, uploads, branchFilter]);
+  const counts = useMemo(() => new Map(SEMESTERS.map(s => [s, subjectsFor(s, uploads, undefined, branchFilter).length])), [uploads, branchFilter]);
   const current = subjects.find(s => s.key === open) ?? null;
 
   const pick = (s: number) => {
@@ -69,11 +71,20 @@ export function SemesterBrowser({ initialSemester = 1 }: { initialSemester?: num
         <nav className="chip-group" aria-label="Semester">
           {SEMESTERS.map(s => (
             <button key={s} type="button" className="chip" aria-pressed={s === semester} onClick={() => pick(s)}>
-              Semester {s}
+              Semester {s}{s === mySemester ? ' (yours)' : ''}
               {counts.get(s) ? <span className="chip-count">{counts.get(s)}</span> : null}
             </button>
           ))}
         </nav>
+
+        {branch ? (
+          <div className="chip-group" role="group" aria-label="Branch">
+            <button type="button" className="chip" aria-pressed={onlyMine} onClick={() => setOnlyMine(true)}>{branch.short} subjects</button>
+            <button type="button" className="chip" aria-pressed={!onlyMine} onClick={() => setOnlyMine(false)}>All branches</button>
+          </div>
+        ) : mySemester === null ? (
+          <p className="tiny muted"><Link href="/account">Add your branch and semester</Link> to open your own subjects here every time.</p>
+        ) : null}
 
         {state.status === 'loading' && <p className="muted small" role="status">Loading subjects…</p>}
         {state.status === 'error' && (

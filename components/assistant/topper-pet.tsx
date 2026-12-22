@@ -1,8 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import Link from 'next/link';
-import { Footprints, Send, X } from 'lucide-react';
+import { Footprints, Mic, MicOff, Send, X } from 'lucide-react';
+import { RichText, speakable } from './rich-text';
+import { useVoiceChat } from './use-voice-chat';
 import { ASK_TOPPER_EVENT } from '@/lib/site/events';
 import { dispatchAiPetEvent, sendAiPetMessage, type AiPetChatTurn } from '@/lib/ai-pet-bridge';
 import './topper-pet.css';
@@ -28,10 +30,10 @@ const PROMPTS: Record<string, string[]> = {
   exams: ['When is T1?', 'When are end-sem exams?', 'Plan revision for T2'],
   resources: ['Find notes for a subject', 'How do I share notes?', 'Where are past papers?'],
   placements: ['Track my applications', 'Prep plan for placements', 'Share an interview experience'],
-  default: ['When is the next holiday?', "What's in the mess today?", 'Weather at JIIT now?', 'How many classes can I miss?'],
+  default: ['Explain Fourier series simply', 'Solve: integral of x·eˣ dx', 'When is the next holiday?', "What's in the mess today?"],
   mess: ["What's in the mess today?", 'When is dinner?', 'Weather at JIIT now?'],
   timetable: ['When is T1?', 'When do classes start?', 'Next holiday?'],
-  dashboard: ['When is the next holiday?', 'When are end-sem exams?', "What's in the mess today?"],
+  dashboard: ['Make me a T2 study plan', 'Explain recursion with an example', 'When are end-sem exams?'],
 };
 
 const TIPS: Record<string, string> = {
@@ -121,12 +123,12 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
   const [sending, setSending] = useState(false);
   const [connected, setConnected] = useState(false);
   const [messages, setMessages] = useState<AiPetChatTurn[]>([
-    { role: 'assistant', text: "Hoo! I'm Topper. Ask me about JIIT dates and holidays, the mess menu, the weather on campus, attendance, grades, notes or placements." },
+    { role: 'assistant', text: "Hoo! I'm Topper. Ask me any study doubt or problem to solve, code to explain, or anything about JIIT: dates, mess, attendance, notes, placements. Tap the mic to talk." },
   ]);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const lastActivity = useRef(0);
   const timers = useRef<number[]>([]);
   const xRef = useRef(0);
@@ -265,22 +267,36 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
     dispatchAiPetEvent(next ? 'open' : 'close', { section: currentSection });
   };
 
-  const submit = async (raw: string) => {
+  const submit = async (raw: string, voice = false): Promise<string | null> => {
     const prompt = raw.trim();
-    if (!prompt || sending) return;
+    if (!prompt || sending) return null;
     const history = [...messages, { role: 'user' as const, text: prompt }];
     setMessages(history);
     setInput('');
     setSending(true);
     setMood('think');
     try {
-      const result = await sendAiPetMessage({ prompt, history: history.slice(-10).map(({ role, text }) => ({ role, text })), section: currentSection, customEndpoint: endpoint ?? '/api/assistant' });
+      const result = await sendAiPetMessage({ prompt, history: history.slice(-12).map(({ role, text }) => ({ role, text })), section: currentSection, customEndpoint: endpoint ?? '/api/assistant', voice });
       setConnected(result.mode === 'assistant_llm' || result.mode === 'connected_endpoint' || result.mode === 'connected_handler');
       setMessages(previous => [...previous, { role: 'assistant', text: result.reply, links: result.links }]);
       setMood('cheer');
       later(() => setMood('idle'), 1100);
+      return speakable(result.reply);
+    } catch {
+      return null;
     } finally {
       setSending(false);
+    }
+  };
+
+  const voiceChat = useVoiceChat(text => submit(text, true));
+  const talking = voiceChat.state !== 'off' && voiceChat.state !== 'error';
+  const VOICE_LABEL: Record<string, string> = { listening: 'Listening… speak now', thinking: 'Thinking…', speaking: 'Speaking… tap to interrupt' };
+
+  const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      void submit(input);
     }
   };
 
@@ -324,7 +340,7 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
           <header className="topper-chat-head">
             <div>
               <strong id="topper-title">Topper</strong>
-              <span className="topper-status"><i aria-hidden="true" data-on={connected || undefined} />{connected ? 'AI assistant connected' : 'Answers from the JIIT calendar, campus weather and this site'}</span>
+              <span className="topper-status"><i aria-hidden="true" data-on={connected || undefined} />{connected ? 'AI tutor on' : 'JIIT calendar, weather and this site'}</span>
             </div>
             <div className="topper-head-actions">
               <button type="button" className="topper-icon-btn" aria-pressed={!prefs.still} title={prefs.still ? 'Let Topper walk around' : 'Keep Topper in place'} aria-label={prefs.still ? 'Let Topper walk around' : 'Keep Topper in place'} onClick={() => savePrefs({ ...prefs, still: !prefs.still })}>
@@ -333,13 +349,13 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
               <button type="button" className="topper-icon-btn" onClick={() => { setOpen(false); savePrefs({ ...prefs, hidden: true }); }} aria-label="Hide Topper" title="Hide Topper">
                 <span aria-hidden="true" style={{ fontSize: 13, fontWeight: 800 }}>–</span>
               </button>
-              <button type="button" className="topper-icon-btn" onClick={() => setOpen(false)} aria-label="Close assistant"><X size={16} /></button>
+              <button type="button" className="topper-icon-btn" onClick={() => { voiceChat.stop(); setOpen(false); }} aria-label="Close assistant"><X size={16} /></button>
             </div>
           </header>
           <div ref={listRef} className="topper-messages" aria-live="polite">
             {messages.map((message, index) => (
               <div key={`${message.role}-${index}`} className={`topper-msg is-${message.role}`}>
-                <p>{message.text}</p>
+                {message.role === 'assistant' ? <RichText text={message.text} /> : <p>{message.text}</p>}
                 {message.links && message.links.length > 0 && (
                   <ul className="topper-links">
                     {message.links.map(link => <li key={link.href + link.label}><Link href={link.href} onClick={() => setOpen(false)}>{link.label}</Link></li>)}
@@ -349,11 +365,24 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
             ))}
             {sending && <p className="topper-msg is-assistant topper-typing" aria-label="Topper is thinking"><span /><span /><span /></p>}
           </div>
+          {(talking || voiceChat.state === 'error') && (
+            <div className="topper-voice" data-state={voiceChat.state} role="status">
+              <button type="button" className="topper-voice-orb" onClick={voiceChat.interrupt} aria-label={voiceChat.state === 'speaking' ? 'Stop Topper talking and listen' : VOICE_LABEL[voiceChat.state] ?? 'Voice chat'}>
+                <Mic size={22} aria-hidden="true" />
+              </button>
+              <div className="topper-voice-text">
+                <strong>{voiceChat.state === 'error' ? voiceChat.problem : VOICE_LABEL[voiceChat.state]}</strong>
+                {voiceChat.heard && <span>“{voiceChat.heard}”</span>}
+              </div>
+              <button type="button" className="topper-icon-btn" onClick={voiceChat.stop} aria-label="End voice chat"><MicOff size={16} /></button>
+            </div>
+          )}
           <div className="topper-prompts">
             {prompts.map(prompt => <button key={prompt} type="button" onClick={() => void submit(prompt)} disabled={sending}>{prompt}</button>)}
           </div>
           <form className="topper-form" onSubmit={onSubmit}>
-            <input ref={inputRef} value={input} onChange={event => setInput(event.target.value)} placeholder="Ask Topper…" aria-label="Message Topper" maxLength={500} />
+            <textarea ref={inputRef} rows={1} value={input} onChange={event => setInput(event.target.value)} onKeyDown={onKey} placeholder="Ask a doubt, paste a question…" aria-label="Message Topper (Enter to send, Shift+Enter for a new line)" maxLength={4000} />
+            <button type="button" className="topper-mic" onClick={talking ? voiceChat.stop : voiceChat.start} aria-pressed={talking} aria-label={talking ? 'End voice chat' : 'Talk to Topper'} title={talking ? 'End voice chat' : 'Talk to Topper'}>{talking ? <MicOff size={15} /> : <Mic size={15} />}</button>
             <button type="submit" disabled={sending || !input.trim()} aria-label="Send message"><Send size={15} /></button>
           </form>
         </section>

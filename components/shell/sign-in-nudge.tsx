@@ -1,0 +1,65 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { BookOpen, CalendarCheck, GraduationCap, LayoutDashboard } from 'lucide-react';
+import { Dialog } from '@/components/ui/dialog';
+import type { ViewerState } from '@/lib/auth/viewer';
+
+const KEY = 'jt-signin-nudge';
+const QUIET_DAYS = 7;
+const SKIP = ['/sign-in', '/auth', '/account', '/settings'];
+
+const PERKS = [
+  { icon: GraduationCap, text: 'Your attendance, datesheet and results from the JIIT portal' },
+  { icon: BookOpen, text: 'Notes and papers for your own semester and branch' },
+  { icon: CalendarCheck, text: 'Your exams, deadlines and Google Classroom work in one list' },
+  { icon: LayoutDashboard, text: 'A dashboard and assistant that know your semester' },
+];
+
+/**
+ * Asks signed-out visitors, once a week at most, to sign in. Waits a few
+ * seconds so it never covers the page someone just opened, and stays away
+ * from the sign-in and account pages.
+ */
+export function SignInNudge({ state }: { state: ViewerState }) {
+  const pathname = usePathname() ?? '/';
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (state !== 'signed-out' || SKIP.some(p => pathname.startsWith(p))) return;
+    let last = 0;
+    try { last = Number(window.localStorage.getItem(KEY)) || 0; } catch { /* storage blocked */ }
+    if (Date.now() - last < QUIET_DAYS * 864e5) return;
+    const timer = window.setTimeout(() => setOpen(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [state, pathname]);
+
+  const close = () => {
+    setOpen(false);
+    try { window.localStorage.setItem(KEY, String(Date.now())); } catch { /* storage blocked */ }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={close}
+      title="Sign in for the full experience"
+      description="Use your JIIT college email. You get a one-time code, no password."
+      footer={
+        <div className="row" style={{ gap: 8, justifyContent: 'flex-end', width: '100%' }}>
+          <button type="button" className="btn btn-ghost" onClick={close}>Not now</button>
+          <Link href={`/sign-in?next=${encodeURIComponent(pathname)}`} className="btn btn-brand" onClick={close}>Sign in</Link>
+        </div>
+      }
+    >
+      <ul className="nudge-perks">
+        {PERKS.map(perk => (
+          <li key={perk.text}><perk.icon size={17} aria-hidden="true" /> <span>{perk.text}</span></li>
+        ))}
+      </ul>
+      <p className="tiny muted" style={{ margin: 0 }}>Calendar, mess menu, calculators and search work without an account.</p>
+    </Dialog>
+  );
+}

@@ -17,6 +17,7 @@ import { CustomizeDashboard, type WidgetMeta } from '@/components/dashboard/cust
 import { LocalExamsWidget, LocalTasksWidget } from '@/components/dashboard/local-widgets';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { NextClassCard } from '@/components/timetable/next-class-card';
+import { ClassroomPanel } from '@/components/classroom/classroom-panel';
 import { ProgressRing, Stat, formatDate, timeAgo } from '@/components/ui/display';
 import { Reveal } from '@/components/ui/motion';
 import { getViewer } from '@/lib/auth/viewer';
@@ -63,8 +64,8 @@ async function safe<T>(query: () => Promise<T>, fallback: T): Promise<T> {
   }
 }
 
-export default async function DashboardPage() {
-  const viewer = await getViewer();
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ classroom?: string }> }) {
+  const [viewer, { classroom }] = await Promise.all([getViewer(), searchParams]);
   const user = viewer.user;
 
   const [preference, summary, applications, myThreads, unread, announcements] = user
@@ -219,7 +220,7 @@ export default async function DashboardPage() {
             <h1>{greeting()}{firstName ? <>, <span className="serif grad-text">{firstName}</span></> : ''}.</h1>
             <p className="lead">
               {user
-                ? `${user.currentSemester ? `Semester ${user.currentSemester} · ` : ''}Here is everything that needs your attention today.`
+                ? `${[user.branch?.code, user.currentSemester ? `Semester ${user.currentSemester}` : null].filter(Boolean).join(' · ')}${user.branch || user.currentSemester ? '. ' : ''}Everything that needs you today.`
                 : 'Your exam countdowns and study tasks are shown from this device. Sign in to add grades, applications and community activity.'}
             </p>
             {user && <div className="page-head-actions"><CustomizeDashboard widgets={WIDGETS} active={layout} /></div>}
@@ -229,7 +230,18 @@ export default async function DashboardPage() {
 
       {!user && <ViewerGate viewer={viewer} next="/dashboard" feature="dashboard widgets" />}
 
+      {user && (!user.branch || !user.currentSemester) && (
+        <div className="notice" role="status">
+          <div className="row" style={{ justifyContent: 'space-between', gap: 12, width: '100%' }}>
+            <p className="small" style={{ margin: 0 }}><strong>Add your branch and semester</strong> so Study Vault, Exams and Topper open on your own subjects.</p>
+            <Link href="/account" className="btn btn-soft btn-sm">Add them</Link>
+          </div>
+        </div>
+      )}
+
       <NextClassCard />
+
+      {user && <ClassroomPanel notice={classroom} />}
 
       <div className="dash-grid">
         {layout.map((id, index) => (

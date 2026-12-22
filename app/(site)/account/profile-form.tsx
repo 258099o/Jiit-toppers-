@@ -5,10 +5,11 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/interactive';
 import { useToast } from '@/components/ui/toast';
 import { messageFor, request } from '@/lib/client/request';
+import { BRANCHES } from '@/lib/study/branches.mjs';
 
-type Profile = { name: string | null; bio: string | null; admissionYear: number | null; currentSemester: number | null };
+type Profile = { name: string | null; bio: string | null; admissionYear: number | null; currentSemester: number | null; branchCode: string | null };
 
-/** Edits the fields other students can see (name, bio, batch) and the semester used to tailor exams. */
+/** Edits the fields other students can see (name, bio, batch) and the branch and semester used to tailor the site. */
 export function ProfileForm({ initial }: { initial: Profile }) {
   const router = useRouter();
   const toast = useToast();
@@ -16,6 +17,7 @@ export function ProfileForm({ initial }: { initial: Profile }) {
   const [bio, setBio] = useState(initial.bio ?? '');
   const [year, setYear] = useState(initial.admissionYear ? String(initial.admissionYear) : '');
   const [semester, setSemester] = useState(initial.currentSemester ? String(initial.currentSemester) : '');
+  const [branch, setBranch] = useState(initial.branchCode ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -30,6 +32,7 @@ export function ProfileForm({ initial }: { initial: Profile }) {
         bio: bio.trim() || null,
         admissionYear: year ? Number(year) : null,
         currentSemester: semester ? Number(semester) : null,
+        branchCode: branch || null,
       },
     });
     setBusy(false);
@@ -56,7 +59,15 @@ export function ProfileForm({ initial }: { initial: Profile }) {
             <option value="">Not set</option>
             {Array.from({ length: 10 }, (_, index) => index + 1).map(value => <option key={value} value={value}>Semester {value}</option>)}
           </select>
-          <span className="field-help">Used to show your semester&apos;s exam dates first.</span>
+          <span className="field-help">Study Vault and Exams open on this semester.</span>
+        </label>
+        <label className="field">
+          <span>Branch</span>
+          <select className="input" value={branch} onChange={e => setBranch(e.target.value)}>
+            <option value="">Not set</option>
+            {BRANCHES.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
+          </select>
+          <span className="field-help">Shows your branch&apos;s subjects first.</span>
         </label>
       </div>
       <label className="field">

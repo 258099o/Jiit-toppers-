@@ -30,7 +30,7 @@ export default async function AccountPage() {
           </section>
           <section className="card stack" aria-labelledby="profile-title">
             <h2 id="profile-title" className="h4 row"><UserRound size={18} aria-hidden="true" /> Profile details</h2>
-            <ProfileForm initial={{ name: user.name, bio: user.bio, admissionYear: user.admissionYear, currentSemester: user.currentSemester }} />
+            <ProfileForm initial={{ name: user.name, bio: user.bio, admissionYear: user.admissionYear, currentSemester: user.currentSemester, branchCode: user.branch?.code ?? null }} />
           </section>
           <div className="grid grid-3">
             <Link href={`/community/u/${user.id}`} className="card card-hover card-link stack stack-sm"><strong className="row">See public profile <ArrowRight size={14} aria-hidden="true" /></strong><span className="small muted">What other students see.</span></Link>

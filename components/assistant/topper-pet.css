@@ -169,9 +169,9 @@
 /* Chat */
 .topper-chat {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  width: min(380px, calc(100vw - 28px));
-  height: min(540px, calc(100vh - 150px));
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  width: min(440px, calc(100vw - 28px));
+  height: min(640px, calc(100vh - 130px));
   border-radius: 22px;
   border: 1px solid var(--border-strong);
   background: var(--surface);
@@ -211,7 +211,7 @@
 .topper-icon-btn[aria-pressed='true'] { color: var(--accent-text); }
 .topper-icon-btn:focus-visible { outline: 2px solid var(--ring); }
 .topper-messages { display: flex; flex-direction: column; gap: 8px; padding: 14px; overflow-y: auto; overscroll-behavior: contain; }
-.topper-msg { max-width: 86%; margin: 0; padding: 9px 12px; border-radius: 16px; font-size: 0.86rem; line-height: 1.45; white-space: pre-wrap; }
+.topper-msg { max-width: 92%; margin: 0; padding: 9px 12px; border-radius: 16px; font-size: 0.86rem; line-height: 1.45; white-space: pre-wrap; }
 .topper-msg p { margin: 0; }
 .topper-links { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
 .topper-links a { color: var(--blue-600); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
@@ -238,19 +238,24 @@
 }
 .topper-prompts button:hover { border-color: var(--honey-500); background: var(--honey-50); }
 .topper-form { display: flex; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--border); }
-.topper-form input {
+.topper-form { align-items: flex-end; }
+.topper-form textarea {
   flex: 1;
   min-width: 0;
-  height: 40px;
-  padding: 0 14px;
+  min-height: 40px;
+  max-height: 140px;
+  field-sizing: content;
+  resize: none;
+  padding: 9px 14px;
+  line-height: 1.4;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 20px;
   background: var(--bg);
   color: var(--ink);
   font: inherit;
   font-size: 0.88rem;
 }
-.topper-form input:focus { outline: none; border-color: var(--blue-500); box-shadow: 0 0 0 3px var(--ring); }
+.topper-form textarea:focus { outline: none; border-color: var(--blue-500); box-shadow: 0 0 0 3px var(--ring); }
 .topper-form button {
   display: grid;
   place-items: center;
@@ -263,6 +268,29 @@
   cursor: pointer;
 }
 .topper-form button:disabled { opacity: 0.5; cursor: not-allowed; }
+.topper-form .topper-mic { flex-shrink: 0; background: var(--surface-2); color: var(--ink); border: 1px solid var(--border); }
+.topper-form .topper-mic[aria-pressed='true'] { background: var(--blue-600); color: #fffbf1; }
+.topper-form button:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
+
+/* Rich replies */
+.topper-msg.is-assistant { white-space: normal; }
+.topper-rich { display: grid; gap: 6px; }
+.topper-rich p, .topper-rich ul, .topper-rich ol { margin: 0; }
+.topper-rich ul, .topper-rich ol { padding-left: 1.2em; display: grid; gap: 2px; }
+.topper-rich code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.82em; padding: 1px 5px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.topper-code { margin: 0; padding: 10px 12px; border-radius: 10px; background: #172a4e; color: #f8f1df; overflow-x: auto; font-size: 0.78rem; line-height: 1.45; white-space: pre; }
+.topper-code code { background: none; padding: 0; font-size: inherit; color: inherit; }
+
+/* Voice conversation */
+.topper-voice { display: flex; align-items: center; gap: 12px; margin: 0 12px 10px; padding: 10px 12px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--border); }
+.topper-voice-orb { flex-shrink: 0; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--honey-500); color: #172a4e; cursor: pointer; }
+.topper-voice[data-state='listening'] .topper-voice-orb { animation: topper-listen 1.3s ease-in-out infinite; }
+.topper-voice[data-state='speaking'] .topper-voice-orb { background: var(--blue-600); color: #fffbf1; }
+.topper-voice[data-state='error'] .topper-voice-orb { background: var(--surface); color: var(--muted); }
+.topper-voice-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 0.82rem; }
+.topper-voice-text span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes topper-listen { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--honey-500) 55%, transparent); } 50% { box-shadow: 0 0 0 10px transparent; } }
+@media (prefers-reduced-motion: reduce) { .topper-voice-orb { animation: none !important; } }
 
 @media (max-width: 720px) {
   .topper-anchor { right: 10px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px); }

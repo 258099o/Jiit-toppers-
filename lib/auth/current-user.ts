@@ -12,6 +12,7 @@ export type AppUserSummary = {
   role: 'STUDENT' | 'MODERATOR' | 'ADMIN';
   campusId: string | null;
   branchId: string | null;
+  branch: { code: string; name: string } | null;
   admissionYear: number | null;
   currentSemester: number | null;
   bio: string | null;
@@ -39,6 +40,7 @@ export const appUserSelect = {
   role: true,
   campusId: true,
   branchId: true,
+  branch: { select: { code: true, name: true } },
   admissionYear: true,
   currentSemester: true,
   bio: true,

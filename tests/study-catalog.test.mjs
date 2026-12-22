@@ -34,3 +34,14 @@ test('uploads are filed under catalog subjects by name or code', () => {
   assert.equal(subjects[1].name, 'Physics Lab');
   assert.equal(subjectKey('Maths - 1'), subjectKey('maths-1'));
 });
+
+test('a branch keeps its own and common subjects', () => {
+  const catalog = [
+    { semester: 3, code: 'CS301', name: 'Data Structures', branches: ['CSE', 'IT'] },
+    { semester: 3, code: 'EC301', name: 'Signals', branches: ['ECE'] },
+    { semester: 3, code: 'HS301', name: 'Economics' },
+  ];
+  assert.deepEqual(subjectsFor(3, [], catalog, 'CSE').map(s => s.code), ['CS301', 'HS301']);
+  assert.equal(subjectsFor(3, [], catalog).length, 3);
+  assert.ok(catalogProblems([{ semester: 1, code: 'X101', name: 'X', branches: ['Computer'] }]).some(p => /branch/.test(p)));
+});

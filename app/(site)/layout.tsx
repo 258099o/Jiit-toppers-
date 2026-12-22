@@ -6,6 +6,7 @@ import { SiteAssistant } from '@/components/shell/site-assistant';
 import { NextStop } from '@/components/shell/next-stop';
 import { WorldBackground } from '@/components/world/world-background';
 import { Torchlight } from '@/components/ui/torchlight';
+import { SignInNudge } from '@/components/shell/sign-in-nudge';
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
@@ -21,6 +22,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <NextStop />
         <SiteFooter />
         <SiteAssistant />
+        <SignInNudge state={viewer.state} />
       </div>
     </Providers>
   );

@@ -2850,3 +2850,25 @@ body { background-attachment: fixed; }
   .home-tile { padding: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .home-tile { transition: none; } .home-tile:hover { transform: none; } }
+
+/* Sign-in nudge */
+.nudge-perks { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+.nudge-perks li { display: flex; gap: 10px; align-items: flex-start; }
+.nudge-perks svg { flex-shrink: 0; margin-top: 2px; color: var(--brass-1, #c39132); }
+
+/* ---------- Compact pass: tools sit near the top, less scrolling ---------- */
+.page-head { padding: clamp(16px, 3vw, 32px) 0 clamp(8px, 1.4vw, 16px); }
+.page-head h1 { font-size: clamp(1.7rem, 1.2rem + 1.9vw, 2.6rem); }
+.page-head p.lead { margin-top: 6px; font-size: clamp(0.95rem, 0.92rem + 0.2vw, 1.05rem); line-height: 1.5; }
+.page-head-text .page-head-actions { margin-top: 12px; }
+.stack { --stack-gap: 12px; }
+.stack-lg { --stack-gap: 18px; }
+.stack-sm { --stack-gap: 8px; }
+.card { padding: clamp(14px, 1.8vw, 20px); }
+.section-head h2 { font-size: clamp(1.4rem, 1.1rem + 1.4vw, 2.1rem); }
+.shell-main { padding-bottom: 48px; }
+@media (max-width: 600px) {
+  .page-head { padding: 12px 0 6px; }
+  .card { padding: 14px; }
+  .stack-lg { --stack-gap: 14px; }
+}
