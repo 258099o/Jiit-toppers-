@@ -11,7 +11,7 @@ const subscribe = (onChange: () => void) => {
 const minuteNow = () => Math.floor(Date.now() / 60_000);
 
 /** One quiet line: the real part of day and weather on campus right now. */
-export function CampusNow({ className = 'tiny muted' }: { className?: string }) {
+export function CampusNow({ className = 'tiny muted', note }: { className?: string; note?: string }) {
   const minute = useSyncExternalStore(subscribe, minuteNow, () => 0);
   const { status, data } = useCampusWeather();
   if (!minute) return null;
@@ -21,7 +21,7 @@ export function CampusNow({ className = 'tiny muted' }: { className?: string }) 
     : null;
   return (
     <p className={className} aria-live="off">
-      {part[0].toUpperCase() + part.slice(1)} at JIIT Noida{weather ? `: ${weather}` : ''}. The gate above follows it.
+      {part[0].toUpperCase() + part.slice(1)} at JIIT Noida{weather ? `: ${weather}` : ''}.{note ? ` ${note}` : ''}
     </p>
   );
 }

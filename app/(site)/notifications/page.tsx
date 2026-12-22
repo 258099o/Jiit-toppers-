@@ -12,7 +12,7 @@ export default async function NotificationsPage() {
   const viewer = await getViewer();
   return (
     <div className="container container-narrow stack stack-lg">
-      <PageHeader eyebrow="Account" title="Notifications" lead={<>Choose what you&apos;re notified about in <Link href="/settings#notifications">settings</Link>.</>} />
+      <PageHeader title="Notifications" lead={<>Choose what you&apos;re notified about in <Link href="/settings#notifications">settings</Link>.</>} />
       {viewer.user ? <NotificationList /> : <ViewerGate viewer={viewer} next="/notifications" feature="notifications" />}
     </div>
   );

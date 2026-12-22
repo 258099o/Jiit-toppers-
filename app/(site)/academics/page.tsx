@@ -32,9 +32,8 @@ export default async function AcademicsPage({ searchParams }: { searchParams: Pr
   return (
     <div className="container stack stack-lg">
       <PageHeader
-        eyebrow="Academics"
-        title={<>Grades, attendance and <span className="serif grad-text">what&apos;s next</span></>}
-        lead="Your private academic record: enter or import your results, watch the trend, and plan the semester ahead. Figures are estimates, not official JIIT records."
+        title="Academics"
+        lead="Your grades, SGPA and CGPA calculators, and attendance planning."
         actions={<Link href="/academics?tab=records" className="btn btn-brand"><ClipboardList size={16} aria-hidden="true" /> Manage records</Link>}
       />
 

@@ -42,14 +42,8 @@ export const quickActions: QuickAction[] = [
   { label: 'When is the next holiday?', href: '/calendar', hint: 'Calendar', keywords: 'holiday break vacation calendar diwali holi when' },
   { label: 'Calculate SGPA', href: '/academics?tab=calculators', hint: 'Academics', keywords: 'sgpa gpa calculator semester' },
   { label: 'Plan attendance to 75%', href: '/academics?tab=calculators', hint: 'Academics', keywords: 'attendance 75 bunk skip classes' },
-  { label: 'Forecast my CGPA', href: '/academics?tab=forecast', hint: 'Academics', keywords: 'cgpa target forecast required' },
-  { label: 'Import grades from CSV', href: '/academics?tab=records', hint: 'Academics', keywords: 'csv import grade card attendance upload' },
-  { label: 'Submit a study resource', href: '/vault?tab=submit', hint: 'Study Vault', keywords: 'upload share submit notes drive' },
-  { label: 'Add an exam to my planner', href: '/exams', hint: 'Exams', keywords: 'exam add schedule date' },
-  { label: 'Track a job application', href: '/careers?tab=applications', hint: 'Careers', keywords: 'application track internship job' },
-  { label: 'Ask the community', href: '/community/new', hint: 'Community', keywords: 'ask question post discussion' },
+  { label: 'Share notes or papers', href: '/vault?tab=submit', hint: 'Study Vault', keywords: 'upload share submit notes drive pyq credit' },
   { label: 'Account settings', href: '/settings', hint: 'Account', keywords: 'settings theme notifications export delete session' },
-  { label: 'Export my data', href: '/settings#data', hint: 'Account', keywords: 'export download data json' },
 ];
 
 export const legacyHashRoutes: Record<string, string> = {

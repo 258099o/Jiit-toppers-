@@ -47,9 +47,8 @@ export default function CalendarPage() {
   return (
     <div className="container stack stack-lg">
       <PageHeader
-        eyebrow="Academic calendar"
-        title="JIIT calendar 2026-27"
-        lead="Classes, tests, end-semester exams, breaks, results and holidays for JIIT Noida, from the institute's published academic calendar."
+        title="Academic calendar"
+        lead="JIIT Noida 2026-27: classes, exams, breaks and holidays."
       />
 
       <div className="grid grid-2 cal-top">

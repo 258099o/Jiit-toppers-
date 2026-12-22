@@ -67,7 +67,7 @@ async function loadContent(): Promise<Record<ContentKind, ContentRow[]>> {
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const [viewer, { tab }] = await Promise.all([getViewer(), searchParams]);
   const role = viewer.user?.role;
-  const header = <PageHeader eyebrow="Staff" title="Moderation" lead="Review reports and submissions, and publish sourced campus content. Every action is audited." />;
+  const header = <PageHeader title="Moderation" lead="Review reports and submissions. Every action is logged." />;
 
   if (!viewer.user) return <div className="container stack stack-lg">{header}<ViewerGate viewer={viewer} next="/admin" feature="moderation" /></div>;
   if (role !== 'MODERATOR' && role !== 'ADMIN') {

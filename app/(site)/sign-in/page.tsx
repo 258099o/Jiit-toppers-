@@ -31,7 +31,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     <div className="container auth-wrap">
       <section className="card auth-card stack" aria-labelledby="signin-title">
         <RegionBanner region="portal" />
-        <CampusNow />
+        <CampusNow note="The gate above follows it." />
         <div className="stack stack-sm">
           <h1 id="signin-title" className="h2">Start your semester</h1>
           <p className="muted">Sign in with your JIIT college email (ending in {domains[0]}) to get the verified badge{collegeOnly ? '' : ', or use any personal email'}. We email you a one-time code; no password to remember.</p>

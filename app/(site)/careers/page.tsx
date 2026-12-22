@@ -44,9 +44,8 @@ export default async function CareersPage({ searchParams }: { searchParams: Prom
   return (
     <div className="container stack stack-lg">
       <PageHeader
-        eyebrow="Careers"
-        title={<>From first application <span className="serif grad-text">to offer</span></>}
-        lead="Placement numbers come only from published, linked sources. Your applications and resumes are private to your account."
+        title="Careers"
+        lead="Placement stats with their sources, and your private job applications."
         actions={<Link href="/careers?tab=applications" className="btn btn-brand"><BriefcaseBusiness size={16} aria-hidden="true" /> Track applications</Link>}
       />
 

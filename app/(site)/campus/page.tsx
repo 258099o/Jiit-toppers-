@@ -32,9 +32,8 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
   return (
     <div className="container stack stack-lg">
       <PageHeader
-        eyebrow="Campus"
-        title={<>What&apos;s happening <span className="serif grad-text">around JIIT</span></>}
-        lead="Every announcement links to where it was published. When in doubt, the official university notice is the authority."
+        title="Campus"
+        lead="Announcements, events and clubs, each linked to its source."
       />
 
       <UrlTabs<Tab>

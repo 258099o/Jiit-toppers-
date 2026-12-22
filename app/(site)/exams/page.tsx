@@ -30,9 +30,8 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
   return (
     <div className="container stack stack-lg">
       <PageHeader
-        eyebrow="Exams"
-        title={<>Every exam, <span className="serif grad-text">counted down</span></>}
-        lead="Published exam dates with their sources, plus planners that stay private on this device. Always confirm dates with the official JIIT notice."
+        title="Exams"
+        lead="Exam dates, countdowns and revision plans."
         actions={exams && exams.length > 0 ? <a href={feed} className="btn btn-secondary" download><Download size={16} aria-hidden="true" /> Add to calendar (.ics)</a> : undefined}
       />
 

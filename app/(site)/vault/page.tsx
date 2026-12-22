@@ -30,17 +30,11 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
   return (
     <div className="container stack stack-lg">
       <PageHeader
-        eyebrow="Study Vault"
-        title={<>Notes and papers, <span className="serif grad-text">checked by people</span></>}
-        lead="Google Drive resources shared by JIIT students. Every link is reviewed by a moderator before anyone sees it, and you can report anything that looks wrong."
+        title="Study Vault"
+        lead="Notes and previous-year papers by semester, checked by moderators."
         actions={<Link href="/vault?tab=submit" className="btn btn-brand"><Upload size={16} aria-hidden="true" /> Share a resource</Link>}
       />
 
-      <div className="grid grid-3">
-        <div className="card row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><span className="icon-tile"><ShieldCheck size={18} aria-hidden="true" /></span><div><strong>Moderated</strong><p className="small muted">Links appear only after a moderator approves them.</p></div></div>
-        <div className="card row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><span className="icon-tile"><FolderOpen size={18} aria-hidden="true" /></span><div><strong>Links, not copies</strong><p className="small muted">Files stay in the owner&apos;s Drive; we store only the link.</p></div></div>
-        <div className="card row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><span className="icon-tile"><FileSearch size={18} aria-hidden="true" /></span><div><strong>Previous-year papers</strong><p className="small muted">Shared by students, checked by moderators, filed by semester and subject.</p></div></div>
-      </div>
 
       <UrlTabs<Tab>
         idPrefix="vault"

@@ -42,9 +42,8 @@ export default async function CommunityPage({ searchParams }: { searchParams: Pr
   return (
     <div className="container stack stack-lg">
       <PageHeader
-        eyebrow="Community"
-        title={<>Ask, answer, <span className="serif grad-text">build together</span></>}
-        lead="A moderated space for JIIT students. Be kind, stay on topic and never post anyone's personal information."
+        title="Community"
+        lead="Ask questions, answer others and find teammates."
         actions={<Link href={viewer.user ? '/community/new' : '/sign-in?next=/community/new'} className="btn btn-brand"><PenSquare size={16} aria-hidden="true" /> Start a thread</Link>}
       />
 

@@ -19,9 +19,8 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
   return (
     <div className="container stack stack-lg">
       <PageHeader
-        eyebrow="Timetable"
-        title="Know your day before it starts"
-        lead="Add your batch's classes once and see what is on now, what comes next and which room it is in. Your timetable is saved in this browser only."
+        title="Timetable"
+        lead="What's on now, what's next, and in which room."
       />
       <UrlTabs<Tab>
         idPrefix="timetable"

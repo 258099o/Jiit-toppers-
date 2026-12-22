@@ -12,9 +12,8 @@ export default function PortalPage() {
   return (
     <div className="container stack stack-lg">
       <PageHeader
-        eyebrow="My JIIT"
-        title={<>Your portal, <span className="grad-text">made readable</span></>}
-        lead="Live attendance with how many classes you can miss, your exam datesheet and every semester's SGPA, pulled from the official student portal when you ask."
+        title="My JIIT"
+        lead="Live attendance, datesheet and results from the JIIT portal."
       />
       <PortalGate />
     </div>

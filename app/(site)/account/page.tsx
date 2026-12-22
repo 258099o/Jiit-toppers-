@@ -15,7 +15,7 @@ export default async function AccountPage() {
 
   return (
     <div className="container container-narrow stack stack-lg">
-      <PageHeader eyebrow="Account" title="Your profile" lead="Your name, batch and bio appear on your community posts. Your email is never shown to other students." />
+      <PageHeader title="Your profile" lead="Shown on your community posts. Your email stays private." />
       {!user ? (
         <ViewerGate viewer={viewer} next="/account" feature="profile" />
       ) : (

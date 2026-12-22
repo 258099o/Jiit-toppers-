@@ -40,7 +40,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="container container-narrow stack stack-lg">
-      <PageHeader eyebrow="Account" title="Settings" lead="Appearance, notifications, your data and your account." />
+      <PageHeader title="Settings" lead="Appearance, the fort world, notifications and your data." />
 
       <nav className="chip-group" aria-label="Settings sections">
         {[['appearance', 'Appearance'], ['world', 'Fort world'], ...(user ? [['notifications', 'Notifications'], ['dashboard', 'Dashboard']] : []), ['data', 'Data & privacy']].map(([id, label]) => <a key={id} className="chip" href={`#${id}`}>{label}</a>)}

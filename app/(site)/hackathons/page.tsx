@@ -12,9 +12,8 @@ export default async function HackathonsPage({ searchParams }: { searchParams: P
   return (
     <div className="container stack stack-lg">
       <PageHeader
-        eyebrow="Hackathons"
-        title={<>Find your next <span className="serif grad-text">48 hours</span></>}
-        lead="Every listing links to the organiser's official page. Dates change, so confirm on the official site before you register."
+        title="Hackathons"
+        lead="Upcoming hackathons with official links and dates."
       />
       <HackathonDashboard externalQuery={typeof q === 'string' ? q.slice(0, 80) : ''} />
     </div>

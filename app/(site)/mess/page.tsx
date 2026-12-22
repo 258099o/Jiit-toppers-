@@ -19,9 +19,8 @@ export default async function MessPage() {
   return (
     <div className="container stack stack-lg">
       <PageHeader
-        eyebrow="Mess menu"
-        title="What's cooking today"
-        lead="Today's meals and the full week for your mess, copied from the official notice by moderators. Times are India time."
+        title="Mess menu"
+        lead="Today's meals and the week's menu."
       />
       <MessBoard menus={menus} weekStart={weekStart} canPublish={role === 'MODERATOR' || role === 'ADMIN'} />
     </div>

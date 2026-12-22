@@ -10,7 +10,8 @@ export function PageHeader({
   actions,
   children,
 }: {
-  eyebrow: string;
+  /** Optional small label above the title; leave out when it would repeat it. */
+  eyebrow?: string;
   title: ReactNode;
   lead?: ReactNode;
   actions?: ReactNode;
@@ -20,7 +21,7 @@ export function PageHeader({
     <header className="page-head">
       <div className="page-head-inner">
         <div className="page-head-text">
-          <span className="eyebrow">{eyebrow}</span>
+          {eyebrow && <span className="eyebrow">{eyebrow}</span>}
           <h1>{title}</h1>
           {lead && <p className="lead">{lead}</p>}
           {actions && <div className="page-head-actions">{actions}</div>}
