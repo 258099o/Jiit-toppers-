@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { PerformanceSetting } from '@/components/settings/performance-setting';
+import { IdleSetting } from '@/components/settings/idle-setting';
 import { LocalAiSettings } from '@/components/settings/local-ai-settings';
 import { SyncStatus } from '@/components/settings/sync-status';
 import Link from 'next/link';
@@ -51,6 +53,7 @@ export default async function SettingsPage() {
 
       <Section id="appearance" icon={<Palette size={18} aria-hidden="true" />} title="Appearance" description="Follows your account when you are signed in. Sunrise and sunset turns dark after sunset at JIIT Noida; Device follows your phone or computer.">
         <ThemeSelector />
+        <PerformanceSetting />
       </Section>
 
       <Section id="ai" icon={<Cpu size={18} aria-hidden="true" />} title="Topper's free AI" description="An AI tutor that runs on your own device, free and private.">
@@ -77,6 +80,7 @@ export default async function SettingsPage() {
         <>
           <Section id="sync" icon={<RefreshCw size={18} aria-hidden="true" />} title="Synced to your account" description="Your timetable, planners, trackers and settings follow you to every device you sign in on.">
             <SyncStatus />
+            <IdleSetting />
           </Section>
           <Section id="notifications" icon={<Bell size={18} aria-hidden="true" />} title="Notifications" description="In-app notifications, shown under the bell. We don't send email or push notifications.">
             <NotificationPreferences initial={{ notifyReplies: prefs?.notifyReplies ?? true, notifyModeration: prefs?.notifyModeration ?? true, notifyAnnouncements: prefs?.notifyAnnouncements ?? true }} />

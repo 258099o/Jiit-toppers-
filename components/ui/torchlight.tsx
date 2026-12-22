@@ -10,7 +10,7 @@ import { useEffect } from 'react';
  */
 export function Torchlight() {
   useEffect(() => {
-    if (!window.matchMedia('(hover: hover)').matches) return;
+    if (!window.matchMedia('(hover: hover)').matches || document.documentElement.classList.contains('lite')) return;
     let lit: HTMLElement | null = null;
     let frame = 0;
     let last: PointerEvent | null = null;

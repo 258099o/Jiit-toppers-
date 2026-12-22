@@ -3,11 +3,15 @@
 import { useEffect } from 'react';
 import { SYNC_ITEMS } from '@/lib/sync/keys.mjs';
 import type { ViewerState } from '@/lib/auth/viewer';
+import { LAST_ACTIVE_KEY } from '@/lib/client/idle';
 
 const META_KEY = 'jt-sync-meta';
 const LOCAL_EVENT = 'jiit-local-storage-change';
 export const SYNC_STATUS_EVENT = 'jt-sync-status';
 export const SYNC_NOW_EVENT = 'jt-sync-now';
+/** Ask the agent to save pending changes now; it answers with SYNC_FLUSHED_EVENT. */
+export const SYNC_FLUSH_EVENT = 'jt-sync-flush';
+export const SYNC_FLUSHED_EVENT = 'jt-sync-flushed';
 
 type Known = Record<string, { raw: string | null; at: number }>;
 type Meta = { userId: string | null; known: Known; lastSync: number };
@@ -52,6 +56,8 @@ function status(state: 'synced' | 'syncing' | 'offline', at?: number) {
 export function SyncAgent({ state, userId }: { state: ViewerState; userId: string | null }) {
   useEffect(() => {
     if (state === 'signed-out') {
+      // A fresh sign-in starts its inactivity clock from zero.
+      try { window.localStorage.removeItem(LAST_ACTIVE_KEY); } catch { /* storage blocked */ }
       const meta = readMeta();
       if (meta.userId) {
         // Only what is safely in the account is removed; anything not yet
@@ -167,6 +173,8 @@ export function SyncAgent({ state, userId }: { state: ViewerState; userId: strin
     // Our own announcements also fire these; `changed` ignores what is already known.
     for (const name of events) window.addEventListener(name, changed);
     const onSyncNow = () => void pull();
+    const onFlush = () => { void push().finally(() => window.dispatchEvent(new Event(SYNC_FLUSHED_EVENT))); };
+    window.addEventListener(SYNC_FLUSH_EVENT, onFlush);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener(SYNC_NOW_EVENT, onSyncNow);
     window.addEventListener('pagehide', () => void push(true));
@@ -178,6 +186,7 @@ export function SyncAgent({ state, userId }: { state: ViewerState; userId: strin
       for (const name of events) window.removeEventListener(name, changed);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener(SYNC_NOW_EVENT, onSyncNow);
+      window.removeEventListener(SYNC_FLUSH_EVENT, onFlush);
     };
   }, [state, userId]);
 

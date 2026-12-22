@@ -34,7 +34,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <CampusNow note="The gate above follows it." />
         <div className="stack stack-sm">
           <h1 id="signin-title" className="h2">Start your semester</h1>
-          <p className="muted">Sign in with your JIIT college email (ending in {domains[0]}) to get the verified badge{collegeOnly ? '' : ', or use any personal email'}. We email you a one-time code; no password to remember.</p>
+          <p className="muted">Use the same Google account you use for the JIIT portal and Classroom (ending in {domains[0]}) to get the verified badge{collegeOnly ? '' : ', or any Gmail'}. Or get a one-time code by email; no password to remember.</p>
+          <p className="small muted">Once you&apos;re in, your timetable, plans and settings follow you to every device, and the site opens on your branch and semester.</p>
         </div>
         {callbackFailed && <div className="notice notice-danger" role="alert"><AlertTriangle size={16} aria-hidden="true" /><div><strong>That link didn&apos;t work.</strong><p className="small">It may have expired or already been used. Request a new one below.</p></div></div>}
         {!auth.configured ? (

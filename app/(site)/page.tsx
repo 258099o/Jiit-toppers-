@@ -39,6 +39,11 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <LegacyHashRedirect />
+      {account === 'idle' && (
+        <div className="container" style={{ paddingTop: 16 }}>
+          <div className="notice" role="status"><div><strong>You were signed out after a while with no activity.</strong><p className="small">Your timetable and plans are saved to your account. <Link href="/sign-in?next=/dashboard">Sign in again</Link> to pick up where you left off.</p></div></div>
+        </div>
+      )}
       {account?.startsWith('deleted') && (
         <div className="container" style={{ paddingTop: 16 }}>
           <div className="notice notice-success" role="status"><div><strong>Your account was deleted.</strong><p className="small">{account === 'deleted' ? 'Your data and sign-in identity have been removed.' : 'Your data was removed. The sign-in identity could not be removed automatically; contact a moderator if you want it erased too.'}</p></div></div>

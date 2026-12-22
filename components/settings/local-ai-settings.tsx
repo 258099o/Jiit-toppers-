@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { Cpu, Trash2 } from 'lucide-react';
-import { LOCAL_AI_SIZE, detectLocalAi, enableLocalAi, getLocalAi, getLocalAiServer, removeLocalAi, subscribeLocalAi } from '@/lib/client/local-ai';
+import { Cpu, Trash2, X } from 'lucide-react';
+import { LOCAL_AI_SIZE, cancelLocalAi, detectLocalAi, enableLocalAi, getLocalAi, getLocalAiServer, removeLocalAi, subscribeLocalAi } from '@/lib/client/local-ai';
 
 /** Turn Topper's free on-device AI on or off, and see what it is using. */
 export function LocalAiSettings() {
@@ -25,6 +25,9 @@ export function LocalAiSettings() {
         </div>
       )}
       <div className="row" style={{ gap: 8 }}>
+        {ai.status === 'loading' && (
+          <button type="button" className="btn btn-soft btn-sm" onClick={() => void cancelLocalAi()}><X size={14} aria-hidden="true" /> Cancel download</button>
+        )}
         {(ai.status === 'off' || ai.status === 'error') && (
           <button type="button" className="btn btn-brand btn-sm" onClick={() => void enableLocalAi()}><Cpu size={14} aria-hidden="true" /> Turn on free AI</button>
         )}

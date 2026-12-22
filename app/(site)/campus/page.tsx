@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { StudentTools } from '@/components/student-tools';
 import { CalendarDays, ExternalLink, Globe, Megaphone, Users } from 'lucide-react';
 import { OfficialJiitLinks } from '@/components/official-jiit-links';
 import { EmptyState, PageHeader, SourceLine, TrustBadge, formatDate, hostOf } from '@/components/ui/display';
@@ -109,6 +110,7 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
       />
 
       <OfficialJiitLinks section="campus" title="Official campus pages" />
+      <StudentTools topic="campus" title="Student-made campus tools" />
     </div>
   );
 }

@@ -100,24 +100,44 @@ export function enableLocalAi(): Promise<boolean> {
       return false;
     }
     set({ status: 'loading', engine: 'webllm', progress: 0, note: 'Starting…' });
+    loadingModel = model;
     try {
       const webllm = await import('@mlc-ai/web-llm');
-      const worker = new Worker(new URL('../../components/assistant/local-ai.worker.ts', import.meta.url), { type: 'module' });
+      const worker = loadingWorker = new Worker(new URL('../../components/assistant/local-ai.worker.ts', import.meta.url), { type: 'module' });
       engine = await webllm.CreateWebWorkerMLCEngine(worker, model, {
         initProgressCallback: report => set({ progress: Math.round((report.progress ?? 0) * 100), note: report.text ?? '' }),
       });
+      if (loadingModel !== model) return false;
       remember(model);
       set({ status: 'ready', engine: 'webllm', progress: 100, note: 'Qwen3 1.7B on this device' });
       return true;
     } catch (error) {
       engine = null;
+      if (loadingModel !== model) return false;
       set({ status: 'error', engine: null, note: error instanceof Error ? error.message.slice(0, 160) : 'The model could not start.' });
       return false;
     } finally {
       loading = null;
+      loadingWorker = null;
+      if (loadingModel === model) loadingModel = null;
     }
   })();
   return loading;
+}
+
+let loadingModel: string | null = null;
+let loadingWorker: Worker | null = null;
+
+/** Stops a download in progress and deletes the part already saved. */
+export async function cancelLocalAi() {
+  const model = loadingModel;
+  loadingModel = null;
+  loadingWorker?.terminate();
+  loadingWorker = null;
+  set({ status: 'off', engine: null, progress: 0, note: '' });
+  if (model) {
+    try { const webllm = await import('@mlc-ai/web-llm'); await webllm.deleteModelAllInfoInCache(model); } catch { /* nothing cached */ }
+  }
 }
 
 /** Removes the downloaded model from this browser. */

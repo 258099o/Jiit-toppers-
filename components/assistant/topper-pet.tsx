@@ -7,7 +7,7 @@ import { RichText, speakable } from './rich-text';
 import { useVoiceChat } from './use-voice-chat';
 import { ASK_TOPPER_EVENT } from '@/lib/site/events';
 import { dispatchAiPetEvent, sendAiPetMessage, type AiPetChatTurn } from '@/lib/ai-pet-bridge';
-import { LOCAL_AI_SIZE, askLocalAi, detectLocalAi, enableLocalAi, getLocalAi, getLocalAiServer, subscribeLocalAi, stopLocalAi } from '@/lib/client/local-ai';
+import { LOCAL_AI_SIZE, askLocalAi, detectLocalAi, enableLocalAi, getLocalAi, getLocalAiServer, subscribeLocalAi, stopLocalAi, cancelLocalAi } from '@/lib/client/local-ai';
 import './topper-pet.css';
 
 /** A chat turn; `offer` shows the button that turns on the free on-device AI. */
@@ -407,6 +407,9 @@ export function TopperPet({ currentSection, endpoint, firstName = null }: { curr
                         <span style={{ width: `${localAi.progress}%` }} />
                         <small>{localAi.progress}% · {localAi.note.slice(0, 60)}</small>
                       </div>
+                    ) : null}
+                    {localAi.status === 'loading' ? (
+                      <button type="button" onClick={() => void cancelLocalAi()}>Cancel download</button>
                     ) : localAi.status === 'unsupported' ? (
                       <small>{localAi.note}</small>
                     ) : (

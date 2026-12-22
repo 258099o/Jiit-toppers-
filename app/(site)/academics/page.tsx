@@ -4,6 +4,7 @@ import { AlertTriangle, BookOpenCheck, Calculator, ClipboardList, FileSpreadshee
 import { AcademicCalculators } from '@/components/academic-calculators';
 import { AcademicRecordsManager } from '@/components/lazy-panels';
 import { ForecastPanel } from '@/components/academics/forecast-panel';
+import { CgpaPredictor } from '@/components/academics/cgpa-predictor';
 import { OfficialJiitLinks } from '@/components/official-jiit-links';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { BarChart, LineChart } from '@/components/ui/charts';
@@ -45,7 +46,7 @@ export default async function AcademicsPage({ searchParams }: { searchParams: Pr
           { value: 'overview', label: 'Overview', icon: <LineIcon size={15} /> },
           { value: 'records', label: 'Records', icon: <FileSpreadsheet size={15} /> },
           { value: 'calculators', label: 'Calculators', icon: <Calculator size={15} /> },
-          { value: 'forecast', label: 'Forecast', icon: <Target size={15} /> },
+          { value: 'forecast', label: 'CGPA predictor', icon: <Target size={15} /> },
         ]}
         panels={{
           overview: viewer.user ? (summary ? <Overview summary={summary} /> : <DatabaseDown />) : gate,
@@ -53,7 +54,11 @@ export default async function AcademicsPage({ searchParams }: { searchParams: Pr
           calculators: <div className="legacy-ui"><AcademicCalculators /></div>,
           forecast: (
             <div className="stack">
-              <ForecastPanel initialCgpa={summary?.cgpa ?? null} initialCredits={summary?.gradedCredits ?? 0} />
+              <CgpaPredictor fromRecords={(summary?.terms ?? []).flatMap(term => (term.sgpa !== null && term.semesterNumber ? [{ semester: term.semesterNumber, sgpa: term.sgpa, credits: term.gradedCredits }] : []))} />
+              <details className="card">
+                <summary className="strong">Only next semester: required SGPA</summary>
+                <div style={{ marginTop: 12 }}><ForecastPanel initialCgpa={summary?.cgpa ?? null} initialCredits={summary?.gradedCredits ?? 0} /></div>
+              </details>
               {!viewer.user && <p className="small muted">Sign in and add your results to pre-fill your current CGPA automatically.</p>}
             </div>
           ),

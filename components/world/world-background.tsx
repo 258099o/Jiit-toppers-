@@ -49,7 +49,7 @@ export function WorldBackground() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (connection?.saveData) return;
+    if (connection?.saveData || document.documentElement.classList.contains('lite')) return;
     const probe = document.createElement('canvas');
     if (!probe.getContext('webgl2') && !probe.getContext('webgl')) return;
 
@@ -65,7 +65,8 @@ export function WorldBackground() {
         refresh();
       });
     };
-    const lowPower = (navigator.hardwareConcurrency ?? 8) <= 4 || window.matchMedia('(max-width: 720px)').matches;
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
+    const lowPower = (navigator.hardwareConcurrency ?? 8) <= 4 || memory <= 4 || window.matchMedia('(max-width: 720px)').matches;
 
     const start = async () => {
       const { createFortWorld } = await import('./fort-world');

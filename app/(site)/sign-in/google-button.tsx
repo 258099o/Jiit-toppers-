@@ -52,7 +52,7 @@ export function GoogleSignInButton({ next, enabled, provider }: { next: string; 
   return (
     <div className="stack stack-sm">
       <button type="button" className="btn btn-google btn-lg" onClick={start} disabled={!enabled || busy} aria-describedby={enabled ? undefined : 'google-off'}>
-        <GoogleMark /> {busy ? 'Opening Google…' : 'Continue with Google'}
+        <GoogleMark /> {busy ? 'Opening Google…' : 'Continue with Google (college ID or Gmail)'}
       </button>
       {!enabled && <p id="google-off" className="tiny muted">Google sign-in isn&apos;t switched on for this deployment yet. Use the email code below.</p>}
       {message && <p className="field-error" role="alert">{message}</p>}

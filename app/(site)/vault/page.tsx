@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { StudentTools } from '@/components/student-tools';
 import Link from 'next/link';
 import { BookMarked, FileSearch, FolderOpen, Layers, Upload } from 'lucide-react';
 import { SemesterBrowser } from '@/components/study/semester-browser';
@@ -58,6 +59,7 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
           tracker: <div className="legacy-ui"><PersonalPyqTracker /></div>,
         }}
       />
+      <StudentTools topic="study" title="More previous-year papers from students" />
     </div>
   );
 }

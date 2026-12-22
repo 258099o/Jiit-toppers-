@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { StudentTools } from '@/components/student-tools';
 import { PortalGate } from '@/components/portal/portal-gate';
 import { PageHeader } from '@/components/ui/display';
 
@@ -16,6 +17,7 @@ export default function PortalPage() {
         lead="Live attendance, datesheet and results from the JIIT portal."
       />
       <PortalGate />
+      <StudentTools topic="portal" title="Other student-made portal apps" />
     </div>
   );
 }

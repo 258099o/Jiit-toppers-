@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { StudentTools } from '@/components/student-tools';
 import { SavedWhere } from '@/components/shell/saved-where';
 import { CalendarDays, Clock3, Pencil } from 'lucide-react';
 import { EditView, TodayView, WeekView } from '@/components/timetable/timetable-views';
@@ -35,6 +36,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
         ]}
         panels={{ today: <TodayView />, week: <WeekView />, edit: <EditView /> }}
       />
+      <StudentTools topic="timetable" title="Other student-made timetable tools" />
     </div>
   );
 }

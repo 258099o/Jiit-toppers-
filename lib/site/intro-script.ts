@@ -1,7 +1,16 @@
 /**
- * Inline, render-blocking: the starting screen plays once per browser
- * session. Later loads in the same session skip it before first paint.
- * Static and free of user input.
+ * Inline, render-blocking, static (no user input). Before first paint it:
+ * - turns on lite mode for low-end devices, Data Saver and slow networks
+ *   (or when the student chose it in Settings): no 3D fort, no blur, no
+ *   starting screen;
+ * - plays the starting screen once per browser session.
  */
+export const PERFORMANCE_KEY = 'jt-performance';
+
 export const introInitScript =
-  `(function(){try{var s=window.sessionStorage;if(s.getItem('jt-intro'))document.documentElement.classList.add('intro-done');else s.setItem('jt-intro','1');}catch(e){document.documentElement.classList.add('intro-done');}})();`;
+  `(function(){var d=document.documentElement;try{` +
+  `var p=localStorage.getItem('${PERFORMANCE_KEY}');var n=navigator,c=n.connection||{};` +
+  `var weak=(n.deviceMemory&&n.deviceMemory<=2)||(n.hardwareConcurrency&&n.hardwareConcurrency<=2)||c.saveData||/(^|-)2g$/.test(c.effectiveType||'');` +
+  `if(p==='"lite"'||(p!=='"full"'&&weak))d.classList.add('lite');` +
+  `var s=sessionStorage;if(s.getItem('jt-intro')||d.classList.contains('lite'))d.classList.add('intro-done');else s.setItem('jt-intro','1');` +
+  `}catch(e){d.classList.add('intro-done');}})();`;

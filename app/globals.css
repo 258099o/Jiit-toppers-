@@ -2923,3 +2923,27 @@ body { background-attachment: fixed; }
 .your-day-panel .list { margin: 0; }
 .home-for-you { display: flex; flex-wrap: wrap; gap: 8px; }
 .home-greet-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* Lite mode: low-end devices, Data Saver, slow networks, or chosen in Settings */
+.lite .world-canvas { display: none; }
+.lite *, .lite *::before, .lite *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.lite .card::after { display: none; }
+.lite .reveal, .lite [data-reveal] { opacity: 1 !important; transform: none !important; }
+.chip[data-active] { border-color: var(--honey-500); background: color-mix(in oklab, var(--honey-500) 22%, transparent); }
+.classroom-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.home-classroom { display: flex; align-items: flex-start; gap: 10px; text-decoration: none; color: inherit; padding: 12px 14px; }
+.home-classroom > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.home-classroom:hover, .home-classroom:focus-visible { border-color: var(--honey-500); }
+
+/* CGPA predictor */
+.cp-table .input { min-width: 0; width: 100%; padding: 6px 8px; }
+.cp-table th[scope='row'] { width: 3em; }
+.cp-big { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.cp-big > strong { font-size: 2rem; line-height: 1; }
+.cp-subjects { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cp-subjects li { display: grid; grid-template-columns: minmax(0, 1fr) 64px 92px auto; gap: 6px; align-items: center; }
+.cp-forecast { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.cp-forecast > div { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; }
+.cp-forecast strong { font-size: 1.6rem; }
+@media (max-width: 480px) { .cp-subjects li { grid-template-columns: minmax(0, 1fr) 56px 84px; } .cp-subjects li .btn { grid-column: 3; justify-self: end; } }
+.cp-card { align-content: start; }

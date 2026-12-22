@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { NextRequest, NextResponse } from 'next/server';
+import { classifyWork, sortWork } from '@/lib/classroom/leftover.mjs';
 
 /**
  * Google Classroom, read-only, for the signed-in student.
@@ -139,16 +140,10 @@ type Loaded =
   | { status: 'ok'; courses: ClassroomCourse[]; work: ClassroomWork[]; announcements: ClassroomAnnouncement[] }
   | { status: 'error' };
 
-function dueOf(item: { dueDate?: { year: number; month: number; day: number }; dueTime?: { hours?: number; minutes?: number } }) {
-  if (!item.dueDate) return null;
-  const { year, month, day } = item.dueDate;
-  return new Date(Date.UTC(year, month - 1, day, item.dueTime?.hours ?? 23, item.dueTime?.minutes ?? 59)).toISOString();
-}
-
 /**
- * Courses, coursework due in the next three weeks (and anything overdue in
- * the last two) with the student's own turn-in state, and recent
- * announcements. Refreshes the access token when needed and re-seals it.
+ * Courses, everything the student still has to turn in (overdue work from
+ * the whole term first; see lib/classroom/leftover.mjs), recently turned-in
+ * work, and recent announcements. Refreshes the access token when needed and re-seals it.
  */
 export async function loadClassroom(request: NextRequest, response: NextResponse, userId: string): Promise<Loaded> {
   const config = classroomConfig();
@@ -177,27 +172,18 @@ export async function loadClassroom(request: NextRequest, response: NextResponse
     const now = Date.now();
     const per = await Promise.all(courses.map(async course => {
       const [work, subs, notes] = await Promise.all([
-        get<{ courseWork?: { id: string; title: string; dueDate?: { year: number; month: number; day: number }; dueTime?: { hours?: number; minutes?: number }; alternateLink: string; workType?: string }[] }>(`/courses/${encodeURIComponent(course.id)}/courseWork?orderBy=updateTime%20desc&pageSize=30`),
+        get<{ courseWork?: { id: string; title: string; dueDate?: { year: number; month: number; day: number }; dueTime?: { hours?: number; minutes?: number }; alternateLink: string; workType?: string; creationTime?: string }[] }>(`/courses/${encodeURIComponent(course.id)}/courseWork?orderBy=updateTime%20desc&pageSize=60`),
         get<{ studentSubmissions?: { courseWorkId: string; state?: string; late?: boolean }[] }>(`/courses/${encodeURIComponent(course.id)}/courseWork/-/studentSubmissions?userId=me&pageSize=100`),
         get<{ announcements?: { id: string; text?: string; updateTime: string; alternateLink: string }[] }>(`/courses/${encodeURIComponent(course.id)}/announcements?pageSize=3`),
       ]);
-      const state = new Map((subs?.studentSubmissions ?? []).map(s => [s.courseWorkId, s]));
-      const items: ClassroomWork[] = (work?.courseWork ?? []).flatMap(w => {
-        const due = dueOf(w);
-        if (!due) return [];
-        const at = Date.parse(due);
-        if (at < now - 14 * 864e5 || at > now + 21 * 864e5) return [];
-        const sub = state.get(w.id);
-        const done = sub?.state === 'TURNED_IN' || sub?.state === 'RETURNED';
-        return [{ id: w.id, course: course.name, title: w.title, due, link: w.alternateLink, type: w.workType ?? 'ASSIGNMENT', state: done ? 'done' : at < now ? 'missing' : 'open' }];
-      });
+      const items: ClassroomWork[] = classifyWork(course.name, work?.courseWork, subs?.studentSubmissions, now);
       const announcements: ClassroomAnnouncement[] = (notes?.announcements ?? []).map(a => ({ id: a.id, course: course.name, text: (a.text ?? '').slice(0, 280), at: a.updateTime, link: a.alternateLink }));
       return { items, announcements };
     }));
     return {
       status: 'ok',
       courses,
-      work: per.flatMap(p => p.items).sort((a, b) => (a.due ?? '').localeCompare(b.due ?? '')),
+      work: sortWork(per.flatMap(p => p.items)),
       announcements: per.flatMap(p => p.announcements).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6),
     };
   } catch (error) {

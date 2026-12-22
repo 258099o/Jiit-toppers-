@@ -106,6 +106,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       window.dispatchEvent(new CustomEvent(ASK_TOPPER_EVENT, { detail: { prompt: query.trim() } }));
       return;
     }
+    // Official JIIT pages open in a new tab so the student keeps their place here.
+    if (/^https?:\/\//.test(entry.href)) { window.open(entry.href, '_blank', 'noopener,noreferrer'); return; }
     router.push(entry.href);
   };
 

@@ -8,6 +8,7 @@ import { SkeletonCard } from '@/components/ui/display';
 // Loaded only for signed-in students, after the page itself.
 const NextClassCard = dynamic(() => import('@/components/timetable/next-class-card').then(mod => mod.NextClassCard), { ssr: false, loading: () => <SkeletonCard lines={2} /> });
 const LocalExamsWidget = dynamic(() => import('@/components/dashboard/local-widgets').then(mod => mod.LocalExamsWidget), { ssr: false, loading: () => <SkeletonCard lines={2} /> });
+const ClassroomLeftovers = dynamic(() => import('./classroom-leftovers').then(mod => mod.ClassroomLeftovers), { ssr: false });
 const LocalTasksWidget = dynamic(() => import('@/components/dashboard/local-widgets').then(mod => mod.LocalTasksWidget), { ssr: false, loading: () => <SkeletonCard lines={2} /> });
 
 function Panel({ title, icon, href, cta, children }: { title: string; icon: React.ReactNode; href: string; cta: string; children: React.ReactNode }) {
@@ -25,10 +26,13 @@ function Panel({ title, icon, href, cta, children }: { title: string; icon: Reac
 /** A signed-in student's day: next class, exams coming up, study tasks. Synced with their account. */
 export function YourDay() {
   return (
+    <div className="stack stack-sm">
+    <ClassroomLeftovers />
     <div className="your-day">
       <Panel title="Classes" icon={<Clock3 size={17} aria-hidden="true" />} href="/timetable" cta="Timetable"><NextClassCard compact /></Panel>
       <Panel title="Exams" icon={<CalendarClock size={17} aria-hidden="true" />} href="/exams" cta="Planner"><LocalExamsWidget /></Panel>
       <Panel title="Study tasks" icon={<ListTodo size={17} aria-hidden="true" />} href="/exams?tab=planner" cta="Plan"><LocalTasksWidget /></Panel>
+    </div>
     </div>
   );
 }

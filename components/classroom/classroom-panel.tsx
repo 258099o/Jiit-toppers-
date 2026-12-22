@@ -1,5 +1,6 @@
 'use client';
 
+import { leftoverSummary } from '@/lib/classroom/leftover.mjs';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, ExternalLink, GraduationCap, Link2, Megaphone, Unlink } from 'lucide-react';
 import type { ClassroomAnnouncement, ClassroomWork } from '@/lib/server/classroom';
@@ -49,7 +50,7 @@ export function ClassroomPanel({ notice }: { notice?: string }) {
   }
 
   return (
-    <section className="card stack" aria-label="Google Classroom">
+    <section id="classroom" className="card stack" aria-label="Google Classroom" style={{ scrollMarginTop: 90 }}>
       {head}
       {message && <p className="small" role="status">{message}</p>}
       {data.status === 'loading' && <p className="small muted" role="status">Checking Classroom…</p>}
@@ -66,10 +67,18 @@ export function ClassroomPanel({ notice }: { notice?: string }) {
       {data.status === 'ok' && (() => {
         const pending = data.work.filter(w => w.state !== 'done');
         const done = data.work.filter(w => w.state === 'done');
+        const summary = leftoverSummary(data.work);
         return (
           <div className="stack stack-sm">
+            {pending.length > 0 && (
+              <p className="small classroom-summary" role="status">
+                <strong>{summary.left} left to do</strong>
+                {summary.overdue > 0 && <span className="badge badge-warm">{summary.overdue} overdue</span>}
+                {summary.dueSoon > 0 && <span className="badge">{summary.dueSoon} due within 2 days</span>}
+              </p>
+            )}
             {pending.length === 0 ? (
-              <p className="small"><CheckCircle2 size={15} aria-hidden="true" className="text-success" /> Nothing due in the next three weeks across {data.courses.length} {data.courses.length === 1 ? 'class' : 'classes'}.</p>
+              <p className="small"><CheckCircle2 size={15} aria-hidden="true" className="text-success" /> All caught up: nothing left to turn in across {data.courses.length} {data.courses.length === 1 ? 'class' : 'classes'}.</p>
             ) : (
               <ul className="list">
                 {pending.map(w => (
@@ -78,7 +87,7 @@ export function ClassroomPanel({ notice }: { notice?: string }) {
                       <a className="list-item-title" href={w.link} target="_blank" rel="noreferrer">{w.title} <ExternalLink size={11} aria-hidden="true" /></a>
                       <div className="list-item-meta truncate">{w.course}</div>
                     </div>
-                    <span className={`badge ${w.state === 'missing' ? 'badge-warm' : ''}`}>{w.state === 'missing' ? 'Missing · ' : ''}{w.due ? dueText(w.due) : ''}</span>
+                    <span className={`badge ${w.state === 'missing' ? 'badge-warm' : ''}`}>{w.state === 'missing' ? 'Overdue · ' : ''}{w.due ? dueText(w.due) : 'No due date'}</span>
                   </li>
                 ))}
               </ul>
