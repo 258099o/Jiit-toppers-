@@ -287,3 +287,10 @@
     animation: none;
   }
 }
+
+/* Sit above the mobile bottom tab bar instead of covering it. */
+@media (max-width: 720px) {
+  .jt-pet-anchor {
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 78px);
+  }
+}

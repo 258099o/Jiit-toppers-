@@ -78,7 +78,8 @@ export default async function DashboardPage() {
     : [null, null, [], [], 0, await safe(() => prisma.announcement.findMany({ where: { status: 'PUBLISHED' }, orderBy: { publishedAt: 'desc' }, take: 3, select: { id: true, title: true, publishedAt: true, trust: true } }), [])];
 
   const saved = (preference?.dashboardWidgets ?? []).filter((id): id is WidgetId => (DASHBOARD_WIDGETS as readonly string[]).includes(id));
-  const layout = saved.length ? saved : DEFAULT_LAYOUT;
+  const SIGNED_OUT_LAYOUT: WidgetId[] = ['exams', 'tasks', 'announcements', 'quick-links'];
+  const layout = !user ? SIGNED_OUT_LAYOUT : saved.length ? saved : DEFAULT_LAYOUT;
   const firstName = user?.name?.split(' ')[0];
 
   const open = applications.filter(app => !['REJECTED', 'WITHDRAWN', 'OFFER'].includes(app.status));

@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useConfirm } from '@/components/ui/confirm';
+import { Dialog } from '@/components/ui/dialog';
+import { Pagination, usePaged } from '@/components/ui/interactive';
+import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
 
 type ResourceStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REMOVED';
 type ResourceLinkInput = { title: string; url: string };
@@ -44,7 +47,8 @@ function isGoogleDriveUrl(value: string) {
   }
 }
 
-export function ResourceLibrary() {
+/** view="browse" lists approved resources (and admin queues); view="submit" shows the submission form. */
+export function ResourceLibrary({ view = 'browse' }: { view?: 'browse' | 'submit' }) {
   const confirm = useConfirm();
   const [snapshot, setSnapshot] = useState<Snapshot>({ submissions: [], isAdmin: false, pendingReports: 0 });
   const [loading, setLoading] = useState(true);
@@ -61,6 +65,7 @@ export function ResourceLibrary() {
   const [resourceQuery, setResourceQuery] = useState('');
   const [semesterFilter, setSemesterFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [preview, setPreview] = useState<{ title: string; src: string; href: string } | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -96,6 +101,8 @@ export function ResourceLibrary() {
       }))
       .filter(group => group.resources.length > 0);
   }, [snapshot.submissions, snapshot.isAdmin, tab, resourceQuery, semesterFilter, categoryFilter]);
+
+  const paged = usePaged(visibleSubmissions, 8, [tab, resourceQuery, semesterFilter, categoryFilter].join('|'));
 
   function showNotice(message: string) {
     setNotice(message);
@@ -227,7 +234,7 @@ export function ResourceLibrary() {
       <p>Share Google Drive resources with classmates. Every link is checked by an admin before students can access it.</p>
     </div>
 
-    <form className="jt-card jt-resource-upload" onSubmit={submitLinks}>
+    {view === 'submit' && <form className="jt-card jt-resource-upload" onSubmit={submitLinks}>
       <h3>Submit resources</h3>
       <div className="jt-resource-form-grid">
         <label>Semester<select value={semester} onChange={event => setSemester(event.target.value)}>{Array.from({ length: 8 }, (_, index) => <option key={index + 1} value={index + 1}>Semester {index + 1}</option>)}</select></label>
@@ -247,8 +254,11 @@ export function ResourceLibrary() {
         <button type="button" onClick={addLink} disabled={links.length >= 30}>Add another link</button>
         <button className="jt-primary" type="submit" disabled={submitting || !subjectName.trim() || links.some(link => !link.title.trim() || !link.url.trim())}>{submitting ? 'Submitting…' : 'Submit for approval'}</button>
       </div>
-    </form>
+    </form>}
 
+    {view === 'submit' && notice && <p className="jt-resource-notice" role="status">{notice}</p>}
+    {view === 'submit' && error && <p className="jt-resource-error" role="alert">{error}</p>}
+    {view === 'browse' && <>
     <div className="jt-resource-filters">
       <input aria-label="Search resources" value={resourceQuery} onChange={event => setResourceQuery(event.target.value)} placeholder="Search subject or resource title" />
       <select aria-label="Filter by semester" value={semesterFilter} onChange={event => setSemesterFilter(event.target.value)}><option value="ALL">All semesters</option>{Array.from({ length: 8 }, (_, index) => <option key={index + 1} value={index + 1}>Semester {index + 1}</option>)}</select>
@@ -265,7 +275,7 @@ export function ResourceLibrary() {
     {error && <p className="jt-resource-error" role="alert">{error}</p>}
     {loading ? <p className="jt-lead">Loading resources…</p> : visibleSubmissions.length === 0
       ? <div className="jt-card"><h3>{snapshot.isAdmin ? 'Nothing in this section yet' : 'No approved resources yet'}</h3><p>{snapshot.isAdmin ? 'New student submissions will appear here for review.' : 'Be the first to contribute useful study material.'}</p></div>
-      : <div className="jt-resource-submissions">{visibleSubmissions.map(group => <article className="jt-card jt-resource-submission" key={group.id}>
+      : <div className="jt-resource-submissions">{paged.pageItems.map(group => <article className="jt-card jt-resource-submission" key={group.id}>
         <div className="jt-resource-group-head">
           <div><span className="jt-kicker">SEMESTER {group.semester} · {group.category.replace('_', ' ')}</span><h3>{group.subjectName}</h3></div>
           <span className="jt-pill">Uploaded by {group.uploader.name || 'JIIT Student'}</span>
@@ -278,7 +288,7 @@ export function ResourceLibrary() {
             {resource.duplicateFlag && snapshot.isAdmin && <small className="jt-resource-warning">Possible duplicate — review before approval.</small>}
           </div>
           <div className="jt-resource-actions">
-            {resource.sourceUrl && (resource.status === 'APPROVED' || snapshot.isAdmin) && <a href={resource.sourceUrl} target="_blank" rel="noopener noreferrer">Open Google Drive</a>}
+            {resource.sourceUrl && (resource.status === 'APPROVED' || snapshot.isAdmin) && <PreviewLinks title={resource.title} url={resource.sourceUrl} onPreview={setPreview} />}
             {snapshot.isAdmin && resource.status === 'PENDING' && <><button type="button" onClick={() => void moderate(resource.id, 'APPROVE')}>Approve</button><button type="button" onClick={() => void moderate(resource.id, 'REJECT')}>Reject</button></>}
             {snapshot.isAdmin && <><button type="button" onClick={() => void editTitle(resource)}>Edit title</button><button type="button" onClick={() => void deleteResource(resource)}>Delete</button></>}
             {!snapshot.isAdmin && resource.status === 'PENDING' && <button type="button" onClick={() => void deleteResource(resource)}>Delete</button>}
@@ -288,5 +298,19 @@ export function ResourceLibrary() {
           {snapshot.isAdmin && resource.reports?.map(report => <div className="jt-resource-report" key={report.id}><span>Report by {report.reporter?.name || 'Student'}: {report.reason}</span><button type="button" onClick={() => void resolveReport(resource.id, report.id)}>Mark reviewed</button></div>)}
         </div>)}</div>
       </article>)}</div>}
+    <Pagination page={paged.page} pageCount={paged.pageCount} onChange={paged.setPage} label="Resource pages" />
+    </>}
+    <Dialog open={Boolean(preview)} onClose={() => setPreview(null)} title={preview?.title ?? 'Preview'} size="lg" footer={preview ? <a className="btn btn-secondary" href={preview.href} target="_blank" rel="noopener noreferrer">Open in Google Drive</a> : null}>
+      {preview && <iframe className="drive-frame" src={preview.src} title={'Preview of ' + preview.title} loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups" referrerPolicy="no-referrer" />}
+      <p className="tiny muted">If the preview is blank, the owner may not have shared it as “Anyone with the link”.</p>
+    </Dialog>
   </section>;
+}
+
+function PreviewLinks({ title, url, onPreview }: { title: string; url: string; onPreview: (value: { title: string; src: string; href: string }) => void }) {
+  const src = toDrivePreviewUrl(url);
+  return <>
+    {src && <button type="button" onClick={() => onPreview({ title, src, href: url })}>Preview</button>}
+    <a href={url} target="_blank" rel="noopener noreferrer">Open in Drive</a>
+  </>;
 }

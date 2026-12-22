@@ -182,3 +182,12 @@ export function timeAgo(value: string | Date) {
   if (days < 30) return `${days}d ago`;
   return formatDate(date);
 }
+
+/** Hostname for a source link label, e.g. "jiit.ac.in". */
+export function hostOf(value: string) {
+  try {
+    return new URL(value).hostname.replace(/^www\./, '');
+  } catch {
+    return 'Source';
+  }
+}
