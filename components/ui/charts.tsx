@@ -48,8 +48,8 @@ export function LineChart({
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
         <defs>
           <linearGradient id={`area-${gradientId}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#6d4aff" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#6d4aff" stopOpacity="0" />
+            <stop offset="0%" stopColor="#3a62a8" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#3a62a8" stopOpacity="0" />
           </linearGradient>
         </defs>
         {ticks.map(tick => (

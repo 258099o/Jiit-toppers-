@@ -46,10 +46,10 @@
 }
 
 .jt-place-seg button.active {
-  background: var(--gradient-forest, linear-gradient(180deg, var(--violet-600) 0%, var(--ink) 100%));
-  border-color: var(--violet-700);
-  color: var(--orange-50);
-  box-shadow: 0 8px 18px -4px rgba(90, 53, 240, 0.36), inset 0 1.5px 0 color-mix(in srgb, var(--surface) 24%, transparent);
+  background: var(--gradient-forest, linear-gradient(180deg, var(--blue-600) 0%, var(--ink) 100%));
+  border-color: var(--blue-700);
+  color: var(--honey-50);
+  box-shadow: 0 8px 18px -4px rgba(31, 68, 130, 0.36), inset 0 1.5px 0 color-mix(in srgb, var(--surface) 24%, transparent);
 }
 
 .jt-place-meta {
@@ -67,9 +67,9 @@
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 700;
-  border: 1px solid var(--border-gold, var(--orange-400));
+  border: 1px solid var(--border-gold, var(--honey-400));
   background: var(--surface-2);
-  color: var(--orange-700);
+  color: var(--honey-700);
 }
 
 .jt-place-dot {
@@ -80,7 +80,7 @@
 }
 
 .jt-place-dot.fallback {
-  background: var(--orange-600);
+  background: var(--honey-600);
 }
 
 .jt-place-btn {
@@ -102,7 +102,7 @@
 
 .jt-place-btn:hover {
   transform: translateY(-1.5px);
-  border-color: var(--gold, var(--orange-600));
+  border-color: var(--gold, var(--honey-600));
   background: linear-gradient(180deg, #ffffff 0%, var(--surface-2) 100%);
   box-shadow: 0 8px 16px -4px rgba(202, 138, 4, 0.22), inset 0 1.5px 0 #ffffff, inset 0 -2px 0 rgba(213, 175, 96, 0.5);
 }
@@ -117,7 +117,7 @@
 .jt-place-hero {
   border-radius: 28px;
   padding: 26px;
-  background: linear-gradient(155deg, var(--surface) 0%, var(--surface-2) 58%, var(--violet-50) 100%);
+  background: linear-gradient(155deg, var(--surface) 0%, var(--surface-2) 58%, var(--blue-50) 100%);
   color: var(--ink, var(--ink));
   border: 1.5px solid var(--border-strong);
   box-shadow: 0 24px 48px -14px rgba(14, 26, 58, 0.14), 0 8px 16px -6px rgba(14, 26, 58, 0.07), inset 0 2px 0 #ffffff, inset 0 -4px 0 rgba(204, 190, 165, 0.48);
@@ -135,7 +135,7 @@
   font: 800 clamp(34px, 4.5vw, 48px) var(--font-display), sans-serif;
   letter-spacing: -0.04em;
   line-height: 1;
-  color: var(--violet-700);
+  color: var(--blue-700);
   margin: 6px 0;
 }
 
@@ -157,7 +157,7 @@
 .jt-place-progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--violet-700) 0%, var(--violet-500) 55%, var(--orange-500) 100%);
+  background: linear-gradient(90deg, var(--blue-700) 0%, var(--blue-500) 55%, var(--honey-500) 100%);
   transition: width 320ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
@@ -178,10 +178,10 @@
 }
 
 .jt-place-kpi-gold {
-  background: linear-gradient(150deg, var(--orange-100) 0%, var(--orange-400) 55%, var(--orange-600) 100%);
-  border-color: var(--orange-600);
+  background: linear-gradient(150deg, var(--honey-100) 0%, var(--honey-400) 55%, var(--honey-600) 100%);
+  border-color: var(--honey-600);
   color: var(--ink);
-  box-shadow: 0 14px 28px -8px rgba(255, 122, 26, 0.28), inset 0 2px 0 rgba(255, 248, 232, 0.85), inset 0 -3px 0 rgba(168, 86, 16, 0.38);
+  box-shadow: 0 14px 28px -8px rgba(233, 179, 32, 0.28), inset 0 2px 0 rgba(255, 248, 232, 0.85), inset 0 -3px 0 rgba(168, 86, 16, 0.38);
 }
 
 .jt-place-kpi-label {
@@ -261,7 +261,7 @@
 }
 
 .jt-branch-row:hover {
-  border-color: var(--gold, var(--orange-600));
+  border-color: var(--gold, var(--honey-600));
   transform: translateY(-1px);
 }
 
@@ -299,11 +299,11 @@
 .jt-branch-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--gradient-gold, linear-gradient(135deg, var(--orange-700) 0%, var(--orange-600) 45%, var(--orange-500) 100%));
+  background: var(--gradient-gold, linear-gradient(135deg, var(--honey-700) 0%, var(--honey-600) 45%, var(--honey-500) 100%));
 }
 
 .jt-branch-row.active .jt-branch-fill {
-  background: var(--violet-700);
+  background: var(--blue-700);
 }
 
 /* Band Distribution + Timeline SVG Chart */
@@ -330,7 +330,7 @@
 .jt-band-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--violet-700) 0%, var(--orange-600) 100%);
+  background: linear-gradient(90deg, var(--blue-700) 0%, var(--honey-600) 100%);
 }
 
 .jt-timeline-wrap {
@@ -383,7 +383,7 @@
 .jt-recruiter-metric strong {
   display: block;
   font: 800 14px var(--font-display), sans-serif;
-  color: var(--gold-deep, var(--orange-700));
+  color: var(--gold-deep, var(--honey-700));
 }
 
 .jt-recruiter-metric span {
@@ -417,8 +417,8 @@
   padding: 15px 16px;
   border-radius: 18px;
   background: color-mix(in srgb, var(--surface) 86%, transparent);
-  border: 1.5px solid var(--violet-200);
-  box-shadow: 0 8px 20px -8px rgba(90, 53, 240, 0.12), inset 0 1.5px 0 #ffffff;
+  border: 1.5px solid var(--blue-200);
+  box-shadow: 0 8px 20px -8px rgba(31, 68, 130, 0.12), inset 0 1.5px 0 #ffffff;
 }
 
 .jt-official-strip-head {
@@ -430,7 +430,7 @@
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
-  color: var(--violet-700);
+  color: var(--blue-700);
   margin-bottom: 10px;
 }
 
@@ -438,7 +438,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--orange-700);
+  color: var(--honey-700);
   text-decoration: none;
   font-weight: 700;
 }
@@ -564,9 +564,9 @@
 }
 
 .jt-trend-badge.live {
-  background: var(--orange-50);
-  color: var(--orange-700);
-  border: 1px solid var(--orange-100);
+  background: var(--honey-50);
+  color: var(--honey-700);
+  border: 1px solid var(--honey-100);
 }
 
 .jt-trend-source-cell {

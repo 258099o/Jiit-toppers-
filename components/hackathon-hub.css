@@ -11,10 +11,10 @@
 .jt-hack-hero {
   border-radius: 26px;
   padding: 26px 28px;
-  background: linear-gradient(155deg, var(--surface) 0%, var(--surface-2) 62%, var(--orange-100) 100%);
+  background: linear-gradient(155deg, var(--surface) 0%, var(--surface-2) 62%, var(--honey-100) 100%);
   color: var(--ink);
-  border: 1.5px solid var(--orange-500);
-  box-shadow: 0 22px 46px -14px rgba(180, 118, 22, 0.2), 0 6px 14px -4px rgba(14, 26, 58, 0.08), inset 0 2px 0 #ffffff, inset 0 -4px 0 rgba(255, 122, 26, 0.42);
+  border: 1.5px solid var(--honey-500);
+  box-shadow: 0 22px 46px -14px rgba(180, 118, 22, 0.2), 0 6px 14px -4px rgba(14, 26, 58, 0.08), inset 0 2px 0 #ffffff, inset 0 -4px 0 rgba(233, 179, 32, 0.42);
 }
 
 .jt-hack-hero-top {
@@ -37,8 +37,8 @@
   border-radius: 14px;
   display: grid;
   place-items: center;
-  background: var(--gradient-gold, linear-gradient(180deg, var(--orange-400) 0%, var(--orange-500) 100%));
-  border: 1.5px solid var(--orange-600);
+  background: var(--gradient-gold, linear-gradient(180deg, var(--honey-400) 0%, var(--honey-500) 100%));
+  border: 1.5px solid var(--honey-600);
   color: var(--ink);
   box-shadow: 0 10px 20px -6px rgba(202, 138, 4, 0.35), inset 0 1.5px 0 color-mix(in srgb, var(--surface) 85%, transparent);
   flex-shrink: 0;
@@ -72,13 +72,13 @@
   gap: 8px;
   padding: 11px 18px;
   border-radius: 999px;
-  border: 1.5px solid var(--orange-600);
-  background: var(--gradient-gold, linear-gradient(180deg, var(--orange-400) 0%, var(--orange-500) 100%));
+  border: 1.5px solid var(--honey-600);
+  background: var(--gradient-gold, linear-gradient(180deg, var(--honey-400) 0%, var(--honey-500) 100%));
   color: var(--ink);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 10px 20px -6px rgba(255, 122, 26, 0.42), inset 0 1.5px 0 color-mix(in srgb, var(--surface) 88%, transparent), inset 0 -2.5px 0 rgba(168, 86, 16, 0.45);
+  box-shadow: 0 10px 20px -6px rgba(233, 179, 32, 0.42), inset 0 1.5px 0 color-mix(in srgb, var(--surface) 88%, transparent), inset 0 -2.5px 0 rgba(168, 86, 16, 0.45);
   transition: transform 0.15s ease, filter 0.15s ease;
 }
 
@@ -106,7 +106,7 @@
 .jt-hack-btn-glass:hover {
   transform: translateY(-1.5px);
   background: var(--surface);
-  border-color: var(--orange-600);
+  border-color: var(--honey-600);
 }
 
 .jt-hack-kpi-grid {
@@ -125,7 +125,7 @@
 }
 
 .jt-hack-kpi-mint {
-  background: linear-gradient(145deg, var(--orange-400) 0%, var(--orange-500) 100%);
+  background: linear-gradient(145deg, var(--honey-400) 0%, var(--honey-500) 100%);
 }
 
 .jt-hack-kpi-ice {
@@ -133,13 +133,13 @@
 }
 
 .jt-hack-kpi-lavender {
-  background: linear-gradient(145deg, var(--orange-100) 0%, var(--orange-400) 100%);
+  background: linear-gradient(145deg, var(--honey-100) 0%, var(--honey-400) 100%);
 }
 
 .jt-hack-kpi-aqua {
-  background: linear-gradient(145deg, var(--violet-50) 0%, var(--violet-100) 100%);
-  border-color: var(--violet-200);
-  color: var(--violet-700);
+  background: linear-gradient(145deg, var(--blue-50) 0%, var(--blue-100) 100%);
+  border-color: var(--blue-200);
+  color: var(--blue-700);
 }
 
 .jt-hack-kpi-head {
@@ -160,8 +160,8 @@
 }
 
 .jt-hack-kpi-aqua .jt-hack-kpi-icon {
-  background: var(--violet-700);
-  color: var(--orange-50);
+  background: var(--blue-700);
+  color: var(--honey-50);
 }
 
 .jt-hack-kpi-label {
@@ -172,7 +172,7 @@
 }
 
 .jt-hack-kpi-aqua .jt-hack-kpi-label {
-  color: var(--violet-600);
+  color: var(--blue-600);
 }
 
 .jt-hack-kpi-value {
@@ -183,15 +183,15 @@
 }
 
 .jt-hack-kpi-aqua .jt-hack-kpi-value {
-  color: var(--violet-700);
+  color: var(--blue-700);
 }
 
 .jt-hack-notice {
   margin-top: 16px;
   padding: 12px 16px;
   border-radius: 14px;
-  background: var(--orange-50);
-  border: 1.5px solid var(--orange-500);
+  background: var(--honey-50);
+  border: 1.5px solid var(--honey-500);
   color: var(--ink);
   font-size: 13px;
   font-weight: 700;
@@ -206,8 +206,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: var(--orange-50);
-  border: 1px solid var(--border-gold, var(--orange-400));
+  background: var(--honey-50);
+  border: 1px solid var(--border-gold, var(--honey-400));
   box-shadow: var(--shadow-sm, 0 4px 16px rgba(14, 26, 58, 0.05));
   color: var(--ink);
   font-size: 13px;
@@ -279,10 +279,10 @@
 }
 
 .jt-hack-segmented button.active {
-  background: linear-gradient(180deg, var(--violet-600) 0%, var(--ink) 100%);
-  border-color: var(--violet-700);
-  color: var(--orange-50);
-  box-shadow: 0 7px 16px -4px rgba(90, 53, 240, 0.36), inset 0 1.5px 0 color-mix(in srgb, var(--surface) 24%, transparent), inset 0 -2px 0 rgba(14, 26, 58, 0.5);
+  background: linear-gradient(180deg, var(--blue-600) 0%, var(--ink) 100%);
+  border-color: var(--blue-700);
+  color: var(--honey-50);
+  box-shadow: 0 7px 16px -4px rgba(31, 68, 130, 0.36), inset 0 1.5px 0 color-mix(in srgb, var(--surface) 24%, transparent), inset 0 -2px 0 rgba(14, 26, 58, 0.5);
 }
 
 .jt-hack-input {
@@ -297,7 +297,7 @@
 
 .jt-hack-input:focus,
 .jt-hack-select:focus {
-  outline: 2px solid var(--orange-500);
+  outline: 2px solid var(--honey-500);
   outline-offset: 1px;
 }
 
@@ -321,9 +321,9 @@
 
 .jt-hack-chip.active,
 .jt-hack-chip:hover {
-  background: linear-gradient(180deg, var(--violet-600) 0%, var(--ink) 100%);
-  border-color: var(--violet-700);
-  color: var(--orange-50);
+  background: linear-gradient(180deg, var(--blue-600) 0%, var(--ink) 100%);
+  border-color: var(--blue-700);
+  color: var(--honey-50);
 }
 
 .jt-hack-tabs {
@@ -351,15 +351,15 @@
 
 .jt-hack-tab:hover {
   transform: translateY(-1.5px);
-  background: linear-gradient(180deg, var(--surface) 0%, var(--orange-50) 100%);
-  border-color: var(--orange-500);
+  background: linear-gradient(180deg, var(--surface) 0%, var(--honey-50) 100%);
+  border-color: var(--honey-500);
 }
 
 .jt-hack-tab.active {
-  background: linear-gradient(180deg, var(--violet-600) 0%, var(--ink) 100%);
-  border-color: var(--violet-700);
+  background: linear-gradient(180deg, var(--blue-600) 0%, var(--ink) 100%);
+  border-color: var(--blue-700);
   color: var(--surface);
-  box-shadow: 0 10px 22px -5px rgba(90, 53, 240, 0.36), 0 3px 0 var(--orange-600), inset 0 1.5px 0 color-mix(in srgb, var(--surface) 24%, transparent);
+  box-shadow: 0 10px 22px -5px rgba(31, 68, 130, 0.36), 0 3px 0 var(--honey-600), inset 0 1.5px 0 color-mix(in srgb, var(--surface) 24%, transparent);
 }
 
 .jt-hack-tab-count {
@@ -372,7 +372,7 @@
 }
 
 .jt-hack-tab.active .jt-hack-tab-count {
-  background: var(--orange-500);
+  background: var(--honey-500);
   color: var(--ink);
 }
 
@@ -480,11 +480,11 @@
 }
 
 .jt-hack-btn-soft:hover {
-  background: var(--orange-50);
+  background: var(--honey-50);
 }
 
 .jt-hack-btn-clear {
-  background: var(--orange-500);
+  background: var(--honey-500);
   color: var(--ink);
   border-color: var(--ink);
 }
@@ -511,21 +511,21 @@
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
-.jt-hack-level-national { border-top-color: var(--orange-500); }
+.jt-hack-level-national { border-top-color: var(--honey-500); }
 .jt-hack-level-college { border-top-color: var(--ink); }
-.jt-hack-level-regional { border-top-color: var(--orange-600); }
+.jt-hack-level-regional { border-top-color: var(--honey-600); }
 .jt-hack-level-corporate { border-top-color: var(--muted); }
 
 .jt-hack-card:hover {
   transform: translateY(-2px);
   border-color: var(--ink);
-  box-shadow: 0 4px 0 var(--orange-500), 0 14px 28px rgba(14, 26, 58, 0.09);
+  box-shadow: 0 4px 0 var(--honey-500), 0 14px 28px rgba(14, 26, 58, 0.09);
 }
 
 .jt-hack-card.pinned {
   border: 1.5px solid var(--ink);
-  background: linear-gradient(165deg, var(--surface) 0%, var(--orange-50) 100%);
-  box-shadow: 0 5px 0 var(--orange-500), 0 12px 24px rgba(14, 26, 58, 0.08);
+  background: linear-gradient(165deg, var(--surface) 0%, var(--honey-50) 100%);
+  box-shadow: 0 5px 0 var(--honey-500), 0 12px 24px rgba(14, 26, 58, 0.08);
 }
 
 .jt-hack-card-top {
@@ -551,15 +551,15 @@
 }
 
 .jt-hack-badge-national {
-  background: var(--orange-500);
+  background: var(--honey-500);
   color: var(--ink);
   border-color: var(--ink);
 }
 
 .jt-hack-badge-college {
-  background: var(--orange-50);
+  background: var(--honey-50);
   color: var(--ink);
-  border-color: var(--orange-500);
+  border-color: var(--honey-500);
 }
 
 .jt-hack-badge-regional {
@@ -569,9 +569,9 @@
 }
 
 .jt-hack-badge-corporate {
-  background: var(--violet-50);
-  color: var(--violet-700);
-  border-color: var(--violet-200);
+  background: var(--blue-50);
+  color: var(--blue-700);
+  border-color: var(--blue-200);
 }
 
 .jt-hack-badge-mode {
@@ -581,15 +581,15 @@
 }
 
 .jt-hack-badge-verified {
-  background: var(--violet-50);
-  color: var(--violet-700);
-  border-color: var(--violet-400);
+  background: var(--blue-50);
+  color: var(--blue-700);
+  border-color: var(--blue-400);
 }
 
 .jt-hack-badge-warn {
-  background: var(--orange-50);
-  color: var(--orange-700);
-  border-color: var(--orange-500);
+  background: var(--honey-50);
+  color: var(--honey-700);
+  border-color: var(--honey-500);
 }
 
 .jt-hack-badge-system {
@@ -599,9 +599,9 @@
 }
 
 .jt-hack-badge-custom {
-  background: var(--orange-50);
+  background: var(--honey-50);
   color: var(--ink);
-  border-color: var(--orange-500);
+  border-color: var(--honey-500);
 }
 
 .jt-hack-icon-actions {
@@ -628,7 +628,7 @@
 }
 
 .jt-hack-icon-btn.active {
-  background: var(--orange-500);
+  background: var(--honey-500);
   color: var(--ink);
 }
 
@@ -658,8 +658,8 @@
   margin: 0 0 10px;
   padding: 5px 11px;
   border-radius: 999px;
-  background: var(--orange-50);
-  border: 1px solid var(--orange-500);
+  background: var(--honey-50);
+  border: 1px solid var(--honey-500);
   color: var(--ink);
   font-size: 11px;
   font-weight: 700;
@@ -689,7 +689,7 @@
 .jt-hack-meta-row svg {
   margin-top: 2px;
   flex-shrink: 0;
-  color: var(--orange-700);
+  color: var(--honey-700);
 }
 
 .jt-hack-deadline-open {
@@ -774,13 +774,13 @@
   gap: 5px;
   padding: 7px 13px;
   border-radius: 999px;
-  border: 1.5px solid var(--violet-700);
-  background: linear-gradient(180deg, var(--violet-600) 0%, var(--ink) 100%);
-  color: var(--orange-50);
+  border: 1.5px solid var(--blue-700);
+  background: linear-gradient(180deg, var(--blue-600) 0%, var(--ink) 100%);
+  color: var(--honey-50);
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
-  box-shadow: 0 6px 14px -4px rgba(90, 53, 240, 0.3), inset 0 1px 0 color-mix(in srgb, var(--surface) 20%, transparent);
+  box-shadow: 0 6px 14px -4px rgba(31, 68, 130, 0.3), inset 0 1px 0 color-mix(in srgb, var(--surface) 20%, transparent);
 }
 
 .jt-hack-open-link:hover {
@@ -826,9 +826,9 @@
   margin-top: 18px;
   padding: 20px;
   border-radius: 22px;
-  background: linear-gradient(160deg, var(--surface) 0%, var(--orange-50) 100%);
+  background: linear-gradient(160deg, var(--surface) 0%, var(--honey-50) 100%);
   color: var(--ink);
-  border: 1.5px solid var(--orange-500);
+  border: 1.5px solid var(--honey-500);
   box-shadow: 0 14px 32px -10px rgba(180, 118, 22, 0.22), inset 0 2px 0 #ffffff;
 }
 
@@ -844,7 +844,7 @@
 .jt-hack-admin-head h2 {
   margin: 0;
   font: 700 20px 'Space Grotesk', system-ui, sans-serif;
-  color: var(--orange-700);
+  color: var(--honey-700);
 }
 
 .jt-hack-admin-head p {
@@ -863,7 +863,7 @@
   padding: 16px;
   background: var(--surface);
   color: var(--ink);
-  border: 1px solid var(--orange-500);
+  border: 1px solid var(--honey-500);
 }
 
 .jt-hack-queue-top {
@@ -895,7 +895,7 @@
   padding: 7px 14px;
   border-radius: 999px;
   border: 1px solid var(--ink);
-  background: var(--orange-500);
+  background: var(--honey-500);
   color: var(--ink);
   font-size: 12px;
   font-weight: 700;
@@ -944,7 +944,7 @@
   padding: 24px;
   background: var(--surface);
   border: 1.5px solid var(--ink);
-  box-shadow: 0 6px 0 var(--orange-500), 0 26px 60px rgba(14, 26, 58, 0.35);
+  box-shadow: 0 6px 0 var(--honey-500), 0 26px 60px rgba(14, 26, 58, 0.35);
   color: var(--ink);
 }
 
@@ -1011,8 +1011,8 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: 12px;
-  background: var(--orange-50);
-  border: 1px solid var(--orange-500);
+  background: var(--honey-50);
+  border: 1px solid var(--honey-500);
   color: var(--ink);
   font-size: 12px;
   line-height: 1.5;

@@ -496,7 +496,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                 {trendMetric === 'rate' && ratePoints ? (
                   <polyline
                     fill="none"
-                    stroke="#ff7a1a"
+                    stroke="#e9b320"
                     strokeWidth="2.5"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -525,14 +525,14 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                             pct === null
                               ? '#e9e3ff'
                               : isLive
-                                ? '#ff7a1a'
-                                : '#5a35f0'
+                                ? '#e9b320'
+                                : '#1f4482'
                           }
-                          stroke={isLive ? '#5a35f0' : 'none'}
+                          stroke={isLive ? '#1f4482' : 'none'}
                           strokeDasharray={isLive || pct === null ? '4 2' : undefined}
                         />
                         {pct !== null ? (
-                          <circle cx={centerX} cy={barY} r={4} fill="#ff9a4d" stroke="#5a35f0" strokeWidth="1.5" />
+                          <circle cx={centerX} cy={barY} r={4} fill="#f4c84a" stroke="#1f4482" strokeWidth="1.5" />
                         ) : null}
                         <text
                           x={centerX}
@@ -589,7 +589,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                         width={singleW}
                         height={highH}
                         rx={4}
-                        fill="#5a35f0"
+                        fill="#1f4482"
                       />
                       {avgH > 0 ? (
                         <rect
@@ -598,7 +598,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                           width={singleW}
                           height={avgH}
                           rx={4}
-                          fill="#ff7a1a"
+                          fill="#e9b320"
                         />
                       ) : null}
                       {medH > 0 ? (
@@ -608,7 +608,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                           width={singleW}
                           height={medH}
                           rx={4}
-                          fill="#ff9a4d"
+                          fill="#f4c84a"
                           stroke="#a84605"
                           strokeWidth="0.8"
                         />
@@ -652,9 +652,9 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
 
           {trendMetric === 'packages' ? (
             <div className="jt-trend-legend" aria-hidden="true">
-              <span><i style={{ background: '#5a35f0' }} /> Highest CTC</span>
-              <span><i style={{ background: '#ff7a1a' }} /> Average CTC</span>
-              <span><i style={{ background: '#ff9a4d', border: '1px solid #a84605' }} /> Median CTC</span>
+              <span><i style={{ background: '#1f4482' }} /> Highest CTC</span>
+              <span><i style={{ background: '#e9b320' }} /> Average CTC</span>
+              <span><i style={{ background: '#f4c84a', border: '1px solid #a84605' }} /> Median CTC</span>
             </div>
           ) : null}
         </div>
@@ -846,7 +846,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                       width={barWidth}
                       height={barHeight}
                       rx={6}
-                      fill={pt.offers === maxTimelineOffers ? '#5a35f0' : '#ff7a1a'}
+                      fill={pt.offers === maxTimelineOffers ? '#1f4482' : '#e9b320'}
                     />
                     <text
                       x={x + barWidth / 2}

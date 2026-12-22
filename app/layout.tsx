@@ -1,12 +1,17 @@
 import type { Metadata, Viewport } from 'next';
-import { Instrument_Serif, Plus_Jakarta_Sans } from 'next/font/google';
+import { Instrument_Serif, Inter, Space_Grotesk } from 'next/font/google';
 import { themeInitScript } from '@/lib/site/theme-script';
 import './globals.css';
 
-const plusJakarta = Plus_Jakarta_Sans({
+const inter = Inter({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
   variable: '--font-sans-loaded',
+  display: 'swap',
+});
+
+const spaceGrotesk = Space_Grotesk({
+  subsets: ['latin'],
+  variable: '--font-head-loaded',
   display: 'swap',
 });
 
@@ -41,8 +46,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f6f7fb' },
-    { media: '(prefers-color-scheme: dark)', color: '#090e1d' },
+    { media: '(prefers-color-scheme: light)', color: '#faf4e4' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f1828' },
   ],
   colorScheme: 'light dark',
   width: 'device-width',
@@ -51,7 +56,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-IN" className={`${plusJakarta.variable} ${instrumentSerif.variable}`} data-theme="light" suppressHydrationWarning>
+    <html lang="en-IN" className={`${inter.variable} ${spaceGrotesk.variable} ${instrumentSerif.variable}`} data-theme="light" suppressHydrationWarning>
       <head>
         {/* Static, first-party constant (no user input): applies the saved theme before paint. */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />

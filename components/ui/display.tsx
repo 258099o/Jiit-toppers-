@@ -129,8 +129,8 @@ export function ProgressRing({ value, size = 96, stroke = 9, label, children }: 
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#5a35f0" />
-            <stop offset="100%" stopColor="#ff7a1a" />
+            <stop offset="0%" stopColor="#1f4482" />
+            <stop offset="100%" stopColor="#e9b320" />
           </linearGradient>
         </defs>
         <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="var(--surface-3)" strokeWidth={stroke} />
