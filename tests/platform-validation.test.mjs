@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   applicationCreateSchema,
+  applicationUpdateSchema,
   discussionCreateSchema,
   eventSchema,
   experienceCreateSchema,
@@ -87,4 +88,13 @@ test('notification patch and account deletion require explicit intent', () => {
   assert.equal(notificationsPatchSchema.safeParse({ ids: [] }).success, false);
   assert.equal(deleteAccountSchema.safeParse({ confirm: 'yes' }).success, false);
   assert.equal(deleteAccountSchema.safeParse({ confirm: 'DELETE MY ACCOUNT' }).success, true);
+});
+
+test('partial updates leave omitted fields untouched and clear empty ones', () => {
+  const parsed = applicationUpdateSchema.parse({ status: 'INTERVIEW', notes: '' });
+  assert.equal(parsed.status, 'INTERVIEW');
+  assert.equal(parsed.notes, null);
+  assert.equal(parsed.url, undefined);
+  assert.equal(parsed.deadline, undefined);
+  assert.equal('company' in parsed && parsed.company !== undefined, false);
 });

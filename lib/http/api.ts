@@ -59,3 +59,8 @@ export async function parseBody<T>(request: NextRequest, schema: ZodType<T>, max
 export function databaseUnavailable() {
   return jsonNoStore({ error: 'DATABASE_UNAVAILABLE' }, 503);
 }
+
+/** Prisma "record to update/delete not found". */
+export function isRecordNotFound(error: unknown) {
+  return typeof error === 'object' && error !== null && 'code' in error && (error as { code?: string }).code === 'P2025';
+}

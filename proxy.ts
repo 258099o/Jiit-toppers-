@@ -5,8 +5,33 @@ export async function proxy(request: NextRequest) {
   return updateSession(request);
 }
 
-// Keep auth refresh scoped to routes that currently read or mutate the session.
-// Add every future protected workspace/API route here before introducing private data.
+// Refresh the Supabase session on every page and API route that reads or
+// mutates per-user data. Static assets and public read-only APIs are excluded.
+// Add new protected routes here before they serve private data.
 export const config = {
-  matcher: ['/', '/sign-in', '/auth/:path*', '/account/:path*', '/api/me', '/api/academic/:path*'],
+  matcher: [
+    '/',
+    '/sign-in',
+    '/auth/:path*',
+    '/dashboard/:path*',
+    '/academics/:path*',
+    '/vault/:path*',
+    '/exams/:path*',
+    '/careers/:path*',
+    '/campus/:path*',
+    '/community/:path*',
+    '/hackathons/:path*',
+    '/notifications/:path*',
+    '/settings/:path*',
+    '/account/:path*',
+    '/admin/:path*',
+    '/api/me',
+    '/api/academic/:path*',
+    '/api/resources/:path*',
+    '/api/notifications/:path*',
+    '/api/settings/:path*',
+    '/api/community/:path*',
+    '/api/careers/:path*',
+    '/api/admin/:path*',
+  ],
 };
