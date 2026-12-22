@@ -38,7 +38,7 @@ Private academic tables have RLS enabled and no direct Data API policies. Curren
 
 ## PYQ Study Vault
 
-The personal PYQ tracker is deliberately device-local. It stores only user-entered metadata, notes and HTTPS reference URLs in browser local storage. It does not fetch submitted URLs, proxy PDFs, mirror PYQJIIT content or synchronize across devices. The source archive remains independently operated.
+The personal PYQ tracker is deliberately device-local. It stores only user-entered metadata, notes and HTTPS reference URLs in browser local storage. It does not fetch submitted URLs, proxy PDFs or synchronize across devices.
 
 ## Operational constraints
 

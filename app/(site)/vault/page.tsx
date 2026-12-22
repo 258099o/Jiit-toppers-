@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { BookMarked, ExternalLink, FileSearch, FolderOpen, ShieldCheck, Upload } from 'lucide-react';
+import { BookMarked, FileSearch, FolderOpen, ShieldCheck, Upload } from 'lucide-react';
 import { PersonalPyqTracker } from '@/components/personal-pyq-tracker';
-import { PyqDiscovery } from '@/components/pyq-discovery';
 import { ResourceLibrary } from '@/components/resource-library';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { PageHeader } from '@/components/ui/display';
@@ -37,7 +36,7 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
       <div className="grid grid-3">
         <div className="card row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><span className="icon-tile"><ShieldCheck size={18} aria-hidden="true" /></span><div><strong>Moderated</strong><p className="small muted">Links appear only after a moderator approves them.</p></div></div>
         <div className="card row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><span className="icon-tile"><FolderOpen size={18} aria-hidden="true" /></span><div><strong>Links, not copies</strong><p className="small muted">Files stay in the owner&apos;s Drive; we store only the link.</p></div></div>
-        <div className="card row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><span className="icon-tile"><FileSearch size={18} aria-hidden="true" /></span><div><strong>Previous-year papers</strong><p className="small muted">We link to PYQJIIT rather than mirroring its archive.</p></div></div>
+        <div className="card row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><span className="icon-tile"><FileSearch size={18} aria-hidden="true" /></span><div><strong>Previous-year papers</strong><p className="small muted">Shared by students, checked by moderators, filed by semester and subject.</p></div></div>
       </div>
 
       <UrlTabs<Tab>
@@ -53,15 +52,7 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
         panels={{
           browse: signedIn ? <div className="legacy-ui"><ResourceLibrary view="browse" /></div> : gate('/vault'),
           submit: signedIn ? <div className="legacy-ui"><ResourceLibrary view="submit" /></div> : gate('/vault?tab=submit'),
-          pyqs: (
-            <div className="stack">
-              <div className="card card-gradient row-between">
-                <div><strong>PYQJIIT</strong><p className="small muted">An independent archive of JIIT previous-year papers, run by a student. Opens in a new tab.</p></div>
-                <a className="btn btn-secondary" href="https://pyqjiit.rushilk.dev/" target="_blank" rel="noopener noreferrer">Open PYQJIIT <ExternalLink size={15} aria-hidden="true" /></a>
-              </div>
-              <div className="legacy-ui"><PyqDiscovery /></div>
-            </div>
-          ),
+          pyqs: signedIn ? <div className="legacy-ui"><ResourceLibrary view="browse" initialCategory="PYQ" /></div> : gate('/vault?tab=pyqs'),
           tracker: <div className="legacy-ui"><PersonalPyqTracker /></div>,
         }}
       />

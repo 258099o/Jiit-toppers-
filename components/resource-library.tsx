@@ -48,7 +48,7 @@ function isGoogleDriveUrl(value: string) {
 }
 
 /** view="browse" lists approved resources (and admin queues); view="submit" shows the submission form. */
-export function ResourceLibrary({ view = 'browse' }: { view?: 'browse' | 'submit' }) {
+export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL' }: { view?: 'browse' | 'submit'; initialCategory?: string }) {
   const confirm = useConfirm();
   const [snapshot, setSnapshot] = useState<Snapshot>({ submissions: [], isAdmin: false, pendingReports: 0 });
   const [loading, setLoading] = useState(true);
@@ -57,14 +57,14 @@ export function ResourceLibrary({ view = 'browse' }: { view?: 'browse' | 'submit
   const [links, setLinks] = useState<ResourceLinkInput[]>([{ title: '', url: '' }]);
   const [semester, setSemester] = useState('1');
   const [subjectName, setSubjectName] = useState('');
-  const [category, setCategory] = useState('NOTE');
+  const [category, setCategory] = useState(initialCategory === 'ALL' ? 'NOTE' : initialCategory);
   const [submitting, setSubmitting] = useState(false);
   const [tab, setTab] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'REPORTS'>('PENDING');
   const [reportingId, setReportingId] = useState('');
   const [reportReason, setReportReason] = useState('');
   const [resourceQuery, setResourceQuery] = useState('');
   const [semesterFilter, setSemesterFilter] = useState('ALL');
-  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [categoryFilter, setCategoryFilter] = useState(initialCategory);
   const [preview, setPreview] = useState<{ title: string; src: string; href: string } | null>(null);
 
   const refresh = useCallback(async () => {

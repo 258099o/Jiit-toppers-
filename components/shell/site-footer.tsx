@@ -33,14 +33,13 @@ export function SiteFooter() {
             <ul className="footer-links">
               <li><a href="https://www.jiit.ac.in/" target="_blank" rel="noopener noreferrer">Official JIIT website ↗</a></li>
               <li><a href="https://www.jiit.ac.in/latest-announcements" target="_blank" rel="noopener noreferrer">JIIT announcements ↗</a></li>
-              <li><a href="https://pyqjiit.rushilk.dev/" target="_blank" rel="noopener noreferrer">PYQJIIT archive ↗</a></li>
               <li><a href="https://github.com/kaustubhdua/Jiit-toppers-" target="_blank" rel="noopener noreferrer">GitHub repository ↗</a></li>
             </ul>
           </div>
         </div>
         <div className="footer-bottom">
           <span>© {year} JIIT Toppers. Student-led and independent.</span>
-          <span>Community content is moderated and labelled. Never share your Webkiosk password.</span>
+          <span>Community content is moderated and labelled. Your portal password is never stored.</span>
         </div>
       </div>
     </footer>

@@ -77,7 +77,7 @@ const pillars = [
 ];
 
 const steps = [
-  { title: 'Sign in with your email', body: 'A secure Supabase session. No Webkiosk password is ever asked for or stored.' },
+  { title: 'Sign in with your email', body: 'A secure email link signs you in. Connecting your JIIT portal is optional, and that password is never stored.' },
   { title: 'Add your semester', body: 'Type in subjects or import a CSV you exported yourself. You can edit or delete it at any time.' },
   { title: 'Plan and stay ahead', body: 'Your dashboard shows attendance risk, upcoming exams, deadlines and replies in one place.' },
 ];
@@ -139,7 +139,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
             </Reveal>
             <Reveal delay={0.2} className="hero-trust">
               <span><CheckCircle2 size={15} aria-hidden="true" /> Calculators work without an account</span>
-              <span><CheckCircle2 size={15} aria-hidden="true" /> Never asks for Webkiosk credentials</span>
+              <span><CheckCircle2 size={15} aria-hidden="true" /> Portal password never stored</span>
               <span><CheckCircle2 size={15} aria-hidden="true" /> Independent student project</span>
             </Reveal>
           </div>

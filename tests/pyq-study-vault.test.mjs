@@ -14,7 +14,7 @@ const validEntry = {
 };
 
 test("accepts HTTPS URLs without embedded credentials", () => {
-  assert.equal(isValidPyqHttpsUrl("https://pyqjiit.rushilk.dev/"), true);
+  assert.equal(isValidPyqHttpsUrl("https://papers.example.edu/2025/ds.pdf"), true);
   assert.equal(isValidPyqHttpsUrl("http://example.com"), false);
   assert.equal(isValidPyqHttpsUrl("javascript:alert(1)"), false);
   assert.equal(isValidPyqHttpsUrl("https://user:pass@example.com"), false);
