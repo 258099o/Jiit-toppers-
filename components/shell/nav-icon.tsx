@@ -1,8 +1,9 @@
-import { BriefcaseBusiness, Building2, CalendarClock, GraduationCap, LayoutDashboard, Library, MessagesSquare, Trophy, type LucideProps } from 'lucide-react';
+import { BadgeCheck, BriefcaseBusiness, Building2, CalendarClock, GraduationCap, LayoutDashboard, Library, MessagesSquare, Trophy, type LucideProps } from 'lucide-react';
 import type { NavItem } from '@/lib/site/nav';
 
 const icons = {
   dashboard: LayoutDashboard,
+  portal: BadgeCheck,
   academics: GraduationCap,
   vault: Library,
   exams: CalendarClock,

@@ -109,7 +109,7 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
           </Link>
 
           <nav className="nav-desktop" aria-label="Main">
-            {primaryNav.map(item => {
+            {primaryNav.filter(item => !item.headerHidden).map(item => {
               const active = isActive(pathname, item.href);
               return (
                 <Link key={item.href} href={item.href} className="nav-link" aria-current={active ? 'page' : undefined}>
@@ -214,7 +214,7 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
       </AnimatePresence>
 
       <nav className="tabbar" aria-label="Quick navigation">
-        {[dashboardNav, primaryNav[0], primaryNav[1], primaryNav[5]].map(item => {
+        {[dashboardNav, ...primaryNav.filter(item => ['/portal', '/academics', '/exams'].includes(item.href))].map(item => {
           const active = isActive(pathname, item.href);
           return (
             <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}>

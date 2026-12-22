@@ -1,5 +1,5 @@
 /** Small typed wrapper around fetch for this app's JSON APIs. Never throws. */
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; issues?: { path: string; message: string }[] };
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; issues?: { path: string; message: string }[]; message?: string };
 
 const MESSAGES: Record<string, string> = {
   AUTH_REQUIRED: 'Please sign in again to continue.',
@@ -28,7 +28,7 @@ export async function request<T>(url: string, init: { method?: string; body?: un
       cache: 'no-store',
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) return { ok: false, status: response.status, error: String(data?.error ?? 'REQUEST_FAILED'), issues: Array.isArray(data?.issues) ? data.issues : undefined };
+    if (!response.ok) return { ok: false, status: response.status, error: String(data?.error ?? 'REQUEST_FAILED'), issues: Array.isArray(data?.issues) ? data.issues : undefined, message: typeof data?.message === 'string' ? data.message : undefined };
     return { ok: true, data: data as T };
   } catch {
     return { ok: false, status: 0, error: 'NETWORK_ERROR' };
