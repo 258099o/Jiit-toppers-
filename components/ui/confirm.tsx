@@ -10,7 +10,7 @@ type ConfirmOptions = {
   cancelLabel?: string;
   tone?: 'danger' | 'default';
   /** When set, the user must type a reason; the promise resolves with it. */
-  requireReason?: { label: string; placeholder?: string; optional?: boolean; maxLength?: number };
+  requireReason?: { label: string; placeholder?: string; optional?: boolean; maxLength?: number; initialValue?: string };
 };
 type ConfirmResult = { confirmed: boolean; reason: string };
 type ConfirmFn = (options: ConfirmOptions) => Promise<ConfirmResult>;
@@ -24,7 +24,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const resolver = useRef<((result: ConfirmResult) => void) | null>(null);
 
   const confirm = useCallback<ConfirmFn>(next => {
-    setReason('');
+    setReason(next.requireReason?.initialValue ?? '');
     setOptions(next);
     return new Promise<ConfirmResult>(resolve => {
       resolver.current = resolve;

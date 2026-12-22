@@ -11,9 +11,9 @@ const EVENT = 'jt-theme-change';
 function readPreference(): ThemePreference {
   try {
     const value = window.localStorage.getItem(STORAGE_KEY);
-    return value === 'light' || value === 'dark' ? value : 'system';
+    return value === 'dark' || value === 'system' ? value : 'light';
   } catch {
-    return 'system';
+    return 'light';
   }
 }
 
@@ -39,7 +39,7 @@ function subscribe(callback: () => void) {
 }
 
 export function useThemePreference(): [ThemePreference, (next: ThemePreference) => void] {
-  const preference = useSyncExternalStore(subscribe, readPreference, () => 'system' as ThemePreference);
+  const preference = useSyncExternalStore(subscribe, readPreference, () => 'light' as ThemePreference);
   const setPreference = useCallback((next: ThemePreference) => {
     try {
       window.localStorage.setItem(STORAGE_KEY, next);

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AcademicCsvImport } from './academic-csv-import';
 import { AcademicImportHistory } from './academic-import-history';
+import { useConfirm } from '@/components/ui/confirm';
 
 type Grade = { id: string; gradePoint: string | number; letterGrade: string | null; marksObtained: string | number | null; maxMarks: string | number | null; source: string; sourceLabel: string | null; observedAt: string };
 type AttendanceSnapshot = { id: string; classesHeld: number; classesAttended: number; targetPercent: string | number; source: string; sourceLabel: string | null; observedAt: string };
@@ -10,6 +11,7 @@ type Subject = { id: string; code: string; name: string; credits: string | numbe
 type Term = { id: string; label: string; academicYear: number; semesterNumber: number; subjects: Subject[]; _count: { subjects: number; gradeRecords: number; attendanceSnapshots: number } };
 
 export function AcademicRecordsManager() {
+  const confirm = useConfirm();
   const [terms, setTerms] = useState<Term[]>([]);
   const [selectedTermId, setSelectedTermId] = useState('');
   const [termLabel, setTermLabel] = useState('');
@@ -158,7 +160,8 @@ export function AcademicRecordsManager() {
   }
 
   async function deleteSelectedTerm() {
-    if (!selectedTerm || !window.confirm(`Delete ${selectedTerm.label} and all its subjects, grade records, attendance history and import metadata? This cannot be undone.`)) return;
+    if (!selectedTerm) return;
+    if (!(await confirm({ title: `Delete ${selectedTerm.label}?`, description: 'All its subjects, grade records, attendance history and import metadata will be deleted. This cannot be undone.', confirmLabel: 'Delete term', tone: 'danger' })).confirmed) return;
     setBusy(true); setMessage(''); setError('');
     try {
       const response = await fetch(`/api/academic/terms/${selectedTerm.id}`, { method: 'DELETE', cache: 'no-store' });
@@ -173,7 +176,8 @@ export function AcademicRecordsManager() {
   }
 
   async function deleteSubject(subject: Subject) {
-    if (!selectedTerm || !window.confirm(`Delete ${subject.code} and all its grade and attendance records? This cannot be undone.`)) return;
+    if (!selectedTerm) return;
+    if (!(await confirm({ title: `Delete ${subject.code}?`, description: 'All its grade and attendance records will be deleted. This cannot be undone.', confirmLabel: 'Delete subject', tone: 'danger' })).confirmed) return;
     setBusy(true); setMessage(''); setError('');
     try {
       const response = await fetch(`/api/academic/terms/${selectedTerm.id}/subjects?subjectId=${encodeURIComponent(subject.id)}`, {
@@ -190,7 +194,8 @@ export function AcademicRecordsManager() {
   }
 
   async function deleteGrade(subject: Subject) {
-    if (!selectedTerm || !window.confirm(`Delete the grade record for ${subject.code}?`)) return;
+    if (!selectedTerm) return;
+    if (!(await confirm({ title: `Delete the grade record for ${subject.code}?`, confirmLabel: 'Delete grade', tone: 'danger' })).confirmed) return;
     setBusy(true); setMessage(''); setError('');
     try {
       const response = await fetch(`/api/academic/terms/${selectedTerm.id}/grades`, {
@@ -208,7 +213,8 @@ export function AcademicRecordsManager() {
   }
 
   async function deleteAttendance(subject: Subject, snapshot: AttendanceSnapshot) {
-    if (!selectedTerm || !window.confirm(`Delete this attendance snapshot for ${subject.code}?`)) return;
+    if (!selectedTerm) return;
+    if (!(await confirm({ title: `Delete this attendance snapshot for ${subject.code}?`, confirmLabel: 'Delete snapshot', tone: 'danger' })).confirmed) return;
     setBusy(true); setMessage(''); setError('');
     try {
       const response = await fetch(`/api/academic/terms/${selectedTerm.id}/attendance`, {

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useConfirm } from '@/components/ui/confirm';
 
 type ResourceStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REMOVED';
 type ResourceLinkInput = { title: string; url: string };
@@ -44,6 +45,7 @@ function isGoogleDriveUrl(value: string) {
 }
 
 export function ResourceLibrary() {
+  const confirm = useConfirm();
   const [snapshot, setSnapshot] = useState<Snapshot>({ submissions: [], isAdmin: false, pendingReports: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -148,7 +150,18 @@ export function ResourceLibrary() {
   }
 
   async function moderate(resourceId: string, action: 'APPROVE' | 'REJECT' | 'REMOVE') {
-    const rejectionNote = action === 'REJECT' ? window.prompt('Reason for rejection (optional):') || '' : '';
+    let rejectionNote = '';
+    if (action === 'REJECT' || action === 'REMOVE') {
+      const answer = await confirm({
+        title: action === 'REJECT' ? 'Reject this submission?' : 'Remove this resource?',
+        description: action === 'REJECT' ? 'The student will see that it was not approved.' : 'It will no longer be visible in the vault.',
+        confirmLabel: action === 'REJECT' ? 'Reject' : 'Remove',
+        tone: 'danger',
+        requireReason: action === 'REJECT' ? { label: 'Reason (optional)', optional: true, maxLength: 500 } : undefined,
+      });
+      if (!answer.confirmed) return;
+      rejectionNote = answer.reason;
+    }
     const response = await fetch('/api/resources/' + encodeURIComponent(resourceId), {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, rejectionNote }),
@@ -160,8 +173,9 @@ export function ResourceLibrary() {
   }
 
   async function editTitle(resource: ResourceFile) {
-    const title = window.prompt('Edit resource title:', resource.title)?.trim();
-    if (!title || title === resource.title) return;
+    const answer = await confirm({ title: 'Edit resource title', confirmLabel: 'Save title', requireReason: { label: 'Title', initialValue: resource.title, maxLength: 160 } });
+    const title = answer.reason.trim();
+    if (!answer.confirmed || !title || title === resource.title) return;
     const response = await fetch('/api/resources/' + encodeURIComponent(resource.id), {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'UPDATE_TITLE', title }),
@@ -172,7 +186,8 @@ export function ResourceLibrary() {
   }
 
   async function deleteResource(resource: ResourceFile) {
-    if (!window.confirm('Permanently delete this resource link?')) return;
+    const answer = await confirm({ title: 'Delete this resource link?', description: 'This permanently removes it from the vault. This cannot be undone.', confirmLabel: 'Delete', tone: 'danger' });
+    if (!answer.confirmed) return;
     const response = await fetch('/api/resources/' + encodeURIComponent(resource.id), { method: 'DELETE' });
     if (!response.ok) { setError('Could not delete resource.'); return; }
     showNotice('Resource deleted.');

@@ -1,0 +1,60 @@
+import Link from 'next/link';
+import { AlertTriangle, Lock, LogIn, Settings2 } from 'lucide-react';
+import type { Viewer } from '@/lib/auth/viewer';
+
+/**
+ * Explains why personal data is not shown: signed out, auth not configured,
+ * or a backend problem. Never pretends data exists.
+ */
+export function ViewerGate({ viewer, next, feature }: { viewer: Viewer; next: string; feature: string }) {
+  if (viewer.state === 'unconfigured') {
+    return (
+      <div className="notice notice-warning" role="status">
+        <Settings2 size={18} aria-hidden="true" />
+        <div>
+          <strong>Sign-in is not configured on this deployment.</strong>
+          <p className="small">Personal {feature} need Supabase Auth and a database. Set <code>NEXT_PUBLIC_SUPABASE_URL</code>, <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> and <code>DATABASE_URL</code> (see the README). Tools that run in your browser still work.</p>
+        </div>
+      </div>
+    );
+  }
+  if (viewer.state === 'unavailable') {
+    return (
+      <div className="notice notice-danger" role="alert">
+        <AlertTriangle size={18} aria-hidden="true" />
+        <div>
+          <strong>The sign-in service could not be reached.</strong>
+          <p className="small">Your {feature} are safe. Please try again in a moment.</p>
+        </div>
+      </div>
+    );
+  }
+  if (viewer.state === 'signed-out') {
+    return (
+      <div className="card card-gradient row-between">
+        <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+          <span className="icon-tile"><Lock size={20} aria-hidden="true" /></span>
+          <div>
+            <strong>{viewer.problem === 'SESSION_EXPIRED' ? 'Your session expired' : `Sign in to see your ${feature}`}</strong>
+            <p className="small muted">Your records are private to your account and are never shared with other students.</p>
+          </div>
+        </div>
+        <Link href={`/sign-in?next=${encodeURIComponent(next)}`} className="btn btn-brand"><LogIn size={16} aria-hidden="true" /> Sign in</Link>
+      </div>
+    );
+  }
+  if (!viewer.user) {
+    const copy = viewer.problem === 'VERIFIED_EMAIL_REQUIRED'
+      ? 'Verify your email address to use personal features.'
+      : viewer.problem === 'ACCOUNT_LINK_CONFLICT'
+        ? 'This email is already linked to another sign-in method. Contact a moderator to resolve it.'
+        : 'The application database is unavailable right now. Nothing was changed.';
+    return (
+      <div className="notice notice-warning" role="status">
+        <AlertTriangle size={18} aria-hidden="true" />
+        <div><strong>Your {feature} are unavailable</strong><p className="small">{copy}</p></div>
+      </div>
+    );
+  }
+  return null;
+}

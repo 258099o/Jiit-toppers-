@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useConfirm } from '@/components/ui/confirm';
 
 type ImportRecord = {
   id: string;
@@ -25,6 +26,7 @@ const kindLabel: Record<ImportRecord['kind'], string> = {
 };
 
 export function AcademicImportHistory({ termId, onDeleted }: { termId: string; onDeleted: () => Promise<void> }) {
+  const confirm = useConfirm();
   const [imports, setImports] = useState<ImportRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadedTermId, setLoadedTermId] = useState('');
@@ -60,7 +62,8 @@ export function AcademicImportHistory({ termId, onDeleted }: { termId: string; o
     const warning = record.kind === 'GRADE_CARD'
       ? 'Deleting this import also deletes the grade records currently attributed to it. This cannot be undone.'
       : 'Deleting this import also deletes attendance snapshots attributed to it. This cannot be undone.';
-    if (!window.confirm(`Delete “${record.originalName}”? ${warning}`)) return;
+    const answer = await confirm({ title: `Delete “${record.originalName}”?`, description: warning, confirmLabel: 'Delete import', tone: 'danger' });
+    if (!answer.confirmed) return;
     setBusyId(record.id); setError(''); setMessage('');
     try {
       const response = await fetch(`/api/academic/terms/${termId}/imports?importId=${encodeURIComponent(record.id)}`, {
