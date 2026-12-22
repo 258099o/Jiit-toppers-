@@ -46,6 +46,8 @@ export function ViewerGate({ viewer, next, feature }: { viewer: Viewer; next: st
   if (!viewer.user) {
     const copy = viewer.problem === 'VERIFIED_EMAIL_REQUIRED'
       ? 'Verify your email address to use personal features.'
+      : viewer.problem === 'COLLEGE_EMAIL_REQUIRED'
+        ? 'This site is for JIIT students. Sign out and sign in with your college email (ending in jiit.ac.in).'
       : viewer.problem === 'ACCOUNT_LINK_CONFLICT'
         ? 'This email is already linked to another sign-in method. Contact a moderator to resolve it.'
         : 'The application database is unavailable right now. Nothing was changed.';

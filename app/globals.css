@@ -2641,3 +2641,146 @@ body { background-attachment: fixed; }
 /* A soft shade on the reading side of the landing so text holds against the photographic scene. */
 .world[data-station='home'] .world-veil { background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 52%, transparent) 0%, color-mix(in srgb, var(--bg) 22%, transparent) 42%, transparent 62%), linear-gradient(180deg, transparent 70%, color-mix(in srgb, var(--bg) 30%, transparent) 100%); }
 @media (max-width: 720px) { .world[data-station='home'] .world-veil { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 20%, transparent) 0%, color-mix(in srgb, var(--bg) 55%, transparent) 100%); } }
+
+/* ============================================================ TIMETABLE */
+.tt-next { display: flex; align-items: center; gap: 14px; padding: 16px 18px; flex-wrap: wrap; }
+.tt-next.is-live { border-color: color-mix(in srgb, var(--brass-1) 60%, var(--stone-line)); }
+.tt-next-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; background: var(--brass-1); color: var(--indigo); box-shadow: inset 0 -2px 0 var(--brass-edge); flex: none; }
+.tt-next-body { flex: 1 1 220px; min-width: 0; }
+.tt-next-kicker { font-size: 0.8rem; color: var(--muted); font-weight: 600; margin: 0; }
+.tt-next-title { font-family: var(--font-head); font-weight: 700; font-size: 1.15rem; margin: 2px 0; color: var(--ink); }
+.tt-next-meta { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); margin: 0; }
+.tt-kind { display: inline-block; font-family: var(--font-body, inherit); font-size: 0.72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--stone-line); color: var(--muted); vertical-align: middle; }
+.tt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tt-slot { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--surface) 70%, transparent); border: 1px solid var(--stone-line); border-left: 4px solid var(--indigo); }
+.tt-slot.tt-lab { border-left-color: var(--brass-1); }
+.tt-slot.tt-tutorial { border-left-color: var(--jodhpur, #5f86c4); }
+.tt-slot.is-done { opacity: 0.55; }
+.tt-slot.is-now { background: color-mix(in srgb, var(--brass-1) 18%, var(--surface)); border-color: var(--brass-edge); }
+.tt-slot-time { flex: none; width: 9.5em; font-variant-numeric: tabular-nums; font-size: 0.85rem; font-weight: 600; color: var(--ink); }
+.tt-slot-main { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.tt-slot-subject { font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.tt-slot-code { font-weight: 500; color: var(--muted); font-size: 0.85em; }
+.tt-slot-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.8rem; color: var(--muted); }
+.tt-slot-meta > span { display: inline-flex; align-items: center; gap: 3px; }
+.tt-clash { color: var(--danger); font-weight: 600; }
+.tt-week { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.tt-day { padding: 14px; display: grid; gap: 10px; align-content: start; }
+.tt-day.is-today { border-color: var(--brass-edge); box-shadow: var(--slab-lift, none); }
+.tt-day-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 1rem; margin: 0; }
+.tt-day .tt-slot { flex-direction: column; gap: 4px; }
+.tt-day .tt-slot-time { width: auto; }
+.tt-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tt-form-wide { grid-column: span 2; }
+.tt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tt-edit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tt-edit-row { display: grid; grid-template-columns: 3em minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.tt-edit-day { font-weight: 700; color: var(--muted); font-size: 0.85rem; }
+.tt-edit-actions { display: flex; gap: 2px; }
+.tt-ics { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 110px) auto; gap: 12px; align-items: end; }
+@media (max-width: 720px) {
+  .tt-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tt-form-wide { grid-column: 1 / -1; }
+  .tt-slot-time { width: auto; }
+  .tt-slot { flex-direction: column; gap: 4px; }
+  .tt-edit-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .tt-edit-day { grid-column: 1 / -1; }
+  .tt-ics { grid-template-columns: minmax(0, 1fr) minmax(0, 100px); }
+  .tt-ics .btn { grid-column: 1 / -1; }
+}
+
+/* ============================================================ MESS MENU */
+.mess-source { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); }
+.mess-source > * { display: inline-flex; align-items: center; gap: 5px; }
+.mess-meals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.mess-meal { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--stone-line); background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.mess-meal.is-now { border-color: var(--brass-edge); background: color-mix(in srgb, var(--brass-1) 18%, var(--surface)); }
+.mess-meal h3 { font-size: 0.95rem; margin: 0 0 6px; }
+.mess-meal ul { margin: 0; padding-left: 1.1em; display: grid; gap: 2px; font-size: 0.92rem; }
+.mess-week-scroll { overflow-x: auto; border-radius: 12px; border: 1px solid var(--stone-line); background: var(--surface); }
+.mess-week-scroll:focus-visible { outline: 2px solid var(--focus, var(--indigo)); outline-offset: 2px; }
+.mess-week { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 0.88rem; }
+.mess-week th, .mess-week td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--stone-line); }
+.mess-week thead th { font-family: var(--font-head); background: color-mix(in srgb, var(--brass-1) 14%, var(--surface)); }
+.mess-week tbody th { font-weight: 700; white-space: nowrap; }
+.mess-week tr.is-today { background: color-mix(in srgb, var(--brass-1) 12%, transparent); }
+.mess-week tr:last-child > * { border-bottom: 0; }
+.mess-daypick { display: flex; flex-wrap: wrap; gap: 6px; }
+.mess-daypick .chip { cursor: pointer; position: relative; }
+.mess-daypick .chip.is-active { background: var(--indigo); color: var(--on-indigo, #f6ecd6); border-color: var(--indigo); }
+.mess-dot { display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--brass-1); vertical-align: middle; }
+.mess-editor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mess-editor textarea { resize: vertical; min-height: 64px; }
+.mess-times { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.mess-time-row { display: grid; grid-template-columns: 6.5em minmax(0, 140px) auto minmax(0, 140px); gap: 8px; align-items: center; font-size: 0.9rem; }
+@media (max-width: 900px) { .mess-meals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .mess-meals, .mess-editor { grid-template-columns: minmax(0, 1fr); }
+  .mess-time-row { grid-template-columns: 5.5em minmax(0, 1fr) auto minmax(0, 1fr); }
+}
+.otp-input { font-size: 1.4rem; letter-spacing: 0.4em; font-variant-numeric: tabular-nums; text-align: center; max-width: 14ch; }
+
+/* ============================================================ DESIGN PASS: hanging plaques, floating header,
+   two-tone chapter titles, carved countdown tiles, torchlight on cards */
+
+/* Floating rampart bar: the world stays visible around a glass-and-stone pill. */
+.site-header { background: transparent; border-bottom: 0; box-shadow: none; padding-top: 10px; height: calc(var(--header-h) + 10px); pointer-events: none; }
+.site-header::after { display: none; }
+.site-header[data-scrolled='true'] { background: transparent; }
+.site-header-inner {
+  pointer-events: auto; height: var(--header-h); padding-inline: 12px 10px;
+  border: 1px solid var(--stone-line); border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  -webkit-backdrop-filter: saturate(150%) blur(14px); backdrop-filter: saturate(150%) blur(14px);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 55%, transparent), 0 2px 0 var(--stone-line), 0 14px 32px -18px rgba(40, 28, 10, 0.45);
+  transition: background 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+}
+.site-header[data-scrolled='true'] .site-header-inner { background: color-mix(in srgb, var(--surface) 94%, transparent); }
+[data-theme='dark'] .site-header-inner { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 0 rgba(0, 0, 0, 0.35), 0 14px 32px -18px rgba(0, 0, 0, 0.7); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .site-header-inner { background: var(--surface); } }
+
+/* Chapter titles hang from the panel on two chains, like plaques at a fort gate. */
+.chapter-panel { margin-top: 30px; }
+.chapter-panel > .eyebrow {
+  position: absolute; top: -17px; left: clamp(18px, 3vw, 30px); margin: 0;
+  padding: 6px 14px 5px; border-radius: 4px 4px 6px 6px;
+  font-family: var(--font-head); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.08em; text-transform: none;
+  color: #1b2f5b; background: linear-gradient(180deg, var(--brass-1), var(--brass-2));
+  border: 1px solid var(--brass-edge); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 3px 0 var(--brass-edge), 0 8px 14px -8px rgba(40, 28, 10, 0.6);
+  transform-origin: 50% -16px;
+}
+.chapter-panel > .eyebrow::before, .chapter-panel > .eyebrow::after {
+  content: ''; position: absolute; bottom: 100%; width: 3px; height: 15px;
+  background: repeating-linear-gradient(180deg, var(--brass-edge) 0 4px, transparent 4px 5px);
+  border-radius: 2px; opacity: 0.9; transform: none; box-shadow: none;
+}
+.chapter-panel > .eyebrow::before { left: 14px; }
+.chapter-panel > .eyebrow::after { right: 14px; }
+.chapter-panel:hover > .eyebrow { animation: plaque-sway 900ms var(--ease-out) 1; }
+@keyframes plaque-sway { 0% { transform: rotate(0); } 30% { transform: rotate(-2.2deg); } 60% { transform: rotate(1.2deg); } 100% { transform: rotate(0); } }
+.chapter-panel.card-ink > .eyebrow { color: #1b2f5b; }
+
+/* Two-tone chapter titles: the claim, then a quieter second line. */
+.chapter-panel h2 .soft { display: block; color: var(--muted); font-weight: 500; }
+.card-ink h2 .soft { color: color-mix(in srgb, currentColor 62%, transparent); }
+
+/* Countdowns are carved into stone; urgent ones are cast in brass. */
+.countdown-chip {
+  min-width: 58px; height: 36px; border-radius: 6px;
+  font-family: var(--font-head); font-size: 0.82rem; letter-spacing: 0.02em; color: var(--ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 70%, var(--stone-light)), var(--surface-2));
+  border: 1px solid var(--stone-line);
+  box-shadow: inset 0 2px 3px rgba(60, 40, 15, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.4), 0 2px 0 var(--stone-line);
+}
+.countdown-chip.is-urgent { color: #1b2f5b; background: linear-gradient(180deg, var(--brass-1), var(--brass-2)); border-color: var(--brass-edge); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 2px 0 var(--brass-edge); }
+
+/* Torchlight: a warm glow follows the pointer across a card. Pointer-driven only. */
+.card::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--brass-1) 22%, transparent), transparent 65%);
+  transition: opacity 250ms var(--ease-out);
+}
+.card.is-lit::after { opacity: 1; }
+[data-theme='dark'] .card::after { background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 196, 110, 0.12), transparent 65%); }
+@media (hover: none) { .card::after { display: none; } }
+@media (prefers-reduced-motion: reduce) { .chapter-panel:hover > .eyebrow { animation: none; } }

@@ -162,6 +162,7 @@ model User {
   academicImports      AcademicImport[]
   submittedHackathons  Hackathon[]           @relation("HackathonSubmitter")
   reviewedHackathons   Hackathon[]           @relation("HackathonReviewer")
+  messMenus            MessMenu[]            @relation("MessMenuAuthor")
 
   @@index([campusId, branchId, admissionYear])
   @@index([role])
@@ -298,6 +299,7 @@ model Campus {
   resources     Resource[]
   announcements Announcement[]
   events        CampusEvent[]
+  messMenus     MessMenu[]
 }
 
 model Branch {
@@ -758,4 +760,30 @@ model Hackathon {
   @@index([moderationStatus, eventEndDate])
   @@index([submittedById])
   @@index([reviewedById])
+}
+
+/// One mess's menu for one week (Monday start), published by a moderator.
+/// `menu` holds { days: [{ day, meals: { breakfast, lunch, snacks, dinner } }], times? }.
+model MessMenu {
+  id          String             @id @default(cuid())
+  mess        String
+  weekStart   DateTime           @db.Date
+  menu        Json
+  notes       String?
+  sourceLabel String?
+  sourceUrl   String?
+  trust       DataTrust          @default(COMMUNITY)
+  status      AnnouncementStatus @default(PUBLISHED)
+  campusId    String?
+  createdById String?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  campus    Campus? @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  createdBy User?   @relation("MessMenuAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([mess, weekStart])
+  @@index([status, weekStart])
+  @@index([campusId])
+  @@index([createdById])
 }

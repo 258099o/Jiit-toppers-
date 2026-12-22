@@ -2,6 +2,7 @@ import 'server-only';
 
 import { Prisma } from '@prisma/client';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
+import { isCollegeEmail, parseDomains } from '@/lib/auth/college-email.mjs';
 import { prisma } from '@/lib/prisma';
 import { createClient } from '@/lib/supabase/server';
 
@@ -21,6 +22,7 @@ export type AppUserSummary = {
 export type CurrentAppUserErrorCode =
   | 'AUTH_REQUIRED'
   | 'VERIFIED_EMAIL_REQUIRED'
+  | 'COLLEGE_EMAIL_REQUIRED'
   | 'ACCOUNT_LINK_CONFLICT'
   | 'AUTH_NOT_CONFIGURED'
   | 'AUTH_UNAVAILABLE'
@@ -46,7 +48,16 @@ export const appUserSelect = {
 
 type UpsertResult =
   | { ok: true; user: AppUserSummary }
-  | { ok: false; status: 403 | 409 | 503; code: 'VERIFIED_EMAIL_REQUIRED' | 'ACCOUNT_LINK_CONFLICT' | 'DATABASE_UNAVAILABLE' };
+  | { ok: false; status: 403 | 409 | 503; code: 'VERIFIED_EMAIL_REQUIRED' | 'COLLEGE_EMAIL_REQUIRED' | 'ACCOUNT_LINK_CONFLICT' | 'DATABASE_UNAVAILABLE' };
+
+/** When NEXT_PUBLIC_COLLEGE_EMAIL_ONLY is "true", only verified college addresses get an account. */
+export function collegeEmailRequired() {
+  return process.env.NEXT_PUBLIC_COLLEGE_EMAIL_ONLY === 'true';
+}
+
+export function collegeDomains() {
+  return parseDomains(process.env.NEXT_PUBLIC_COLLEGE_EMAIL_DOMAINS);
+}
 
 /**
  * Links a verified Supabase identity to its application User row.
@@ -56,6 +67,9 @@ export async function upsertAppUser(authUser: SupabaseUser): Promise<UpsertResul
   const email = authUser.email?.trim().toLowerCase();
   if (!email || !authUser.email_confirmed_at) {
     return { ok: false, status: 403, code: 'VERIFIED_EMAIL_REQUIRED' };
+  }
+  if (collegeEmailRequired() && !isCollegeEmail(email, collegeDomains())) {
+    return { ok: false, status: 403, code: 'COLLEGE_EMAIL_REQUIRED' };
   }
 
   const rawName = authUser.user_metadata?.full_name ?? authUser.user_metadata?.name;

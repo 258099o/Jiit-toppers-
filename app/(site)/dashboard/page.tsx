@@ -16,6 +16,7 @@ import {
 import { CustomizeDashboard, type WidgetMeta } from '@/components/dashboard/customize-dashboard';
 import { LocalExamsWidget, LocalTasksWidget } from '@/components/dashboard/local-widgets';
 import { ViewerGate } from '@/components/shell/viewer-gate';
+import { NextClassCard } from '@/components/timetable/next-class-card';
 import { ProgressRing, Stat, formatDate, timeAgo } from '@/components/ui/display';
 import { Reveal } from '@/components/ui/motion';
 import { getViewer } from '@/lib/auth/viewer';
@@ -227,6 +228,8 @@ export default async function DashboardPage() {
       </header>
 
       {!user && <ViewerGate viewer={viewer} next="/dashboard" feature="dashboard widgets" />}
+
+      <NextClassCard />
 
       <div className="dash-grid">
         {layout.map((id, index) => (

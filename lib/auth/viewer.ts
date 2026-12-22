@@ -3,10 +3,11 @@ import 'server-only';
 import { cache } from 'react';
 import { getSupabaseConfig } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
+import { isCollegeEmail, parseDomains } from './college-email.mjs';
 import { upsertAppUser, type AppUserSummary } from './current-user';
 
 export type ViewerState = 'unconfigured' | 'unavailable' | 'signed-out' | 'signed-in';
-export type ViewerProblem = null | 'VERIFIED_EMAIL_REQUIRED' | 'DATABASE_UNAVAILABLE' | 'ACCOUNT_LINK_CONFLICT' | 'SESSION_EXPIRED';
+export type ViewerProblem = null | 'VERIFIED_EMAIL_REQUIRED' | 'COLLEGE_EMAIL_REQUIRED' | 'DATABASE_UNAVAILABLE' | 'ACCOUNT_LINK_CONFLICT' | 'SESSION_EXPIRED';
 
 export type Viewer = {
   state: ViewerState;
@@ -53,6 +54,8 @@ export type ShellViewer = {
   name: string | null;
   role: AppUserSummary['role'] | null;
   userId: string | null;
+  /** Signed in with a verified college (JIIT) address. */
+  college: boolean;
 };
 
 export function toShellViewer(viewer: Viewer): ShellViewer {
@@ -62,5 +65,6 @@ export function toShellViewer(viewer: Viewer): ShellViewer {
     name: viewer.user?.name ?? null,
     role: viewer.user?.role ?? null,
     userId: viewer.user?.id ?? null,
+    college: isCollegeEmail(viewer.email, parseDomains(process.env.NEXT_PUBLIC_COLLEGE_EMAIL_DOMAINS)),
   };
 }

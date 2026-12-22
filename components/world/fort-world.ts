@@ -73,6 +73,9 @@ export function createFortWorld({ canvas, dark, still, station, lowPower }: Opti
     house: triplanar(stdMat({ map: T.facade, roughness: 0.9 }), 4, T.plaster),
     brass: stdMat({ color: '#c39132', roughness: 0.35, metalness: 0.85 }),
     wood: stdMat({ color: '#4b3220', roughness: 0.85 }),
+    iron: stdMat({ color: '#2d2823', roughness: 0.55, metalness: 0.75 }),
+    // Lamp-lit passage seen through the open gate.
+    passage: stdMat({ color: '#21160c', roughness: 1, emissive: '#ffb866', emissiveIntensity: 0.85 }),
     window: stdMat({ color: '#17130f', roughness: 0.45, emissive: '#ffad4d', emissiveIntensity: 0 }),
     foliage: stdMat({ color: '#ffffff', roughness: 0.95 }),
     garden: stdMat({ color: '#55683a', roughness: 0.95 }),
@@ -372,6 +375,7 @@ export function createFortWorld({ canvas, dark, still, station, lowPower }: Opti
   // ---------------------------------------------------------------- the parts of the fort
   const brazierLights: THREE.PointLight[] = [];
   const embers: THREE.Mesh[] = [];
+  const gateLeaves: THREE.Group[] = [];
 
   // Main gate (My JIIT)
   {
@@ -385,7 +389,31 @@ export function createFortWorld({ canvas, dark, still, station, lowPower }: Opti
     box(M.stone, 0, TOP, z, 9.6, 11, 4.8);
     box(M.trim, 0, TOP + 11, z, 10.4, 0.6, 5.4);
     openings(M.trim, 0, TOP, z + 2.3, 1, 0, 5.6, 8.6);
-    openings(M.wood, 0, TOP, z + 2.45, 1, 0, 4.6, 7.6);
+    // Lamp-lit passage, then two studded wooden leaves hinged at the jambs.
+    // They swing open as the landing page scrolls towards the gate.
+    openings(M.passage, 0, TOP, z + 2.45, 1, 0, 4.6, 7.6);
+    for (const side of [-1, 1]) {
+      const hinge = new THREE.Group();
+      hinge.position.set(side * 2.3, TOP, z + 2.75);
+      hinge.userData.side = side;
+      const leaf = new THREE.Mesh(G.box, M.wood);
+      leaf.scale.set(2.3, 6.3, 0.3);
+      leaf.position.set(-side * 1.15, 3.15, 0);
+      leaf.castShadow = true;
+      leaf.receiveShadow = true;
+      hinge.add(leaf);
+      for (const y of [1.2, 3.15, 5.1]) {
+        const band = new THREE.Mesh(G.box, M.iron);
+        band.scale.set(2.2, 0.2, 0.08);
+        band.position.set(-side * 1.15, y, 0.18);
+        hinge.add(band);
+      }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 8, 20), M.brass);
+      ring.position.set(-side * 0.45, 3.0, 0.24);
+      hinge.add(ring);
+      world.add(hinge);
+      gateLeaves.push(hinge);
+    }
     windows(0, TOP + 8.8, z + 2.45, 3, 2.2, 0.8, 1.4);
     for (let i = 0; i < 3; i += 1) chhatri(-3 + i * 3, TOP + 11.6, z, 0.62);
     flag(-6.5, TOP + 18.5, z, M.clothSaffron);
@@ -715,7 +743,16 @@ export function createFortWorld({ canvas, dark, still, station, lowPower }: Opti
   // The first frame after load jumps straight to the right spot instead of flying there.
   let snap = true;
 
+  /** 0 = gate shut, 1 = wide open. Only the landing page scroll closes it. */
+  function gateOpen() {
+    if (currentStation !== 'home') return 1;
+    const t = Math.min(1, Math.max(0, (scroll - 0.05) / 0.16));
+    return t * t * (3 - 2 * t);
+  }
+
   function draw() {
+    const angle = gateOpen() * 1.55;
+    for (const hinge of gateLeaves) hinge.rotation.y = hinge.userData.side * angle;
     camera.position.copy(camPos);
     camera.lookAt(camLook);
     renderer.render(scene, camera);

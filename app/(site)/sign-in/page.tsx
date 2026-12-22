@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertTriangle, Settings2, ShieldCheck } from 'lucide-react';
 import { RegionBanner } from '@/components/landing/region-banner';
+import { parseDomains } from '@/lib/auth/college-email.mjs';
 import { safeRelativePath } from '@/lib/security/safe-redirect.mjs';
 import { getAuthStatus } from '@/lib/supabase/server';
 import { GoogleSignInButton } from './google-button';
@@ -14,6 +15,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const [auth, params] = await Promise.all([getAuthStatus(), searchParams]);
   const next = safeRelativePath(params.next, '/dashboard');
   const callbackFailed = params.error === 'auth_callback_failed';
+  const domains = parseDomains(process.env.NEXT_PUBLIC_COLLEGE_EMAIL_DOMAINS);
+  const collegeOnly = process.env.NEXT_PUBLIC_COLLEGE_EMAIL_ONLY === 'true';
 
   return (
     <div className="container auth-wrap">
@@ -21,7 +24,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <RegionBanner region="portal" />
         <div className="stack stack-sm">
           <h1 id="signin-title" className="h2">Start your semester</h1>
-          <p className="muted">Use your Google account (your college Gmail works) or get a one-time link by email. No password to remember.</p>
+          <p className="muted">Sign in with your JIIT college email (ending in {domains[0]}) to get the verified badge{collegeOnly ? '' : ', or use any personal email'}. We send a link and a code; no password to remember.</p>
         </div>
         {callbackFailed && <div className="notice notice-danger" role="alert"><AlertTriangle size={16} aria-hidden="true" /><div><strong>That link didn&apos;t work.</strong><p className="small">It may have expired or already been used. Request a new one below.</p></div></div>}
         {!auth.configured ? (
@@ -40,7 +43,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           <div className="stack">
             <GoogleSignInButton next={next} enabled={process.env.NEXT_PUBLIC_AUTH_GOOGLE_ENABLED === 'true'} />
             <div className="auth-divider" role="separator"><span>or</span></div>
-            <SignInForm next={next} />
+            <SignInForm next={next} domains={domains} collegeOnly={collegeOnly} />
           </div>
         )}
         <p className="tiny muted row" style={{ gap: 6, flexWrap: 'nowrap', alignItems: 'flex-start' }}>

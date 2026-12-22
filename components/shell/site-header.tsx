@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, ChevronDown, LayoutDashboard, LogIn, LogOut, Menu as MenuIcon, Search, Settings, Shield, UserRound, X } from 'lucide-react';
+import { Bell, ChevronDown, LayoutDashboard, LogIn, LogOut, Menu as MenuIcon, Search, Settings, Shield, ShieldCheck, UserRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -149,6 +149,7 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
                 </Link>
                 <Menu label="Account menu" trigger={<span className="avatar avatar-sm" aria-hidden="true">{initials(accountLabel)}</span>}>
                   <div className="menu-label truncate">{viewer.email ?? 'Signed in'}</div>
+                  {viewer.college && <div className="menu-label"><span className="badge badge-accent"><ShieldCheck size={12} aria-hidden="true" /> JIIT verified</span></div>}
                   <Link role="menuitem" className="menu-item" href="/dashboard"><LayoutDashboard size={16} aria-hidden="true" /> Dashboard</Link>
                   <Link role="menuitem" className="menu-item" href="/account"><UserRound size={16} aria-hidden="true" /> Profile</Link>
                   <Link role="menuitem" className="menu-item" href="/settings"><Settings size={16} aria-hidden="true" /> Settings</Link>

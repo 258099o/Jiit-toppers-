@@ -61,10 +61,10 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         <div className="container">
           <Reveal className="chapter-panel card">
             <span className="eyebrow">The main gate</span>
-            <h2 id="gate-title">Enter with your JIIT portal</h2>
+            <h2 id="gate-title">Enter with your JIIT portal <span className="soft">and see your real numbers.</span></h2>
             <p>Connect My JIIT once per session to see live attendance, your datesheet and results here. Your portal password goes straight to JIIT and is never stored.</p>
             <ul className="chapter-checks">
-              <li><CheckCircle2 size={16} aria-hidden="true" /> Sign in with Google or a one-time email link</li>
+              <li><CheckCircle2 size={16} aria-hidden="true" /> Sign in with your JIIT college email, no password</li>
               <li><CheckCircle2 size={16} aria-hidden="true" /> Connecting the portal is optional</li>
               <li><CheckCircle2 size={16} aria-hidden="true" /> Built by JIIT students, not affiliated with JIIT</li>
             </ul>
@@ -77,7 +77,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         <div className="container">
           <Reveal className="chapter-panel card">
             <span className="eyebrow">The sundial court</span>
-            <h2 id="day-title">Know your day before it starts</h2>
+            <h2 id="day-title">Know your day <span className="soft">before it starts.</span></h2>
             <p>Your timetable shows the class you are in now and the one coming next, with the room. The mess menu shows today&apos;s meals with the next one first.</p>
             <div className="row">
               <Link href="/timetable" className="btn btn-primary"><NavIcon name="timetable" size={17} /> Timetable</Link>
@@ -91,7 +91,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         <div className="container">
           <Reveal className="chapter-panel chapter-panel-wide card">
             <span className="eyebrow">The records hall</span>
-            <h2 id="try-title">Check your attendance right now</h2>
+            <h2 id="try-title">Check your attendance <span className="soft">right now, no account needed.</span></h2>
             <p>Type the classes held and attended to see how many you can miss, or how many you need, to stay at 75%. Nothing is saved and no account is needed.</p>
             <LazyAttendance />
           </Reveal>
@@ -102,7 +102,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         <div className="container">
           <Reveal className="chapter-panel card">
             <span className="eyebrow">The library and the watchtower</span>
-            <h2 id="study-title">Study from papers you can trust, then face the exams</h2>
+            <h2 id="study-title">Study from papers you can trust, <span className="soft">then face the exams.</span></h2>
             <p>Notes and previous papers in the Study Vault are each marked verified or community-submitted. In Exams, add your T1, T2, T3 and end-sem dates for countdowns and a revision plan you can export to your calendar.</p>
             <div className="row">
               <Link href="/vault" className="btn btn-primary"><NavIcon name="vault" size={17} /> Study Vault</Link>
@@ -116,7 +116,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         <div className="container">
           <Reveal className="chapter-panel card">
             <span className="eyebrow">The darbar hall</span>
-            <h2 id="darbar-title">Everything that needs you, in one hall</h2>
+            <h2 id="darbar-title">Everything that needs you, <span className="soft">in one hall.</span></h2>
             <p>Your dashboard collects attendance risk, upcoming exams, deadlines and replies. The rest of the fort is a short walk away.</p>
             <ul className="chapter-links">
               {darbar.map(item => (
@@ -137,7 +137,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         <div className="container stack stack-lg">
           <Reveal className="chapter-panel chapter-panel-wide card card-ink">
             <span className="eyebrow">From the ramparts</span>
-            <h2 id="rules-title">The rules of this fort</h2>
+            <h2 id="rules-title">The rules of this fort <span className="soft">are short.</span></h2>
             <div className="grid grid-3">
               {principles.map(item => (
                 <div key={item.title} className="stack stack-sm">
