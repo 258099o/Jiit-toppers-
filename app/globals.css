@@ -2784,3 +2784,44 @@ body { background-attachment: fixed; }
 [data-theme='dark'] .card::after { background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 196, 110, 0.12), transparent 65%); }
 @media (hover: none) { .card::after { display: none; } }
 @media (prefers-reduced-motion: reduce) { .chapter-panel:hover > .eyebrow { animation: none; } }
+
+/* ---------- Academic calendar ---------- */
+.cal-item { align-items: flex-start; }
+.cal-item .list-item-body,
+.cal-top .list-item-body { display: grid; gap: 2px; }
+.cal-date { display: grid; min-width: 92px; gap: 1px; font-size: 0.85rem; color: var(--ink); }
+.cal-item .badge { flex-shrink: 0; }
+.cal-item.is-past { opacity: 0.55; }
+.cal-item.is-now .list-item-title { color: var(--accent-text); }
+.cal-month { scroll-margin-top: 96px; align-content: start; }
+.cal-month.is-past { opacity: 0.8; }
+.cal-months { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; scrollbar-width: thin; }
+.cal-months .chip { flex-shrink: 0; }
+@media (max-width: 720px) {
+  .cal-top { grid-template-columns: 1fr; }
+  .cal-date { min-width: 74px; }
+}
+
+/* Search groups */
+.cmd-group { padding: 10px 12px 4px; color: var(--muted); font-size: 0.72rem; font-weight: 700; list-style: none; }
+.cmd-group:first-child { padding-top: 2px; }
+
+/* Study Vault: by semester */
+.study-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
+.study-subjects { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.study-subject { width: 100%; display: flex; gap: 12px; align-items: flex-start; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.study-subject[aria-expanded='true'] { outline: 2px solid var(--brass-1, #c39132); outline-offset: 2px; }
+.study-empty { align-items: flex-start; }
+.study-credit { position: sticky; top: 96px; }
+.study-contributors { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.study-contributors li { display: flex; justify-content: space-between; gap: 8px; }
+.study-contributors li.is-you { font-weight: 700; }
+.chip-count { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); font-size: 0.72rem; }
+.stack-xs { display: flex; flex-direction: column; gap: 2px; }
+.jt-resource-credit { font-size: 0.85rem; opacity: 0.8; margin: 4px 0 0; }
+@media (max-width: 900px) {
+  .study-layout { grid-template-columns: 1fr; }
+  .study-credit { position: static; }
+  .study-layout nav.chip-group { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .study-layout nav.chip-group .chip { flex-shrink: 0; }
+}

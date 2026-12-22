@@ -3,7 +3,8 @@ import { NextResponse } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
 import { deleteAuthUser, isAuthAdminConfigured } from '@/lib/supabase/admin';
-import { createClient } from '@/lib/supabase/server';
+import { activeAuthProvider, isAuthCookie, signOutCurrent } from '@/lib/auth/identity';
+import { getNeonAuth } from '@/lib/auth/neon';
 import { deleteAccountSchema } from '@/lib/validation/platform.mjs';
 
 export const runtime = 'nodejs';
@@ -32,21 +33,26 @@ export async function DELETE(request: NextRequest) {
     return databaseUnavailable();
   }
 
-  const authDeleted = authProviderId && isAuthAdminConfigured() ? await deleteAuthUser(authProviderId) : false;
-
-  const supabase = await createClient();
-  try {
-    await supabase?.auth.signOut();
-  } catch {
-    // Cookies are cleared below regardless.
+  let authDeleted = false;
+  if (activeAuthProvider() === 'neon') {
+    // The signed-in user deletes their own identity; Neon may refuse a stale session.
+    try {
+      const { error } = await getNeonAuth()!.deleteUser({});
+      authDeleted = !error;
+    } catch {
+      authDeleted = false;
+    }
+  } else if (authProviderId && isAuthAdminConfigured()) {
+    authDeleted = await deleteAuthUser(authProviderId);
   }
+  await signOutCurrent();
 
   const response = NextResponse.json(
     { deleted: true, authIdentityDeleted: authDeleted },
     { headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
   );
   for (const cookie of request.cookies.getAll()) {
-    if (cookie.name.startsWith('sb-')) response.cookies.delete(cookie.name);
+    if (isAuthCookie(cookie.name)) response.cookies.delete(cookie.name);
   }
   return response;
 }

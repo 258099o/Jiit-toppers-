@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Bell, Database, LayoutDashboard, Palette, ShieldCheck, UserRound } from 'lucide-react';
+import { Bell, CloudSun, Database, LayoutDashboard, Palette, ShieldCheck, UserRound } from 'lucide-react';
 import { DataActions, NotificationPreferences, ResetDashboard } from '@/components/settings/settings-panels';
 import { ThemeSelector } from '@/components/shell/theme';
 import { ViewerGate } from '@/components/shell/viewer-gate';
+import { WorldSettings } from '@/components/world/world-settings';
 import { PageHeader } from '@/components/ui/display';
 import { getViewer } from '@/lib/auth/viewer';
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
@@ -42,16 +43,30 @@ export default async function SettingsPage() {
       <PageHeader eyebrow="Account" title="Settings" lead="Appearance, notifications, your data and your account." />
 
       <nav className="chip-group" aria-label="Settings sections">
-        {[['appearance', 'Appearance'], ['notifications', 'Notifications'], ['dashboard', 'Dashboard'], ['data', 'Data & privacy']].map(([id, label]) => <a key={id} className="chip" href={`#${id}`}>{label}</a>)}
-        <Link className="chip" href="/account">Profile</Link>
+        {[['appearance', 'Appearance'], ['world', 'Fort world'], ...(user ? [['notifications', 'Notifications'], ['dashboard', 'Dashboard']] : []), ['data', 'Data & privacy']].map(([id, label]) => <a key={id} className="chip" href={`#${id}`}>{label}</a>)}
+        {user && <Link className="chip" href="/account">Profile</Link>}
       </nav>
 
-      <Section id="appearance" icon={<Palette size={18} aria-hidden="true" />} title="Appearance" description="Saved in this browser. System follows your device setting.">
+      <Section id="appearance" icon={<Palette size={18} aria-hidden="true" />} title="Appearance" description="Saved in this browser. Sunrise and sunset turns dark after sunset at JIIT Noida; Device follows your phone or computer.">
         <ThemeSelector />
       </Section>
 
+      <Section id="world" icon={<CloudSun size={18} aria-hidden="true" />} title="Fort world" description="The fort behind every page shows the weather on campus and dresses up for festivals. Saved in this browser.">
+        <WorldSettings />
+      </Section>
+
       {!user ? (
-        <ViewerGate viewer={viewer} next="/settings" feature="account settings" />
+        <>
+          <ViewerGate viewer={viewer} next="/settings" feature="account settings" />
+          <Section id="data" icon={<Database size={18} aria-hidden="true" />} title="Data & privacy" description="How your data is handled, before and after you sign in.">
+            <ul className="stack stack-sm small" style={{ margin: 0, paddingLeft: 18 }}>
+              <li>Your academic records, applications and resumes are visible only to you. Moderators cannot read them.</li>
+              <li>Your JIIT portal password is never stored. It is sent once over HTTPS to the official portal to start a session.</li>
+              <li>Appearance and fort-world choices stay in this browser. Weather comes from Open-Meteo for the campus location; nothing about you is sent.</li>
+              <li>Once signed in, you can export everything or delete your account from this section.</li>
+            </ul>
+          </Section>
+        </>
       ) : (
         <>
           <Section id="notifications" icon={<Bell size={18} aria-hidden="true" />} title="Notifications" description="In-app notifications, shown under the bell. We don't send email or push notifications.">

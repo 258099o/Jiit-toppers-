@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { neonAuthClient } from '@/lib/auth/neon-client';
 import { createClient } from '@/lib/supabase/client';
 
 function GoogleMark() {
@@ -15,13 +16,13 @@ function GoogleMark() {
 }
 
 /**
- * Google (Gmail) sign-in through Supabase Auth. Supabase redirects back to
+ * Google (Gmail) sign-in through Neon Auth or Supabase Auth. With Supabase, Supabase redirects back to
  * /auth/callback with a PKCE code, which the existing callback exchanges for a
  * session. The provider has to be switched on in the Supabase dashboard with a
  * Google OAuth client; until NEXT_PUBLIC_AUTH_GOOGLE_ENABLED is "true" the
  * button explains that instead of sending people to an error page.
  */
-export function GoogleSignInButton({ next, enabled }: { next: string; enabled: boolean }) {
+export function GoogleSignInButton({ next, enabled, provider }: { next: string; enabled: boolean; provider: 'neon' | 'supabase' }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -29,15 +30,21 @@ export function GoogleSignInButton({ next, enabled }: { next: string; enabled: b
     setBusy(true);
     setMessage('');
     try {
-      const callback = new URL('/auth/callback', window.location.origin);
-      callback.searchParams.set('next', next);
-      const { error } = await createClient().auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: callback.toString(), queryParams: { prompt: 'select_account' } },
-      });
-      if (error) { setMessage('Google sign-in could not start. Try the email link instead.'); setBusy(false); }
+      let error: unknown = null;
+      if (provider === 'neon') {
+        // Neon Auth returns here with a session verifier that proxy.ts exchanges.
+        ({ error } = await neonAuthClient().signIn.social({ provider: 'google', callbackURL: new URL(next, window.location.origin).toString() }));
+      } else {
+        const callback = new URL('/auth/callback', window.location.origin);
+        callback.searchParams.set('next', next);
+        ({ error } = await createClient().auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: callback.toString(), queryParams: { prompt: 'select_account' } },
+        }));
+      }
+      if (error) { setMessage('Google sign-in could not start. Use the email code instead.'); setBusy(false); }
     } catch {
-      setMessage('Google sign-in is temporarily unavailable. Try the email link instead.');
+      setMessage('Google sign-in is temporarily unavailable. Use the email code instead.');
       setBusy(false);
     }
   }
@@ -47,7 +54,7 @@ export function GoogleSignInButton({ next, enabled }: { next: string; enabled: b
       <button type="button" className="btn btn-google btn-lg" onClick={start} disabled={!enabled || busy} aria-describedby={enabled ? undefined : 'google-off'}>
         <GoogleMark /> {busy ? 'Opening Google…' : 'Continue with Google'}
       </button>
-      {!enabled && <p id="google-off" className="tiny muted">Google sign-in isn&apos;t switched on for this deployment yet. Use the email link below.</p>}
+      {!enabled && <p id="google-off" className="tiny muted">Google sign-in isn&apos;t switched on for this deployment yet. Use the email code below.</p>}
       {message && <p className="field-error" role="alert">{message}</p>}
     </div>
   );

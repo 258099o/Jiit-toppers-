@@ -48,6 +48,7 @@ const BY_PREFIX: Array<[string, string]> = [
   ['/portal', 'portal'],
   ['/timetable', 'timetable'],
   ['/mess', 'mess'],
+  ['/calendar', 'timetable'],
   ['/academics', 'academics'],
   ['/vault', 'vault'],
   ['/exams', 'exams'],

@@ -2,7 +2,7 @@ export type NavItem = {
   href: string;
   label: string;
   description: string;
-  icon: 'dashboard' | 'portal' | 'timetable' | 'mess' | 'academics' | 'vault' | 'exams' | 'careers' | 'campus' | 'community' | 'hackathons';
+  icon: 'dashboard' | 'portal' | 'timetable' | 'mess' | 'calendar' | 'academics' | 'vault' | 'exams' | 'careers' | 'campus' | 'community' | 'hackathons';
   keywords: string;
   /** Hidden from the desktop header bar (still in the drawer, footer and search). */
   headerHidden?: boolean;
@@ -15,6 +15,7 @@ export const primaryNav: NavItem[] = [
   { href: '/portal', label: 'My JIIT', description: 'Live attendance, datesheet & results', icon: 'portal', keywords: 'portal webkiosk jiit login attendance live sync datesheet results sgpa cgpa connect' },
   { href: '/timetable', label: 'Timetable', description: 'Your week, today\'s classes & what\'s next', icon: 'timetable', keywords: 'timetable schedule class lecture tutorial lab room today week next ics calendar' },
   { href: '/mess', label: 'Mess menu', description: 'Today\'s meals & the week\'s menu', icon: 'mess', keywords: 'mess menu food breakfast lunch snacks dinner hostel canteen meal' },
+  { href: '/calendar', label: 'Calendar', description: 'JIIT academic calendar & holidays', icon: 'calendar', keywords: 'calendar academic holiday holidays break vacation diwali holi t1 t2 end sem exam dates results registration', headerMore: true },
   { href: '/academics', label: 'Academics', description: 'Grades, attendance, SGPA & CGPA', icon: 'academics', keywords: 'grades gpa sgpa cgpa attendance credits subjects semester forecast calculator csv import' },
   { href: '/vault', label: 'Study Vault', description: 'Notes, PYQs & shared resources', icon: 'vault', keywords: 'notes pyq papers resources library drive tutorial lab book cheat sheet' },
   { href: '/exams', label: 'Exams', description: 'Schedules, countdowns & revision', icon: 'exams', keywords: 'exam schedule t1 t2 t3 end sem revision calendar ics study planner tasks' },
@@ -38,6 +39,7 @@ export const quickActions: QuickAction[] = [
   { label: 'Check my live attendance', href: '/portal', hint: 'My JIIT', keywords: 'attendance live portal webkiosk bunk' },
   { label: 'What class do I have next?', href: '/timetable', hint: 'Timetable', keywords: 'timetable next class room today schedule' },
   { label: 'What\'s in the mess today?', href: '/mess', hint: 'Mess menu', keywords: 'mess menu food lunch dinner today' },
+  { label: 'When is the next holiday?', href: '/calendar', hint: 'Calendar', keywords: 'holiday break vacation calendar diwali holi when' },
   { label: 'Calculate SGPA', href: '/academics?tab=calculators', hint: 'Academics', keywords: 'sgpa gpa calculator semester' },
   { label: 'Plan attendance to 75%', href: '/academics?tab=calculators', hint: 'Academics', keywords: 'attendance 75 bunk skip classes' },
   { label: 'Forecast my CGPA', href: '/academics?tab=forecast', hint: 'Academics', keywords: 'cgpa target forecast required' },

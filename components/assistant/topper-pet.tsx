@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { Footprints, Send, X } from 'lucide-react';
-import { dispatchAiPetEvent, hasExternalAiHandler, sendAiPetMessage, type AiPetChatTurn } from '@/lib/ai-pet-bridge';
+import { ASK_TOPPER_EVENT } from '@/lib/site/events';
+import { dispatchAiPetEvent, sendAiPetMessage, type AiPetChatTurn } from '@/lib/ai-pet-bridge';
 import './topper-pet.css';
 
 /**
@@ -23,10 +25,13 @@ const SLEEP_AFTER_MS = 60_000;
 const PROMPTS: Record<string, string[]> = {
   portal: ['How is attendance calculated?', 'Is my password stored?', 'Add exams to my planner'],
   academics: ['How do I calculate SGPA?', 'What SGPA do I need for 8 CGPA?', 'Import grades from CSV'],
-  exams: ['Plan revision for T2', 'Export exams to my calendar', 'Where is the datesheet?'],
+  exams: ['When is T1?', 'When are end-sem exams?', 'Plan revision for T2'],
   resources: ['Find notes for a subject', 'How do I share notes?', 'Where are past papers?'],
   placements: ['Track my applications', 'Prep plan for placements', 'Share an interview experience'],
-  default: ['How many classes can I miss?', 'Connect my JIIT portal', 'What can you help with?'],
+  default: ['When is the next holiday?', "What's in the mess today?", 'Weather at JIIT now?', 'How many classes can I miss?'],
+  mess: ["What's in the mess today?", 'When is dinner?', 'Weather at JIIT now?'],
+  timetable: ['When is T1?', 'When do classes start?', 'Next holiday?'],
+  dashboard: ['When is the next holiday?', 'When are end-sem exams?', "What's in the mess today?"],
 };
 
 const TIPS: Record<string, string> = {
@@ -116,7 +121,7 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
   const [sending, setSending] = useState(false);
   const [connected, setConnected] = useState(false);
   const [messages, setMessages] = useState<AiPetChatTurn[]>([
-    { role: 'assistant', text: "Hoo! I'm Topper. Ask me about attendance, grades, exams, notes or placements and I'll point you to the right tool." },
+    { role: 'assistant', text: "Hoo! I'm Topper. Ask me about JIIT dates and holidays, the mess menu, the weather on campus, attendance, grades, notes or placements." },
   ]);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -251,7 +256,6 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
   const toggle = () => {
     const next = !open;
     if (next) {
-      setConnected(hasExternalAiHandler(endpoint));
       walkTo(0);
       setBubble(null);
       setMood('wave');
@@ -270,15 +274,32 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
     setSending(true);
     setMood('think');
     try {
-      const result = await sendAiPetMessage({ prompt, history, section: currentSection, customEndpoint: endpoint });
-      if (result.mode !== 'local_preview') setConnected(true);
-      setMessages(previous => [...previous, { role: 'assistant', text: result.reply }]);
+      const result = await sendAiPetMessage({ prompt, history: history.slice(-10).map(({ role, text }) => ({ role, text })), section: currentSection, customEndpoint: endpoint ?? '/api/assistant' });
+      setConnected(result.mode === 'assistant_llm' || result.mode === 'connected_endpoint' || result.mode === 'connected_handler');
+      setMessages(previous => [...previous, { role: 'assistant', text: result.reply, links: result.links }]);
       setMood('cheer');
       later(() => setMood('idle'), 1100);
     } finally {
       setSending(false);
     }
   };
+
+  // Questions sent from elsewhere (the search panel's "Ask Topper").
+  const submitRef = useRef(submit);
+  useEffect(() => {
+    submitRef.current = submit;
+  });
+  useEffect(() => {
+    const onAsk = (event: Event) => {
+      const prompt = (event as CustomEvent<{ prompt?: string }>).detail?.prompt;
+      if (typeof prompt !== 'string' || !prompt.trim()) return;
+      if (prefs.hidden) savePrefs({ ...prefs, hidden: false });
+      setOpen(true);
+      void submitRef.current(prompt);
+    };
+    window.addEventListener(ASK_TOPPER_EVENT, onAsk);
+    return () => window.removeEventListener(ASK_TOPPER_EVENT, onAsk);
+  });
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -303,7 +324,7 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
           <header className="topper-chat-head">
             <div>
               <strong id="topper-title">Topper</strong>
-              <span className="topper-status"><i aria-hidden="true" data-on={connected || undefined} />{connected ? 'AI assistant connected' : 'Quick answers about this site'}</span>
+              <span className="topper-status"><i aria-hidden="true" data-on={connected || undefined} />{connected ? 'AI assistant connected' : 'Answers from the JIIT calendar, campus weather and this site'}</span>
             </div>
             <div className="topper-head-actions">
               <button type="button" className="topper-icon-btn" aria-pressed={!prefs.still} title={prefs.still ? 'Let Topper walk around' : 'Keep Topper in place'} aria-label={prefs.still ? 'Let Topper walk around' : 'Keep Topper in place'} onClick={() => savePrefs({ ...prefs, still: !prefs.still })}>
@@ -316,7 +337,16 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
             </div>
           </header>
           <div ref={listRef} className="topper-messages" aria-live="polite">
-            {messages.map((message, index) => <p key={`${message.role}-${index}`} className={`topper-msg is-${message.role}`}>{message.text}</p>)}
+            {messages.map((message, index) => (
+              <div key={`${message.role}-${index}`} className={`topper-msg is-${message.role}`}>
+                <p>{message.text}</p>
+                {message.links && message.links.length > 0 && (
+                  <ul className="topper-links">
+                    {message.links.map(link => <li key={link.href + link.label}><Link href={link.href} onClick={() => setOpen(false)}>{link.label}</Link></li>)}
+                  </ul>
+                )}
+              </div>
+            ))}
             {sending && <p className="topper-msg is-assistant topper-typing" aria-label="Topper is thinking"><span /><span /><span /></p>}
           </div>
           <div className="topper-prompts">

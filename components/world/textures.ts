@@ -223,9 +223,15 @@ export function puffTexture() {
  * (triplanar mapping), so stretched boxes keep true-scale stone blocks.
  * `top` replaces the map on upward-facing surfaces (roofs).
  */
-export function triplanar(material: THREE.MeshStandardMaterial, metresPerTile: number, top?: THREE.Texture) {
+/**
+ * shadeBelow: darken vertical faces near the ground (the city floor at 0 and
+ * the fort's plateau at this height), the soft contact shadow where walls meet
+ * the ground. It keeps buildings from looking pasted on.
+ */
+export function triplanar(material: THREE.MeshStandardMaterial, metresPerTile: number, top?: THREE.Texture, shadeBelow?: number) {
   material.onBeforeCompile = shader => {
     shader.uniforms.triScale = { value: 1 / metresPerTile };
+    shader.uniforms.aoTop = { value: shadeBelow ?? -1 };
     shader.uniforms.topMap = { value: top ?? material.map };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNormal;')
@@ -244,7 +250,7 @@ export function triplanar(material: THREE.MeshStandardMaterial, metresPerTile: n
         ].join('\n'),
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float triScale;\nuniform sampler2D topMap;\nvarying vec3 vTriPos;\nvarying vec3 vTriNormal;')
+      .replace('#include <common>', '#include <common>\nuniform float triScale;\nuniform float aoTop;\nuniform sampler2D topMap;\nvarying vec3 vTriPos;\nvarying vec3 vTriNormal;')
       .replace(
         '#include <map_fragment>',
         [
@@ -255,10 +261,16 @@ export function triplanar(material: THREE.MeshStandardMaterial, metresPerTile: n
           '  vec4 triZ = texture2D(map, vec2(vTriPos.x, -vTriPos.y) * triScale);',
           '  vec4 triY = texture2D(topMap, vTriPos.xz * triScale);',
           '  diffuseColor *= triX * triW.x + triY * triW.y + triZ * triW.z;',
+          '  if (aoTop >= 0.0) {',
+          '    bool onPlateau = (vTriPos.x / 64.0) * (vTriPos.x / 64.0) + ((vTriPos.z + 8.0) / 54.0) * ((vTriPos.z + 8.0) / 54.0) < 1.3;',
+          '    float gy = (onPlateau && vTriPos.y > aoTop - 0.6) ? vTriPos.y - aoTop : vTriPos.y;',
+          '    float ao = mix(0.58, 1.0, smoothstep(0.0, 2.6, gy));',
+          '    diffuseColor.rgb *= mix(ao, 1.0, triW.y);',
+          '  }',
           '#endif',
         ].join('\n'),
       );
   };
-  material.customProgramCacheKey = () => `triplanar-${metresPerTile}-${top ? top.uuid : 'same'}`;
+  material.customProgramCacheKey = () => `triplanar-${metresPerTile}-${top ? top.uuid : 'same'}-${shadeBelow ?? 'flat'}`;
   return material;
 }

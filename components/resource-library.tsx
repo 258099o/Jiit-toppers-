@@ -6,6 +6,7 @@ import { useConfirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
 import { Pagination, usePaged } from '@/components/ui/interactive';
 import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
+import { STUDY_CATALOG } from '@/lib/study/catalog.mjs';
 
 type ResourceStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REMOVED';
 type ResourceLinkInput = { title: string; url: string };
@@ -48,7 +49,7 @@ function isGoogleDriveUrl(value: string) {
 }
 
 /** view="browse" lists approved resources (and admin queues); view="submit" shows the submission form. */
-export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL' }: { view?: 'browse' | 'submit'; initialCategory?: string }) {
+export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', initialQuery = '' }: { view?: 'browse' | 'submit'; initialCategory?: string; initialQuery?: string }) {
   const confirm = useConfirm();
   const [snapshot, setSnapshot] = useState<Snapshot>({ submissions: [], isAdmin: false, pendingReports: 0 });
   const [loading, setLoading] = useState(true);
@@ -62,7 +63,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL' }: { 
   const [tab, setTab] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'REPORTS'>('PENDING');
   const [reportingId, setReportingId] = useState('');
   const [reportReason, setReportReason] = useState('');
-  const [resourceQuery, setResourceQuery] = useState('');
+  const [resourceQuery, setResourceQuery] = useState(initialQuery);
   const [semesterFilter, setSemesterFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState(initialCategory);
   const [preview, setPreview] = useState<{ title: string; src: string; href: string } | null>(null);
@@ -238,7 +239,8 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL' }: { 
       <h3>Submit resources</h3>
       <div className="jt-resource-form-grid">
         <label>Semester<select value={semester} onChange={event => setSemester(event.target.value)}>{Array.from({ length: 8 }, (_, index) => <option key={index + 1} value={index + 1}>Semester {index + 1}</option>)}</select></label>
-        <label>Subject<input value={subjectName} onChange={event => setSubjectName(event.target.value)} maxLength={100} placeholder="e.g. Engineering Mathematics" required /></label>
+        <label>Subject<input value={subjectName} onChange={event => setSubjectName(event.target.value)} maxLength={100} placeholder="Subject name or code" list="study-subjects" required /></label>
+        <datalist id="study-subjects">{STUDY_CATALOG.filter(s => String(s.semester) === semester).map(s => <option key={s.code} value={s.name}>{s.code}</option>)}</datalist>
         <label>Category<select value={category} onChange={event => setCategory(event.target.value)}>{CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
 
@@ -250,6 +252,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL' }: { 
         </div>
         {links.length > 1 && <button type="button" onClick={() => removeLink(index)}>Remove link</button>}
       </div>)}
+      <p className="jt-resource-credit">Once a moderator approves it, everyone sees it under its semester and subject with your name from your <Link href="/account">profile</Link> as credit.</p>
       <div className="jt-resource-actions">
         <button type="button" onClick={addLink} disabled={links.length >= 30}>Add another link</button>
         <button className="jt-primary" type="submit" disabled={submitting || !subjectName.trim() || links.some(link => !link.title.trim() || !link.url.trim())}>{submitting ? 'Submitting…' : 'Submit for approval'}</button>

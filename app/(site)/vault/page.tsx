@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { BookMarked, FileSearch, FolderOpen, ShieldCheck, Upload } from 'lucide-react';
+import { BookMarked, FileSearch, FolderOpen, Layers, ShieldCheck, Upload } from 'lucide-react';
+import { SemesterBrowser } from '@/components/study/semester-browser';
 import { PersonalPyqTracker } from '@/components/personal-pyq-tracker';
 import { ResourceLibrary } from '@/components/resource-library';
 import { ViewerGate } from '@/components/shell/viewer-gate';
@@ -14,12 +15,14 @@ export const metadata: Metadata = {
 };
 export const dynamic = 'force-dynamic';
 
-const TABS = ['browse', 'submit', 'pyqs', 'tracker'] as const;
+const TABS = ['semesters', 'browse', 'submit', 'pyqs', 'tracker'] as const;
 type Tab = (typeof TABS)[number];
 
-export default async function VaultPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab } = await searchParams;
-  const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : 'browse';
+export default async function VaultPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; sem?: string }> }) {
+  const { tab, q, sem } = await searchParams;
+  const semester = Number(sem) >= 1 && Number(sem) <= 8 ? Number(sem) : 1;
+  const query = typeof q === 'string' ? q.slice(0, 80) : '';
+  const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : query ? 'browse' : 'semesters';
   const viewer = await getViewer();
   const signedIn = Boolean(viewer.user);
   const gate = (next: string) => <ViewerGate viewer={viewer} next={next} feature="shared resources" />;
@@ -44,13 +47,15 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
         label="Study Vault sections"
         initial={initial}
         options={[
-          { value: 'browse', label: 'Browse', icon: <BookMarked size={15} /> },
+          { value: 'semesters', label: 'By semester', icon: <Layers size={15} /> },
+          { value: 'browse', label: 'All shared', icon: <BookMarked size={15} /> },
           { value: 'submit', label: 'Share', icon: <Upload size={15} /> },
           { value: 'pyqs', label: 'Previous-year papers', icon: <FileSearch size={15} /> },
           { value: 'tracker', label: 'My PYQ tracker', icon: <FolderOpen size={15} /> },
         ]}
         panels={{
-          browse: signedIn ? <div className="legacy-ui"><ResourceLibrary view="browse" /></div> : gate('/vault'),
+          semesters: signedIn ? <SemesterBrowser initialSemester={semester} /> : gate(`/vault?sem=${semester}`),
+          browse: signedIn ? <div className="legacy-ui"><ResourceLibrary view="browse" initialQuery={query} /></div> : gate('/vault?tab=browse'),
           submit: signedIn ? <div className="legacy-ui"><ResourceLibrary view="submit" /></div> : gate('/vault?tab=submit'),
           pyqs: signedIn ? <div className="legacy-ui"><ResourceLibrary view="browse" initialCategory="PYQ" /></div> : gate('/vault?tab=pyqs'),
           tracker: <div className="legacy-ui"><PersonalPyqTracker /></div>,

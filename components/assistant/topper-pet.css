@@ -212,6 +212,10 @@
 .topper-icon-btn:focus-visible { outline: 2px solid var(--ring); }
 .topper-messages { display: flex; flex-direction: column; gap: 8px; padding: 14px; overflow-y: auto; overscroll-behavior: contain; }
 .topper-msg { max-width: 86%; margin: 0; padding: 9px 12px; border-radius: 16px; font-size: 0.86rem; line-height: 1.45; white-space: pre-wrap; }
+.topper-msg p { margin: 0; }
+.topper-links { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.topper-links a { color: var(--blue-600); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+[data-theme='dark'] .topper-links a { color: var(--honey-400, #f4c95d); }
 .topper-msg.is-assistant { align-self: flex-start; background: var(--surface-2); color: var(--ink); border-bottom-left-radius: 5px; }
 .topper-msg.is-user { align-self: flex-end; background: var(--blue-600); color: #fffbf1; border-bottom-right-radius: 5px; }
 [data-theme='dark'] .topper-msg.is-user { background: var(--honey-500); color: #172a4e; }

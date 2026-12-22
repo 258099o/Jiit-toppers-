@@ -1,20 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { isAuthCookie, signOutCurrent } from '@/lib/auth/identity';
 
 export async function POST(request: NextRequest) {
-  const supabase = await createClient();
-  if (supabase) {
-    try {
-      const { data } = await supabase.auth.getClaims();
-      if (data?.claims) await supabase.auth.signOut();
-    } catch {
-      // Clear local auth cookies below even if the provider is unreachable.
-    }
-  }
-
+  await signOutCurrent();
   const response = NextResponse.redirect(new URL('/', request.url), { status: 303 });
   for (const cookie of request.cookies.getAll()) {
-    if (cookie.name.startsWith('sb-')) response.cookies.delete(cookie.name);
+    if (isAuthCookie(cookie.name)) response.cookies.delete(cookie.name);
   }
   return response;
 }

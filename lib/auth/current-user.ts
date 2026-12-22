@@ -1,10 +1,9 @@
 import 'server-only';
 
 import { Prisma } from '@prisma/client';
-import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { isCollegeEmail, parseDomains } from '@/lib/auth/college-email.mjs';
 import { prisma } from '@/lib/prisma';
-import { createClient } from '@/lib/supabase/server';
+import { getIdentity, type AuthIdentity } from '@/lib/auth/identity';
 
 export type AppUserSummary = {
   id: string;
@@ -60,25 +59,24 @@ export function collegeDomains() {
 }
 
 /**
- * Links a verified Supabase identity to its application User row.
+ * Links a verified provider identity to its application User row.
  * Identity is keyed by the provider id; an email match alone never links accounts.
  */
-export async function upsertAppUser(authUser: SupabaseUser): Promise<UpsertResult> {
-  const email = authUser.email?.trim().toLowerCase();
-  if (!email || !authUser.email_confirmed_at) {
+export async function upsertAppUser(identity: AuthIdentity): Promise<UpsertResult> {
+  const email = identity.email?.trim().toLowerCase();
+  if (!email || !identity.emailVerified) {
     return { ok: false, status: 403, code: 'VERIFIED_EMAIL_REQUIRED' };
   }
   if (collegeEmailRequired() && !isCollegeEmail(email, collegeDomains())) {
     return { ok: false, status: 403, code: 'COLLEGE_EMAIL_REQUIRED' };
   }
 
-  const rawName = authUser.user_metadata?.full_name ?? authUser.user_metadata?.name;
-  const name = typeof rawName === 'string' ? rawName.trim().slice(0, 80) || null : null;
+  const name = identity.name;
 
   try {
     const user = await prisma.user.upsert({
-      where: { authProviderId: authUser.id },
-      create: { authProviderId: authUser.id, email, name },
+      where: { authProviderId: identity.id },
+      create: { authProviderId: identity.id, email, name },
       // Do not overwrite a student's chosen display name with provider metadata.
       update: { email },
       select: appUserSelect,
@@ -93,26 +91,12 @@ export async function upsertAppUser(authUser: SupabaseUser): Promise<UpsertResul
 }
 
 export async function requireAppUser(): Promise<CurrentAppUserResult> {
-  const supabase = await createClient();
-  if (!supabase) return { ok: false, status: 503, code: 'AUTH_NOT_CONFIGURED' };
-
-  let authUser: SupabaseUser | null;
-  try {
-    const { data, error } = await supabase.auth.getUser();
-    if (error) {
-      // Missing, expired or revoked sessions are all "sign in again" states.
-      if (error.name === 'AuthSessionMissingError' || error.status === 401 || error.status === 403) {
-        return { ok: false, status: 401, code: 'AUTH_REQUIRED' };
-      }
-      return { ok: false, status: 503, code: 'AUTH_UNAVAILABLE' };
-    }
-    authUser = data.user;
-  } catch {
-    return { ok: false, status: 503, code: 'AUTH_UNAVAILABLE' };
-  }
-
-  if (!authUser) return { ok: false, status: 401, code: 'AUTH_REQUIRED' };
-  return upsertAppUser(authUser);
+  const result = await getIdentity();
+  if (result.kind === 'unconfigured') return { ok: false, status: 503, code: 'AUTH_NOT_CONFIGURED' };
+  if (result.kind === 'unavailable') return { ok: false, status: 503, code: 'AUTH_UNAVAILABLE' };
+  // Missing, expired or revoked sessions are all "sign in again" states.
+  if (result.kind === 'signed-out') return { ok: false, status: 401, code: 'AUTH_REQUIRED' };
+  return upsertAppUser(result.identity);
 }
 
 /** Admins manage published content; moderators may additionally moderate community content. */

@@ -1,16 +1,20 @@
 export type AiPetConnectionMode =
   | 'connected_handler'
   | 'connected_endpoint'
+  | 'assistant_llm'
+  | 'assistant_local'
   | 'local_preview';
 
 export interface AiPetChatTurn {
   role: 'user' | 'assistant';
   text: string;
+  links?: Array<{ label: string; href: string }>;
 }
 
 export interface AiPetReplyResult {
   reply: string;
   mode: AiPetConnectionMode;
+  links?: Array<{ label: string; href: string }>;
 }
 
 export function resolveAiPetEndpoint(explicitEndpoint?: string): string | null;

@@ -1,0 +1,11 @@
+export type Weather = 'clear' | 'clouds' | 'haze' | 'fog' | 'rain' | 'storm';
+export declare const JIIT_NOIDA: { lat: number; lon: number; timezone: string };
+export declare function solarElevation(ms: number, lat: number, lon: number): number;
+export declare function solarAzimuth(ms: number, lat: number, lon: number): number;
+export declare const NIGHT_BELOW: number;
+export declare function daylightFor(elevation: number): number;
+export declare function phaseFor(elevation: number): 'night' | 'twilight' | 'day';
+export declare const WEATHERS: readonly Weather[];
+export declare function weatherFromCode(code: unknown, visibilityMetres?: unknown): Weather;
+export declare const WEATHER_LABEL: Record<Weather, string>;
+export declare function timeOfDay(ms: number, lat: number, lon: number): 'night' | 'morning' | 'afternoon' | 'evening';

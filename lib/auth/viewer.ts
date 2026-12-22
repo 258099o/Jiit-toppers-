@@ -1,8 +1,7 @@
 import 'server-only';
 
 import { cache } from 'react';
-import { getSupabaseConfig } from '@/lib/supabase/config';
-import { createClient } from '@/lib/supabase/server';
+import { getIdentity } from './identity';
 import { isCollegeEmail, parseDomains } from './college-email.mjs';
 import { upsertAppUser, type AppUserSummary } from './current-user';
 
@@ -17,35 +16,20 @@ export type Viewer = {
 };
 
 /**
- * Request-scoped identity for Server Components. One Supabase round-trip per
+ * Request-scoped identity for Server Components: one provider round-trip per
  * request (deduplicated with React cache), then links the app user row.
- * Never trusts raw cookies: identity always comes from `auth.getUser()`.
+ * Never trusts raw cookies: identity always comes from the auth provider.
  */
 export const getViewer = cache(async (): Promise<Viewer> => {
-  if (!getSupabaseConfig()) return { state: 'unconfigured', email: null, user: null, problem: null };
+  const result = await getIdentity();
+  if (result.kind === 'unconfigured') return { state: 'unconfigured', email: null, user: null, problem: null };
+  if (result.kind === 'unavailable') return { state: 'unavailable', email: null, user: null, problem: null };
+  if (result.kind === 'signed-out') return { state: 'signed-out', email: null, user: null, problem: result.expired ? 'SESSION_EXPIRED' : null };
 
-  const supabase = await createClient();
-  if (!supabase) return { state: 'unconfigured', email: null, user: null, problem: null };
-
-  try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData.session) return { state: 'signed-out', email: null, user: null, problem: null };
-
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) {
-      const expired = !error || error.name === 'AuthSessionMissingError' || error.status === 401 || error.status === 403;
-      return expired
-        ? { state: 'signed-out', email: null, user: null, problem: 'SESSION_EXPIRED' }
-        : { state: 'unavailable', email: null, user: null, problem: null };
-    }
-
-    const email = data.user.email ?? null;
-    const linked = await upsertAppUser(data.user);
-    if (!linked.ok) return { state: 'signed-in', email, user: null, problem: linked.code };
-    return { state: 'signed-in', email, user: linked.user, problem: null };
-  } catch {
-    return { state: 'unavailable', email: null, user: null, problem: null };
-  }
+  const email = result.identity.email;
+  const linked = await upsertAppUser(result.identity);
+  if (!linked.ok) return { state: 'signed-in', email, user: null, problem: linked.code };
+  return { state: 'signed-in', email, user: linked.user, problem: null };
 });
 
 export type ShellViewer = {
