@@ -1,45 +1,71 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/interactive';
+import { useToast } from '@/components/ui/toast';
+import { messageFor, request } from '@/lib/client/request';
 
-export function ProfileForm({ initialName }: { initialName: string | null }) {
-  const [name, setName] = useState(initialName ?? '');
-  const [message, setMessage] = useState('');
+type Profile = { name: string | null; bio: string | null; admissionYear: number | null; currentSemester: number | null };
+
+/** Edits the fields other students can see (name, bio, batch) and the semester used to tailor exams. */
+export function ProfileForm({ initial }: { initial: Profile }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [name, setName] = useState(initial.name ?? '');
+  const [bio, setBio] = useState(initial.bio ?? '');
+  const [year, setYear] = useState(initial.admissionYear ? String(initial.admissionYear) : '');
+  const [semester, setSemester] = useState(initial.currentSemester ? String(initial.currentSemester) : '');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const cleanName = name.trim();
-    if (cleanName.length > 80) {
-      setMessage('Display name must be 80 characters or fewer.');
-      return;
-    }
-
     setBusy(true);
-    setMessage('');
-    try {
-      const response = await fetch('/api/me', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: cleanName || null }),
-        cache: 'no-store',
-      });
-      if (!response.ok) {
-        setMessage(response.status === 503 ? 'Account storage is unavailable. Try again later.' : 'We could not save this change. Please check your input.');
-        return;
-      }
-      setMessage('Profile saved.');
-    } catch {
-      setMessage('Network error. Your profile was not saved.');
-    } finally {
-      setBusy(false);
-    }
+    setError('');
+    const result = await request('/api/me', {
+      method: 'PATCH',
+      body: {
+        name: name.trim() || null,
+        bio: bio.trim() || null,
+        admissionYear: year ? Number(year) : null,
+        currentSemester: semester ? Number(semester) : null,
+      },
+    });
+    setBusy(false);
+    if (!result.ok) { setError(messageFor(result)); return; }
+    toast.success('Profile saved');
+    router.refresh();
   }
 
-  return <form className="jt-profile-form" onSubmit={submit}>
-    <label htmlFor="profile-name">Display name <span>(optional)</span></label>
-    <input id="profile-name" value={name} maxLength={80} onChange={event => setName(event.target.value)} placeholder="How should we address you?" />
-    <button className="jt-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
-    <p role="status" aria-live="polite">{message}</p>
-  </form>;
+  const thisYear = new Date().getFullYear();
+  return (
+    <form className="stack" onSubmit={submit} noValidate>
+      <div className="form-grid two">
+        <label className="field"><span>Display name</span><input className="input" maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder="How other students see you" /></label>
+        <label className="field">
+          <span>Batch (admission year)</span>
+          <select className="input" value={year} onChange={e => setYear(e.target.value)}>
+            <option value="">Prefer not to say</option>
+            {Array.from({ length: 12 }, (_, index) => thisYear - index).map(value => <option key={value} value={value}>{value}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          <span>Current semester</span>
+          <select className="input" value={semester} onChange={e => setSemester(e.target.value)}>
+            <option value="">Not set</option>
+            {Array.from({ length: 10 }, (_, index) => index + 1).map(value => <option key={value} value={value}>Semester {value}</option>)}
+          </select>
+          <span className="field-help">Used to show your semester&apos;s exam dates first.</span>
+        </label>
+      </div>
+      <label className="field">
+        <span>Short bio <span className="opt">(public, optional)</span></span>
+        <textarea className="input" rows={3} maxLength={280} value={bio} onChange={e => setBio(e.target.value)} placeholder="CSE '27 · into backend and competitive programming" />
+        <span className="field-help">{bio.length}/280 · don&apos;t include phone numbers or addresses</span>
+      </label>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      <Button variant="brand" type="submit" loading={busy} style={{ justifySelf: 'start' }}>Save profile</Button>
+    </form>
+  );
 }

@@ -1,26 +1,44 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { requireAppUser } from '@/lib/auth/current-user';
+import { ArrowRight, GraduationCap, Settings, UserRound } from 'lucide-react';
+import { ViewerGate } from '@/components/shell/viewer-gate';
+import { Avatar, PageHeader, formatDate } from '@/components/ui/display';
+import { getViewer } from '@/lib/auth/viewer';
 import { ProfileForm } from './profile-form';
 
+export const metadata: Metadata = { title: 'Your profile', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 export default async function AccountPage() {
-  const result = await requireAppUser();
-  if (!result.ok && result.status === 401) redirect('/sign-in');
+  const viewer = await getViewer();
+  const user = viewer.user;
 
-  return <main className="jt-auth-page">
-    <section className="jt-auth-card">
-      <span className="jt-kicker">ACCOUNT</span>
-      <h1>Your profile.</h1>
-      {!result.ok
-        ? <div className="jt-auth-state" role="status"><strong>{result.code === 'AUTH_NOT_CONFIGURED' ? 'Sign-in setup required' : result.code === 'AUTH_UNAVAILABLE' ? 'Sign-in is temporarily unavailable' : result.code === 'VERIFIED_EMAIL_REQUIRED' ? 'Verified email required' : 'Account storage is unavailable'}</strong><p>{result.code === 'AUTH_UNAVAILABLE' ? 'The authentication service could not be reached. No profile changes were saved.' : result.code === 'VERIFIED_EMAIL_REQUIRED' ? 'Verify your email address before managing an account.' : 'The application database or authentication setup is not ready. No profile changes were saved.'}</p></div>
-        : <>
-          <p className="jt-lead">Signed in as <strong>{result.user.email}</strong>.</p>
-          <ProfileForm initialName={result.user.name}/><p><Link className="jt-auth-back" href="/account/academics">Manage academic terms, grades and attendance →</Link></p>
-          <div className="jt-auth-state"><strong>Academic records workspace</strong><p>You can manage private terms, subjects, manually entered grades and attendance, and export or delete those records. CSV import is supported for reviewable academic rows. Direct JIIT portal access, XLSX/PDF parsing and secure raw-document storage are not available.</p></div>
-        </>}
-      <Link className="jt-auth-back" href="/">← Back to JIIT Toppers</Link>
-    </section>
-  </main>;
+  return (
+    <div className="container container-narrow stack stack-lg">
+      <PageHeader eyebrow="Account" title="Your profile" lead="Your name, batch and bio appear on your community posts. Your email is never shown to other students." />
+      {!user ? (
+        <ViewerGate viewer={viewer} next="/account" feature="profile" />
+      ) : (
+        <>
+          <section className="card row" style={{ flexWrap: 'nowrap', gap: 16 }}>
+            <Avatar name={user.name ?? viewer.email} size="lg" />
+            <div className="stack stack-sm" style={{ minWidth: 0 }}>
+              <strong className="truncate">{user.name ?? 'Add your name'}</strong>
+              <span className="small muted truncate">{viewer.email} · private</span>
+              <span className="tiny muted">{user.role === 'ADMIN' ? 'Admin' : user.role === 'MODERATOR' ? 'Moderator' : 'Student'} · member since {formatDate(user.createdAt, { month: 'long', year: 'numeric' })}</span>
+            </div>
+          </section>
+          <section className="card stack" aria-labelledby="profile-title">
+            <h2 id="profile-title" className="h4 row"><UserRound size={18} aria-hidden="true" /> Profile details</h2>
+            <ProfileForm initial={{ name: user.name, bio: user.bio, admissionYear: user.admissionYear, currentSemester: user.currentSemester }} />
+          </section>
+          <div className="grid grid-3">
+            <Link href={`/community/u/${user.id}`} className="card card-hover card-link stack stack-sm"><strong className="row">See public profile <ArrowRight size={14} aria-hidden="true" /></strong><span className="small muted">What other students see.</span></Link>
+            <Link href="/academics?tab=records" className="card card-hover card-link stack stack-sm"><strong className="row"><GraduationCap size={16} aria-hidden="true" /> Academic records</strong><span className="small muted">Grades, attendance and imports.</span></Link>
+            <Link href="/settings" className="card card-hover card-link stack stack-sm"><strong className="row"><Settings size={16} aria-hidden="true" /> Settings</strong><span className="small muted">Theme, notifications, data and account.</span></Link>
+          </div>
+        </>
+      )}
+    </div>
+  );
 }

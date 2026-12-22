@@ -88,13 +88,18 @@ const principles = [
   { icon: Sparkles, title: 'Honest by design', body: 'No invented statistics or fake activity. If a feature needs configuration it says so instead of pretending to work.' },
 ];
 
-export default async function LandingPage() {
-  const viewer = await getViewer();
+export default async function LandingPage({ searchParams }: { searchParams: Promise<{ account?: string }> }) {
+  const [viewer, { account }] = await Promise.all([getViewer(), searchParams]);
   const signedIn = viewer.state === 'signed-in';
 
   return (
     <>
       <LegacyHashRedirect />
+      {account?.startsWith('deleted') && (
+        <div className="container" style={{ paddingTop: 16 }}>
+          <div className="notice notice-success" role="status"><div><strong>Your account was deleted.</strong><p className="small">{account === 'deleted' ? 'Your data and sign-in identity have been removed.' : 'Your data was removed. The sign-in identity could not be removed automatically; contact a moderator if you want it erased too.'}</p></div></div>
+        </div>
+      )}
 
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-bg" aria-hidden="true" />

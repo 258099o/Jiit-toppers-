@@ -1,28 +1,47 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
+import { AlertTriangle, LockKeyhole, Settings2, ShieldCheck } from 'lucide-react';
+import { safeRelativePath } from '@/lib/security/safe-redirect.mjs';
 import { getAuthStatus } from '@/lib/supabase/server';
 import { SignInForm } from './sign-in-form';
 
+export const metadata: Metadata = { title: 'Sign in', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
   const [auth, params] = await Promise.all([getAuthStatus(), searchParams]);
+  const next = safeRelativePath(params.next, '/dashboard');
   const callbackFailed = params.error === 'auth_callback_failed';
 
-  return <main className="jt-auth-page">
-    <section className="jt-auth-card">
-      <span className="jt-kicker">JIIT TOPPERS ACCOUNT</span>
-      <h1>Sign in securely.</h1>
-      <p className="jt-lead">Use a one-time email link. JIIT Toppers never asks for your JIIT Web kiosk password.</p>
-      {callbackFailed && <p className="jt-storage-warning" role="alert">That sign-in link could not be verified or has expired. Request a new link and try again.</p>}
-      {!auth.configured
-        ? <div className="jt-auth-state" role="status"><strong>Sign-in setup required</strong><p>The deployment needs NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY. No email has been sent.</p></div>
-        : !auth.reachable
-          ? <div className="jt-auth-state" role="status"><strong>Sign-in is temporarily unavailable</strong><p>The authentication service could not be reached. Please try again later.</p></div>
-          : auth.email
-            ? <div className="jt-auth-state" role="status"><strong>You are signed in</strong><p>Signed in as {auth.email}.</p><Link className="jt-primary jt-link-button" href="/">Return to JIIT Toppers</Link><form action="/auth/sign-out" method="post"><button className="jt-auth-secondary" type="submit">Sign out</button></form></div>
-            : <SignInForm />}
-      <p className="jt-auth-footnote">An account does not imply JIIT affiliation or grant access to private university records. Personal academic record features will remain unavailable until their secure workflows are implemented.</p>
-      <Link className="jt-auth-back" href="/">← Back to JIIT Toppers</Link>
-    </section>
-  </main>;
+  return (
+    <div className="container auth-wrap">
+      <section className="card auth-card stack" aria-labelledby="signin-title">
+        <span className="icon-tile icon-tile-lg" aria-hidden="true"><LockKeyhole size={24} /></span>
+        <div className="stack stack-sm">
+          <h1 id="signin-title" className="h2">Sign in to JIIT Toppers</h1>
+          <p className="muted">We email you a one-time link. We never ask for your JIIT Webkiosk password.</p>
+        </div>
+        {callbackFailed && <div className="notice notice-danger" role="alert"><AlertTriangle size={16} aria-hidden="true" /><div><strong>That link didn&apos;t work.</strong><p className="small">It may have expired or already been used. Request a new one below.</p></div></div>}
+        {!auth.configured ? (
+          <div className="notice notice-warning" role="status"><Settings2 size={16} aria-hidden="true" /><div><strong>Sign-in is not configured on this deployment.</strong><p className="small">Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code>. No email has been sent.</p></div></div>
+        ) : !auth.reachable ? (
+          <div className="notice notice-warning" role="status"><AlertTriangle size={16} aria-hidden="true" /><div><strong>Sign-in is temporarily unavailable.</strong><p className="small">The authentication service could not be reached. Please try again shortly.</p></div></div>
+        ) : auth.email ? (
+          <div className="stack">
+            <p>You&apos;re signed in as <strong>{auth.email}</strong>.</p>
+            <div className="row" style={{ gap: 8 }}>
+              <Link className="btn btn-brand" href={next}>Continue</Link>
+              <form action="/auth/sign-out" method="post"><button className="btn btn-secondary" type="submit">Sign out</button></form>
+            </div>
+          </div>
+        ) : (
+          <SignInForm next={next} />
+        )}
+        <p className="tiny muted row" style={{ gap: 6, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+          <ShieldCheck size={14} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+          An account doesn&apos;t imply JIIT affiliation or give access to university records. Your data stays private to you; see <Link href="/settings#data">data &amp; privacy</Link>.
+        </p>
+      </section>
+    </div>
+  );
 }
