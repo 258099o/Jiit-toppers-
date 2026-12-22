@@ -1,0 +1,101 @@
+import 'server-only';
+
+import type { DiscussionCategory, Prisma } from '@prisma/client';
+import { isDatabaseConfigured, prisma } from '@/lib/prisma';
+import { DISCUSSION_CATEGORIES } from '@/lib/validation/platform.mjs';
+
+export const PAGE_SIZE = 15;
+export type CommunitySort = 'active' | 'new' | 'unanswered';
+
+const authorSelect = { id: true, name: true, role: true } as const;
+
+export function parseCategory(value: string | undefined): DiscussionCategory | undefined {
+  const upper = value?.toUpperCase();
+  return (DISCUSSION_CATEGORIES as readonly string[]).includes(upper ?? '') ? (upper as DiscussionCategory) : undefined;
+}
+
+export async function listDiscussions(options: { category?: DiscussionCategory; q?: string; tag?: string; sort: CommunitySort; page: number; includeHidden: boolean }) {
+  if (!isDatabaseConfigured()) return null;
+  const where: Prisma.DiscussionWhereInput = {
+    ...(options.includeHidden ? {} : { isHidden: false }),
+    ...(options.category ? { category: options.category } : {}),
+    ...(options.tag ? { tags: { has: options.tag } } : {}),
+    ...(options.sort === 'unanswered' ? { acceptedReplyId: null, category: options.category ?? 'QUESTION' } : {}),
+    ...(options.q ? { OR: [{ title: { contains: options.q, mode: 'insensitive' } }, { body: { contains: options.q, mode: 'insensitive' } }] } : {}),
+  };
+  try {
+    const [total, items] = await Promise.all([
+      prisma.discussion.count({ where }),
+      prisma.discussion.findMany({
+        where,
+        orderBy: options.sort === 'new' ? { createdAt: 'desc' } : { lastActivityAt: 'desc' },
+        skip: (options.page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+        select: {
+          id: true, title: true, body: true, category: true, tags: true, isHidden: true, acceptedReplyId: true, createdAt: true, lastActivityAt: true,
+          author: { select: authorSelect },
+          _count: { select: { replies: { where: { isHidden: false } } } },
+        },
+      }),
+    ]);
+    return { total, items, pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+  } catch {
+    return null;
+  }
+}
+
+export async function popularTags() {
+  if (!isDatabaseConfigured()) return [];
+  try {
+    const rows = await prisma.$queryRaw<{ tag: string; uses: bigint }[]>`
+      SELECT tag, COUNT(*) AS uses FROM (SELECT unnest(tags) AS tag FROM "Discussion" WHERE "isHidden" = false) t
+      GROUP BY tag ORDER BY uses DESC LIMIT 12`;
+    return rows.map(row => ({ tag: row.tag, uses: Number(row.uses) }));
+  } catch {
+    return [];
+  }
+}
+
+/** A thread with replies. Hidden threads are returned only to moderators; 'unavailable' when the DB is down. */
+export async function getDiscussion(id: string, viewer: { id: string; moderator: boolean } | null) {
+  if (!isDatabaseConfigured()) return 'unavailable' as const;
+  try {
+    const discussion = await prisma.discussion.findUnique({
+      where: { id },
+      select: {
+        id: true, title: true, body: true, category: true, tags: true, isHidden: true, hiddenReason: true, acceptedReplyId: true, createdAt: true, updatedAt: true,
+        author: { select: authorSelect },
+        replies: {
+          orderBy: { createdAt: 'asc' },
+          take: 300,
+          select: { id: true, body: true, isHidden: true, hiddenReason: true, createdAt: true, updatedAt: true, author: { select: authorSelect } },
+        },
+      },
+    });
+    if (!discussion) return null;
+    if (discussion.isHidden && !viewer?.moderator) return null;
+    return discussion;
+  } catch {
+    return 'unavailable' as const;
+  }
+}
+
+/** Public profile: name, join date and visible contributions only. Never email. */
+export async function getPublicProfile(userId: string) {
+  if (!isDatabaseConfigured()) return 'unavailable' as const;
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true, name: true, bio: true, role: true, admissionYear: true, createdAt: true,
+        discussions: { where: { isHidden: false }, orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, title: true, category: true, createdAt: true, acceptedReplyId: true, _count: { select: { replies: { where: { isHidden: false } } } } } },
+        _count: { select: { discussionReplies: { where: { isHidden: false } } } },
+      },
+    });
+    if (!user) return null;
+    const accepted = await prisma.discussion.count({ where: { isHidden: false, acceptedReply: { authorId: userId, isHidden: false } } });
+    return { ...user, acceptedAnswers: accepted };
+  } catch {
+    return 'unavailable' as const;
+  }
+}

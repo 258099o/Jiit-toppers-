@@ -1,0 +1,24 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { requireAppUser } from '@/lib/auth/current-user';
+import { finishAuthorization, stateMatches } from '@/lib/server/classroom';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+/** Google redirects here after the student allows (or refuses) Classroom access. */
+export async function GET(request: NextRequest) {
+  const back = new URL('/dashboard', request.nextUrl.origin);
+  const params = request.nextUrl.searchParams;
+  const auth = await requireAppUser();
+  if (!auth.ok) return NextResponse.redirect(new URL('/sign-in?next=/dashboard', request.nextUrl.origin));
+  const code = params.get('code');
+  if (!code || !stateMatches(request, params.get('state'))) {
+    back.searchParams.set('classroom', params.get('error') === 'access_denied' ? 'denied' : 'failed');
+    return NextResponse.redirect(back);
+  }
+  const response = NextResponse.redirect(back);
+  const ok = await finishAuthorization(request, response, code, auth.user.id);
+  back.searchParams.set('classroom', ok ? 'connected' : 'failed');
+  response.headers.set('Location', back.toString());
+  return response;
+}

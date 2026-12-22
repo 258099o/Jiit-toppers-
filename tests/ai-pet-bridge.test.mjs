@@ -9,7 +9,8 @@ import {
 
 test('buildLocalAssistantReply answers JIIT attendance, placements, and hackathon queries', () => {
   assert.match(buildLocalAssistantReply('What is the 75% attendance rule?'), /75%/i);
-  assert.match(buildLocalAssistantReply('Latest placement LPA?'), /62\.83 LPA/);
+  assert.match(buildLocalAssistantReply('Latest placement LPA?'), /published, linked sources/);
+  assert.doesNotMatch(buildLocalAssistantReply('Latest placement LPA?'), /LPA by/);
   assert.match(buildLocalAssistantReply('Show hackathons'), /Hackathons/i);
 });
 

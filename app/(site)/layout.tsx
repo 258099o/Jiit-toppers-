@@ -1,0 +1,29 @@
+import { getViewer, toShellViewer } from '@/lib/auth/viewer';
+import { Providers } from '@/components/shell/providers';
+import { SiteFooter } from '@/components/shell/site-footer';
+import { SiteHeader } from '@/components/shell/site-header';
+import { SiteAssistant } from '@/components/shell/site-assistant';
+import { NextStop } from '@/components/shell/next-stop';
+import { WorldBackground } from '@/components/world/world-background';
+import { Torchlight } from '@/components/ui/torchlight';
+import { SignInNudge } from '@/components/shell/sign-in-nudge';
+
+export default async function SiteLayout({ children }: { children: React.ReactNode }) {
+  const viewer = await getViewer();
+  return (
+    <Providers>
+      <WorldBackground />
+      <Torchlight />
+      <div className="shell">
+        <SiteHeader viewer={toShellViewer(viewer)} />
+        <main id="main" className="shell-main" tabIndex={-1} style={{ outline: 'none' }}>
+          {children}
+        </main>
+        <NextStop />
+        <SiteFooter />
+        <SiteAssistant />
+        <SignInNudge state={viewer.state} />
+      </div>
+    </Providers>
+  );
+}

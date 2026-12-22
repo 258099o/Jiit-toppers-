@@ -67,7 +67,25 @@ export async function GET() {
       ? await prisma.resourceReport.count({ where: { resolvedAt: null } })
       : 0;
 
-    return json({ submissions, isAdmin, pendingReports });
+    // Credit: who has shared the most approved material, and how much you have.
+    const [top, mine] = await Promise.all([
+      prisma.resource.groupBy({
+        by: ['uploaderId'],
+        where: { status: ResourceStatus.APPROVED, uploaderId: { not: null } },
+        _count: { _all: true },
+        orderBy: { _count: { uploaderId: 'desc' } },
+        take: 10,
+      }),
+      prisma.resource.count({ where: { status: ResourceStatus.APPROVED, uploaderId: appUser.user.id } }),
+    ]);
+    const names = await prisma.user.findMany({ where: { id: { in: top.map(t => t.uploaderId as string) } }, select: { id: true, name: true } });
+    const contributors = top.map(t => ({
+      name: names.find(n => n.id === t.uploaderId)?.name || 'JIIT student',
+      approved: t._count._all,
+      you: t.uploaderId === appUser.user.id,
+    }));
+
+    return json({ submissions, isAdmin, pendingReports, contributors, myApproved: mine });
   } catch {
     return json({ error: 'RESOURCES_UNAVAILABLE' }, 503);
   }

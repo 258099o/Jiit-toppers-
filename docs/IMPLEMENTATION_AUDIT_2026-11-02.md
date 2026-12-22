@@ -49,7 +49,7 @@ The codebase is a credible foundation, but several user-facing areas remain plan
 ### Study and exam tools
 - Attendance, SGPA/CGPA and forecast calculations with unit tests.
 - Browser-local study planner and exam schedule planner with iCalendar export.
-- External PYQJIIT and JIIT Web Kiosk links.
+- External JIIT portal link.
 - Personal PYQ reference tracker is merged and available in the Study Vault. It remains device-local, not account-synced; the UI warns that anyone with access to the browser profile may view stored records, discourages sensitive notes, and caps saved records at 500.
 
 ## Gaps and release blockers
@@ -92,7 +92,6 @@ The following public JIIT pages are suitable source entry points. They should be
 - Student placement information: https://www.jiit.ac.in/existing-student/training-and-placement/students-placement
 - Campus facilities FAQ: https://www.jiit.ac.in/faq?type=Campus+Facilities
 - Official campus contact details: https://www.jiit.ac.in/contact-us
-- PYQJIIT: https://pyqjiit.rushilk.dev/ (independent community source; link-first only pending permission)
 
 ## Dependency security review
 

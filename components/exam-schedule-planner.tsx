@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { CalendarDays, Download, Plus, Trash2 } from 'lucide-react';
 import { buildExamCalendar } from '@/lib/academic/exam-calendar.mjs';
+import { useConfirm } from '@/components/ui/confirm';
 
 type ExamEvent = {
   id: string;
@@ -81,6 +82,7 @@ function localDateTime(date: string, time: string): Date {
 }
 
 export function ExamSchedulePlanner() {
+  const confirm = useConfirm();
   const snapshot = useSyncExternalStore(subscribeToEvents, getEventsSnapshot, getServerEventsSnapshot);
   const storedEvents = useMemo(() => parseEvents(snapshot), [snapshot]);
   const [sessionEvents, setSessionEvents] = useState<ExamEvent[] | null>(null);
@@ -157,8 +159,9 @@ export function ExamSchedulePlanner() {
     setError('');
   }
 
-  function deleteEvent(id: string) {
-    if (!window.confirm('Delete this exam from this browser?')) return;
+  async function deleteEvent(id: string) {
+    const answer = await confirm({ title: 'Delete this exam?', description: 'It is removed from this browser only.', confirmLabel: 'Delete', tone: 'danger' });
+    if (!answer.confirmed) return;
     commitEvents(events.filter(event => event.id !== id));
   }
 

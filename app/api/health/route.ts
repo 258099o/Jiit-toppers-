@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { getSupabaseConfig } from '@/lib/supabase/config';
+import { activeAuthProvider } from '@/lib/auth/identity';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const authConfigured = Boolean(getSupabaseConfig());
+  const authConfigured = Boolean(activeAuthProvider());
   const databaseConfigured = Boolean(process.env.DATABASE_URL);
 
   if (!databaseConfigured) {
