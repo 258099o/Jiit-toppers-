@@ -15,6 +15,10 @@ export interface AiPetReplyResult {
   reply: string;
   mode: AiPetConnectionMode;
   links?: Array<{ label: string; href: string }>;
+  /** Without a hosted model: instructions and JIIT facts for an on-device model. */
+  context?: string;
+  /** True when only a language model could answer this question. */
+  needsModel?: boolean;
 }
 
 export function resolveAiPetEndpoint(explicitEndpoint?: string): string | null;

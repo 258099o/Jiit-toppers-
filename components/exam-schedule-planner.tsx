@@ -1,5 +1,6 @@
 'use client';
 
+import { SavedWhere } from '@/components/shell/saved-where';
 import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { CalendarDays, Download, Plus, Trash2 } from 'lucide-react';
 import { buildExamCalendar } from '@/lib/academic/exam-calendar.mjs';
@@ -160,7 +161,7 @@ export function ExamSchedulePlanner() {
   }
 
   async function deleteEvent(id: string) {
-    const answer = await confirm({ title: 'Delete this exam?', description: 'It is removed from this browser only.', confirmLabel: 'Delete', tone: 'danger' });
+    const answer = await confirm({ title: 'Delete this exam?', description: 'It is removed from your exam calendar.', confirmLabel: 'Delete', tone: 'danger' });
     if (!answer.confirmed) return;
     commitEvents(events.filter(event => event.id !== id));
   }
@@ -196,7 +197,8 @@ export function ExamSchedulePlanner() {
       <div><span className="jt-kicker">PERSONAL EXAM CALENDAR</span><h2 id="jt-exam-planner-title">Keep exam dates in view.</h2></div>
       <p>{upcomingCount} upcoming exam{upcomingCount === 1 ? '' : 's'}</p>
     </div>
-    <p className="jt-planner-notice">Add dates from a source you trust. This calendar is saved in this browser only and is not synced to JIIT Toppers or verified against the official portal. Source links are optional and are shown with each event.</p>
+    <p className="jt-planner-notice">Add dates from a source you trust and confirm them with the official JIIT notice.</p>
+      <SavedWhere what="Your exam calendar" />
     {error && <p className="jt-record-error" role="alert">{error}</p>}
     {storageWarning && <p className="jt-storage-warning" role="alert">Browser storage is unavailable. Changes remain in this tab for now and will be lost if it closes.</p>}
     <form className="jt-exam-form" onSubmit={addEvent}>

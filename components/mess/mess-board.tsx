@@ -1,5 +1,6 @@
 'use client';
 
+import { SavedWhere } from '@/components/shell/saved-where';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarRange, ExternalLink, Pencil, Soup, UtensilsCrossed } from 'lucide-react';
@@ -86,7 +87,8 @@ function LocalMenu() {
     return (
       <form className="card stack" onSubmit={e => { e.preventDefault(); const body = bodyFrom(draft); setMenu(body.days.length ? body : null); setEditing(false); }}>
         <h2 className="h5">Your mess menu</h2>
-        <p className="small text-muted">Copy it from the notice board in your mess. It&rsquo;s saved in this browser only.</p>
+        <p className="small text-muted">Copy it from the notice board in your mess. </p>
+        <SavedWhere what="Your menu" />
         <MenuEditor draft={draft} onChange={setDraft} idPrefix="local-mess" />
         <div className="row"><Button type="submit" variant="primary">Save menu</Button><Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button></div>
       </form>
@@ -102,7 +104,7 @@ function LocalMenu() {
   return (
     <div className="stack stack-lg">
       <div className="row-between">
-        <p className="small text-muted">Your own copy, saved in this browser.</p>
+        <p className="small text-muted">Your own copy.</p>
         <Button size="sm" onClick={() => { setDraft(draftFrom(menu)); setEditing(true); }}><Pencil size={14} aria-hidden="true" /> Edit</Button>
       </div>
       <Today menu={menu} />

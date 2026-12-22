@@ -1,0 +1,18 @@
+'use client';
+
+import dynamic from 'next/dynamic';
+import { SkeletonCard } from '@/components/ui/display';
+
+/**
+ * The largest tools, split into their own chunks: a page downloads a tool's
+ * code only when that tool (or its tab) is actually shown.
+ */
+const loading = () => (
+  <div className="grid grid-2" aria-hidden="true"><SkeletonCard /><SkeletonCard /></div>
+);
+
+export const PlacementsAnalytics = dynamic(() => import('./placements-analytics').then(mod => mod.PlacementsAnalytics), { loading });
+export const HackathonDashboard = dynamic(() => import('./hackathon-dashboard').then(mod => mod.HackathonDashboard), { loading });
+export const AcademicRecordsManager = dynamic(() => import('./academic-records-manager').then(mod => mod.AcademicRecordsManager), { loading });
+export const ResourceLibrary = dynamic(() => import('./resource-library').then(mod => mod.ResourceLibrary), { loading });
+export const ApplicationBoard = dynamic(() => import('./careers/application-board').then(mod => mod.ApplicationBoard), { loading });

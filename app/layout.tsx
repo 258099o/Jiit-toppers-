@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Cinzel, Inter } from 'next/font/google';
 import { themeInitScript } from '@/lib/site/theme-script';
+import { introInitScript } from '@/lib/site/intro-script';
 import './globals.css';
 
 const inter = Inter({
@@ -54,6 +55,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         {/* Static, first-party constant (no user input): applies the saved theme before paint. */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        {/* Static constant: plays the starting screen once per visit. */}
+        <script dangerouslySetInnerHTML={{ __html: introInitScript }} />
       </head>
       <body>{children}</body>
     </html>

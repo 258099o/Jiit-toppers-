@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertTriangle, BookOpenCheck, Calculator, ClipboardList, FileSpreadsheet, LineChart as LineIcon, Target } from 'lucide-react';
 import { AcademicCalculators } from '@/components/academic-calculators';
-import { AcademicRecordsManager } from '@/components/academic-records-manager';
+import { AcademicRecordsManager } from '@/components/lazy-panels';
 import { ForecastPanel } from '@/components/academics/forecast-panel';
 import { OfficialJiitLinks } from '@/components/official-jiit-links';
 import { ViewerGate } from '@/components/shell/viewer-gate';

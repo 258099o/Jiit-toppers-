@@ -20,9 +20,9 @@ const sectionByPrefix: [string, string][] = [
   ['/dashboard', 'dashboard'],
 ];
 
-/** Floating assistant. Replies are local and rule-based unless an AI endpoint is configured. */
-export function SiteAssistant() {
+/** Floating assistant: hosted AI when configured, else free on-device AI and live JIIT facts. */
+export function SiteAssistant({ firstName = null }: { firstName?: string | null }) {
   const pathname = usePathname() ?? '/';
   const section = sectionByPrefix.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? (pathname === '/' ? 'home' : 'default');
-  return <TopperPet currentSection={section} endpoint={process.env.NEXT_PUBLIC_AI_CHAT_ENDPOINT || undefined} />;
+  return <TopperPet currentSection={section} firstName={firstName} endpoint={process.env.NEXT_PUBLIC_AI_CHAT_ENDPOINT || undefined} />;
 }

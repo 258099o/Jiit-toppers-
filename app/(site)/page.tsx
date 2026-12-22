@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, CalendarDays, LayoutDashboard, LogIn } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarDays, LayoutDashboard, LogIn, UserRound } from 'lucide-react';
+import { YourDay } from '@/components/home/your-day';
 import { LazyAttendance } from '@/components/landing/lazy-attendance';
 import { LegacyHashRedirect } from '@/components/landing/legacy-hash-redirect';
 import { NavIcon } from '@/components/shell/nav-icon';
@@ -29,6 +30,11 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
   const next = upcomingEntries(today, 1)[0];
   const ongoing = next ? next.start <= today : false;
   const nextIn = next && !ongoing ? `in ${daysBetween(today, next.start)} days` : null;
+  const user = signedIn ? viewer.user : null;
+  const firstName = user?.name?.trim().split(/\s+/)[0] ?? null;
+  const semester = user?.currentSemester && user.currentSemester <= 8 ? user.currentSemester : null;
+  const hour = Number(new Intl.DateTimeFormat('en-IN', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date()));
+  const greeting = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   return (
     <>
@@ -42,11 +48,28 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
       <section data-fort-stop className="home-top" aria-labelledby="hero-title">
         <div className="container stack">
           <div className="home-hero">
-            <h1 id="hero-title">Your JIIT day, in one place.</h1>
-            <p className="lead">Attendance, timetable, mess menu, exam dates and notes for JIIT Noida students.</p>
+            {user ? (
+              <>
+                <h1 id="hero-title">{greeting}{firstName ? `, ${firstName}` : ''}.</h1>
+                <p className="lead home-greet-meta">
+                  {user.branch || semester
+                    ? <span>{[user.branch?.name, semester ? `Semester ${semester}` : null].filter(Boolean).join(' · ')}</span>
+                    : <span>Add your branch and semester to see your own subjects and notes first. <Link href="/account">Set up profile</Link></span>}
+                </p>
+              </>
+            ) : (
+              <>
+                <h1 id="hero-title">Your JIIT day, in one place.</h1>
+                <p className="lead">Attendance, timetable, mess menu, exam dates and notes for JIIT Noida students.</p>
+              </>
+            )}
             <div className="row" style={{ gap: 10 }}>
               {signedIn ? (
-                <Link href="/dashboard" className="btn btn-brand btn-lg"><LayoutDashboard size={18} aria-hidden="true" /> My dashboard</Link>
+                <>
+                  <Link href="/dashboard" className="btn btn-brand btn-lg"><LayoutDashboard size={18} aria-hidden="true" /> My dashboard</Link>
+                  <Link href={semester ? `/vault?sem=${semester}` : '/vault'} className="btn btn-soft btn-lg"><BookOpen size={18} aria-hidden="true" /> {semester ? `Semester ${semester} notes` : 'Study Vault'}</Link>
+                  {!user?.branch && <Link href="/account" className="btn btn-ghost btn-lg"><UserRound size={18} aria-hidden="true" /> Profile</Link>}
+                </>
               ) : (
                 <Link href="/sign-in?next=/dashboard" className="btn btn-brand btn-lg"><LogIn size={18} aria-hidden="true" /> Sign in with college email</Link>
               )}
@@ -62,6 +85,8 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
               </Link>
             )}
           </div>
+
+          {signedIn && <YourDay />}
 
           <nav aria-label="Daily tools">
             <ul className="home-tiles">

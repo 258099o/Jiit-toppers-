@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { BookMarked, FileSearch, FolderOpen, Layers, Upload } from 'lucide-react';
 import { SemesterBrowser } from '@/components/study/semester-browser';
 import { PersonalPyqTracker } from '@/components/personal-pyq-tracker';
-import { ResourceLibrary } from '@/components/resource-library';
+import { ResourceLibrary } from '@/components/lazy-panels';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { PageHeader } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';

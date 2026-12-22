@@ -1,13 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
 import Link from 'next/link';
-import { Footprints, Mic, MicOff, Send, X } from 'lucide-react';
+import { Cpu, Footprints, Mic, MicOff, Send, X } from 'lucide-react';
 import { RichText, speakable } from './rich-text';
 import { useVoiceChat } from './use-voice-chat';
 import { ASK_TOPPER_EVENT } from '@/lib/site/events';
 import { dispatchAiPetEvent, sendAiPetMessage, type AiPetChatTurn } from '@/lib/ai-pet-bridge';
+import { LOCAL_AI_SIZE, askLocalAi, detectLocalAi, enableLocalAi, getLocalAi, getLocalAiServer, subscribeLocalAi, stopLocalAi } from '@/lib/client/local-ai';
 import './topper-pet.css';
+
+/** A chat turn; `offer` shows the button that turns on the free on-device AI. */
+type Turn = AiPetChatTurn & { offer?: boolean };
 
 /**
  * Topper: the JIIT Toppers study owl. It lives in the corner, idles, blinks,
@@ -111,7 +115,7 @@ function OwlFigure({ mood }: { mood: Mood }) {
   );
 }
 
-export function TopperPet({ currentSection, endpoint }: { currentSection: string; endpoint?: string }) {
+export function TopperPet({ currentSection, endpoint, firstName = null }: { currentSection: string; endpoint?: string; firstName?: string | null }) {
   const [prefs, setPrefs] = useState<Prefs>({ hidden: false, still: false });
   const [open, setOpen] = useState(false);
   const [mood, setMood] = useState<Mood>('idle');
@@ -122,8 +126,9 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [connected, setConnected] = useState(false);
-  const [messages, setMessages] = useState<AiPetChatTurn[]>([
-    { role: 'assistant', text: "Hoo! I'm Topper. Ask me any study doubt or problem to solve, code to explain, or anything about JIIT: dates, mess, attendance, notes, placements. Tap the mic to talk." },
+  const localAi = useSyncExternalStore(subscribeLocalAi, getLocalAi, getLocalAiServer);
+  const [messages, setMessages] = useState<Turn[]>([
+    { role: 'assistant', text: `Hoo${firstName ? `, ${firstName}` : ''}! I'm Topper. Ask me any study doubt or problem to solve, code to explain, or anything about JIIT: dates, mess, attendance, notes, placements. Tap the mic to talk.` },
   ]);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -264,29 +269,68 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
       later(() => setMood('idle'), 1200);
     }
     setOpen(next);
+    if (next) void detectLocalAi();
     dispatchAiPetEvent(next ? 'open' : 'close', { section: currentSection });
   };
 
   const submit = async (raw: string, voice = false): Promise<string | null> => {
     const prompt = raw.trim();
     if (!prompt || sending) return null;
-    const history = [...messages, { role: 'user' as const, text: prompt }];
+    const history: Turn[] = [...messages, { role: 'user' as const, text: prompt }];
     setMessages(history);
     setInput('');
     setSending(true);
     setMood('think');
     try {
-      const result = await sendAiPetMessage({ prompt, history: history.slice(-12).map(({ role, text }) => ({ role, text })), section: currentSection, customEndpoint: endpoint ?? '/api/assistant', voice });
+      const past = history.slice(-12).map(({ role, text }) => ({ role, text }));
+      const result = await sendAiPetMessage({ prompt, history: past, section: currentSection, customEndpoint: endpoint ?? '/api/assistant', voice });
       setConnected(result.mode === 'assistant_llm' || result.mode === 'connected_endpoint' || result.mode === 'connected_handler');
-      setMessages(previous => [...previous, { role: 'assistant', text: result.reply, links: result.links }]);
+      let reply = result.reply;
+      // No hosted model: answer on this device when it can (free, private).
+      if (result.mode === 'assistant_local' && result.context) {
+        const ai = getLocalAi().status === 'unknown' ? await detectLocalAi() : getLocalAi();
+        if (ai.status === 'loading') await enableLocalAi();
+        if (getLocalAi().status === 'ready') {
+          setMessages(previous => [...previous, { role: 'assistant', text: '', links: result.links }]);
+          setSending(false);
+          const local = await askLocalAi(result.context, past.slice(0, -1), prompt, text => {
+            setMessages(previous => {
+              const next = previous.slice();
+              next[next.length - 1] = { role: 'assistant', text, links: result.links };
+              return next;
+            });
+          }, voice);
+          if (local) {
+            setMood('cheer');
+            later(() => setMood('idle'), 1100);
+            return speakable(local);
+          }
+          setMessages(previous => previous.slice(0, -1));
+        } else if (result.needsModel && (ai.status === 'off' || ai.status === 'error')) {
+          reply = `I can solve this with a free AI that runs on your own device. Turn it on once: it downloads ${LOCAL_AI_SIZE} (use Wi-Fi), then works for free, even offline. Your questions stay on your device.`;
+          setMessages(previous => [...previous, { role: 'assistant', text: reply, links: result.links, offer: true }]);
+          setMood('idle');
+          return speakable(reply);
+        }
+      }
+      setMessages(previous => [...previous, { role: 'assistant', text: reply, links: result.links }]);
       setMood('cheer');
       later(() => setMood('idle'), 1100);
-      return speakable(result.reply);
+      return speakable(reply);
     } catch {
       return null;
     } finally {
       setSending(false);
     }
+  };
+
+  /** Turns on the free model, then answers the question that asked for it. */
+  const turnOnLocalAi = async () => {
+    const ok = await enableLocalAi();
+    if (!ok) return;
+    const lastQuestion = [...messages].reverse().find(turn => turn.role === 'user')?.text;
+    setMessages(previous => previous.map(turn => (turn.offer ? { ...turn, offer: false } : turn)));
+    if (lastQuestion) void submit(lastQuestion);
   };
 
   const voiceChat = useVoiceChat(text => submit(text, true));
@@ -340,7 +384,7 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
           <header className="topper-chat-head">
             <div>
               <strong id="topper-title">Topper</strong>
-              <span className="topper-status"><i aria-hidden="true" data-on={connected || undefined} />{connected ? 'AI tutor on' : 'JIIT calendar, weather and this site'}</span>
+              <span className="topper-status"><i aria-hidden="true" data-on={connected || localAi.status === 'ready' || undefined} />{connected ? 'AI tutor on' : localAi.status === 'ready' ? 'Free AI on this device' : localAi.status === 'loading' ? `Loading free AI… ${localAi.progress}%` : 'JIIT calendar, weather and this site'}</span>
             </div>
             <div className="topper-head-actions">
               <button type="button" className="topper-icon-btn" aria-pressed={!prefs.still} title={prefs.still ? 'Let Topper walk around' : 'Keep Topper in place'} aria-label={prefs.still ? 'Let Topper walk around' : 'Keep Topper in place'} onClick={() => savePrefs({ ...prefs, still: !prefs.still })}>
@@ -349,13 +393,28 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
               <button type="button" className="topper-icon-btn" onClick={() => { setOpen(false); savePrefs({ ...prefs, hidden: true }); }} aria-label="Hide Topper" title="Hide Topper">
                 <span aria-hidden="true" style={{ fontSize: 13, fontWeight: 800 }}>–</span>
               </button>
-              <button type="button" className="topper-icon-btn" onClick={() => { voiceChat.stop(); setOpen(false); }} aria-label="Close assistant"><X size={16} /></button>
+              <button type="button" className="topper-icon-btn" onClick={() => { voiceChat.stop(); stopLocalAi(); setOpen(false); }} aria-label="Close assistant"><X size={16} /></button>
             </div>
           </header>
           <div ref={listRef} className="topper-messages" aria-live="polite">
             {messages.map((message, index) => (
               <div key={`${message.role}-${index}`} className={`topper-msg is-${message.role}`}>
                 {message.role === 'assistant' ? <RichText text={message.text} /> : <p>{message.text}</p>}
+                {message.offer && (
+                  <div className="topper-offer">
+                    {localAi.status === 'loading' ? (
+                      <div className="topper-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={localAi.progress} aria-label="Downloading the free AI">
+                        <span style={{ width: `${localAi.progress}%` }} />
+                        <small>{localAi.progress}% · {localAi.note.slice(0, 60)}</small>
+                      </div>
+                    ) : localAi.status === 'unsupported' ? (
+                      <small>{localAi.note}</small>
+                    ) : (
+                      <button type="button" onClick={() => void turnOnLocalAi()}><Cpu size={14} aria-hidden="true" /> Turn on free AI ({LOCAL_AI_SIZE})</button>
+                    )}
+                    {localAi.status === 'error' && <small>Couldn&apos;t start: {localAi.note}</small>}
+                  </div>
+                )}
                 {message.links && message.links.length > 0 && (
                   <ul className="topper-links">
                     {message.links.map(link => <li key={link.href + link.label}><Link href={link.href} onClick={() => setOpen(false)}>{link.label}</Link></li>)}

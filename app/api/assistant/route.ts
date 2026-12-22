@@ -103,10 +103,11 @@ async function gatherFacts(message: string, signedIn: boolean) {
 
 const STOP = new Set(['what', 'when', 'where', 'which', 'with', 'that', 'this', 'there', 'have', 'does', 'will', 'from', 'about', 'should', 'could', 'would', 'your', 'mine', 'today', 'tell', 'show', 'need', 'want', 'kya', 'hai', 'kab', 'please']);
 
-async function askModel(provider: NonNullable<ReturnType<typeof llmProvider>>, message: string, history: Array<{ role: 'user' | 'assistant'; text: string }>, facts: string[], today: string, student: Student, voice: boolean) {
+/** Topper's instructions and JIIT context, shared by the hosted model and the on-device one. */
+function systemPrompt(facts: string[], today: string, student: Student, voice: boolean) {
   const upcoming = upcomingEntries(today, 6).map(e => `${e.start}${e.end ? ` to ${e.end}` : ''}: ${e.title}`).join('\n');
   const who = [student.name ? `name ${student.name}` : null, student.branch ? `branch ${student.branch}` : null, student.semester ? `semester ${student.semester}` : null].filter(Boolean).join(', ');
-  const system = [
+  return [
     'You are Topper, the study owl of JIIT Toppers, a student workspace for JIIT Noida (Jaypee Institute of Information Technology). You are a patient tutor and a helpful senior.',
     'Help with any question a JIIT student may have: engineering mathematics, physics, chemistry, programming in any language, data structures and algorithms, electronics, biotechnology, economics, writing, interviews, careers, and campus life.',
     'For a problem to solve, work it out step by step, check the result, and end with the final answer clearly stated. For code, give correct, runnable code and explain the key idea. For a concept, explain it simply first, then with an example. Teach rather than only give answers: if it looks like graded work, still help, and make sure the student understands each step.',
@@ -119,6 +120,10 @@ async function askModel(provider: NonNullable<ReturnType<typeof llmProvider>>, m
     `Today (India) is ${today}. Upcoming on the official JIIT calendar:\n${upcoming}`,
     facts.length ? `Live facts for this question:\n${facts.join('\n')}` : '',
   ].filter(Boolean).join('\n\n');
+}
+
+async function askModel(provider: NonNullable<ReturnType<typeof llmProvider>>, message: string, history: Array<{ role: 'user' | 'assistant'; text: string }>, facts: string[], today: string, student: Student, voice: boolean) {
+  const system = systemPrompt(facts, today, student, voice);
   const response = await fetch(provider.url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${provider.key}`, 'Content-Type': 'application/json' },
@@ -161,8 +166,11 @@ export async function POST(request: NextRequest) {
       // Fall through to the data-only answer.
     }
   }
-  const reply = facts.length
-    ? facts.join(' ')
-    : `${buildLocalAssistantReply(message, section)}${provider ? '' : '\n\nSolving study questions needs the AI model, which is not switched on for this site yet.'}`;
-  return NextResponse.json({ reply, mode: 'assistant_local', links }, { headers: { 'Cache-Control': 'no-store' } });
+  // No hosted model: send the facts, plus the context a model on the
+  // student's own device can answer with (see lib/client/local-ai.ts).
+  const reply = facts.length ? facts.join(' ') : buildLocalAssistantReply(message, section);
+  return NextResponse.json(
+    { reply, mode: 'assistant_local', links, needsModel: !facts.length, context: systemPrompt(facts, today, student, voice) },
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
 }

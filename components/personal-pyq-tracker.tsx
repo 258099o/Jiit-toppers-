@@ -1,5 +1,6 @@
 "use client";
 
+import { SavedWhere } from '@/components/shell/saved-where';
 import { useEffect, useMemo, useState } from "react";
 import { BookMarked, Download, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { isValidPyqHttpsUrl, parseStoredPyqEntries } from "@/lib/pyq-study-vault.mjs";
@@ -59,6 +60,16 @@ export function PersonalPyqTracker() {
     () => entries.filter((entry) => filter === "ALL" || entry.status === filter),
     [entries, filter],
   );
+
+  // Data synced from the student's account (another device) replaces this view.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY) return;
+      try { setEntries(parseStoredPyqEntries(window.localStorage.getItem(STORAGE_KEY))); } catch { /* unreadable */ }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   function commitEntries(nextEntries: Entry[]) {
     try {
@@ -123,7 +134,8 @@ export function PersonalPyqTracker() {
           <Download size={16} aria-hidden="true" /> Export records
         </button>
       </div>
-      <p className="jt-source-note">Save links you choose to study and track your progress. Records stay in this browser and are not synced to an account or shared with JIIT Toppers. Anyone with access to this browser profile may be able to view them, so avoid storing sensitive information.</p>
+      <p className="jt-source-note">Save links you choose to study and track your progress. Only you can see them.</p>
+      <SavedWhere what="Your tracker" />
 
       <form className="jt-card" onSubmit={addEntry}>
         <h3>Add a paper reference</h3>

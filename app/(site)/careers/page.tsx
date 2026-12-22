@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BarChart3, BookOpen, BriefcaseBusiness, ExternalLink, FileText, Megaphone, MessageSquareQuote } from 'lucide-react';
-import { ApplicationBoard } from '@/components/careers/application-board';
+import { ApplicationBoard, PlacementsAnalytics } from '@/components/lazy-panels';
 import { ExperienceForm } from '@/components/careers/experience-form';
 import { ResumeManager } from '@/components/careers/resume-manager';
 import { OfficialJiitLinks } from '@/components/official-jiit-links';
-import { PlacementsAnalytics } from '@/components/placements-analytics';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { EmptyState, PageHeader, SourceLine, TrustBadge, formatDate } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';

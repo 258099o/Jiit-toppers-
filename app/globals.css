@@ -2872,3 +2872,54 @@ body { background-attachment: fixed; }
   .card { padding: 14px; }
   .stack-lg { --stack-gap: 14px; }
 }
+
+.saved-where { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; }
+.saved-where svg { flex-shrink: 0; }
+.sync-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
+.sync-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--border); font-size: 0.88rem; }
+
+/* Contact */
+.contact-card { display: grid; gap: 16px; }
+.contact-id { display: flex; align-items: center; gap: 14px; }
+.contact-mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--honey-500); color: #1b2f5b; font-weight: 800; font-size: 1.1rem; flex-shrink: 0; }
+.contact-links { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+.contact-link { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border); text-decoration: none; color: inherit; min-width: 0; }
+.contact-link .small { overflow-wrap: anywhere; }
+.contact-link:hover, .contact-link:focus-visible { border-color: var(--honey-500); }
+.contact-quick { display: grid; gap: 4px; text-decoration: none; color: inherit; }
+.contact-quick:hover, .contact-quick:focus-visible { border-color: var(--honey-500); }
+.footer-social { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.footer-social a { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border); color: inherit; }
+.footer-social a:hover, .footer-social a:focus-visible { border-color: var(--honey-500); color: var(--honey-500); }
+
+/* Starting screen: the gates open once per visit */
+.intro-screen {
+  position: fixed; inset: 0; z-index: 400; display: grid; place-items: center;
+  background: radial-gradient(120% 90% at 50% 40%, var(--surface, #fff8e6) 0%, var(--bg, #faf4e4) 60%);
+  cursor: pointer; animation: intro-out 0.5s ease 1.5s forwards;
+}
+[data-theme='dark'] .intro-screen { background: radial-gradient(120% 90% at 50% 40%, #1a2846 0%, #0f1828 65%); }
+.intro-done .intro-screen { display: none; }
+.intro-inner { display: grid; justify-items: center; gap: 6px; animation: intro-rise 0.6s cubic-bezier(.2,.8,.2,1) both; }
+.intro-gate { width: clamp(140px, 30vw, 190px); height: auto; overflow: visible; }
+.intro-door { transform-box: fill-box; animation: intro-open 0.9s cubic-bezier(.6,0,.2,1) 0.35s forwards; }
+.intro-door-l { transform-origin: 0 50%; }
+.intro-door-r { transform-origin: 100% 50%; }
+.intro-light { animation: intro-glow 0.9s ease 0.5s both; }
+.intro-title { margin: 6px 0 0; font-family: var(--font-head); font-weight: 800; font-size: clamp(1.6rem, 5vw, 2.4rem); letter-spacing: 0.04em; color: var(--ink, inherit); }
+.intro-sub { margin: 0; color: var(--muted); font-size: 0.95rem; }
+.intro-bar { width: 140px; height: 3px; border-radius: 3px; background: color-mix(in oklab, var(--muted) 25%, transparent); overflow: hidden; margin-top: 10px; }
+.intro-bar span { display: block; height: 100%; width: 100%; background: var(--honey-500); transform-origin: left; animation: intro-load 1.3s ease-out both; }
+@keyframes intro-open { to { transform: scaleX(0.12); } }
+@keyframes intro-glow { from { opacity: 0.4; } to { opacity: 1; } }
+@keyframes intro-rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@keyframes intro-load { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes intro-out { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+@media (prefers-reduced-motion: reduce) { .intro-screen { display: none; } }
+@media print { .intro-screen { display: none; } }
+
+/* Signed-in home: your day */
+.your-day { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.your-day-panel .list { margin: 0; }
+.home-for-you { display: flex; flex-wrap: wrap; gap: 8px; }
+.home-greet-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

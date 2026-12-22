@@ -1,5 +1,6 @@
 'use client';
 
+import { SavedWhere } from '@/components/shell/saved-where';
 import { useMemo, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Check, Circle, Plus, Trash2 } from 'lucide-react';
 
@@ -120,7 +121,7 @@ export function StudyPlanner() {
       <div><span className="jt-kicker">PERSONAL STUDY PLAN</span><h2 id="jt-study-planner-title">Make the next session count.</h2></div>
       <p>{completedCount} of {tasks.length} task{tasks.length === 1 ? '' : 's'} completed</p>
     </div>
-    <p className="jt-planner-notice">Your study tasks are saved in this browser only. They are not synced to an account or sent to JIIT Toppers servers. Clearing browser data removes them.</p>
+    <SavedWhere what="Your study plan" />
     <form className="jt-task-form" onSubmit={addTask}>
       <label>Task<input value={title} onChange={event => setTitle(event.target.value)} minLength={2} maxLength={120} required placeholder="e.g. Revise linked lists" /></label>
       <label>Due date (optional)<input type="date" value={dueDate} onChange={event => setDueDate(event.target.value)} /></label>

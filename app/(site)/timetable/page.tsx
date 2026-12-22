@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { SavedWhere } from '@/components/shell/saved-where';
 import { CalendarDays, Clock3, Pencil } from 'lucide-react';
 import { EditView, TodayView, WeekView } from '@/components/timetable/timetable-views';
 import { PageHeader } from '@/components/ui/display';
@@ -22,6 +23,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
         title="Timetable"
         lead="What's on now, what's next, and in which room."
       />
+      <SavedWhere what="Your timetable" />
       <UrlTabs<Tab>
         idPrefix="timetable"
         label="Timetable views"

@@ -54,7 +54,7 @@ function SlotLine({ slot, state, clash }: { slot: TimetableSlot; state?: 'done' 
 
 function NoClassesYet() {
   return (
-    <EmptyState icon={CalendarPlus} title="No classes added yet" description="Add your classes once, from the timetable JIIT gave your batch, or import a CSV. They stay in this browser only.">
+    <EmptyState icon={CalendarPlus} title="No classes added yet" description="Add your classes once, from the timetable JIIT gave your batch, or import a CSV. Signed in, they follow you to every device.">
       <Link href="/timetable?tab=edit" className="btn btn-primary"><Plus size={16} aria-hidden="true" /> Add classes</Link>
     </EmptyState>
   );
@@ -179,12 +179,12 @@ export function EditView() {
   }
 
   async function remove(slot: TimetableSlot) {
-    const answer = await confirm({ title: `Remove ${slot.subject}?`, description: `${DAYS[slot.day - 1]}, ${format12(slot.start)}. It is removed from this browser only.`, confirmLabel: 'Remove', tone: 'danger' });
+    const answer = await confirm({ title: `Remove ${slot.subject}?`, description: `${DAYS[slot.day - 1]}, ${format12(slot.start)}. It is removed from your timetable.`, confirmLabel: 'Remove', tone: 'danger' });
     if (answer.confirmed) setSlots(prev => prev.filter(item => item.id !== slot.id));
   }
 
   async function clearAll() {
-    const answer = await confirm({ title: 'Clear the whole timetable?', description: `All ${slots.length} classes are removed from this browser. Export a CSV first if you want a copy.`, confirmLabel: 'Clear timetable', tone: 'danger' });
+    const answer = await confirm({ title: 'Clear the whole timetable?', description: `All ${slots.length} classes are removed. Export a CSV first if you want a copy.`, confirmLabel: 'Clear timetable', tone: 'danger' });
     if (answer.confirmed) setSlots([]);
   }
 

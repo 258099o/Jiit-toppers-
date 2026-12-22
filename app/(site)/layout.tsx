@@ -7,11 +7,14 @@ import { NextStop } from '@/components/shell/next-stop';
 import { WorldBackground } from '@/components/world/world-background';
 import { Torchlight } from '@/components/ui/torchlight';
 import { SignInNudge } from '@/components/shell/sign-in-nudge';
+import { SyncAgent } from '@/components/shell/sync-agent';
+import { IntroScreen } from '@/components/shell/intro-screen';
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
   return (
     <Providers>
+      <IntroScreen />
       <WorldBackground />
       <Torchlight />
       <div className="shell">
@@ -21,8 +24,9 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         </main>
         <NextStop />
         <SiteFooter />
-        <SiteAssistant />
+        <SiteAssistant firstName={viewer.user?.name?.trim().split(/\s+/)[0] ?? null} />
         <SignInNudge state={viewer.state} />
+        <SyncAgent state={viewer.state} userId={viewer.user?.id ?? null} />
       </div>
     </Providers>
   );

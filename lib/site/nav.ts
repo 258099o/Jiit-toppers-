@@ -43,7 +43,8 @@ export const quickActions: QuickAction[] = [
   { label: 'Calculate SGPA', href: '/academics?tab=calculators', hint: 'Academics', keywords: 'sgpa gpa calculator semester' },
   { label: 'Plan attendance to 75%', href: '/academics?tab=calculators', hint: 'Academics', keywords: 'attendance 75 bunk skip classes' },
   { label: 'Share notes or papers', href: '/vault?tab=submit', hint: 'Study Vault', keywords: 'upload share submit notes drive pyq credit' },
-  { label: 'Account settings', href: '/settings', hint: 'Account', keywords: 'settings theme notifications export delete session' },
+  { label: 'Account settings', href: '/settings', hint: 'Account', keywords: 'settings theme notifications export delete session sync free ai' },
+  { label: 'Contact the builder', href: '/contact', hint: 'Contact', keywords: 'contact email github linkedin portfolio bug feedback feature kaustubh' },
 ];
 
 export const legacyHashRoutes: Record<string, string> = {

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { HackathonDashboard } from '@/components/hackathon-dashboard';
+import { HackathonDashboard } from '@/components/lazy-panels';
 import { PageHeader } from '@/components/ui/display';
 
 export const metadata: Metadata = {

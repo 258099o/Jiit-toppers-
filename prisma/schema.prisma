@@ -163,6 +163,7 @@ model User {
   submittedHackathons  Hackathon[]           @relation("HackathonSubmitter")
   reviewedHackathons   Hackathon[]           @relation("HackathonReviewer")
   messMenus            MessMenu[]            @relation("MessMenuAuthor")
+  syncItems            UserSyncItem[]
 
   @@index([campusId, branchId, admissionYear])
   @@index([role])
@@ -786,4 +787,18 @@ model MessMenu {
   @@index([status, weekStart])
   @@index([campusId])
   @@index([createdById])
+}
+
+/// A student's own tool data (timetable, exam planner, tasks...) kept with
+/// their account so it follows them across devices. One row per tool key;
+/// last write wins by updatedAt. Readable only by its owner.
+model UserSyncItem {
+  userId    String
+  key       String   @db.VarChar(80)
+  value     String
+  updatedAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
 }
