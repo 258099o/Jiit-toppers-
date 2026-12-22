@@ -11,6 +11,7 @@ import { SyncAgent } from '@/components/shell/sync-agent';
 import { IntroScreen } from '@/components/shell/intro-screen';
 import { IdleSignOut } from '@/components/shell/idle-sign-out';
 import { ServiceWorkerSetup } from '@/components/shell/app-install';
+import { KeyboardShortcuts } from '@/components/shell/keyboard-shortcuts';
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
@@ -29,6 +30,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <SiteAssistant firstName={viewer.user?.name?.trim().split(/\s+/)[0] ?? null} />
         <SignInNudge state={viewer.state} />
         <ServiceWorkerSetup />
+        <KeyboardShortcuts />
         <SyncAgent state={viewer.state} userId={viewer.user?.id ?? null} />
         {viewer.state === 'signed-in' && <IdleSignOut />}
       </div>

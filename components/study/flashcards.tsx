@@ -17,15 +17,18 @@ export function Flashcards() {
   const [newDeck, setNewDeck] = useState('');
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
+  // "Today's three": a short daily round instead of the whole queue.
+  const [round, setRound] = useState<number | null>(null);
   const day = today();
   const stats = useMemo(() => deckStats(cards, day), [cards, day]);
   const queue = useMemo(() => dueCards(cards, day, deck), [cards, day, deck]);
-  const current = queue[0];
+  const current = round === 0 ? undefined : queue[0];
 
   const answer = useCallback((knewIt: boolean) => {
     if (!current) return;
     setCards(prev => prev.map(card => (card.id === current.id ? review(card, knewIt, day) : card)));
     setFlipped(false);
+    setRound(r => (r === null ? null : Math.max(0, r - 1)));
   }, [current, day, setCards]);
 
   useEffect(() => {
@@ -58,15 +61,23 @@ export function Flashcards() {
             {stats.map(s => <option key={s.deck} value={s.deck}>{s.deck} ({s.due} due)</option>)}
           </select>
         </div>
-        {!current ? (
+        {round === 0 ? (
+          <div className="stack stack-sm">
+            <p className="small">Today&apos;s three are done. {queue.length > 0 ? `${queue.length} more ${queue.length === 1 ? 'card is' : 'cards are'} due.` : ''}</p>
+            {queue.length > 0 && <button type="button" className="btn btn-secondary btn-sm" style={{ justifySelf: 'start' }} onClick={() => setRound(null)}>Keep going</button>}
+          </div>
+        ) : !current ? (
           <p className="small muted">{cards.length ? 'Nothing due. Cards you know come back after 1, 3, 7, 14 and 30 days.' : 'Add your first cards on the right.'}</p>
         ) : (
           <>
             <button type="button" className={`flashcard${flipped ? ' is-flipped' : ''}`} onClick={() => setFlipped(f => !f)} aria-label={flipped ? 'Hide answer' : 'Show answer'}>
-              <span className="tiny muted">{current.deck} · box {current.box} · {queue.length} due</span>
+              <span className="tiny muted">{current.deck} · box {current.box} · {round !== null ? `${round} left today` : `${queue.length} due`}</span>
               <span className="flashcard-front">{current.front}</span>
               {flipped ? <span className="flashcard-back">{current.back}</span> : <span className="small muted">Tap or press Space to see the answer</span>}
             </button>
+            {round === null && !flipped && queue.length > 3 && (
+              <button type="button" className="btn btn-ghost btn-sm" style={{ justifySelf: 'start' }} onClick={() => setRound(3)}>Just today&apos;s three</button>
+            )}
             {flipped && (
               <div className="row" style={{ gap: 8 }}>
                 <button type="button" className="btn btn-secondary" onClick={() => answer(false)}><RotateCcw size={15} aria-hidden="true" /> Again <kbd>1</kbd></button>

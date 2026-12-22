@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { primaryNav } from '@/lib/site/nav';
 import { OWNER, OWNER_LINKS } from '@/lib/site/owner';
 import { OwnerIcon } from './owner-icon';
+import { FeedbackLinks } from './feedback-links';
 
 export function SiteFooter() {
   const year = new Date().getFullYear();
@@ -38,6 +39,8 @@ export function SiteFooter() {
               <li><Link href="/settings">Settings</Link></li>
               <li><Link href="/contact">Contact</Link></li>
               <li><Link href="/privacy">Privacy</Link></li>
+              <li><Link href="/changelog">What&apos;s new</Link></li>
+              <li><Link href="/status">Status</Link></li>
             </ul>
           </div>
           <div>
@@ -46,6 +49,7 @@ export function SiteFooter() {
               <li><a href="https://www.jiit.ac.in/" target="_blank" rel="noopener noreferrer">Official JIIT website ↗</a></li>
               <li><a href="https://www.jiit.ac.in/latest-announcements" target="_blank" rel="noopener noreferrer">JIIT announcements ↗</a></li>
               <li><a href={OWNER.repo} target="_blank" rel="noopener noreferrer">GitHub repository ↗</a></li>
+              <FeedbackLinks />
               <li><a href={OWNER.portfolio} target="_blank" rel="noopener noreferrer">Builder&apos;s portfolio ↗</a></li>
             </ul>
           </div>

@@ -47,7 +47,7 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
   {
     id: 'ai',
     title: 'Topper, the assistant',
-    body: <p>The free model runs entirely in your browser once downloaded, so your questions stay on your device. When the server assistant is switched on, your question and the facts it needs (such as your next class) are sent to the AI provider to write the answer. Nothing is used for advertising.</p>,
+    body: <p>The free model runs entirely in your browser once downloaded, so your questions stay on your device. When the server assistant is switched on, your question and the facts it needs (such as your next class) are sent to the AI provider to write the answer. If you rate an answer while signed in, the rating and your question are saved so weak answers can be fixed. Nothing is used for advertising.</p>,
   },
   {
     id: 'public',

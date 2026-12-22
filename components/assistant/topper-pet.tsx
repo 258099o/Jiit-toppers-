@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
 import Link from 'next/link';
-import { Cpu, Footprints, Mic, MicOff, Send, X } from 'lucide-react';
+import { Cpu, Footprints, Mic, MicOff, Send, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { RichText, speakable } from './rich-text';
 import { useVoiceChat } from './use-voice-chat';
 import { ASK_TOPPER_EVENT } from '@/lib/site/events';
@@ -11,7 +11,7 @@ import { LOCAL_AI_SIZE, askLocalAi, detectLocalAi, enableLocalAi, getLocalAi, ge
 import './topper-pet.css';
 
 /** A chat turn; `offer` shows the button that turns on the free on-device AI. */
-type Turn = AiPetChatTurn & { offer?: boolean };
+type Turn = AiPetChatTurn & { offer?: boolean; rated?: 'up' | 'down' };
 
 /**
  * Topper: the JIIT Toppers study owl. It lives in the corner, idles, blinks,
@@ -400,6 +400,17 @@ export function TopperPet({ currentSection, endpoint, firstName = null }: { curr
             {messages.map((message, index) => (
               <div key={`${message.role}-${index}`} className={`topper-msg is-${message.role}`}>
                 {message.role === 'assistant' ? <RichText text={message.text} /> : <p>{message.text}</p>}
+                {message.role === 'assistant' && index > 0 && message.text && !message.offer && (
+                  <div className="topper-rate" role="group" aria-label="Was this answer helpful?">
+                    {message.rated ? <small>{message.rated === 'up' ? 'Thanks!' : 'Thanks. This helps fix answers that missed.'}</small> : (['up', 'down'] as const).map(rating => (
+                      <button key={rating} type="button" className="topper-icon-btn" aria-label={rating === 'up' ? 'Helpful' : 'Not helpful'} title={rating === 'up' ? 'Helpful' : 'Not helpful'} onClick={() => {
+                        setMessages(previous => previous.map((turn, i) => (i === index ? { ...turn, rated: rating } : turn)));
+                        const question = [...messages.slice(0, index)].reverse().find(turn => turn.role === 'user')?.text ?? '';
+                        void fetch('/api/assistant/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating, source: connected ? 'server' : localAi.status === 'ready' ? 'device' : 'facts', question: question.slice(0, 300) }) }).catch(() => undefined);
+                      }}>{rating === 'up' ? <ThumbsUp size={13} /> : <ThumbsDown size={13} />}</button>
+                    ))}
+                  </div>
+                )}
                 {message.offer && (
                   <div className="topper-offer">
                     {localAi.status === 'loading' ? (

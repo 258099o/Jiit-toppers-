@@ -7,7 +7,7 @@ import { OfficialJiitLinks } from '@/components/official-jiit-links';
 import { StudyPlanner } from '@/components/study-planner';
 import { EmptyState, PageHeader, SourceLine, TrustBadge, formatDate, hostOf } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
-import { FocusTimer, Flashcards } from '@/components/lazy-panels';
+import { ExamDay, FocusTimer, Flashcards } from '@/components/lazy-panels';
 import { getViewer } from '@/lib/auth/viewer';
 import { loadPublishedExams } from '@/lib/server/exams';
 
@@ -50,7 +50,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
         ]}
         panels={{
           schedule: <PublishedSchedule exams={exams} semester={semester} />,
-          mine: <div className="legacy-ui"><ExamSchedulePlanner /></div>,
+          mine: <div className="stack"><ExamDay /><div className="legacy-ui"><ExamSchedulePlanner /></div></div>,
           revision: <RevisionPlanner />,
           planner: <div className="legacy-ui"><StudyPlanner /></div>,
           focus: <FocusTimer />,

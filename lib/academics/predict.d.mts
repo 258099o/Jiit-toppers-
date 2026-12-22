@@ -8,3 +8,5 @@ export declare function predictFinal(input: { semesters: SemesterResult[]; total
   current: number; completedCredits: number; remainingSemesters: number; creditsPerSemester: number;
   steadySgpa: number; steady: number; trendPath: number[]; trend: number; best: number; worst: number;
 } | null;
+export type TrendRow = { semester: number; sgpa: number; credits: number; cgpa: number };
+export declare function semesterTrend(semesters: Array<{ semester: number; sgpa: number; credits: number }>): { running: TrendRow[]; best: TrendRow; weakest: TrendRow; latest: TrendRow; change: number | null; credits: number } | null;

@@ -32,3 +32,18 @@ test('prediction ranges bracket the steady projection and keep credits weighted'
   assert.equal(done.steady, 8);
   assert.equal(done.best, 8);
 });
+
+test('semester trend: running CGPA, best and weakest, latest against earlier average', async () => {
+  const { semesterTrend } = await import('../lib/academics/predict.mjs');
+  const t = semesterTrend([
+    { semester: 2, sgpa: 7, credits: 20 },
+    { semester: 1, sgpa: 8, credits: 20 },
+    { semester: 3, sgpa: 9, credits: 20 },
+  ]);
+  assert.deepEqual(t.running.map(r => r.cgpa), [8, 7.5, 8]);
+  assert.equal(t.best.semester, 3);
+  assert.equal(t.weakest.semester, 2);
+  assert.equal(t.change, 1.5);
+  assert.equal(t.credits, 60);
+  assert.equal(semesterTrend([]), null);
+});

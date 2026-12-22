@@ -3,7 +3,8 @@
 import { useMemo } from 'react';
 import { Plus, Sparkles, Trash2, TrendingUp } from 'lucide-react';
 import { useLocalStorageState } from '@/lib/use-local-storage';
-import { GRADE_POINTS, cgpaFrom, predictFinal, requiredAverage, sgpaFromGrades, type Grade } from '@/lib/academics/predict.mjs';
+import { GRADE_POINTS, cgpaFrom, predictFinal, requiredAverage, sgpaFromGrades, type Grade, semesterTrend } from '@/lib/academics/predict.mjs';
+import { LineChart } from '@/components/ui/charts';
 
 export const CGPA_PLANNER_KEY = 'jiit-toppers:cgpa-planner:v1';
 const GRADES = Object.keys(GRADE_POINTS) as Grade[];
@@ -11,7 +12,7 @@ const SEMESTERS = 8;
 
 type Row = { sgpa: string; credits: string };
 type Subject = { name: string; credits: string; grade: Grade };
-type Plan = { semesters: Row[]; subjects: Subject[]; target: string };
+type Plan = { semesters: Row[]; subjects: Subject[]; target: string; creditsNeeded?: string };
 
 const EMPTY: Plan = {
   semesters: Array.from({ length: SEMESTERS }, () => ({ sgpa: '', credits: '' })),
@@ -48,6 +49,9 @@ export function CgpaPredictor({ fromRecords = [] }: { fromRecords?: Array<{ seme
   const remainingCredits = forecast ? forecast.remainingSemesters * forecast.creditsPerSemester : 0;
   const base = afterThis ?? now;
   const needed = base && forecast && forecast.remainingSemesters > 0 ? requiredAverage({ cgpa: base.cgpa, credits: base.credits, target, remainingCredits }) : null;
+
+  const trend = semesterTrend(semesters);
+  const creditsNeeded = n(plan.creditsNeeded ?? '');
 
   const update = (next: Partial<Plan>) => setPlan(prev => ({ ...prev, ...next }));
   const setRow = (i: number, key: keyof Row, value: string) => update({ semesters: plan.semesters.map((r, j) => (j === i ? { ...r, [key]: value } : r)) });
@@ -98,6 +102,31 @@ export function CgpaPredictor({ fromRecords = [] }: { fromRecords?: Array<{ seme
           </p>
         </section>
       </div>
+
+      {trend && (
+        <section className="card stack" aria-labelledby="cp-trend">
+          <div className="card-head"><div><h3 id="cp-trend">How your semesters went</h3><p>Each semester&apos;s SGPA against your CGPA so far.</p></div></div>
+          {trend.running.length > 1 && (
+            <LineChart label="SGPA by semester" data={trend.running.map(r => ({ label: `Sem ${r.semester}`, value: r.sgpa }))} min={Math.max(0, Math.floor(Math.min(...trend.running.map(r => r.sgpa)) - 1))} max={10} target={trend.latest.cgpa} targetLabel={`CGPA ${f2(trend.latest.cgpa)}`} height={200} />
+          )}
+          <div className="cp-forecast">
+            <div><span className="small muted">Best semester</span><strong>Sem {trend.best.semester}: {f2(trend.best.sgpa)}</strong></div>
+            <div><span className="small muted">Weakest semester</span><strong>Sem {trend.weakest.semester}: {f2(trend.weakest.sgpa)}</strong></div>
+            <div><span className="small muted">Latest vs your earlier average</span><strong>{trend.change === null ? '—' : `${trend.change > 0 ? '+' : ''}${f2(trend.change)}`}</strong></div>
+          </div>
+          <div className="row" style={{ gap: 12, alignItems: 'end', flexWrap: 'wrap' }}>
+            <label className="field" style={{ maxWidth: 200 }}><span className="field-label">Credits needed to graduate</span><input className="input" inputMode="numeric" value={plan.creditsNeeded ?? ''} onChange={e => update({ creditsNeeded: e.target.value })} placeholder="From your scheme" /></label>
+            <p className="small" style={{ margin: 0, flex: '1 1 260px' }} aria-live="polite">
+              {Number.isFinite(creditsNeeded) && creditsNeeded > 0
+                ? <><strong>{trend.credits}</strong> of {creditsNeeded} credits done{creditsNeeded > trend.credits ? <>; <strong>{Math.round((creditsNeeded - trend.credits) * 10) / 10}</strong> to go.</> : '. You have the credits you need.'}</>
+                : <><strong>{trend.credits}</strong> graded credits so far. Add the total from your programme scheme to track what&apos;s left.</>}
+            </p>
+          </div>
+          {Number.isFinite(creditsNeeded) && creditsNeeded > 0 && (
+            <div className="meter" role="img" aria-label={`${Math.round(Math.min(100, (trend.credits / creditsNeeded) * 100))} percent of credits done`}><span className="meter-fill" style={{ width: `${Math.min(100, (trend.credits / creditsNeeded) * 100)}%` }} /></div>
+          )}
+        </section>
+      )}
 
       <section className="card stack" aria-labelledby="cp-finish">
         <div className="card-head"><div><h3 id="cp-finish"><TrendingUp size={18} aria-hidden="true" /> Where you&apos;ll finish</h3><p>Projected CGPA after semester {SEMESTERS}, from your results{expected ? ' and this semester\u2019s expected grades' : ''}.</p></div></div>

@@ -33,7 +33,7 @@ function useLocalJson<T>(key: string, event: string, guard: (value: unknown) => 
   }
 }
 
-type LocalExam = { id: string; title: string; subjectCode: string; startsAt: string };
+export type LocalExam = { id: string; title: string; subjectCode: string; startsAt: string; venue?: string };
 type LocalTask = { id: string; title: string; dueDate: string; completed: boolean };
 
 const isExam = (value: unknown): value is LocalExam => {
@@ -52,6 +52,14 @@ function daysUntil(date: Date) {
   target.setHours(0, 0, 0, 0);
   return Math.round((target.getTime() - start.getTime()) / 86_400_000);
 }
+
+/** The student's own upcoming exams from the on-device planner, soonest first. */
+export function useUpcomingExams() {
+  return upcomingExams(useLocalJson('jiit-toppers:exam-events:v1', 'jiit-toppers:exam-events-changed', isExam));
+}
+
+/** Previous papers and notes for an exam, from the study vault search. */
+export const papersHref = (exam: { subjectCode?: string; title: string }) => `/vault?tab=browse&q=${encodeURIComponent((exam.subjectCode || exam.title).slice(0, 80))}`;
 
 function upcomingExams(exams: LocalExam[]) {
   const cutoff = Date.now() - 3 * 3_600_000;
@@ -83,6 +91,7 @@ export function LocalExamsWidget() {
               <div className="list-item-title truncate">{exam.title}</div>
               <div className="list-item-meta">{exam.subjectCode ? `${exam.subjectCode} · ` : ''}{new Date(exam.startsAt).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</div>
             </div>
+            <Link href={papersHref(exam)} className="small" aria-label={`Papers and notes for ${exam.title}`}>Papers</Link>
           </li>
         );
       })}

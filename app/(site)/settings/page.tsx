@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { PerformanceSetting } from '@/components/settings/performance-setting';
+import { DisplayModesSetting } from '@/components/settings/display-modes-setting';
 import { InstallApp } from '@/components/shell/app-install';
 import { IdleSetting } from '@/components/settings/idle-setting';
 import { LocalAiSettings } from '@/components/settings/local-ai-settings';
@@ -55,6 +56,7 @@ export default async function SettingsPage() {
       <Section id="appearance" icon={<Palette size={18} aria-hidden="true" />} title="Appearance" description="Follows your account when you are signed in. Sunrise and sunset turns dark after sunset at JIIT Noida; Device follows your phone or computer.">
         <ThemeSelector />
         <PerformanceSetting />
+          <DisplayModesSetting />
         <div className="stack stack-xs"><span className="strong small">Use it as an app</span><p className="small muted" style={{ margin: 0 }}>Install it on your phone or laptop: it opens like an app and keeps working offline.</p><InstallApp /></div>
       </Section>
 

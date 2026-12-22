@@ -46,6 +46,11 @@ export const quickActions: QuickAction[] = [
   { label: 'Predict my CGPA', href: '/academics?tab=forecast', hint: 'Academics', keywords: 'cgpa predict predictor forecast target final grade expected sgpa' },
   { label: 'Plan attendance to 75%', href: '/academics?tab=calculators', hint: 'Academics', keywords: 'attendance 75 bunk skip classes' },
   { label: 'Share notes or papers', href: '/vault?tab=submit', hint: 'Study Vault', keywords: 'upload share submit notes drive pyq credit' },
+  { label: 'Focus mode: hide the fort and Topper', href: 'jt:calm', hint: 'F', keywords: 'focus mode calm distraction hide world fort background study quiet' },
+  { label: 'Reading mode: larger text', href: 'jt:reading', hint: 'R', keywords: 'reading mode large text font size accessibility' },
+  { label: 'Keyboard shortcuts', href: 'jt:shortcuts', hint: '?', keywords: 'keyboard shortcuts keys hotkeys' },
+  { label: 'Service status', href: '/status', hint: 'Status', keywords: 'status down working outage portal database' },
+  { label: "What's new", href: '/changelog', hint: 'Changelog', keywords: 'changelog new updates release features' },
   { label: 'Account settings', href: '/settings', hint: 'Account', keywords: 'settings theme notifications export delete session sync free ai' },
   { label: 'Contact the builder', href: '/contact', hint: 'Contact', keywords: 'contact email github linkedin portfolio bug feedback feature kaustubh' },
 ];
