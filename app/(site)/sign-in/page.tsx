@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { AlertTriangle, LockKeyhole, Settings2, ShieldCheck } from 'lucide-react';
 import { safeRelativePath } from '@/lib/security/safe-redirect.mjs';
 import { getAuthStatus } from '@/lib/supabase/server';
+import { GoogleSignInButton } from './google-button';
 import { SignInForm } from './sign-in-form';
 
 export const metadata: Metadata = { title: 'Sign in', robots: { index: false } };
@@ -19,7 +20,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <span className="icon-tile icon-tile-lg" aria-hidden="true"><LockKeyhole size={24} /></span>
         <div className="stack stack-sm">
           <h1 id="signin-title" className="h2">Sign in to JIIT Toppers</h1>
-          <p className="muted">We email you a one-time link. We never ask for your JIIT Webkiosk password.</p>
+          <p className="muted">Use your Google account (your college Gmail works) or get a one-time link by email. No password to remember.</p>
         </div>
         {callbackFailed && <div className="notice notice-danger" role="alert"><AlertTriangle size={16} aria-hidden="true" /><div><strong>That link didn&apos;t work.</strong><p className="small">It may have expired or already been used. Request a new one below.</p></div></div>}
         {!auth.configured ? (
@@ -35,7 +36,11 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             </div>
           </div>
         ) : (
-          <SignInForm next={next} />
+          <div className="stack">
+            <GoogleSignInButton next={next} enabled={process.env.NEXT_PUBLIC_AUTH_GOOGLE_ENABLED === 'true'} />
+            <div className="auth-divider" role="separator"><span>or</span></div>
+            <SignInForm next={next} />
+          </div>
         )}
         <p className="tiny muted row" style={{ gap: 6, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
           <ShieldCheck size={14} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
