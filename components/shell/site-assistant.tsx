@@ -1,9 +1,10 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { AskAiPet } from '@/components/ask-ai-pet';
+import { TopperPet } from '@/components/assistant/topper-pet';
 
 const sectionByPrefix: [string, string][] = [
+  ['/portal', 'portal'],
   ['/academics', 'academics'],
   ['/vault', 'resources'],
   ['/exams', 'exams'],
@@ -17,6 +18,6 @@ const sectionByPrefix: [string, string][] = [
 /** Floating assistant. Replies are local and rule-based unless an AI endpoint is configured. */
 export function SiteAssistant() {
   const pathname = usePathname() ?? '/';
-  const section = sectionByPrefix.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? 'home';
-  return <AskAiPet currentSection={section} endpoint={process.env.NEXT_PUBLIC_AI_CHAT_ENDPOINT || undefined} />;
+  const section = sectionByPrefix.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? (pathname === '/' ? 'home' : 'default');
+  return <TopperPet currentSection={section} endpoint={process.env.NEXT_PUBLIC_AI_CHAT_ENDPOINT || undefined} />;
 }
