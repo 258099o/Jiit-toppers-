@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { LANDMARKS, type LandmarkKey } from './landmarks';
 
 /**
  * The landing hero: the semester drawn as a hand-inked adventure map.
@@ -10,106 +11,20 @@ import { useRouter } from 'next/navigation';
  * scroll. Reduced motion shows the finished map with nothing moving.
  */
 
-type Place = { href: string; label: string; x: number; y: number; art: ReactNode; labelDy?: number };
+type Place = { key: LandmarkKey; x: number; y: number; labelDy?: number };
 
 const TRAIL = 'M70 520 C120 500 150 462 200 432 S300 282 360 252 S470 420 520 422 S620 252 680 232 S770 420 820 422 S900 292 960 272 S1050 420 1080 452 S1150 232 1120 152';
 const TRAIL_END = { x: 1120, y: 152 };
 
-const ink = 'quest-ink';
-
 const PLACES: Place[] = [
-  {
-    href: '/portal', label: 'My JIIT', x: 200, y: 432,
-    art: (
-      <g>
-        <rect x="-24" y="-34" width="48" height="34" className="quest-paper" />
-        <path d="M-30 -32 L0 -58 L30 -32Z" className="quest-honey" />
-        <rect x="-7" y="-20" width="14" height="20" className="quest-lapis" />
-        <path d="M18 -48 V-76 M18 -76 L34 -70 L18 -64" className={ink} fill="none" />
-        <path d="M18 -76 L34 -70 L18 -64Z" className="quest-honey" />
-      </g>
-    ),
-  },
-  {
-    href: '/academics', label: 'Academics', x: 360, y: 252,
-    art: (
-      <g>
-        <path d="M-18 0 V-74 H-22 V-84 H-14 V-78 H-6 V-84 H6 V-78 H14 V-84 H22 V-74 H18 V0Z" className="quest-paper" />
-        <path d="M-7 -40 a7 7 0 0 1 14 0 V-28 H-7Z" className="quest-lapis" />
-        <path d="M-10 -58 h20 M-10 -14 h20" className={ink} />
-        <path d="M-26 0 H26" className={ink} />
-      </g>
-    ),
-  },
-  {
-    href: '/vault', label: 'Study Vault', x: 520, y: 422,
-    art: (
-      <g>
-        <path d="M-34 -36 L0 -56 L34 -36Z" className="quest-paper" />
-        <rect x="-32" y="-36" width="64" height="6" className="quest-sand" />
-        {[-24, -8, 8, 24].map(cx => <rect key={cx} x={cx - 3} y="-30" width="6" height="26" className="quest-paper" />)}
-        <rect x="-36" y="-4" width="72" height="6" className="quest-sand" />
-        <circle cx="0" cy="-44" r="3.5" className="quest-honey" />
-      </g>
-    ),
-  },
-  {
-    href: '/exams', label: 'Exams', x: 680, y: 232,
-    art: (
-      <g>
-        <path d="M-40 0 V-30 Q0 -52 40 -30 V0Z" className="quest-paper" />
-        {[-28, -14, 0, 14, 28].map(cx => <path key={cx} d={`M${cx - 4} 0 V-10 a4 4 0 0 1 8 0 V0`} className="quest-lapis" />)}
-        {[-21, -7, 7, 21].map(cx => <path key={cx} d={`M${cx - 3} -18 V-24 a3 3 0 0 1 6 0 V-18Z`} className="quest-lapis" />)}
-        <path d="M0 -44 V-62 L14 -57 L0 -52" className="quest-honey" />
-      </g>
-    ),
-  },
-  {
-    href: '/campus', label: 'Campus', x: 820, y: 422,
-    art: (
-      <g>
-        <rect x="-13" y="-64" width="26" height="64" className="quest-paper" />
-        <path d="M-17 -64 L0 -84 L17 -64Z" className="quest-lapis" />
-        <circle cx="0" cy="-46" r="8" className="quest-honey" />
-        <path d="M0 -46 V-51 M0 -46 L4 -44" className={ink} />
-        <rect x="-5" y="-16" width="10" height="16" className="quest-lapis" />
-      </g>
-    ),
-  },
-  {
-    href: '/community', label: 'Community', x: 960, y: 272,
-    art: (
-      <g>
-        <path d="M-22 -2 L22 -10 M-22 -10 L22 -2" className={ink} strokeWidth="5" />
-        <path className="quest-flame" d="M0 -12 C-12 -22 -6 -34 0 -46 C2 -36 12 -30 8 -18 C6 -14 4 -12 0 -12Z" />
-        <circle cx="-34" cy="-6" r="6" className="quest-lapis" /><circle cx="34" cy="-6" r="6" className="quest-lapis" />
-        <path d="M-40 0 a6 6 0 0 1 12 0 M28 0 a6 6 0 0 1 12 0" className="quest-lapis" />
-      </g>
-    ),
-  },
-  {
-    href: '/careers', label: 'Careers', x: 1080, y: 452, labelDy: 30,
-    art: (
-      <g>
-        <path d="M-10 0 L-7 -60 H7 L10 0Z" className="quest-paper" />
-        <path d="M-9 -22 H9 M-8 -42 H8" className="quest-stripe" />
-        <rect x="-9" y="-72" width="18" height="12" className="quest-honey" />
-        <path d="M-12 -72 L0 -82 L12 -72Z" className="quest-lapis" />
-        <path className="quest-beam" d="M9 -68 L64 -90 L64 -50Z" />
-      </g>
-    ),
-  },
-  {
-    href: '/hackathons', label: 'Hackathons', x: 1120, y: 152, labelDy: 28,
-    art: (
-      <g>
-        <path d="M-28 -24 H22 Q30 -24 32 -16 H14 L8 -8 H-8 L-14 -16 H-28Z" className="quest-lapis" />
-        <rect x="-10" y="-8" width="20" height="8" className="quest-lapis" />
-        <path d="M-18 0 H18" className={ink} />
-        <g className="quest-sparks"><path d="M-6 -30 L-12 -42 M2 -30 L4 -46 M10 -30 L18 -40" className="quest-honey-line" /></g>
-      </g>
-    ),
-  },
+  { key: 'portal', x: 200, y: 432 },
+  { key: 'academics', x: 360, y: 252 },
+  { key: 'vault', x: 520, y: 422 },
+  { key: 'exams', x: 680, y: 232 },
+  { key: 'campus', x: 820, y: 422 },
+  { key: 'community', x: 960, y: 272 },
+  { key: 'careers', x: 1080, y: 452, labelDy: 30 },
+  { key: 'hackathons', x: 1120, y: 152, labelDy: 28 },
 ];
 
 function Tree({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
@@ -218,7 +133,7 @@ export function QuestMap() {
             <text x="-6" y="40" className="quest-hand">You are here</text>
           </g>
 
-          {PLACES.map(place => (
+          {PLACES.map(spot => ({ ...spot, ...LANDMARKS[spot.key] })).map(place => (
             <a key={place.href} href={place.href} onClick={go(place.href)} className="quest-place" aria-label={`Go to ${place.label}`}>
               <g transform={`translate(${place.x} ${place.y})`}>
                 <ellipse cx="0" cy="2" rx="44" ry="10" className="quest-place-ground" />

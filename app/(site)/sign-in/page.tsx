@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AlertTriangle, LockKeyhole, Settings2, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Settings2, ShieldCheck } from 'lucide-react';
+import { RegionBanner } from '@/components/landing/region-banner';
 import { safeRelativePath } from '@/lib/security/safe-redirect.mjs';
 import { getAuthStatus } from '@/lib/supabase/server';
 import { GoogleSignInButton } from './google-button';
@@ -17,9 +18,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <div className="container auth-wrap">
       <section className="card auth-card stack" aria-labelledby="signin-title">
-        <span className="icon-tile icon-tile-lg" aria-hidden="true"><LockKeyhole size={24} /></span>
+        <RegionBanner region="dashboard" />
         <div className="stack stack-sm">
-          <h1 id="signin-title" className="h2">Sign in to JIIT Toppers</h1>
+          <h1 id="signin-title" className="h2">Start your semester</h1>
           <p className="muted">Use your Google account (your college Gmail works) or get a one-time link by email. No password to remember.</p>
         </div>
         {callbackFailed && <div className="notice notice-danger" role="alert"><AlertTriangle size={16} aria-hidden="true" /><div><strong>That link didn&apos;t work.</strong><p className="small">It may have expired or already been used. Request a new one below.</p></div></div>}

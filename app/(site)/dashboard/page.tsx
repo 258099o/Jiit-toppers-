@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { RegionBanner } from '@/components/landing/region-banner';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
@@ -211,9 +212,9 @@ export default async function DashboardPage() {
 
   return (
     <div className="container stack stack-lg">
-      <header className="page-head">
+      <header className="page-head page-head-region">
         <div className="page-head-inner">
-          <div>
+          <div className="page-head-text">
             <span className="eyebrow">Dashboard</span>
             <h1>{greeting()}{firstName ? <>, <span className="serif grad-text">{firstName}</span></> : ''}.</h1>
             <p className="lead">
@@ -221,8 +222,9 @@ export default async function DashboardPage() {
                 ? `${user.currentSemester ? `Semester ${user.currentSemester} · ` : ''}Here is everything that needs your attention today.`
                 : 'Your exam countdowns and study tasks are shown from this device. Sign in to add grades, applications and community activity.'}
             </p>
+            {user && <div className="page-head-actions"><CustomizeDashboard widgets={WIDGETS} active={layout} /></div>}
           </div>
-          {user && <div className="page-head-actions"><CustomizeDashboard widgets={WIDGETS} active={layout} /></div>}
+          <RegionBanner region="dashboard" />
         </div>
       </header>
 

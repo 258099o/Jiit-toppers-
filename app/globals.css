@@ -237,7 +237,6 @@ button:disabled { cursor: not-allowed; }
 .serif { font: inherit; }
 
 .grad-text { color: inherit; }
-[data-theme='dark'] .grad-text { background-image: linear-gradient(transparent 70%, rgba(244, 200, 74, 0.32) 70%, rgba(244, 200, 74, 0.32) 94%, transparent 94%); }
 
 .sr-only {
   position: absolute;
@@ -2414,3 +2413,58 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.33 0 0 0 0 0.18 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 [data-theme='dark'] body { background-image: none; }
+
+/* ===================================================================
+   Semester Quest: every page is a region of the map
+   =================================================================== */
+.page-head-region .page-head-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 400px); align-items: end; gap: clamp(16px, 4vw, 48px); }
+.page-head-text { min-width: 0; }
+.page-head-text .page-head-actions { margin-top: 18px; }
+.region-banner { position: relative; border-radius: 20px; overflow: hidden; box-shadow: 0 0 0 1px var(--border-strong), 0 24px 40px -28px rgba(84, 62, 24, 0.5); transform: rotate(0.6deg); }
+.region-banner svg { display: block; width: 100%; height: auto; }
+.region-trail { fill: none; stroke: var(--map-trail); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 0.012 0.03; }
+.region-landmark { animation: region-rise 700ms cubic-bezier(0.3, 1.4, 0.5, 1) 120ms both; }
+.region-pin { animation: region-drop 600ms cubic-bezier(0.3, 1.6, 0.5, 1) 520ms both; }
+.region-here { font-size: 21px; }
+.region-cloud { animation: quest-drift 30s linear infinite alternate; }
+@keyframes region-rise { from { opacity: 0; translate: 0 18px; } to { opacity: 1; translate: 0 0; } }
+@keyframes region-drop { from { opacity: 0; translate: 0 -40px; } to { opacity: 1; translate: 0 0; } }
+@media (max-width: 860px) {
+  .page-head-region .page-head-inner { grid-template-columns: minmax(0, 1fr); }
+  .region-banner { order: -1; max-width: 420px; transform: none; }
+}
+
+/* Next stop along the route */
+.next-stop { padding: clamp(24px, 5vw, 56px) 0 0; }
+.next-stop-card { display: flex; align-items: center; gap: clamp(12px, 3vw, 28px); padding: 16px clamp(16px, 3vw, 28px); border-radius: 22px; border: 1.5px dashed color-mix(in srgb, var(--map-trail) 55%, transparent); background: var(--map-paper); color: var(--ink); text-decoration: none; transition: border-color var(--dur-fast), transform var(--dur-fast), box-shadow var(--dur-fast); }
+.next-stop-card:hover { border-style: solid; border-color: var(--honey-500); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.next-stop-card:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+.next-stop-art { width: clamp(120px, 22vw, 220px); flex-shrink: 0; height: auto; }
+.next-stop-trail { fill: none; stroke: var(--map-trail); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0.015 0.03; }
+.next-stop-card:hover .next-stop-trail { animation: next-stop-walk 1.2s linear infinite; }
+@keyframes next-stop-walk { to { stroke-dashoffset: -0.09; } }
+.next-stop-text { display: grid; gap: 2px; }
+.next-stop-kicker { font-family: var(--font-hand); font-size: 1.3rem; line-height: 1; color: var(--accent-text); }
+.next-stop-text strong { font-family: var(--font-head); font-size: clamp(1.3rem, 1rem + 1.2vw, 1.9rem); letter-spacing: -0.02em; }
+
+/* Footer: the bottom edge of the map */
+.site-footer { position: relative; background: var(--map-sand); border-top: 0; margin-top: clamp(32px, 6vw, 72px); }
+.site-footer::before { content: ''; position: absolute; left: 0; right: 0; top: -14px; height: 15px; background: var(--map-sand); -webkit-mask: radial-gradient(10px 12px at 50% 100%, #000 98%, transparent) 0 0 / 22px 15px repeat-x; mask: radial-gradient(10px 12px at 50% 100%, #000 98%, transparent) 0 0 / 22px 15px repeat-x; }
+.site-footer h4 { font-family: var(--font-hand); font-size: 1.35rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--accent-text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .region-landmark, .region-pin, .region-cloud, .next-stop-card:hover .next-stop-trail { animation: none !important; }
+}
+.auth-card .region-banner { transform: none; margin: -6px -6px 0; }
+
+/* Empty states: an uncharted corner of the map, with faint contour lines. */
+.empty {
+  position: relative;
+  overflow: hidden;
+  border: 1.5px dashed color-mix(in srgb, var(--map-trail) 45%, transparent);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120'%3E%3Cg fill='none' stroke='%23b37f0c' stroke-opacity='0.12' stroke-width='1.5'%3E%3Cpath d='M0 30 Q60 6 120 30 T240 30'/%3E%3Cpath d='M0 62 Q60 38 120 62 T240 62'/%3E%3Cpath d='M0 94 Q60 70 120 94 T240 94'/%3E%3C/g%3E%3C/svg%3E") repeat,
+    var(--map-paper);
+}
+.empty-icon { border-radius: 50%; background: var(--map-paper); border: 2px solid var(--map-ink); color: var(--map-ink); box-shadow: 0 0 0 5px color-mix(in srgb, var(--honey-400) 35%, transparent); }
+.empty h3 { font-family: var(--font-head); font-size: 1.08rem; }
