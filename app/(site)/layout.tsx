@@ -1,0 +1,21 @@
+import { getViewer, toShellViewer } from '@/lib/auth/viewer';
+import { Providers } from '@/components/shell/providers';
+import { SiteFooter } from '@/components/shell/site-footer';
+import { SiteHeader } from '@/components/shell/site-header';
+import { SiteAssistant } from '@/components/shell/site-assistant';
+
+export default async function SiteLayout({ children }: { children: React.ReactNode }) {
+  const viewer = await getViewer();
+  return (
+    <Providers>
+      <div className="shell">
+        <SiteHeader viewer={toShellViewer(viewer)} />
+        <main id="main" className="shell-main" tabIndex={-1} style={{ outline: 'none' }}>
+          {children}
+        </main>
+        <SiteFooter />
+        <SiteAssistant />
+      </div>
+    </Providers>
+  );
+}

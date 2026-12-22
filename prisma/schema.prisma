@@ -90,52 +90,94 @@ enum HackathonSourceKind {
   SYSTEM_REQUEST
 }
 
-model User {
-  id             String   @id @default(cuid())
-  authProviderId String?  @unique
-  email          String   @unique
-  name           String?
-  role           UserRole @default(STUDENT)
-  campusId       String?
-  branchId       String?
-  admissionYear  Int?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+enum DiscussionCategory {
+  QUESTION
+  DISCUSSION
+  PROJECT
+  RESOURCE
+}
 
-  campus             Campus?                @relation(fields: [campusId], references: [id], onDelete: SetNull)
-  branch             Branch?                @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  resources          Resource[]             @relation("ResourceUploader")
-  resourceSubmissions ResourceSubmission[]   @relation("ResourceSubmissionUploader")
-  resourceReports     ResourceReport[]       @relation("ResourceReportReporter")
-  reviewedResources  Resource[]             @relation("ResourceReviewer")
+enum NotificationType {
+  REPLY
+  ACCEPTED_ANSWER
+  MODERATION
+  ANNOUNCEMENT
+  SYSTEM
+}
+
+enum JobKind {
+  INTERNSHIP
+  FULL_TIME
+}
+
+enum ApplicationStatus {
+  WISHLIST
+  APPLIED
+  ONLINE_ASSESSMENT
+  INTERVIEW
+  OFFER
+  REJECTED
+  WITHDRAWN
+}
+
+enum OpportunityKind {
+  INTERNSHIP
+  FULL_TIME
+  CAREER_ANNOUNCEMENT
+}
+
+model User {
+  id              String   @id @default(cuid())
+  authProviderId  String?  @unique
+  email           String   @unique
+  name            String?
+  role            UserRole @default(STUDENT)
+  campusId        String?
+  branchId        String?
+  admissionYear   Int?
+  currentSemester Int?
+  bio             String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  preference           UserPreference?
+  notifications        Notification[]
+  jobApplications      JobApplication[]
+  resumeVersions       ResumeVersion[]
+  discussionReports    DiscussionReport[]    @relation("DiscussionReportReporter")
+  campus               Campus?               @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  branch               Branch?               @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  resources            Resource[]            @relation("ResourceUploader")
+  resourceSubmissions  ResourceSubmission[]  @relation("ResourceSubmissionUploader")
+  resourceReports      ResourceReport[]      @relation("ResourceReportReporter")
+  reviewedResources    Resource[]            @relation("ResourceReviewer")
   placementExperiences PlacementExperience[]
-  discussions        Discussion[]
-  discussionReplies  DiscussionReply[]
-  auditEvents           AuditEvent[]           @relation("AuditActor")
-  academicTerms         AcademicTerm[]
-  studentSubjects       StudentSubject[]
-  gradeRecords          GradeRecord[]
-  attendanceSnapshots   AttendanceSnapshot[]
-  academicImports       AcademicImport[]
-  submittedHackathons   Hackathon[]            @relation("HackathonSubmitter")
-  reviewedHackathons    Hackathon[]            @relation("HackathonReviewer")
+  discussions          Discussion[]
+  discussionReplies    DiscussionReply[]
+  auditEvents          AuditEvent[]          @relation("AuditActor")
+  academicTerms        AcademicTerm[]
+  studentSubjects      StudentSubject[]
+  gradeRecords         GradeRecord[]
+  attendanceSnapshots  AttendanceSnapshot[]
+  academicImports      AcademicImport[]
+  submittedHackathons  Hackathon[]           @relation("HackathonSubmitter")
+  reviewedHackathons   Hackathon[]           @relation("HackathonReviewer")
 
   @@index([campusId, branchId, admissionYear])
   @@index([role])
   @@index([branchId])
 }
 
-
 model AcademicTerm {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   userId         String
   label          String
   academicYear   Int
   semesterNumber Int
   startsAt       DateTime?
   endsAt         DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   subjects            StudentSubject[]
@@ -167,22 +209,22 @@ model StudentSubject {
 }
 
 model AcademicImport {
-  id             String              @id @default(cuid())
-  userId         String
-  termId         String?
-  kind           AcademicImportKind
-  status         AcademicImportStatus @default(REVIEW_REQUIRED)
-  originalName   String
-  mimeType       String
-  sizeBytes      BigInt
-  checksum       String?
-  storageKey     String?
-  parserVersion  String?
-  sourceLabel    String?
-  errorSummary   String?
-  createdAt      DateTime            @default(now())
-  confirmedAt    DateTime?
-  deletedAt      DateTime?
+  id            String               @id @default(cuid())
+  userId        String
+  termId        String?
+  kind          AcademicImportKind
+  status        AcademicImportStatus @default(REVIEW_REQUIRED)
+  originalName  String
+  mimeType      String
+  sizeBytes     BigInt
+  checksum      String?
+  storageKey    String?
+  parserVersion String?
+  sourceLabel   String?
+  errorSummary  String?
+  createdAt     DateTime             @default(now())
+  confirmedAt   DateTime?
+  deletedAt     DateTime?
 
   user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   term                AcademicTerm?        @relation(fields: [termId], references: [id], onDelete: SetNull)
@@ -195,24 +237,24 @@ model AcademicImport {
 }
 
 model GradeRecord {
-  id              String               @id @default(cuid())
-  userId          String
-  termId          String
+  id               String               @id @default(cuid())
+  userId           String
+  termId           String
   studentSubjectId String
-  gradePoint      Decimal              @db.Decimal(4, 2)
-  letterGrade     String?
-  marksObtained   Decimal?             @db.Decimal(6, 2)
-  maxMarks        Decimal?             @db.Decimal(6, 2)
-  source          AcademicRecordSource @default(MANUAL)
-  sourceLabel     String?
-  observedAt      DateTime             @default(now())
-  importId        String?
-  createdAt       DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
+  gradePoint       Decimal              @db.Decimal(4, 2)
+  letterGrade      String?
+  marksObtained    Decimal?             @db.Decimal(6, 2)
+  maxMarks         Decimal?             @db.Decimal(6, 2)
+  source           AcademicRecordSource @default(MANUAL)
+  sourceLabel      String?
+  observedAt       DateTime             @default(now())
+  importId         String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
 
-  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  term    AcademicTerm   @relation(fields: [termId], references: [id], onDelete: Cascade)
-  subject StudentSubject @relation(fields: [studentSubjectId], references: [id], onDelete: Cascade)
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  term    AcademicTerm    @relation(fields: [termId], references: [id], onDelete: Cascade)
+  subject StudentSubject  @relation(fields: [studentSubjectId], references: [id], onDelete: Cascade)
   import  AcademicImport? @relation(fields: [importId], references: [id], onDelete: SetNull)
 
   @@unique([userId, termId, studentSubjectId])
@@ -234,9 +276,9 @@ model AttendanceSnapshot {
   importId         String?
   createdAt        DateTime             @default(now())
 
-  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  term    AcademicTerm   @relation(fields: [termId], references: [id], onDelete: Cascade)
-  subject StudentSubject @relation(fields: [studentSubjectId], references: [id], onDelete: Cascade)
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  term    AcademicTerm    @relation(fields: [termId], references: [id], onDelete: Cascade)
+  subject StudentSubject  @relation(fields: [studentSubjectId], references: [id], onDelete: Cascade)
   import  AcademicImport? @relation(fields: [importId], references: [id], onDelete: SetNull)
 
   @@index([userId, termId, observedAt])
@@ -266,24 +308,24 @@ model Branch {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users       User[]
-  curricula   Curriculum[]
+  users     User[]
+  curricula Curriculum[]
 }
 
 model Curriculum {
-  id             String   @id @default(cuid())
-  name           String
-  admissionYear  Int
-  programme      String   @default("B.Tech")
-  branchId       String
-  version        String
-  sourceUrl      String?
+  id              String    @id @default(cuid())
+  name            String
+  admissionYear   Int
+  programme       String    @default("B.Tech")
+  branchId        String
+  version         String
+  sourceUrl       String?
   sourceCheckedAt DateTime?
-  trust          DataTrust @default(COMMUNITY)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  trust           DataTrust @default(COMMUNITY)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  branch   Branch            @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  branch   Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
   subjects CurriculumSubject[]
 
   @@unique([branchId, admissionYear, version])
@@ -308,7 +350,7 @@ model Subject {
 }
 
 model CurriculumSubject {
-  id           String @id @default(cuid())
+  id           String  @id @default(cuid())
   curriculumId String
   subjectId    String
   semester     Int
@@ -323,38 +365,38 @@ model CurriculumSubject {
 }
 
 model Resource {
-  id             String         @id @default(cuid())
-  title          String
-  description    String?
-  type           ResourceType
-  status         ResourceStatus @default(PENDING)
-  trust          DataTrust      @default(COMMUNITY)
-  sourceUrl      String?
-  storageKey     String?
-  submissionId   String?
-  checksum       String?
-  duplicateFlag  Boolean        @default(false)
-  originalName   String?
-  mimeType       String?
-  sizeBytes      BigInt?
-  academicYear   Int?
-  examType       ExamType?
-  subjectId      String?
-  campusId       String?
-  uploaderId     String?
-  reviewerId     String?
-  reviewedAt     DateTime?
-  rejectionNote  String?
+  id              String         @id @default(cuid())
+  title           String
+  description     String?
+  type            ResourceType
+  status          ResourceStatus @default(PENDING)
+  trust           DataTrust      @default(COMMUNITY)
+  sourceUrl       String?
+  storageKey      String?
+  submissionId    String?
+  checksum        String?
+  duplicateFlag   Boolean        @default(false)
+  originalName    String?
+  mimeType        String?
+  sizeBytes       BigInt?
+  academicYear    Int?
+  examType        ExamType?
+  subjectId       String?
+  campusId        String?
+  uploaderId      String?
+  reviewerId      String?
+  reviewedAt      DateTime?
+  rejectionNote   String?
   sourceCheckedAt DateTime?
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
-  subject  Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
-  campus   Campus?  @relation(fields: [campusId], references: [id], onDelete: SetNull)
-  uploader User?    @relation("ResourceUploader", fields: [uploaderId], references: [id], onDelete: SetNull)
-  reviewer User?    @relation("ResourceReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  subject    Subject?            @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  campus     Campus?             @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  uploader   User?               @relation("ResourceUploader", fields: [uploaderId], references: [id], onDelete: SetNull)
+  reviewer   User?               @relation("ResourceReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
   submission ResourceSubmission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
-  reports ResourceReport[]
+  reports    ResourceReport[]
 
   @@index([subjectId, type, status])
   @@index([trust, status])
@@ -367,14 +409,14 @@ model Resource {
 }
 
 model ResourceSubmission {
-  id          String   @id @default(cuid())
+  id          String       @id @default(cuid())
   uploaderId  String
   subjectName String
   semester    Int
   category    ResourceType
-  createdAt   DateTime @default(now())
+  createdAt   DateTime     @default(now())
 
-  uploader User       @relation("ResourceSubmissionUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
+  uploader  User       @relation("ResourceSubmissionUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
   resources Resource[]
 
   @@index([uploaderId, createdAt])
@@ -382,13 +424,13 @@ model ResourceSubmission {
 }
 
 model ResourceReport {
-  id          String   @id @default(cuid())
-  resourceId  String
-  reporterId  String
-  reason      String
-  resolvedAt  DateTime?
+  id           String    @id @default(cuid())
+  resourceId   String
+  reporterId   String
+  reason       String
+  resolvedAt   DateTime?
   reviewedById String?
-  createdAt   DateTime @default(now())
+  createdAt    DateTime  @default(now())
 
   resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
   reporter User     @relation("ResourceReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
@@ -399,50 +441,59 @@ model ResourceReport {
 }
 
 model Exam {
-  id             String   @id @default(cuid())
-  title          String
-  type           ExamType
-  startsAt       DateTime?
-  endsAt         DateTime?
-  room           String?
-  syllabus       String?
-  sourceUrl      String?
+  id              String             @id @default(cuid())
+  title           String
+  type            ExamType
+  startsAt        DateTime?
+  endsAt          DateTime?
+  room            String?
+  syllabus        String?
+  sourceUrl       String?
   sourceCheckedAt DateTime?
-  trust          DataTrust @default(COMMUNITY)
-  subjectId      String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  trust           DataTrust          @default(COMMUNITY)
+  subjectId       String?
+  subjectLabel    String?
+  semester        Int?
+  status          AnnouncementStatus @default(PUBLISHED)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
   subject Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
 
   @@index([startsAt, type])
   @@index([subjectId, startsAt])
+  @@index([status, startsAt])
 }
 
 model Company {
-  id          String   @id @default(cuid())
-  name        String   @unique
-  websiteUrl  String?
-  description String?
-  sourceUrl   String?
+  id              String    @id @default(cuid())
+  name            String    @unique
+  websiteUrl      String?
+  description     String?
+  sourceUrl       String?
   sourceCheckedAt DateTime?
-  trust       DataTrust @default(COMMUNITY)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  trust           DataTrust @default(COMMUNITY)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   experiences PlacementExperience[]
 }
 
 model PlacementExperience {
-  id          String   @id @default(cuid())
-  companyId   String
-  authorId    String?
-  title       String
-  content     String
-  trust       DataTrust @default(COMMUNITY)
-  isApproved  Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String    @id @default(cuid())
+  companyId     String
+  authorId      String?
+  title         String
+  content       String
+  role          String?
+  year          Int?
+  outcome       String?
+  trust         DataTrust @default(COMMUNITY)
+  isApproved    Boolean   @default(false)
+  rejectionNote String?
+  reviewedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   author  User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
@@ -452,17 +503,17 @@ model PlacementExperience {
 }
 
 model Announcement {
-  id             String   @id @default(cuid())
-  title          String
-  content        String
-  sourceUrl      String?
+  id              String             @id @default(cuid())
+  title           String
+  content         String
+  sourceUrl       String?
   sourceCheckedAt DateTime?
-  trust          DataTrust @default(OFFICIAL)
-  status         AnnouncementStatus @default(DRAFT)
-  publishedAt    DateTime?
-  campusId       String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  trust           DataTrust          @default(OFFICIAL)
+  status          AnnouncementStatus @default(DRAFT)
+  publishedAt     DateTime?
+  campusId        String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
   campus Campus? @relation(fields: [campusId], references: [id], onDelete: SetNull)
 
@@ -471,36 +522,86 @@ model Announcement {
 }
 
 model CampusEvent {
-  id          String   @id @default(cuid())
+  id          String             @id @default(cuid())
   title       String
   description String?
   startsAt    DateTime?
   endsAt      DateTime?
   venue       String?
   sourceUrl   String?
-  trust       DataTrust @default(COMMUNITY)
+  category    String?
+  trust       DataTrust          @default(COMMUNITY)
+  status      AnnouncementStatus @default(PUBLISHED)
   campusId    String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
 
   campus Campus? @relation(fields: [campusId], references: [id], onDelete: SetNull)
 
   @@index([campusId, startsAt])
+  @@index([status, startsAt])
+}
+
+model Club {
+  id              String             @id @default(cuid())
+  name            String             @unique
+  category        String
+  description     String
+  websiteUrl      String?
+  instagramUrl    String?
+  sourceUrl       String?
+  sourceCheckedAt DateTime?
+  trust           DataTrust          @default(COMMUNITY)
+  status          AnnouncementStatus @default(PUBLISHED)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([status, category])
+}
+
+model Opportunity {
+  id              String             @id @default(cuid())
+  title           String
+  company         String
+  kind            OpportunityKind
+  description     String?
+  eligibility     String?
+  location        String?
+  deadline        DateTime?
+  applyUrl        String?
+  sourceLabel     String
+  sourceUrl       String
+  sourceCheckedAt DateTime
+  trust           DataTrust          @default(VERIFIED)
+  status          AnnouncementStatus @default(PUBLISHED)
+  createdById     String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([status, kind, deadline])
 }
 
 model Discussion {
-  id        String   @id @default(cuid())
-  title     String
-  body      String
-  authorId  String?
-  isHidden  Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String             @id @default(cuid())
+  title           String
+  body            String
+  category        DiscussionCategory @default(DISCUSSION)
+  tags            String[]           @default([])
+  authorId        String?
+  isHidden        Boolean            @default(false)
+  hiddenReason    String?
+  acceptedReplyId String?            @unique
+  lastActivityAt  DateTime           @default(now())
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
-  author  User?             @relation(fields: [authorId], references: [id], onDelete: SetNull)
-  replies DiscussionReply[]
+  author        User?              @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  replies       DiscussionReply[]  @relation("DiscussionReplies")
+  acceptedReply DiscussionReply?   @relation("AcceptedReply", fields: [acceptedReplyId], references: [id], onDelete: SetNull)
+  reports       DiscussionReport[]
 
   @@index([isHidden, createdAt])
+  @@index([isHidden, category, lastActivityAt])
   @@index([authorId])
 }
 
@@ -510,14 +611,98 @@ model DiscussionReply {
   authorId     String?
   body         String
   isHidden     Boolean  @default(false)
+  hiddenReason String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  discussion Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
-  author     User?      @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  discussion  Discussion         @relation("DiscussionReplies", fields: [discussionId], references: [id], onDelete: Cascade)
+  author      User?              @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  acceptedFor Discussion?        @relation("AcceptedReply")
+  reports     DiscussionReport[]
 
   @@index([discussionId, isHidden, createdAt])
   @@index([authorId])
+}
+
+model DiscussionReport {
+  id           String    @id @default(cuid())
+  discussionId String?
+  replyId      String?
+  reporterId   String
+  reason       String
+  resolvedAt   DateTime?
+  resolvedById String?
+  createdAt    DateTime  @default(now())
+
+  discussion Discussion?      @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  reply      DiscussionReply? @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  reporter   User             @relation("DiscussionReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([resolvedAt, createdAt])
+  @@index([discussionId])
+  @@index([replyId])
+  @@index([reporterId, createdAt])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String?
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model UserPreference {
+  userId              String   @id
+  dashboardWidgets    String[] @default([])
+  notifyReplies       Boolean  @default(true)
+  notifyModeration    Boolean  @default(true)
+  notifyAnnouncements Boolean  @default(true)
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model JobApplication {
+  id        String            @id @default(cuid())
+  userId    String
+  company   String
+  role      String
+  kind      JobKind           @default(INTERNSHIP)
+  status    ApplicationStatus @default(APPLIED)
+  location  String?
+  url       String?
+  deadline  DateTime?
+  appliedAt DateTime?
+  notes     String?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, updatedAt])
+}
+
+model ResumeVersion {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  url       String
+  notes     String?
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model AuditEvent {

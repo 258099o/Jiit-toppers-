@@ -1,64 +1,40 @@
-import { NextResponse, type NextRequest } from 'next/server';
-import { z } from 'zod';
-import { requireAppUser } from '@/lib/auth/current-user';
+import { type NextRequest } from 'next/server';
+import { appUserSelect } from '@/lib/auth/current-user';
+import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
-import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
+import { profileUpdateSchema } from '@/lib/validation/platform.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function jsonNoStore(body: unknown, status = 200) {
-  return NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
+export async function GET(request: NextRequest) {
+  const auth = await guard(request);
+  if (!auth.ok) return auth.response;
+  return jsonNoStore({ user: auth.user });
 }
-
-export async function GET() {
-  const result = await requireAppUser();
-  if (!result.ok) return jsonNoStore({ error: result.code }, result.status);
-  return jsonNoStore({ user: result.user });
-}
-
-const profileUpdateSchema = z.object({
-  name: z.string().trim().min(1).max(80).nullable(),
-}).strict();
 
 export async function PATCH(request: NextRequest) {
-  // Cookie-authenticated mutations must originate from this exact site.
-  if (request.headers.get('origin') !== request.nextUrl.origin) {
-    return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  }
+  const auth = await guard(request, { mutate: true });
+  if (!auth.ok) return auth.response;
 
-  const result = await requireAppUser();
-  if (!result.ok) return jsonNoStore({ error: result.code }, result.status);
+  const parsed = await parseBody(request, profileUpdateSchema, 8_000, 'INVALID_PROFILE');
+  if (!parsed.ok) return parsed.response;
 
-  const boundedBody = await readJsonBounded(request, 32_000);
-  if (!boundedBody.ok) {
-    return jsonNoStore(
-      { error: boundedBody.reason === 'TOO_LARGE' ? 'REQUEST_TOO_LARGE' : 'INVALID_JSON' },
-      boundedBody.reason === 'TOO_LARGE' ? 413 : 400,
-    );
-  }
-  const body: unknown = boundedBody.value;
-
-  const parsed = profileUpdateSchema.safeParse(body);
-  if (!parsed.success) return jsonNoStore({ error: 'INVALID_PROFILE' }, 400);
-
+  const { name, bio, admissionYear, currentSemester } = parsed.data;
   try {
     const user = await prisma.user.update({
-      where: { id: result.user.id },
-      data: { name: parsed.data.name },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        campusId: true,
-        branchId: true,
-        admissionYear: true,
-        createdAt: true,
+      // Ownership: the row is always the caller's own, resolved from the session.
+      where: { id: auth.user.id },
+      data: {
+        ...(name !== undefined && { name }),
+        ...(bio !== undefined && { bio: bio || null }),
+        ...(admissionYear !== undefined && { admissionYear }),
+        ...(currentSemester !== undefined && { currentSemester }),
       },
+      select: appUserSelect,
     });
     return jsonNoStore({ user });
   } catch {
-    return jsonNoStore({ error: 'DATABASE_UNAVAILABLE' }, 503);
+    return databaseUnavailable();
   }
 }

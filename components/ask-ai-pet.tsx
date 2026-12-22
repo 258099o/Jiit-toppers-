@@ -8,7 +8,7 @@ import {
   sendAiPetMessage,
   type AiPetChatTurn,
 } from '@/lib/ai-pet-bridge';
-import type { Section } from './jt-navigation';
+export type AssistantSection = string;
 import './ask-ai-pet.css';
 
 const STARTER_PROMPTS = [
@@ -28,22 +28,22 @@ function PetMascotSvg({ size = 26 }: { size?: number }) {
       aria-hidden="true"
     >
       {/* Graduation / Codex antenna spark */}
-      <line x1="18" y1="4" x2="18" y2="8.5" stroke="#fde047" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="18" cy="3.5" r="2.2" fill="#fde047" />
+      <line x1="18" y1="4" x2="18" y2="8.5" stroke="#ff9a4d" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="18" cy="3.5" r="2.2" fill="#ff9a4d" />
       {/* Little ears / headphones */}
-      <rect x="3" y="14" width="4" height="9" rx="2" fill="#f59e0b" />
-      <rect x="29" y="14" width="4" height="9" rx="2" fill="#f59e0b" />
-      {/* Friendly cream-gold head */}
-      <rect x="6" y="8" width="24" height="21" rx="10.5" fill="#fffdf7" stroke="#fde68a" strokeWidth="1.6" />
+      <rect x="3" y="14" width="4" height="9" rx="2" fill="#ff7a1a" />
+      <rect x="29" y="14" width="4" height="9" rx="2" fill="#ff7a1a" />
+      {/* Friendly head */}
+      <rect x="6" y="8" width="24" height="21" rx="10.5" fill="#ffffff" stroke="#d5caff" strokeWidth="1.6" />
       {/* Visor */}
-      <rect x="9.5" y="13.5" width="17" height="9.5" rx="4.75" fill="#0d402d" />
+      <rect x="9.5" y="13.5" width="17" height="9.5" rx="4.75" fill="#0e1a3a" />
       {/* Eyes */}
-      <circle className="jt-pet-eye" cx="14.5" cy="18" r="1.9" fill="#fde047" />
-      <circle className="jt-pet-eye" cx="21.5" cy="18" r="1.9" fill="#fde047" />
+      <circle className="jt-pet-eye" cx="14.5" cy="18" r="1.9" fill="#ff9a4d" />
+      <circle className="jt-pet-eye" cx="21.5" cy="18" r="1.9" fill="#ff9a4d" />
       {/* Little smile */}
       <path
         d="M15.5 25.5C16.8 26.8 19.2 26.8 20.5 25.5"
-        stroke="#0e4431"
+        stroke="#5a35f0"
         strokeWidth="1.6"
         strokeLinecap="round"
       />
@@ -55,7 +55,7 @@ export function AskAiPet({
   currentSection,
   endpoint,
 }: {
-  currentSection: Section;
+  currentSection: AssistantSection;
   endpoint?: string;
 }) {
   const [open, setOpen] = useState(false);

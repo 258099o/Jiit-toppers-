@@ -556,7 +556,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
           </div>
 
           {pendingRequests.length === 0 ? (
-            <p style={{ margin: 0, fontSize: 13, color: '#cfe0ec' }}>
+            <p style={{ margin: 0, fontSize: 13, color: '#c3c9e2' }}>
               No pending hackathon requests right now.
             </p>
           ) : (
@@ -610,7 +610,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
                   <p className="jt-hack-desc" style={{ marginBottom: 8 }}>
                     {req.description}
                   </p>
-                  <p style={{ margin: 0, fontSize: 12, color: '#466076' }}>
+                  <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>
                     Reg: {req.registrationDeadline} · Event: {req.eventStartDate} to{' '}
                     {req.eventEndDate} · Team: {req.teamMin}-{req.teamMax} · Prize: {req.prizePool}
                   </p>

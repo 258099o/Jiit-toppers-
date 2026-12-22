@@ -277,7 +277,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
       <div className="jt-place-hero">
         <div className="jt-place-rate-row">
           <div>
-            <span className="jt-kicker" style={{ color: '#b45309' }}>
+            <span className="jt-kicker" style={{ color: 'var(--warm-text)' }}>
               {dataset.graduatingBatch.toUpperCase()} ·{' '}
               {activeBranchStat ? activeBranchStat.branch.toUpperCase() : 'ALL BRANCHES'}
             </span>
@@ -487,7 +487,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                       y1={gy}
                       x2={svgWidth - 18}
                       y2={gy}
-                      stroke="#ebe2d0"
+                      stroke="#e3e6ef"
                       strokeDasharray="3 4"
                     />
                   );
@@ -496,7 +496,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                 {trendMetric === 'rate' && ratePoints ? (
                   <polyline
                     fill="none"
-                    stroke="#ca8a04"
+                    stroke="#ff7a1a"
                     strokeWidth="2.5"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -523,16 +523,16 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                           rx={7}
                           fill={
                             pct === null
-                              ? '#f3ece0'
+                              ? '#e9e3ff'
                               : isLive
-                                ? '#ca8a04'
-                                : '#0e4431'
+                                ? '#ff7a1a'
+                                : '#5a35f0'
                           }
-                          stroke={isLive ? '#0e4431' : 'none'}
+                          stroke={isLive ? '#5a35f0' : 'none'}
                           strokeDasharray={isLive || pct === null ? '4 2' : undefined}
                         />
                         {pct !== null ? (
-                          <circle cx={centerX} cy={barY} r={4} fill="#fde047" stroke="#0e4431" strokeWidth="1.5" />
+                          <circle cx={centerX} cy={barY} r={4} fill="#ff9a4d" stroke="#5a35f0" strokeWidth="1.5" />
                         ) : null}
                         <text
                           x={centerX}
@@ -540,7 +540,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                           textAnchor="middle"
                           fontSize="11"
                           fontWeight="800"
-                          fill="#111111"
+                          fill="currentColor"
                         >
                           {pct !== null ? `${pct}%` : 'NIRF n/a'}
                         </text>
@@ -550,7 +550,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                           textAnchor="middle"
                           fontSize="11"
                           fontWeight="700"
-                          fill="#111111"
+                          fill="currentColor"
                         >
                           {row.academicYear}
                         </text>
@@ -560,7 +560,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                           textAnchor="middle"
                           fontSize="9.5"
                           fontWeight="600"
-                          fill={isLive ? '#a16207' : '#78716c'}
+                          fill={isLive ? '#a84605' : '#5b6483'}
                         >
                           {getStatusPillText(row.status)}
                         </text>
@@ -589,7 +589,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                         width={singleW}
                         height={highH}
                         rx={4}
-                        fill="#0e4431"
+                        fill="#5a35f0"
                       />
                       {avgH > 0 ? (
                         <rect
@@ -598,7 +598,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                           width={singleW}
                           height={avgH}
                           rx={4}
-                          fill="#ca8a04"
+                          fill="#ff7a1a"
                         />
                       ) : null}
                       {medH > 0 ? (
@@ -608,8 +608,8 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                           width={singleW}
                           height={medH}
                           rx={4}
-                          fill="#fde047"
-                          stroke="#a16207"
+                          fill="#ff9a4d"
+                          stroke="#a84605"
                           strokeWidth="0.8"
                         />
                       ) : null}
@@ -619,7 +619,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                         textAnchor="middle"
                         fontSize="10.5"
                         fontWeight="800"
-                        fill="#111111"
+                        fill="currentColor"
                       >
                         ₹{row.highestPackageLpa}L
                       </text>
@@ -629,7 +629,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                         textAnchor="middle"
                         fontSize="11"
                         fontWeight="700"
-                        fill="#111111"
+                        fill="currentColor"
                       >
                         {row.academicYear}
                       </text>
@@ -639,7 +639,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                         textAnchor="middle"
                         fontSize="9.5"
                         fontWeight="600"
-                        fill={isLive ? '#a16207' : '#78716c'}
+                        fill={isLive ? '#a84605' : '#5b6483'}
                       >
                         {getStatusPillText(row.status)}
                       </text>
@@ -652,9 +652,9 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
 
           {trendMetric === 'packages' ? (
             <div className="jt-trend-legend" aria-hidden="true">
-              <span><i style={{ background: '#0e4431' }} /> Highest CTC</span>
-              <span><i style={{ background: '#ca8a04' }} /> Average CTC</span>
-              <span><i style={{ background: '#fde047', border: '1px solid #a16207' }} /> Median CTC</span>
+              <span><i style={{ background: '#5a35f0' }} /> Highest CTC</span>
+              <span><i style={{ background: '#ff7a1a' }} /> Average CTC</span>
+              <span><i style={{ background: '#ff9a4d', border: '1px solid #a84605' }} /> Median CTC</span>
             </div>
           ) : null}
         </div>
@@ -846,7 +846,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                       width={barWidth}
                       height={barHeight}
                       rx={6}
-                      fill={pt.offers === maxTimelineOffers ? '#0e4431' : '#ca8a04'}
+                      fill={pt.offers === maxTimelineOffers ? '#5a35f0' : '#ff7a1a'}
                     />
                     <text
                       x={x + barWidth / 2}
@@ -854,7 +854,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
                       textAnchor="middle"
                       fontSize="10"
                       fontWeight="700"
-                      fill="#111111"
+                      fill="currentColor"
                     >
                       {pt.offers}
                     </text>
