@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Instrument_Serif, Inter, Space_Grotesk } from 'next/font/google';
+import { Bricolage_Grotesque, Caveat, Inter } from 'next/font/google';
 import { themeInitScript } from '@/lib/site/theme-script';
 import './globals.css';
 
@@ -9,17 +9,18 @@ const inter = Inter({
   display: 'swap',
 });
 
-const spaceGrotesk = Space_Grotesk({
+// Headings: chunky and a little playful, like a quest map's title cartouche.
+const bricolage = Bricolage_Grotesque({
   subsets: ['latin'],
   variable: '--font-head-loaded',
   display: 'swap',
 });
 
-const instrumentSerif = Instrument_Serif({
+// Handwritten map annotations only.
+const caveat = Caveat({
   subsets: ['latin'],
-  weight: '400',
-  style: ['normal', 'italic'],
-  variable: '--font-serif-loaded',
+  weight: ['500', '700'],
+  variable: '--font-hand-loaded',
   display: 'swap',
 });
 
@@ -56,7 +57,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-IN" className={`${inter.variable} ${spaceGrotesk.variable} ${instrumentSerif.variable}`} data-theme="light" suppressHydrationWarning>
+    <html lang="en-IN" className={`${inter.variable} ${bricolage.variable} ${caveat.variable}`} data-theme="light" suppressHydrationWarning>
       <head>
         {/* Static, first-party constant (no user input): applies the saved theme before paint. */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />

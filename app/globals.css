@@ -66,8 +66,9 @@
 
   /* Type */
   --font-sans: var(--font-sans-loaded, 'Inter'), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-head: var(--font-head-loaded, 'Space Grotesk'), var(--font-sans);
-  --font-serif: var(--font-serif-loaded, 'Instrument Serif'), ui-serif, Georgia, serif;
+  --font-head: var(--font-head-loaded, 'Bricolage Grotesque'), var(--font-sans);
+  --font-hand: var(--font-hand-loaded, 'Caveat'), 'Segoe Print', cursive;
+  --font-serif: var(--font-head);
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   /* Shape */
@@ -233,23 +234,9 @@ button:disabled { cursor: not-allowed; }
   color: var(--ink);
 }
 
-.serif {
-  font-family: var(--font-serif);
-  font-weight: 400;
-  font-style: italic;
-  letter-spacing: -0.01em;
-}
+.serif { font: inherit; }
 
-/* Signature: ink-blue words with a honey highlighter stroke underneath. */
-.grad-text {
-  color: var(--accent-text);
-  background-image: linear-gradient(transparent 62%, color-mix(in srgb, var(--honey-400) 70%, transparent) 62%, color-mix(in srgb, var(--honey-400) 70%, transparent) 92%, transparent 92%);
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  padding-inline: 0.06em;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
+.grad-text { color: inherit; }
 [data-theme='dark'] .grad-text { background-image: linear-gradient(transparent 70%, rgba(244, 200, 74, 0.32) 70%, rgba(244, 200, 74, 0.32) 94%, transparent 94%); }
 
 .sr-only {
@@ -686,23 +673,26 @@ button:disabled { cursor: not-allowed; }
 .page-head p.lead { margin-top: 10px; max-width: 64ch; }
 .page-head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
+/* Place label: where on the semester map this page sits. */
 .eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 7px;
+  margin-bottom: 10px;
   color: var(--accent-text);
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-family: var(--font-hand);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1;
 }
 .eyebrow::before {
   content: '';
-  width: 18px;
-  height: 2px;
-  border-radius: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
   background: var(--honey-500);
+  box-shadow: inset 0 0 0 3px var(--honey-500), inset 0 0 0 6px var(--surface);
 }
 
 .lead {
@@ -2268,3 +2258,159 @@ code { font-family: var(--font-mono); font-size: 0.86em; padding: 1px 5px; borde
 .portal-facts dd { margin: 2px 0 0; font-family: var(--font-head); font-size: 1.15rem; font-weight: 700; color: var(--ink); }
 .stat-alert { border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
 .stat-alert .stat-value { color: var(--danger); }
+
+/* ===================================================================
+   Semester Quest: the landing map
+   =================================================================== */
+:root {
+  --map-paper: #fbf3df;
+  --map-sand: #ecdcb5;
+  --map-sky: #f6ead0;
+  --map-ink: #23365c;
+  --map-lapis: #2c5291;
+  --map-water: #bcd0ea;
+  --map-tree: #8fa77a;
+  --map-honey: #e9b320;
+  --map-trail: #b37f0c;
+}
+[data-theme='dark'] {
+  --map-paper: #1a2740;
+  --map-sand: #2b3a57;
+  --map-sky: #15203a;
+  --map-ink: #e8dcc0;
+  --map-lapis: #6f95d6;
+  --map-water: #23406b;
+  --map-tree: #4f6b5a;
+  --map-honey: #f4c84a;
+  --map-trail: #f4c84a;
+}
+
+.quest-hero { position: relative; padding: clamp(28px, 5vw, 64px) 0 clamp(24px, 4vw, 48px); }
+.quest-hero-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 48px; align-items: end; margin-bottom: clamp(18px, 3vw, 30px); }
+.quest-hero h1 { font-size: clamp(2.5rem, 1.6rem + 4.2vw, 5rem); line-height: 0.98; letter-spacing: -0.035em; font-weight: 800; max-width: 13ch; }
+.quest-hero .lead { max-width: 54ch; margin-top: 16px; }
+.quest-hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.quest-note { position: relative; max-width: 230px; padding-bottom: 46px; font-family: var(--font-hand); font-size: 1.45rem; line-height: 1.15; color: var(--accent-text); transform: rotate(-3deg); }
+.quest-note svg { position: absolute; left: 40%; bottom: 0; color: var(--map-trail); }
+
+.quest-map {
+  --mx: 0; --my: 0; --sy: 0;
+  position: relative;
+  border-radius: 24px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 30px 60px -30px rgba(84, 62, 24, 0.45), 0 0 0 1px var(--border-strong);
+  overflow: hidden;
+  animation: quest-unroll 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.quest-map svg { display: block; width: 100%; height: auto; }
+@keyframes quest-unroll { from { clip-path: inset(0 50% 0 50% round 24px); opacity: 0.3; } to { clip-path: inset(0 0 0 0 round 24px); opacity: 1; } }
+
+.quest-paper-bg { fill: var(--map-paper); }
+.quest-sky { fill: var(--map-sky); }
+.quest-contour { fill: none; stroke: var(--map-sand); stroke-width: 2; }
+.quest-paper { fill: var(--map-paper); stroke: var(--map-ink); stroke-width: 2.2; stroke-linejoin: round; }
+.quest-sand { fill: var(--map-sand); stroke: var(--map-ink); stroke-width: 2; stroke-linejoin: round; }
+.quest-lapis { fill: var(--map-lapis); stroke: var(--map-ink); stroke-width: 2; stroke-linejoin: round; }
+.quest-honey { fill: var(--map-honey); stroke: var(--map-ink); stroke-width: 2; stroke-linejoin: round; }
+.quest-ink { fill: none; stroke: var(--map-ink); stroke-width: 2.2; stroke-linecap: round; }
+.quest-honey-line { fill: none; stroke: var(--map-honey); stroke-width: 3; stroke-linecap: round; }
+.quest-stripe { stroke: #c84b3a; stroke-width: 6; }
+.quest-beam { fill: var(--map-honey); opacity: 0.28; }
+.quest-flame { fill: var(--map-honey); stroke: var(--map-ink); stroke-width: 2; transform-origin: 0 -12px; }
+.quest-tree { fill: var(--map-tree); stroke: var(--map-ink); stroke-width: 1.8; stroke-linejoin: round; }
+.quest-sun { fill: var(--map-honey); opacity: 0.9; }
+.quest-cloud ellipse { fill: var(--map-paper); stroke: var(--map-sand); stroke-width: 2; }
+.quest-sea { fill: var(--map-water); }
+.quest-river { fill: none; stroke: var(--map-water); stroke-width: 18; stroke-linecap: round; }
+.quest-wave { fill: none; stroke: var(--map-lapis); stroke-width: 2; opacity: 0.5; stroke-linecap: round; }
+.quest-compass .quest-paper { fill: var(--map-paper); }
+.quest-hand { font-family: var(--font-hand); font-size: 24px; font-weight: 700; fill: var(--map-ink); }
+.quest-hand-sm { font-size: 18px; }
+.quest-x { stroke: #c84b3a; stroke-width: 4; stroke-linecap: round; }
+
+.quest-trail { fill: none; stroke: var(--map-trail); stroke-width: 4; stroke-dasharray: 0.5 13; stroke-linecap: round; }
+.quest-trail-shadow { fill: none; stroke: var(--map-sand); stroke-width: 14; stroke-linecap: round; opacity: 0.55; }
+.quest-reveal-path { fill: none; stroke: #fff; stroke-width: 30; stroke-dasharray: 1; stroke-dashoffset: 1; animation: quest-draw 5.2s cubic-bezier(0.45, 0, 0.25, 1) 0.7s forwards; }
+@keyframes quest-draw { to { stroke-dashoffset: 0; } }
+
+.quest-place { cursor: pointer; outline: none; }
+.quest-place-ground { fill: var(--map-sand); opacity: 0.7; }
+.quest-place-art { transition: transform 260ms cubic-bezier(0.3, 1.5, 0.5, 1); transform-box: fill-box; transform-origin: 50% 100%; }
+.quest-place:hover .quest-place-art, .quest-place:focus-visible .quest-place-art { transform: translateY(-6px) scale(1.06); }
+.quest-label { transition: fill 160ms; paint-order: stroke; stroke: var(--map-paper); stroke-width: 6px; stroke-linejoin: round; }
+.quest-place:hover .quest-label, .quest-place:focus-visible .quest-label { fill: var(--map-lapis); }
+.quest-hit { fill: transparent; }
+.quest-place:focus-visible .quest-place-ground { fill: var(--map-honey); opacity: 1; }
+
+.quest-owl-wing { fill: #17356a; stroke: var(--map-ink); stroke-width: 1.5; }
+.quest-owl-belly { fill: #f7efdc; }
+.quest-owl-eye { fill: #fffbf1; stroke: var(--map-ink); stroke-width: 1; }
+.quest-owl-pupil { fill: #172a4e; }
+.quest-owl-cap { fill: #172a4e; }
+.quest-owl-body { animation: quest-flap 0.5s ease-in-out infinite alternate; }
+@keyframes quest-flap { from { transform: translate(0, -64px); } to { transform: translate(0, -70px); } }
+.quest-owl-body { transform: translate(0, -64px); }
+.quest-map[data-still] .quest-owl-body { animation: none; }
+
+/* Depth: far layers move least. */
+.quest-layer { transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.quest-far { transform: translate(calc(var(--mx) * -6px), calc(var(--my) * -4px + var(--sy) * 40px)); }
+.quest-mid { transform: translate(calc(var(--mx) * -12px), calc(var(--my) * -8px + var(--sy) * 18px)); }
+.quest-near { transform: translate(calc(var(--mx) * -20px), calc(var(--my) * -12px)); }
+.quest-cloud-a { animation: quest-drift 26s linear infinite alternate; }
+.quest-cloud-b { animation: quest-drift 34s linear infinite alternate-reverse; }
+@keyframes quest-drift { from { transform: translateX(-30px); } to { transform: translateX(40px); } }
+.quest-sun-rays { transform-origin: 930px 96px; animation: quest-spin 60s linear infinite; }
+@keyframes quest-spin { to { transform: rotate(360deg); } }
+.quest-flame { animation: quest-flicker 1.4s ease-in-out infinite alternate; }
+@keyframes quest-flicker { from { transform: scale(1, 1); } to { transform: scale(0.9, 1.12); } }
+
+/* Legend: the same places as an accessible list. */
+.quest-legend { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.quest-legend a { display: flex; gap: 12px; align-items: center; height: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); text-decoration: none; transition: border-color var(--dur-fast), transform var(--dur-fast); }
+.quest-legend a:hover { border-color: var(--honey-500); transform: translateY(-2px); }
+.quest-legend a:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.quest-legend strong { display: block; font-family: var(--font-head); font-size: 0.98rem; }
+.quest-legend small { color: var(--muted); font-size: 0.8rem; }
+
+@media (max-width: 860px) {
+  .quest-hero-head { grid-template-columns: minmax(0, 1fr); }
+  .quest-note { display: none; }
+}
+@media (max-width: 640px) {
+  .quest-label, .quest-hand { display: none; }
+  .quest-map { border-radius: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quest-map, .quest-cloud-a, .quest-cloud-b, .quest-sun-rays, .quest-flame, .quest-owl-body, .quest-reveal-path { animation: none !important; }
+  .quest-layer { transform: none !important; transition: none; }
+}
+
+/* Tilt cards: answer the pointer with a little depth. */
+.tilt { transform-style: preserve-3d; transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 300ms; will-change: transform; }
+.tilt[data-active] { transition-duration: 80ms; box-shadow: var(--shadow-lg); }
+.tilt::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(260px circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 249, 230, 0.55), transparent 60%); opacity: 0; transition: opacity 200ms; }
+.tilt[data-active]::after { opacity: 1; }
+[data-theme='dark'] .tilt::after { background: radial-gradient(260px circle at var(--gx, 50%) var(--gy, 50%), rgba(244, 200, 74, 0.12), transparent 60%); }
+.try-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(20px, 4vw, 56px); align-items: center; }
+.hero-trust-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; font-size: 0.9rem; color: var(--ink-2); }
+.hero-trust-list li { display: flex; align-items: center; gap: 8px; }
+.hero-trust-list svg { color: var(--success); flex-shrink: 0; }
+@media (max-width: 860px) { .try-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) {
+  .quest-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .quest-legend a { padding: 10px; gap: 8px; }
+  .quest-legend small { display: none; }
+  .quest-legend .icon-tile { width: 32px; height: 32px; }
+}
+
+/* Route loader */
+.map-loader { display: grid; justify-items: center; gap: 6px; padding: clamp(28px, 6vw, 56px) 0 8px; color: var(--muted); font-family: var(--font-hand); font-size: 1.4rem; }
+.map-loader-trail { fill: none; stroke: var(--map-trail); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: map-loader-draw 1.6s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
+@keyframes map-loader-draw { 0% { stroke-dashoffset: 1; } 70%, 100% { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .map-loader-trail { animation: none; stroke-dashoffset: 0; } }
+
+/* Paper grain under everything (very faint; skipped in dark mode). */
+body {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.33 0 0 0 0 0.18 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+[data-theme='dark'] body { background-image: none; }

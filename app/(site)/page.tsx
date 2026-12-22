@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
-  ArrowRight,
   BookOpen,
   Briefcase,
   CalendarClock,
@@ -13,17 +12,18 @@ import {
   MessagesSquare,
   ShieldCheck,
   Sparkles,
-  Trophy,
 } from 'lucide-react';
 import { HeroAttendance } from '@/components/landing/hero-attendance';
 import { LegacyHashRedirect } from '@/components/landing/legacy-hash-redirect';
 import { NavIcon } from '@/components/shell/nav-icon';
+import { QuestMap } from '@/components/landing/quest-map';
 import { Reveal, Stagger, StaggerItem } from '@/components/ui/motion';
+import { Tilt } from '@/components/ui/tilt';
 import { getViewer } from '@/lib/auth/viewer';
-import { primaryNav, quickActions } from '@/lib/site/nav';
+import { primaryNav } from '@/lib/site/nav';
 
 export const metadata: Metadata = {
-  title: 'JIIT Toppers: your semester, organised',
+  title: 'JIIT Toppers: your semester, mapped out',
   description:
     'A student-built workspace for JIIT: track grades and attendance, plan exams, find verified study resources, manage placements and ask the community.',
 };
@@ -77,8 +77,8 @@ const pillars = [
 ];
 
 const steps = [
-  { title: 'Sign in with your email', body: 'A secure email link signs you in. Connecting your JIIT portal is optional, and that password is never stored.' },
-  { title: 'Add your semester', body: 'Type in subjects or import a CSV you exported yourself. You can edit or delete it at any time.' },
+  { title: 'Sign in with Google or email', body: 'Use your Google account or a one-time email link. Connecting your JIIT portal is optional, and that password is never stored.' },
+  { title: 'Connect My JIIT', body: 'Link your student portal once per session to see live attendance, your datesheet and results. Prefer not to? Type your numbers in instead.' },
   { title: 'Plan and stay ahead', body: 'Your dashboard shows attendance risk, upcoming exams, deadlines and replies in one place.' },
 ];
 
@@ -101,85 +101,56 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         </div>
       )}
 
-      <section className="hero" aria-labelledby="hero-title">
-        <div className="hero-bg" aria-hidden="true" />
-        <div className="hero-grid-lines" aria-hidden="true" />
-        <div className="container">
-          <div className="hero-inner">
-            <Reveal y={10}>
-              <Link href="/community" className="hero-pill">
-                <span className="badge badge-accent">New</span>
-                Community Q&amp;A with accepted answers <ArrowRight size={14} aria-hidden="true" />
-              </Link>
-            </Reveal>
-            <Reveal delay={0.05}>
-              <h1 id="hero-title">
-                Your whole semester, <span className="serif grad-text">organised.</span>
-              </h1>
-            </Reveal>
-            <Reveal delay={0.1}>
-              <p className="lead">
-                JIIT Toppers is a student-built workspace for Jaypee Institute of Information Technology. Track grades and
-                attendance, plan exams, find trusted study material and manage placements, all in one calm place.
-              </p>
-            </Reveal>
-            <Reveal delay={0.15} className="hero-actions">
+      <section className="quest-hero" aria-labelledby="hero-title">
+        <div className="container quest-hero-head">
+          <Reveal y={12}>
+            <h1 id="hero-title">Your semester, mapped out.</h1>
+            <p className="lead">
+              Attendance, grades, exams, notes and placements for JIIT students, each one a place on the map.
+              Pick where you need to go. Topper the owl knows the way.
+            </p>
+            <div className="quest-hero-actions">
               {signedIn ? (
-                <Link href="/dashboard" className="btn btn-brand btn-lg">
-                  <LayoutDashboard size={18} aria-hidden="true" /> Open my dashboard
-                </Link>
+                <Link href="/dashboard" className="btn btn-brand btn-lg"><LayoutDashboard size={18} aria-hidden="true" /> Open my dashboard</Link>
               ) : (
-                <Link href="/sign-in?next=/dashboard" className="btn btn-brand btn-lg">
-                  Get started free <ArrowRight size={18} aria-hidden="true" />
-                </Link>
+                <Link href="/sign-in?next=/portal" className="btn btn-brand btn-lg">Start your semester</Link>
               )}
-              <Link href="/academics?tab=calculators" className="btn btn-secondary btn-lg">
-                <Calculator size={18} aria-hidden="true" /> Try the calculators
-              </Link>
-            </Reveal>
-            <Reveal delay={0.2} className="hero-trust">
-              <span><CheckCircle2 size={15} aria-hidden="true" /> Calculators work without an account</span>
-              <span><CheckCircle2 size={15} aria-hidden="true" /> Portal password never stored</span>
-              <span><CheckCircle2 size={15} aria-hidden="true" /> Independent student project</span>
-            </Reveal>
-          </div>
-
-          <Reveal delay={0.25} className="hero-preview">
-            <div className="hero-preview-bar" aria-hidden="true"><i /><i /><i /></div>
-            <div className="hero-preview-grid">
-              <HeroAttendance />
-              <div className="card card-gradient stack-sm">
-                <span className="icon-tile"><Calculator size={20} aria-hidden="true" /></span>
-                <h2 className="h5">SGPA &amp; CGPA forecasting</h2>
-                <p className="small muted">Enter your current CGPA and target. See the SGPA you need this semester, and whether it is achievable.</p>
-                <Link href="/academics?tab=forecast" className="link-arrow">Forecast now <ArrowRight size={15} aria-hidden="true" /></Link>
-              </div>
-              <div className="card card-ink stack-sm">
-                <span className="icon-tile icon-tile-warm"><Trophy size={20} aria-hidden="true" /></span>
-                <h2 className="h5">Verified hackathons</h2>
-                <p className="small">Moderated listings with source links and one-click calendar export.</p>
-                <Link href="/hackathons" className="link-arrow" style={{ color: '#fff' }}>See hackathons <ArrowRight size={15} aria-hidden="true" /></Link>
-              </div>
+              <Link href="/academics?tab=calculators" className="btn btn-secondary btn-lg"><Calculator size={18} aria-hidden="true" /> Try the calculators</Link>
             </div>
           </Reveal>
+          <p className="quest-note" aria-hidden="true">
+            Every place on this map is a real tool. Click one.
+            <svg width="60" height="44" viewBox="0 0 60 44" fill="none"><path d="M6 4 C 4 22, 18 36, 44 38 M36 30 L45 38 L35 43" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </p>
+        </div>
+        <div className="container">
+          <QuestMap />
+          <ul className="quest-legend" aria-label="Places on the map">
+            {primaryNav.map(item => (
+              <li key={item.href}>
+                <Link href={item.href}>
+                  <span className="icon-tile"><NavIcon name={item.icon} size={18} /></span>
+                  <span><strong>{item.label}</strong><small>{item.description}</small></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
-      <section className="section-sm" aria-label="Quick tools">
-        <div className="marquee">
-          <div className="marquee-track">
-            {[...quickActions, ...quickActions].map((action, index) => (
-              <Link
-                key={`${action.label}-${index}`}
-                href={action.href}
-                className="tool-chip"
-                tabIndex={index >= quickActions.length ? -1 : undefined}
-                aria-hidden={index >= quickActions.length ? true : undefined}
-              >
-                <Sparkles size={14} aria-hidden="true" /> {action.label}
-              </Link>
-            ))}
-          </div>
+      <section className="section" aria-labelledby="try-title">
+        <div className="container try-grid">
+          <Reveal className="stack">
+            <span className="eyebrow">No account needed</span>
+            <h2 id="try-title">Check your attendance right now</h2>
+            <p className="muted">Type the classes held and attended. You&apos;ll see how many you can miss, or how many you need, to stay at 75%. Nothing is saved.</p>
+            <ul className="hero-trust-list">
+              <li><CheckCircle2 size={16} aria-hidden="true" /> Calculators work without signing in</li>
+              <li><CheckCircle2 size={16} aria-hidden="true" /> Your portal password is never stored</li>
+              <li><CheckCircle2 size={16} aria-hidden="true" /> Built by JIIT students, not affiliated with JIIT</li>
+            </ul>
+          </Reveal>
+          <Reveal delay={0.08}><HeroAttendance /></Reveal>
         </div>
       </section>
 
@@ -187,7 +158,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         <div className="container stack-lg stack">
           <Reveal className="section-head">
             <div>
-              <span className="eyebrow">Everything in one place</span>
+              <span className="eyebrow">The places, up close</span>
               <h2 id="pillars-title">Built around a JIIT semester</h2>
             </div>
             <p>Each part works on its own, and they share data where it helps. Exam dates feed your dashboard, and grade records feed your forecasts.</p>
@@ -195,12 +166,14 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
           <Stagger className="bento">
             {pillars.map(pillar => (
               <StaggerItem key={pillar.href} className={pillar.span}>
-                <Link href={pillar.href} className="card card-hover card-link feature-card">
+                <Tilt>
+                <Link href={pillar.href} className="card card-link feature-card">
                   <span className={`icon-tile ${pillar.tone}`}><pillar.icon size={22} aria-hidden="true" /></span>
                   <h3>{pillar.title}</h3>
                   <p>{pillar.body}</p>
-                  <span className="link-arrow">{pillar.cta} <ArrowRight size={15} aria-hidden="true" /></span>
+                  <span className="link-arrow">{pillar.cta}</span>
                 </Link>
+                </Tilt>
               </StaggerItem>
             ))}
           </Stagger>
@@ -211,7 +184,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         <div className="container stack stack-lg">
           <Reveal className="section-head">
             <div>
-              <span className="eyebrow">How it works</span>
+              <span className="eyebrow">Getting started</span>
               <h2 id="how-title">Up and running in three steps</h2>
             </div>
           </Reveal>
@@ -227,36 +200,11 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         </div>
       </section>
 
-      <section className="section" aria-labelledby="explore-title">
-        <div className="container stack stack-lg">
-          <Reveal className="section-head">
-            <div>
-              <span className="eyebrow">Explore</span>
-              <h2 id="explore-title">Jump straight in</h2>
-            </div>
-            <p>Browsing is open to everyone. Your personal records need an account.</p>
-          </Reveal>
-          <Stagger className="grid grid-auto">
-            {primaryNav.map(item => (
-              <StaggerItem key={item.href}>
-                <Link href={item.href} className="card card-tight card-hover card-link row" style={{ display: 'flex', flexWrap: 'nowrap' }}>
-                  <span className="icon-tile"><NavIcon name={item.icon} size={20} /></span>
-                  <span className="stack" style={{ ['--stack-gap' as string]: '2px' }}>
-                    <strong>{item.label}</strong>
-                    <span className="small muted">{item.description}</span>
-                  </span>
-                </Link>
-              </StaggerItem>
-            ))}
-          </Stagger>
-        </div>
-      </section>
-
       <section className="section" aria-labelledby="principles-title" style={{ paddingTop: 0 }}>
         <div className="container stack stack-lg">
           <Reveal className="section-head">
             <div>
-              <span className="eyebrow">Our principles</span>
+              <span className="eyebrow">House rules</span>
               <h2 id="principles-title">Useful, private and honest</h2>
             </div>
           </Reveal>
@@ -279,7 +227,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
             <p>Free for every JIIT student. Built and maintained by students.</p>
             <div className="row">
               <Link href={signedIn ? '/dashboard' : '/sign-in?next=/dashboard'} className="btn btn-brand btn-lg">
-                {signedIn ? 'Open my dashboard' : 'Create your workspace'} <ArrowRight size={18} aria-hidden="true" />
+                {signedIn ? 'Open my dashboard' : 'Create your workspace'}
               </Link>
               <Link href="/vault" className="btn btn-lg" style={{ background: 'rgba(255,255,255,0.08)', color: '#fff', borderColor: 'rgba(255,255,255,0.18)' }}>
                 Browse resources
