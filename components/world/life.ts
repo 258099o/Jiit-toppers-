@@ -9,7 +9,7 @@ import { prng } from './textures';
  */
 
 /** A house block. base: an upper storey standing on another house's roof. upper: has one. */
-export type HouseSpot = { x: number; z: number; w: number; d: number; h: number; rot: number; base?: number; upper?: boolean };
+export type HouseSpot = { x: number; z: number; w: number; d: number; h: number; rot: number; base?: number; upper?: boolean; tint?: THREE.Color };
 
 export type Ctx = {
   world: THREE.Group;
@@ -217,7 +217,7 @@ export function buildCityDetails(ctx: Ctx) {
   const dark: THREE.Matrix4[] = [];
   const doors: THREE.Matrix4[] = [];
   const ledges: THREE.Matrix4[] = [];
-  const parapets: THREE.Matrix4[] = [];
+  const parapetsTinted: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
   const maxPanes = ctx.lowPower ? 1800 : 4200;
   const up = new THREE.Vector3(0, 1, 0);
   const place = (h: HouseSpot, face: number, u: number, y: number, out: number, sx: number, sy: number, sz: number, list: THREE.Matrix4[]) => {
@@ -229,28 +229,50 @@ export function buildCityDetails(ctx: Ctx) {
     tmp.updateMatrix();
     list.push(tmp.matrix.clone());
   };
-  for (const h of ctx.houses) {
-    // Parapet: a thin lime-washed rim round the flat roof.
-    tmp.position.set(h.x, h.h + 0.2, h.z);
+  const frames: THREE.Matrix4[] = [];
+  const hoods: THREE.Matrix4[] = [];
+  const plinths: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
+  const bands: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
+  const white = new THREE.Color('#efe9dc');
+  const ring = (h: HouseSpot, y: number, grow: number, height: number, c: THREE.Color, list: Array<{ m: THREE.Matrix4; c: THREE.Color }>) => {
+    tmp.position.set(h.x, y, h.z);
     tmp.rotation.set(0, h.rot, 0);
-    tmp.scale.set(h.w + 0.25, 0.4, h.d + 0.25);
+    tmp.scale.set(h.w + grow, height, h.d + grow);
     tmp.updateMatrix();
-    parapets.push(tmp.matrix.clone());
+    list.push({ m: tmp.matrix.clone(), c });
+  };
+  for (const h of ctx.houses) {
+    const base = h.base ?? 0;
+    // Lime-wash weathers paler at the top edges, where the sun and rain hit hardest.
+    const lime = (h.tint ?? white).clone().lerp(white, 0.35);
+    // Parapet: four thin walls round the flat roof, so the roof reads as a terrace, not a slab.
+    for (const face of [0, 1, 2, 3]) {
+      const along = face % 2 === 0 ? h.w : h.d;
+      const m = [] as THREE.Matrix4[];
+      place(h, face, 0, h.h + 0.32, -0.1, along + (face % 2 === 0 ? 0.04 : -0.36), 0.64, 0.2, m);
+      parapetsTinted.push({ m: m[0], c: lime });
+    }
+    // A moulded cornice under the parapet and a ledge at every floor.
+    ring(h, h.h - 0.08, 0.3, 0.18, lime, bands);
+    for (let y = base + 4; y < h.h - 1; y += 4) ring(h, y, 0.22, 0.14, lime, bands);
+    // A stone plinth where the house meets the street.
+    if (!base) ring(h, 0.3, 0.26, 0.6, new THREE.Color('#b29270').offsetHSL(0, 0, (rand() - 0.5) * 0.06), plinths);
     // A door with a stone sunshade (chhajja) above it on one face.
     const doorFace = Math.floor(rand() * 4);
     const doorAlong = doorFace % 2 === 0 ? h.w : h.d;
     const du = (rand() - 0.5) * Math.max(0, doorAlong - 2);
-    const base = h.base ?? 0;
     if (!base) {
-      place(h, doorFace, du, 1.05, 0.03, 1.1, 2.1, 0.08, doors);
-      place(h, doorFace, du, 2.35, 0.25, 1.7, 0.14, 0.55, ledges);
+      place(h, doorFace, du, 1.15, 0.05, 1.45, 2.5, 0.1, frames);
+      place(h, doorFace, du, 1.05, 0.1, 1.1, 2.1, 0.08, doors);
+      place(h, doorFace, du, 2.5, 0.28, 1.8, 0.14, 0.6, ledges);
     }
     if (lit.length + dark.length >= maxPanes) continue;
-    const floors = Math.max(1, Math.round((h.h - (h.base ?? 0)) / 4));
+    const floors = Math.max(1, Math.round((h.h - base) / 4));
     for (const face of [0, 1, 2, 3]) {
       if (rand() < 0.3) continue;
       const along = face % 2 === 0 ? h.w : h.d;
       const per = Math.max(1, Math.floor(along / 2.2));
+      const hooded = !ctx.lowPower && rand() < 0.55;
       for (let f = 0; f < floors; f += 1) {
         for (let k = 0; k < per; k += 1) {
           if (rand() < 0.3) continue;
@@ -258,21 +280,26 @@ export function buildCityDetails(ctx: Ctx) {
           const y = base ? base + 1.6 + f * 4 : 1.7 + f * 4 + (f === 0 ? 0.6 : 0);
           if (y > h.h - 0.8) continue;
           if (!base && f === 0 && face === doorFace && Math.abs(u - du) < 1.4) continue;
+          // A lime frame round each window, the glass set in front of it.
+          place(h, face, u, y - 0.04, 0.04, 1.0, 1.45, 0.08, frames);
+          if (hooded) place(h, face, u, y + 0.82, 0.2, 1.15, 0.08, 0.4, hoods);
           // Not every room has its lamp on.
-          place(h, face, u, y, 0.03, 0.75, 1.15, 1, rand() < 0.6 ? lit : dark);
+          place(h, face, u, y, 0.085, 0.75, 1.15, 1, rand() < 0.6 ? lit : dark);
         }
       }
     }
   }
   const pane = new THREE.PlaneGeometry(1, 1);
   const litMat = new THREE.MeshStandardMaterial({ color: '#1c1712', roughness: 0.5, emissive: '#ffbf66', emissiveIntensity: 0 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: '#1b1814', roughness: 0.55 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#1b1814', roughness: 0.35, metalness: 0.1 });
   const group = new THREE.Group();
   group.add(instanced(pane, litMat, lit.map(m => ({ m })), false));
   group.add(instanced(pane, darkMat, dark.map(m => ({ m })), false));
   const box = new THREE.BoxGeometry(1, 1, 1);
+  const lime = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 });
   group.add(instanced(box, new THREE.MeshStandardMaterial({ color: '#5a3b24', roughness: 0.8 }), doors.map(m => ({ m })), false));
-  group.add(instanced(box, new THREE.MeshStandardMaterial({ color: '#e9dfcc', roughness: 0.9 }), [...ledges, ...parapets].map(m => ({ m }))));
+  group.add(instanced(box, new THREE.MeshStandardMaterial({ color: '#e9dfcc', roughness: 0.9 }), [...ledges, ...hoods, ...frames].map(m => ({ m }))));
+  group.add(instanced(box, lime, [...parapetsTinted, ...bands, ...plinths]));
 
   // Washing lines on some roofs: saris and shirts drying in the sun.
   const lineCloths = ['#d6577e', '#e8a31d', '#33437a', '#efe9dd', '#3f7a4a', '#b8322a', '#2f8c8a'];

@@ -167,27 +167,30 @@ export function sandTexture(aniso: number, size = 512) {
   }, aniso);
 }
 
-/** Lime-washed plaster facade (near white, tinted per house) with windows. Spans 4 m. */
+/**
+ * Lime-washed plaster facade (near white, tinted per house). Spans 4 m, one storey.
+ * Windows, frames and doors are real geometry (life.ts), so the texture carries
+ * only weathering: patchy wash, rain streaks running down from each floor ledge,
+ * and grime splashed up at the foot.
+ */
 export function facadeTexture(aniso: number, size = 512) {
   const fbm = makeFbm(41, size);
+  const streaks = makeFbm(42, size);
   const white = hex('#f2f0ea');
   const stain = hex('#bdb6a6');
-  const glass = hex('#2a2620');
-  const frame = hex('#fbfaf6');
+  const grime = hex('#9d9282');
   return paint(size, (x, y) => {
     const n = fbm(x, y, 5);
-    let color = mix(stain, white, Math.min(1, 0.35 + n * 0.9));
-    // Two windows across, one storey (4 m) per tile; texture y runs downward.
-    const cell = size / 2;
-    const cx = x % cell;
-    const wx = cx > cell * 0.32 && cx < cell * 0.68;
-    const wy = y > size * 0.3 && y < size * 0.58;
-    const fx = cx > cell * 0.29 && cx < cell * 0.71;
-    const fy = y > size * 0.27 && y < size * 0.61;
-    if (wx && wy) color = glass.map(v => v * (0.8 + n * 0.4));
-    else if (fx && fy) color = frame;
-    const dirt = y > size * 0.85 ? 1 - ((y - size * 0.85) / (size * 0.15)) * 0.25 : 1;
-    return color.map(v => v * dirt * (0.94 + fbm(x, y, 96, 2) * 0.12));
+    let color = mix(stain, white, Math.min(1, 0.4 + n * 0.85));
+    // Rain streaks: thin vertical runs that fade as they fall from the ledge above.
+    const run = streaks(x * 1, y * 0.06, 10, 2);
+    const fall = Math.max(0, 1 - y / (size * 0.55));
+    if (run > 0.62) color = mix(color, grime, (run - 0.62) * 1.6 * fall);
+    // Patches where the wash has worn thin.
+    const worn = streaks(x, y, 3, 2);
+    if (worn > 0.72) color = mix(color, stain, (worn - 0.72) * 2.2);
+    const foot = y > size * 0.88 ? 1 - ((y - size * 0.88) / (size * 0.12)) * 0.12 : 1;
+    return color.map(v => v * foot * (0.95 + fbm(x, y, 96, 2) * 0.1));
   }, aniso);
 }
 

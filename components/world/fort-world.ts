@@ -90,6 +90,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     rock: triplanar(stdMat({ map: T.rock, roughness: 0.96 }), 14, T.sand),
     ground: triplanar(stdMat({ map: T.sand, roughness: 1, vertexColors: true }), 18),
     stone: triplanar(stdMat({ map: T.sandstone }), 4, undefined, TOP),
+    // Curtain walls lean back into the sun, so they get a deeper ochre to stay sandstone rather than bleach.
+    wallStone: triplanar(stdMat({ map: T.sandstone, color: '#e0bf98' }), 4, undefined, TOP),
     stoneDark: triplanar(stdMat({ map: T.sandstone, color: '#c9a585' }), 4, undefined, TOP),
     trim: triplanar(stdMat({ map: T.sandstone, color: '#fff1dc', roughness: 0.85 }), 2.2, undefined, TOP),
     paving: triplanar(stdMat({ map: T.sandstone, color: '#eadcc4', roughness: 0.95 }), 3.2),
@@ -371,45 +373,145 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
 
   // ---------------------------------------------------------------- walls, bastions, battlements
   {
-    const merlonSpots: THREE.Matrix4[] = [];
-    const tmp = new THREE.Object3D();
     const WALL_H = 5.5;
+    const BASE_T = 2.7; // wall thickness at the foot
+    const TOP_T = 2.0; // and at the walk: Rajput walls lean in (batter) as they rise
+    // A box whose top face is narrower in depth than its base, so the wall slopes inward.
+    const battered = (() => {
+      const g = new THREE.BoxGeometry(1, 1, 1);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i += 1) if (pos.getY(i) > 0) pos.setZ(i, pos.getZ(i) * (TOP_T / BASE_T));
+      g.computeVertexNormals();
+      return g;
+    })();
+    // Kangura: the pointed, leaf-shaped merlon of Rajput forts.
+    const kangura = (() => {
+      const shape = new THREE.Shape();
+      shape.moveTo(-0.5, 0);
+      shape.lineTo(0.5, 0);
+      shape.lineTo(0.5, 0.55);
+      shape.quadraticCurveTo(0.5, 0.82, 0, 1);
+      shape.quadraticCurveTo(-0.5, 0.82, -0.5, 0.55);
+      shape.lineTo(-0.5, 0);
+      const g = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 4 });
+      g.translate(0, -0.5, -0.5);
+      return g;
+    })();
+    const merlonSpots: THREE.Matrix4[] = [];
+    const slits: THREE.Matrix4[] = [];
+    const corbels: THREE.Matrix4[] = [];
+    const inner: THREE.Matrix4[] = [];
+    const tmp = new THREE.Object3D();
+    const along = (x1: number, z1: number, x2: number, z2: number, t: number, side: number, out: number) => {
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      const nx = -(z2 - z1) / len;
+      const nz = (x2 - x1) / len;
+      return [x1 + (x2 - x1) * t + nx * out * side, z1 + (z2 - z1) * t + nz * out * side] as const;
+    };
     for (let i = 0; i < WALL.length - 1; i += 1) {
       const [x1, z1] = WALL[i];
       const [x2, z2] = WALL[i + 1];
       const len = Math.hypot(x2 - x1, z2 - z1);
       const angle = -Math.atan2(z2 - z1, x2 - x1);
-      box(M.stoneDark, (x1 + x2) / 2, TOP - 0.5, (z1 + z2) / 2, len, 1.6, 2.8, angle);
-      box(M.stone, (x1 + x2) / 2, TOP, (z1 + z2) / 2, len, WALL_H, 2, angle);
-      box(M.trim, (x1 + x2) / 2, TOP + WALL_H, (z1 + z2) / 2, len, 0.35, 2.3, angle);
+      const cx = (x1 + x2) / 2;
+      const cz = (z1 + z2) / 2;
+      // Footing, the battered wall, then a projecting coping for the wall walk.
+      box(M.stoneDark, cx, TOP - 0.5, cz, len, 1.6, BASE_T + 0.8, angle);
+      add(battered, M.wallStone, cx, TOP + WALL_H / 2, cz, len, WALL_H, BASE_T).rotation.y = angle;
+      box(M.trim, cx, TOP + WALL_H, cz, len, 0.35, TOP_T + 0.45, angle);
+      // `along` with side 1 points into the fort; merlons stand on the outer edge of the walk.
       const count = Math.floor(len / 1.6);
       for (let k = 0; k <= count; k += 1) {
         const t = k / count;
-        tmp.position.set(x1 + (x2 - x1) * t, TOP + WALL_H + 0.35 + 0.65, z1 + (z2 - z1) * t);
+        const [mx, mz] = along(x1, z1, x2, z2, t, -1, TOP_T / 2 - 0.25);
+        tmp.position.set(mx, TOP + WALL_H + 0.35 + 0.65, mz);
         tmp.rotation.set(0, angle, 0);
-        tmp.scale.set(0.75, 1.3, 2.1);
+        tmp.scale.set(0.8, 1.3, 0.5);
         tmp.updateMatrix();
         merlonSpots.push(tmp.matrix.clone());
+      }
+      // A knee-high parapet along the inner edge.
+      {
+        const [px, pz] = along(x1, z1, x2, z2, 0.5, 1, TOP_T / 2 - 0.15);
+        tmp.position.set(px, TOP + WALL_H + 0.35 + 0.35, pz);
+        tmp.rotation.set(0, angle, 0);
+        tmp.scale.set(len, 0.7, 0.3);
+        tmp.updateMatrix();
+        inner.push(tmp.matrix.clone());
+      }
+      // Stone brackets carrying the coping, and arrow slits on both faces.
+      const brackets = Math.floor(len / 1.1);
+      for (let k = 1; k < brackets; k += 1) {
+        const t = k / brackets;
+        for (const side of [1, -1]) {
+          const [bx, bz] = along(x1, z1, x2, z2, t, side, TOP_T / 2 + 0.12);
+          tmp.position.set(bx, TOP + WALL_H - 0.28, bz);
+          tmp.rotation.set(0, angle, 0);
+          tmp.scale.set(0.22, 0.42, 0.34);
+          tmp.updateMatrix();
+          corbels.push(tmp.matrix.clone());
+        }
+      }
+      if (!lowPower) {
+        const loops = Math.floor(len / 3.4);
+        for (let k = 1; k < loops; k += 1) {
+          const t = k / loops;
+          for (const side of [1, -1]) {
+            const y = 2.9;
+            const f = y / WALL_H;
+            const half = (BASE_T * (1 - f) + TOP_T * f) / 2;
+            const [sx, sz] = along(x1, z1, x2, z2, t, side, half - 0.02);
+            tmp.position.set(sx, TOP + y, sz);
+            tmp.rotation.set(0, angle, 0);
+            tmp.scale.set(0.16, 1.15, 0.12);
+            tmp.updateMatrix();
+            slits.push(tmp.matrix.clone());
+          }
+        }
       }
     }
     for (const [x, z] of WALL) {
+      // Bastion: a stone footing, a tapered drum with two string courses, then the crown.
+      cyl(M.stoneDark, x, TOP - 2.4, z, 3.75, 1.6, 3.6);
       cyl(M.stoneDark, x, TOP - 2, z, 3.4, 11, 2.9);
+      cyl(M.trim, x, TOP + 2.6, z, 3.27, 0.22);
+      cyl(M.trim, x, TOP + 6.2, z, 3.12, 0.22);
       cyl(M.trim, x, TOP + 9, z, 3.15, 0.4);
-      for (let k = 0; k < 10; k += 1) {
-        const a = (k / 10) * Math.PI * 2;
-        tmp.position.set(x + Math.cos(a) * 2.8, TOP + 9.4 + 0.65, z + Math.sin(a) * 2.8);
-        tmp.rotation.set(0, -a, 0);
-        tmp.scale.set(0.7, 1.3, 1.0);
+      for (let k = 0; k < 12; k += 1) {
+        const a = (k / 12) * Math.PI * 2;
+        tmp.position.set(x + Math.cos(a) * 2.88, TOP + 9.4 + 0.65, z + Math.sin(a) * 2.88);
+        tmp.rotation.set(0, -a + Math.PI / 2, 0);
+        tmp.scale.set(0.95, 1.3, 0.45);
         tmp.updateMatrix();
         merlonSpots.push(tmp.matrix.clone());
+        const b = a + Math.PI / 12;
+        tmp.position.set(x + Math.cos(b) * 3.2, TOP + 8.75, z + Math.sin(b) * 3.2);
+        tmp.rotation.set(0, -b + Math.PI / 2, 0);
+        tmp.scale.set(0.24, 0.45, 0.36);
+        tmp.updateMatrix();
+        corbels.push(tmp.matrix.clone());
+        if (!lowPower && k % 3 === 0) {
+          tmp.position.set(x + Math.cos(b) * 3.08, TOP + 4.4, z + Math.sin(b) * 3.08);
+          tmp.rotation.set(0, -b + Math.PI / 2, 0);
+          tmp.scale.set(0.16, 1.2, 0.14);
+          tmp.updateMatrix();
+          slits.push(tmp.matrix.clone());
+        }
       }
     }
-    const merlons = new THREE.InstancedMesh(G.box, M.stone, merlonSpots.length);
-    merlonSpots.forEach((m, i) => merlons.setMatrixAt(i, m));
-    merlons.instanceMatrix.needsUpdate = true;
-    merlons.castShadow = true;
-    merlons.receiveShadow = true;
-    world.add(merlons);
+    const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material, list: THREE.Matrix4[], shadow = true) => {
+      if (!list.length) return;
+      const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((m, i) => mesh.setMatrixAt(i, m));
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = true;
+      world.add(mesh);
+    };
+    instanced(kangura, M.wallStone, merlonSpots);
+    instanced(G.box, M.wallStone, inner);
+    instanced(G.box, M.trim, corbels);
+    instanced(G.box, new THREE.MeshStandardMaterial({ color: '#1d150e', roughness: 1 }), slits, false);
   }
 
   // ---------------------------------------------------------------- the parts of the fort
@@ -646,8 +748,9 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       tmp.rotation.set(0, rot, 0);
       tmp.scale.set(w, h, d);
       tmp.updateMatrix();
-      spots.push({ m: tmp.matrix.clone(), c: new THREE.Color(tints[Math.floor(rand() * tints.length)]) });
-      houseSpots.push({ x, z, w, d, h, rot });
+      const tint = new THREE.Color(tints[Math.floor(rand() * tints.length)]);
+      spots.push({ m: tmp.matrix.clone(), c: tint });
+      houseSpots.push({ x, z, w, d, h, rot, tint });
       // Some houses step back for an upper room and terrace, as old city houses do.
       if (h < 9 && rand() < (lowPower ? 0.2 : 0.38)) {
         const uw = w * (0.48 + rand() * 0.22);
@@ -663,7 +766,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
         const c = new THREE.Color(tints[Math.floor(rand() * tints.length)]).offsetHSL(0, 0, 0.03);
         spots.push({ m: tmp.matrix.clone(), c });
         houseSpots[houseSpots.length - 1].upper = true;
-        houseSpots.push({ x: ux, z: uz, w: uw, d: ud, h: h + uh, rot, base: h });
+        houseSpots.push({ x: ux, z: uz, w: uw, d: ud, h: h + uh, rot, base: h, tint: c });
       }
       if (rand() < 0.4) {
         // A stair hut or water tank on the roof.
