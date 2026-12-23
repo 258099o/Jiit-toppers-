@@ -85,8 +85,10 @@ export async function renewSession(ctx: PortalContext): Promise<PortalResult<{ r
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) return { ok: true, data: { renewed: false } };
-    const json = (await response.json().catch(() => null)) as { msg?: unknown; status?: { responseStatus?: unknown } } | null;
-    return { ok: true, data: { renewed: json?.msg === 'Success' || json?.status?.responseStatus === 'Success' } };
+    // The answer is in response.msg (what JIIT's own portal reads). The outer
+    // status.responseStatus says "Success" for nearly every reply, so it can't be trusted here.
+    const json = (await response.json().catch(() => null)) as { msg?: unknown; response?: { msg?: unknown } } | null;
+    return { ok: true, data: { renewed: (json?.response?.msg ?? json?.msg) === 'Success' } };
   } catch {
     return { ok: false, code: 'PORTAL_UNREACHABLE', message: null };
   }
