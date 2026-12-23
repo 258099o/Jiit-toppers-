@@ -54,7 +54,7 @@ const SUN_DIR = new THREE.Vector3(-0.62, 0.42, 0.66).normalize();
 const MOON_DIR = new THREE.Vector3(0.55, 0.62, -0.56).normalize();
 
 const LOOK = {
-  day: { fog: '#dcc8a6', fogDensity: 0.0019, exposure: 0.9, env: 0.45, light: '#ffdcae', intensity: 4.2, windows: 0, brazier: 0 },
+  day: { fog: '#cdc8bd', fogDensity: 0.0019, exposure: 0.9, env: 0.45, light: '#ffdcae', intensity: 4.2, windows: 0, brazier: 0 },
   night: { fog: '#141f3b', fogDensity: 0.0024, exposure: 1.15, env: 0.8, light: '#b3c8f0', intensity: 1.2, windows: 3.4, brazier: 110 },
 };
 
@@ -91,11 +91,11 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     ground: triplanar(stdMat({ map: T.sand, roughness: 1, vertexColors: true }), 18),
     stone: triplanar(stdMat({ map: T.sandstone }), 4, undefined, TOP),
     // Curtain walls lean back into the sun, so they get a deeper ochre to stay sandstone rather than bleach.
-    wallStone: triplanar(stdMat({ map: T.sandstone, color: '#e0bf98' }), 4, undefined, TOP),
-    stoneDark: triplanar(stdMat({ map: T.sandstone, color: '#c9a585' }), 4, undefined, TOP),
-    trim: triplanar(stdMat({ map: T.sandstone, color: '#fff1dc', roughness: 0.85 }), 2.2, undefined, TOP),
-    paving: triplanar(stdMat({ map: T.sandstone, color: '#eadcc4', roughness: 0.95 }), 3.2),
-    dome: triplanar(stdMat({ map: T.plaster, color: '#f1e6d2', roughness: 0.8 }), 4),
+    wallStone: triplanar(stdMat({ map: T.sandstone, color: '#c9c4ba' }), 4, undefined, TOP),
+    stoneDark: triplanar(stdMat({ map: T.sandstone, color: '#a7a299' }), 4, undefined, TOP),
+    trim: triplanar(stdMat({ map: T.sandstone, color: '#e9e4d8', roughness: 0.85 }), 2.2, undefined, TOP),
+    paving: triplanar(stdMat({ map: T.sandstone, color: '#cfc9bc', roughness: 0.95 }), 3.2),
+    dome: triplanar(stdMat({ map: T.plaster, color: '#5d6470', roughness: 0.7 }), 4),
     house: triplanar(stdMat({ map: T.facade, roughness: 0.9 }), 4, T.plaster, TOP),
     brass: stdMat({ color: '#c39132', roughness: 0.35, metalness: 0.85 }),
     wood: stdMat({ color: '#4b3220', roughness: 0.85 }),
@@ -106,9 +106,9 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     foliage: stdMat({ color: '#ffffff', roughness: 0.95 }),
     garden: stdMat({ color: '#55683a', roughness: 0.95 }),
     water: stdMat({ color: '#4d6b80', roughness: 0.12, metalness: 0.1 }),
-    clothRed: stdMat({ color: '#93301f', roughness: 0.9, side: THREE.DoubleSide }),
-    clothSaffron: stdMat({ color: '#c4631d', roughness: 0.9, side: THREE.DoubleSide }),
-    clothIndigo: stdMat({ color: '#28386a', roughness: 0.9, side: THREE.DoubleSide }),
+    clothRed: stdMat({ color: '#7d1d2a', roughness: 0.9, side: THREE.DoubleSide }),
+    clothSaffron: stdMat({ color: '#b88a22', roughness: 0.9, side: THREE.DoubleSide }),
+    clothIndigo: stdMat({ color: '#23262e', roughness: 0.9, side: THREE.DoubleSide }),
     ember: new THREE.MeshBasicMaterial({ color: '#ff9a3c' }),
   };
 
@@ -220,7 +220,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   skyU.rayleigh.value = 1.35;
   skyU.mieCoefficient.value = 0.009;
   skyU.mieDirectionalG.value = 0.86;
-  (skyU.mieColor.value as THREE.Color).setRGB(1, 0.86, 0.68);
+  (skyU.mieColor.value as THREE.Color).setRGB(0.95, 0.93, 0.88);
   skyU.cloudCoverage.value = 0.32;
   skyU.cloudDensity.value = 0.45;
   skyU.cloudSpeed.value = 0;

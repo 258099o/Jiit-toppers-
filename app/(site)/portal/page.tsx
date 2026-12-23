@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { StudentTools } from '@/components/student-tools';
 import { PortalGate } from '@/components/portal/portal-gate';
 import { PageHeader } from '@/components/ui/display';
 import { getViewer } from '@/lib/auth/viewer';
@@ -23,7 +22,6 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
         lead="Your attendance, results and datesheet in one place."
       />
       <PortalGate account={account} openConnect={connect === '1'} />
-      <StudentTools topic="portal" title="Other student-made portal apps" />
     </div>
   );
 }

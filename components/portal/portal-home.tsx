@@ -7,6 +7,7 @@ import { EmptyState, formatDate } from '@/components/ui/display';
 import { useAttendanceHistory } from '@/lib/client/attendance-history';
 import { attendanceRisk, latestSubjects } from '@/lib/attendance/history.mjs';
 import { PortalConnect } from './portal-connect';
+import { PortalRecord } from './portal-record';
 
 export type PortalAccount = { firstName: string | null; branch: string | null; semester: number | null };
 
@@ -61,9 +62,11 @@ export function PortalHome({ account, openConnect = false }: { account: PortalAc
             ))}
           </ul>
         ) : (
-          <EmptyState icon={CalendarDays} title="No attendance yet" description="Connect the JIIT portal once and your attendance appears here, then keeps itself up to date." />
+          <EmptyState icon={CalendarDays} title="No attendance yet" description="Connect the JIIT portal once. Your attendance, datesheet, marks and results are saved here and on your other devices, and refresh whenever JIIT’s session is open." />
         )}
       </section>
+
+      <PortalRecord />
 
       <nav className="portal-home-tools" aria-label="Your tools">
         {TOOLS.map(tool => (

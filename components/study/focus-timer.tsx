@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bell, Flame, Pause, Play, RotateCcw } from 'lucide-react';
 import { useLocalStorageState } from '@/lib/use-local-storage';
+import { RankQuests } from './rank-quests';
 import { STUDY_LOG_KEY, formatMinutes, logSession, minutesBySubject, streak, type StudySession } from '@/lib/study/focus.mjs';
 
 const RUN_KEY = 'jt-focus-running';
@@ -156,6 +157,7 @@ export function FocusTimer() {
           </ul>
         )}
       </section>
+      <RankQuests log={log} today={day} />
     </div>
   );
 }

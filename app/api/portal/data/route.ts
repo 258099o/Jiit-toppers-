@@ -3,7 +3,7 @@ import { jsonNoStore, parseBody, sameOrigin } from '@/lib/http/api';
 import { portalDataSchema } from '@/lib/portal/schemas';
 import { allow } from '@/lib/server/ip-throttle';
 import {
-  attendance, attendanceMeta, examEvents, examSchedule, examSemesters, feeSummary, gradeCard, gradeCardSemesters, hostelDetail,
+  attendance, attendanceMeta, renewSession, examEvents, examMarks, marksSemesters, examSchedule, examSemesters, feeSummary, gradeCard, gradeCardSemesters, hostelDetail,
   registrations, semesterGrades, subjectFaculties, type PortalFailure,
 } from '@/lib/server/portal';
 
@@ -19,7 +19,8 @@ export async function POST(request: NextRequest) {
 
   const body = parsed.data;
   const result =
-    body.op === 'attendance-meta' ? await attendanceMeta(body.ctx)
+    body.op === 'renew' ? await renewSession(body.ctx)
+    : body.op === 'attendance-meta' ? await attendanceMeta(body.ctx)
     : body.op === 'attendance' ? await attendance(body.ctx, body.semester, body.styNumber)
     : body.op === 'exam-semesters' ? await examSemesters(body.ctx)
     : body.op === 'exam-events' ? await examEvents(body.ctx, body.registrationId)
@@ -30,6 +31,8 @@ export async function POST(request: NextRequest) {
     : body.op === 'grade-card' ? await gradeCard(body.ctx, body.registrationId)
     : body.op === 'fees' ? await feeSummary(body.ctx)
     : body.op === 'hostel' ? await hostelDetail(body.ctx)
+    : body.op === 'marks-semesters' ? await marksSemesters(body.ctx)
+    : body.op === 'marks' ? await examMarks(body.ctx, body.registrationId)
     : await semesterGrades(body.ctx);
 
   if (!result.ok) {

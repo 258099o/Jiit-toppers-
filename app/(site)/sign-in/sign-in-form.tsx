@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { GraduationCap, KeyRound, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/interactive';
@@ -13,6 +13,17 @@ import { neonAuthClient } from '@/lib/auth/neon-client';
  * still works: type the code here. Responses stay generic so they never
  * reveal whether an account exists.
  */
+const PENDING_KEY = 'jt-signin-pending';
+const RESEND_AFTER_S = 60;
+
+/** The address a code was sent to in this tab, so a reload goes back to the code step instead of sending another email. */
+function readPending(): { email: string; at: number } | null {
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(PENDING_KEY) ?? 'null');
+    return value && typeof value.email === 'string' && Date.now() - value.at < 10 * 60_000 ? value : null;
+  } catch { return null; }
+}
+
 export function SignInForm({ next, domains, collegeOnly }: { next: string; domains: string[]; collegeOnly: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -20,6 +31,22 @@ export function SignInForm({ next, domains, collegeOnly }: { next: string; domai
   const [message, setMessage] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [sentAt, setSentAt] = useState(0);
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const pending = readPending();
+    if (!pending) return;
+    const restore = window.setTimeout(() => { setEmail(pending.email); setSent(true); setSentAt(pending.at); }, 0);
+    return () => window.clearTimeout(restore);
+  }, []);
+  useEffect(() => {
+    if (!sent) return;
+    const tick = () => setNow(Date.now());
+    const first = window.setTimeout(tick, 0);
+    const timer = window.setInterval(tick, 1000);
+    return () => { window.clearTimeout(first); window.clearInterval(timer); };
+  }, [sent]);
+  const waitS = Math.max(0, Math.ceil((sentAt + RESEND_AFTER_S * 1000 - now) / 1000));
   const cleanEmail = email.trim().toLowerCase();
   const college = isCollegeEmail(cleanEmail, domains);
   const domainHint = domains.map(d => `@…${d}`).join(' or ');
@@ -40,8 +67,12 @@ export function SignInForm({ next, domains, collegeOnly }: { next: string; domai
       // Neon Auth emails a 6-digit code; the account is created on first sign-in.
       // The request goes through our own /api/auth relay, so it works on every network.
       const { error } = await neonAuthClient().emailOtp.sendVerificationOtp({ email: cleanEmail, type: 'sign-in' });
-      if (error) setMessage(error.status === 429 ? 'Too many sign-in emails were requested. Please wait a few minutes.' : 'We could not send a sign-in email. Check the address and try again later.');
-      else { setSent(true); setCode(''); }
+      if (error) setMessage(error.status === 429 ? 'Sign-in emails are busy right now. Use Continue with Google above, which needs no email, or try again in a few minutes.' : 'We could not send a sign-in email. Use Continue with Google above, or try again later.');
+      else {
+        const at = Date.now();
+        setSent(true); setCode(''); setSentAt(at);
+        try { window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ email: cleanEmail, at })); } catch { /* storage blocked */ }
+      }
     } catch {
       setMessage('Sign-in is temporarily unavailable. Please try again later.');
     } finally {
@@ -58,6 +89,7 @@ export function SignInForm({ next, domains, collegeOnly }: { next: string; domai
     try {
       const { error } = await neonAuthClient().signIn.emailOtp({ email: cleanEmail, otp: token });
       if (error) { setMessage('That code is wrong or has expired. Request a new email if needed.'); return; }
+      try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* storage blocked */ }
       router.replace(next);
       router.refresh();
     } catch {
@@ -80,8 +112,8 @@ export function SignInForm({ next, domains, collegeOnly }: { next: string; domai
           <Button variant="brand" type="submit" loading={busy} disabled={code.replace(/\s/g, '').length < 6}>Sign in with code</Button>
         </form>
         <div className="row" style={{ gap: 8 }}>
-          <Button variant="ghost" size="sm" onClick={() => void send()} disabled={busy}>Send again</Button>
-          <Button variant="ghost" size="sm" onClick={() => { setSent(false); setMessage(''); }}>Use a different email</Button>
+          <Button variant="ghost" size="sm" onClick={() => void send()} disabled={busy || waitS > 0}>{waitS > 0 ? `Send again in ${waitS}s` : 'Send again'}</Button>
+          <Button variant="ghost" size="sm" onClick={() => { setSent(false); setMessage(''); try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* storage blocked */ } }}>Use a different email</Button>
         </div>
         <p className="field-error" role="alert" aria-live="polite">{message}</p>
       </div>

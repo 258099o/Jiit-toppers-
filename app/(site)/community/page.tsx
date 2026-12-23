@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { StudentTools } from '@/components/student-tools';
 import Link from 'next/link';
 import { CheckCircle2, ChevronLeft, ChevronRight, MessageCircle, MessagesSquare, PenSquare, Search } from 'lucide-react';
 import { Avatar, EmptyState, PageHeader, timeAgo } from '@/components/ui/display';
@@ -145,7 +144,6 @@ export default async function CommunityPage({ searchParams }: { searchParams: Pr
           </div>
         </aside>
       </div>
-      <StudentTools />
     </div>
   );
 }

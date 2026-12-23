@@ -3049,3 +3049,253 @@ kbd { font: 600 0.72rem/1 var(--font-sans, system-ui); padding: 2px 5px; border-
 .portal-handoff-steps > li::marker { font-weight: 700; color: var(--honey-600, #b8860b); }
 .portal-bookmarklet { cursor: grab; }
 .portal-bookmarklet:active { cursor: grabbing; }
+
+/* Sleep planner */
+.rest-planner h2 { display: flex; gap: 8px; align-items: center; margin: 0; }
+.rest-options { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rest-options li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); }
+.rest-options li[data-best] { background: var(--warm-soft); box-shadow: inset 0 0 0 1px var(--honey-400); }
+.rest-now { display: flex; flex-wrap: wrap; gap: 14px; margin: 0; font-variant-numeric: tabular-nums; }
+
+/* Study rank and quests */
+.rank-head { display: flex; gap: 12px; align-items: center; }
+.rank-crest { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--grad-honey); color: var(--honey-700); box-shadow: inset 0 0 0 2px rgba(127, 92, 7, 0.25); }
+.rank-track { height: 8px; border-radius: var(--r-full); background: var(--surface-3); overflow: hidden; }
+.rank-track span { display: block; height: 100%; background: var(--grad-honey); border-radius: inherit; }
+.quest-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.quest-list li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+.quest-mark { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid var(--border-strong); color: var(--on-accent); }
+.quest-list li[data-done] .quest-mark { background: var(--success); border-color: var(--success); }
+.quest-list li[data-done] > span:nth-child(2) { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border-strong); }
+
+/* ============================================================ KINGDOM
+   A northern stone keep: grey castle stone, iron, royal crimson banners,
+   gold leaf and aged vellum. Tokens only where possible, so every page follows. */
+:root {
+  --bg: #ebe2cc;
+  --bg-tint: #e3d7bb;
+  --surface: #f8f1df;
+  --surface-2: #efe5cc;
+  --surface-3: #e2d4b2;
+  --border: #d2c098;
+  --border-strong: #b49c6a;
+  --ink: #1e1a15;
+  --ink-2: #3a3128;
+  --muted: #65553d;
+  --subtle: #857254;
+  --ring: rgba(125, 29, 42, 0.42);
+  --accent: #7d1d2a;
+  --accent-text: #6e1824;
+  --accent-soft: #f5e1dc;
+  --info: #2f3d5c;
+  --info-soft: #e6e8ee;
+  --grad-brand: linear-gradient(115deg, #3a0e15 0%, #7d1d2a 55%, #b88a22 100%);
+  --grad-brand-soft: linear-gradient(115deg, rgba(125, 29, 42, 0.08), rgba(184, 138, 34, 0.16));
+  --stone: #a19c92;
+  --stone-light: #d6d1c6;
+  --stone-line: #8b857a;
+  --stone-edge: #5c5850;
+  --stone-deep: #34312c;
+  --brass-1: #e6c15a;
+  --brass-2: #b88a22;
+  --brass-edge: #6f5011;
+  --indigo: #23262e;
+  --indigo-2: #343844;
+  --jodhpur: #7d1d2a;
+  --jodhpur-light: #c98b93;
+  --window: #23262e;
+  --gilt: color-mix(in srgb, var(--brass-2) 55%, var(--surface));
+  --carve: inset 0 0 0 4px var(--surface), inset 0 0 0 5px var(--gilt);
+  --jaali: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cg fill='none' stroke='%235c5850' stroke-opacity='0.16' stroke-width='1.2'%3E%3Cpath d='M16 2L30 16L16 30L2 16Z'/%3E%3Cpath d='M16 10l2 4 4 2-4 2-2 4-2-4-4-2 4-2z'/%3E%3C/g%3E%3C/svg%3E");
+  --blocks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='48'%3E%3Cg fill='none' stroke='%2322201c' stroke-opacity='0.35' stroke-width='1.5'%3E%3Cpath d='M0 0.75H96M0 24.75H96M0.75 0V24M48.75 0V24M24.75 24V48M72.75 24V48'/%3E%3C/g%3E%3C/svg%3E");
+  --banner: #7d1d2a;
+  --banner-deep: #4e1019;
+}
+[data-theme='dark'] {
+  --bg: #111215;
+  --bg-tint: #16171b;
+  --surface: #1c1d22;
+  --surface-2: #24262c;
+  --surface-3: #2e3038;
+  --border: #3b3d45;
+  --border-strong: #565965;
+  --ink: #f1e8d4;
+  --ink-2: #ded1b4;
+  --muted: #b9aa8b;
+  --subtle: #958869;
+  --accent: #c4505e;
+  --accent-text: #eab94d;
+  --accent-soft: #2c1a1d;
+  --stone: #2b2d33;
+  --stone-light: #24262c;
+  --stone-line: #4a4c55;
+  --stone-edge: #08090b;
+  --stone-deep: #050506;
+  --indigo: #2a161a;
+  --window: #ffc35a;
+  --gilt: color-mix(in srgb, var(--brass-2) 50%, var(--surface));
+  --jaali: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cg fill='none' stroke='%23e6c15a' stroke-opacity='0.07' stroke-width='1.2'%3E%3Cpath d='M16 2L30 16L16 30L2 16Z'/%3E%3Cpath d='M16 10l2 4 4 2-4 2-2 4-2-4-4-2 4-2z'/%3E%3C/g%3E%3C/svg%3E");
+  --banner: #8e2433;
+  --banner-deep: #4a0f17;
+}
+
+/* Aged vellum: faint fibres and a darker edge. */
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(140% 90% at 50% 30%, transparent 55%, rgba(70, 48, 18, 0.16) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.26 0 0 0 0 0.12 0 0 0 0.1 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-attachment: fixed, scroll;
+}
+[data-theme='dark'] body { background-image: radial-gradient(1200px 640px at 70% -10%, rgba(196, 80, 94, 0.12), transparent 70%), radial-gradient(900px 500px at 10% 110%, rgba(230, 193, 90, 0.06), transparent 70%); }
+::selection { background: var(--banner); color: #f8f1df; }
+
+/* The rampart: an iron-and-stone bar, whatever the page theme. Its own tokens keep
+   every control inside it readable. */
+.site-header-inner {
+  --ink: #f3e9d2; --ink-2: #e6d7b6; --muted: #c9b58c; --subtle: #a8977a;
+  --surface: #2a2723; --surface-2: #34302b; --surface-3: #3e3933;
+  --border: #4f483f; --border-strong: #6b6153; --stone-line: #57504a;
+  --accent-text: #e6c15a;
+  color: var(--ink);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 40%), #24211e var(--blocks);
+  border: 1px solid #0f0d0b;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -2px 0 color-mix(in srgb, var(--brass-2) 70%, transparent), 0 3px 0 #0f0d0b, 0 18px 36px -18px rgba(0, 0, 0, 0.65);
+}
+.site-header[data-scrolled='true'] .site-header-inner { background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 40%), #1f1c19 var(--blocks); }
+.site-header .brand, .site-header .nav-link { color: var(--ink-2); }
+.site-header .nav-link[aria-current='page'], .site-header .nav-link:hover { color: #fff6df; }
+.site-header .nav-indicator { background: linear-gradient(180deg, #8e2433, #5c121c); border-color: #2a080d; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -2px 0 var(--brass-2); }
+.site-header .nav-desktop { background: rgba(0, 0, 0, 0.22); border-color: #4a443c; }
+
+/* The crest: a heater shield in gold on crimson. */
+.brand-mark {
+  width: 34px; height: 38px; border: 0; border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 52%, 92% 74%, 72% 90%, 50% 100%, 28% 90%, 8% 74%, 0 52%);
+  background: linear-gradient(180deg, #9b2a39, #5a111b);
+  color: var(--brass-1); font-family: var(--font-head); font-size: 0.8rem; letter-spacing: 0.02em;
+  box-shadow: inset 0 0 0 2px var(--brass-2), inset 0 0 0 4px #5a111b, inset 0 0 0 5px color-mix(in srgb, var(--brass-1) 60%, transparent);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+  padding-bottom: 6px;
+}
+
+/* Page titles are proclaimed: small caps in Cinzel over a gilt rule with a lozenge. */
+.page-head h1 { font-variant-caps: small-caps; letter-spacing: 0.01em; }
+.page-head h1::after {
+  content: ''; display: block; width: min(260px, 70%); height: 12px; margin-top: 12px;
+  background:
+    linear-gradient(90deg, transparent, var(--brass-2) 18%, var(--brass-2) 44%, transparent 44%, transparent 56%, var(--brass-2) 56%, var(--brass-2) 82%, transparent) center / 100% 1.5px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M6 0.5L11.5 6L6 11.5L0.5 6Z' fill='%237d1d2a' stroke='%23b88a22'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+}
+.page-head .lead { font-style: italic; }
+
+/* Cards: vellum leaves with a gilt inner rule. */
+.card-ink { background: linear-gradient(180deg, #8a2231, #5c121c) ; color: #f8ecd2; box-shadow: inset 0 0 0 4px #6e1824, inset 0 0 0 5px var(--brass-2), 0 4px 0 #2a080d, 0 18px 28px -18px rgba(40, 6, 12, 0.6); }
+.card-ink .muted, .card-ink .small.muted { color: #e8cfa8; }
+
+/* Buttons: the primary action is a wax seal; brand stays gold leaf. */
+.btn-primary { --btn-bg: linear-gradient(180deg, #932a39, #6a1621); --btn-fg: #fbf1da; --btn-border: #3e0a11; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 0 #3e0a11; }
+.btn-primary:hover { --btn-bg: linear-gradient(180deg, #a5323f, #7a1a26); }
+[data-theme='dark'] .btn-primary { --btn-bg: linear-gradient(180deg, #a5323f, #6a1621); --btn-fg: #fbf1da; --btn-border: #2a080d; }
+.btn-brand { --btn-fg: #2a1d05; }
+[data-theme='dark'] .btn-brand { --btn-fg: #2a1d05; }
+
+/* Active choices carry the banner colour. */
+.chip[aria-pressed='true'], .chip.is-active { background: var(--banner); color: #fbf1da; border-color: var(--banner-deep); box-shadow: 0 2px 0 var(--banner-deep); }
+.tab[aria-selected='true'], .tab[aria-current='page'] { color: #2a1d05; }
+.seg-item[aria-pressed='true'], .seg-item[aria-checked='true'] { color: #2a1d05; }
+.badge-accent { background: color-mix(in srgb, var(--banner) 12%, var(--surface)); border-color: color-mix(in srgb, var(--banner) 40%, transparent); }
+.notice-info { box-shadow: inset 4px 0 0 var(--banner); }
+
+/* Footer: the outer curtain wall in grey stone. */
+.site-footer { background: #3a3732 var(--blocks); color: #efe5cf; }
+.site-footer::before { background: #3a3732; }
+.site-footer .footer-title, .site-footer .brand { color: #f6ecd5; }
+.site-footer .muted, .site-footer .footer-bottom { color: #cbbd9f; }
+.site-footer a { color: #f1d98e; }
+[data-theme='dark'] .site-footer, [data-theme='dark'] .site-footer::before { background-color: #17181c; }
+
+/* Placement batch switch and other ink-filled toggles use the banner. */
+.place-batch[aria-checked='true'] { background: var(--banner); }
+
+@media (forced-colors: active) {
+  .brand-mark { clip-path: none; border: 1px solid CanvasText; }
+  .page-head h1::after { display: none; }
+}
+/* The keep's sky before the 3D scene loads: pale northern daylight; a cold night. */
+.world { background: linear-gradient(180deg, #b9c3cc 0%, #e4e0d4 46%, #d8cfb9 100%); }
+[data-theme='dark'] .world { background: linear-gradient(180deg, #07080b 0%, #1a1c24 60%, #0c0d10 100%); }
+
+.rest-planner h3 { display: flex; gap: 6px; align-items: center; }
+
+/* My JIIT: the saved portal record */
+.portal-record { display: grid; gap: var(--space-4, 16px); }
+.record-head { justify-content: space-between; gap: 8px; align-items: baseline; }
+.record-head h2 { display: inline-flex; gap: 8px; align-items: center; }
+.record-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.record-facts > div { padding: 10px 12px; border: 1px solid var(--stone-line); border-radius: 8px; background: var(--surface-2); }
+.record-facts dt { font-size: 0.78rem; color: var(--muted); }
+.record-facts dd { margin: 2px 0 0; font-family: var(--font-head); font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.record-sgpa { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.record-sgpa li { display: grid; grid-template-columns: 4.5em minmax(0, 1fr) 3.5em; align-items: center; gap: 10px; font-size: 0.88rem; }
+.record-sgpa li strong { text-align: right; font-variant-numeric: tabular-nums; }
+.record-bar { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--brass-2), var(--brass-1)); }
+
+/* ============================================================ READABILITY
+   Cinzel has capitals only, so it stays on short titles (page titles, card
+   titles, tabs). Sub-headings, empty states, buttons and anything a student
+   reads in a sentence use Inter. More room inside cards, larger body text,
+   and touch targets of at least 44px on phones. */
+body { font-size: 16px; line-height: 1.6; }
+h3, h4, h5, .h5, .empty .empty-title, .list-item-title { font-family: var(--font-sans); letter-spacing: -0.01em; font-variant-caps: normal; }
+h3 { font-size: 1.12rem; font-weight: 700; }
+h4, .h5 { font-size: 1.02rem; font-weight: 650; }
+.card-head h2, .card-head h3 { font-family: var(--font-head); font-size: 1.08rem; letter-spacing: 0.01em; }
+.btn { font-family: var(--font-sans); font-weight: 650; letter-spacing: 0; text-transform: none; }
+.card { padding: clamp(18px, 2.6vw, 26px); }
+.card-head { margin-bottom: 16px; align-items: center; }
+.card-head a, .card-head .link { white-space: nowrap; flex-shrink: 0; font-size: 0.88rem; }
+.stack { gap: 14px; }
+.small { font-size: 0.92rem; line-height: 1.55; }
+.tiny { font-size: 0.8rem; }
+.muted { color: var(--muted); }
+/* Cards inside cards read as one leaf, not a frame within a frame. */
+.card .card { box-shadow: none; border-color: color-mix(in srgb, var(--stone-line) 60%, transparent); background: var(--surface-2); }
+@media (max-width: 640px) {
+  .shell-main { padding-inline: 16px; }
+  .card { padding: 18px; border-radius: 10px; }
+  .btn { min-height: 44px; }
+  .btn-sm { min-height: 40px; padding-inline: 14px; }
+  .chip, .tab, .seg-item { min-height: 40px; }
+  .input, select.input { min-height: 46px; font-size: 16px; } /* 16px stops iOS zooming into fields */
+  .page-head h1 { font-size: clamp(1.9rem, 8vw, 2.4rem); line-height: 1.1; }
+  .table th, .table td { padding: 10px 12px; }
+}
+.tt-next-title { font-family: var(--font-sans); font-variant-caps: normal; letter-spacing: -0.01em; }
+.card .row > a.small:last-child, .card .row > a.small { white-space: nowrap; flex-shrink: 0; }
+
+/* Route loader: a stone keep whose portcullis rises. Still under reduced motion. */
+.keep-loader { display: grid; justify-items: center; gap: 12px; padding: clamp(28px, 7vw, 64px) 0 8px; }
+.keep-loader svg { overflow: visible; filter: drop-shadow(0 10px 14px rgba(40, 28, 10, 0.28)); }
+.keep-stone { fill: #b9b4aa; stroke: #34312c; stroke-width: 1.8; stroke-linejoin: round; }
+.keep-stone-2 { fill: #a19c92; }
+.keep-seam { fill: none; stroke: #34312c; stroke-opacity: 0.35; stroke-width: 1.2; }
+.keep-pole { stroke: #34312c; stroke-width: 2; stroke-linecap: round; }
+.keep-banner { fill: var(--banner, #7d1d2a); stroke: #3e0a11; stroke-width: 1; transform-box: fill-box; transform-origin: 0 50%; animation: keep-wave 2.4s ease-in-out infinite; }
+.keep-banner-r { animation-delay: -1.2s; }
+.keep-glow { fill: #ffc35a; opacity: 0.85; }
+.keep-portcullis { fill: none; stroke: #2a2723; stroke-width: 3.2; stroke-linecap: square; animation: keep-raise 2.2s cubic-bezier(.6, 0, .3, 1) infinite alternate; }
+.keep-arch { fill: none; stroke: #34312c; stroke-width: 2.4; stroke-linejoin: round; }
+.keep-ground { stroke: #34312c; stroke-width: 2; stroke-linecap: round; }
+.keep-loader-text { font-family: var(--font-head); font-weight: 700; letter-spacing: 0.06em; color: var(--ink-2); }
+.keep-loader-bar { width: min(220px, 60vw); height: 4px; border-radius: 4px; background: linear-gradient(90deg, transparent, var(--brass-2), transparent) 0 0 / 40% 100% no-repeat, color-mix(in srgb, var(--stone-line) 35%, transparent); animation: keep-bar 1.4s ease-in-out infinite; }
+[data-theme='dark'] .keep-stone { fill: #3b3d45; stroke: #08090b; }
+[data-theme='dark'] .keep-stone-2 { fill: #2e3038; }
+[data-theme='dark'] .keep-glow { filter: drop-shadow(0 0 8px rgba(255, 195, 90, 0.7)); }
+@keyframes keep-raise { 0%, 15% { transform: translateY(0); } 100% { transform: translateY(-58px); } }
+@keyframes keep-wave { 0%, 100% { transform: skewY(0) scaleX(1); } 50% { transform: skewY(-6deg) scaleX(0.92); } }
+@keyframes keep-bar { 0% { background-position: -40% 0, 0 0; } 100% { background-position: 140% 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .keep-portcullis { animation: none; transform: translateY(-40px); }
+  .keep-banner, .keep-loader-bar { animation: none; }
+}

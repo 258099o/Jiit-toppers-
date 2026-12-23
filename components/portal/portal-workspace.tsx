@@ -9,6 +9,7 @@ import { Tabs, TabPanel } from '@/components/ui/tabs';
 import { useToast } from '@/components/ui/toast';
 import { calculateAttendance, calculateSkippableClasses } from '@/lib/academic-calculations.mjs';
 import { clearPortalSession, saveAttendanceSnapshot } from '@/lib/client/portal-store';
+import { saveJiitRecord } from '@/lib/client/jiit-record';
 import { rememberAttendance, rememberTarget, useAttendanceHistory } from '@/lib/client/attendance-history';
 import { recentChange, subjectKey, subjectSeries } from '@/lib/attendance/history.mjs';
 import { Sparkline } from '@/components/attendance/sparkline';
@@ -17,6 +18,7 @@ import dynamic from 'next/dynamic';
 // Tabs other than attendance are split out and fetched when opened.
 const SubjectsPanel = dynamic(() => import('./portal-extra-panels').then(mod => mod.SubjectsPanel), { loading: () => <SkeletonCard /> });
 const FeesPanel = dynamic(() => import('./portal-extra-panels').then(mod => mod.FeesPanel), { loading: () => <SkeletonCard /> });
+const MarksPanel = dynamic(() => import('./portal-extra-panels').then(mod => mod.MarksPanel), { loading: () => <SkeletonCard /> });
 const HostelPanel = dynamic(() => import('./portal-extra-panels').then(mod => mod.HostelPanel), { loading: () => <SkeletonCard /> });
 import { usePortalCall } from './use-portal-call';
 import { autofillProfile, describeFilled } from '@/lib/client/autofill';
@@ -26,7 +28,7 @@ import { useRouter } from 'next/navigation';
 const CGPA_PLANNER_KEY = 'jiit-toppers:cgpa-planner:v1';
 import type { ExamEvent, ExamSlot, PortalSemester, PortalSession, SemesterGrade, SubjectAttendance } from '@/lib/portal/protocol.mjs';
 
-type Tab = 'attendance' | 'exams' | 'results' | 'subjects' | 'fees' | 'hostel';
+type Tab = 'attendance' | 'exams' | 'marks' | 'results' | 'subjects' | 'fees' | 'hostel';
 type Load<T> = { state: 'idle' } | { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: T };
 
 const TARGETS = [65, 70, 75, 80, 85];
@@ -57,6 +59,7 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
     if (!result.ok) { if (result.expired) onExpired(); setLoad({ state: 'error', message: result.message }); return; }
     setLoad({ state: 'ready', data: result.data });
     saveAttendanceSnapshot({ semesterCode: semester.code, savedAt: new Date().toISOString(), subjects: result.data });
+    saveJiitRecord({ attendance: { semesterCode: semester.code, styNumber: sty, savedAt: new Date().toISOString(), subjects: result.data } });
     rememberAttendance(semester.code, result.data);
   }, [call, onExpired]);
 
@@ -303,6 +306,7 @@ function ResultsPanel({ session, onExpired }: { session: PortalSession; onExpire
       if (cancelled) return;
       if (!result.ok) { if (result.expired) onExpired(); setLoad({ state: 'error', message: result.message }); return; }
       setLoad({ state: 'ready', data: result.data });
+      saveJiitRecord({ results: { savedAt: new Date().toISOString(), semesters: result.data } });
       // Fill the CGPA planner with these results unless the student already typed some.
       try {
         const next = plannerWithPortalResults(window.localStorage.getItem(CGPA_PLANNER_KEY), result.data);
@@ -368,6 +372,7 @@ export function PortalWorkspace({ session }: { session: PortalSession }) {
       <Tabs<Tab> label="Portal data" idPrefix="portal" value={tab} onChange={setTab} options={[
         { value: 'attendance', label: 'Attendance' },
         { value: 'exams', label: 'Datesheet' },
+        { value: 'marks', label: 'Marks' },
         { value: 'results', label: 'Results' },
         { value: 'subjects', label: 'Subjects' },
         { value: 'fees', label: 'Fees' },
@@ -376,6 +381,7 @@ export function PortalWorkspace({ session }: { session: PortalSession }) {
       <TabPanel key={`${tab}-${refreshKey}`} idPrefix="portal" value={tab}>
         {tab === 'attendance' ? <AttendancePanel session={session} onExpired={onExpired} />
           : tab === 'exams' ? <ExamsPanel session={session} onExpired={onExpired} />
+          : tab === 'marks' ? <MarksPanel session={session} onExpired={onExpired} />
           : tab === 'subjects' ? <SubjectsPanel session={session} onExpired={onExpired} />
           : tab === 'fees' ? <FeesPanel session={session} onExpired={onExpired} />
           : tab === 'hostel' ? <HostelPanel session={session} onExpired={onExpired} />

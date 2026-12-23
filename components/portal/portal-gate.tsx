@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/toast';
 import { autofillProfile } from '@/lib/client/autofill';
 import { parseHandoff } from '@/lib/portal/handoff.mjs';
+import { syncEverything } from '@/lib/client/portal-sync';
 import { SkeletonCard } from '@/components/ui/display';
 import { isExpired, savePortalSession, stayConnectedPreference, usePortalSession } from '@/lib/client/portal-store';
 import { PortalConnect } from './portal-connect';
@@ -29,6 +30,9 @@ function useHandoffImport() {
       savePortalSession(session, { stayConnected: stayConnectedPreference() });
       toast.success('My JIIT connected', session.name ? `Signed in as ${session.name}.` : 'Your portal data is loading.');
       void autofillProfile({ name: session.name }).then(filled => { if (filled.length) router.refresh(); });
+      void syncEverything(session).then(result => {
+        if (result.synced.length) toast.success('Synced from JIIT', `Saved your ${result.synced.join(', ')}. They stay here and on your other devices.`);
+      });
     };
     take();
     window.addEventListener('hashchange', take);

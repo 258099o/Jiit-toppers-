@@ -45,7 +45,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Lite mode for older phones and slow connections.',
       'Google Classroom shows what is left to do.',
       'A CGPA predictor that shows the grades you need for a target.',
-      'Links to other student-made JIIT tools, with credit.',
     ],
   },
   {

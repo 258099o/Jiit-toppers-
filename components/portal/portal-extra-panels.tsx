@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { BedDouble, BookOpen, IndianRupee, TriangleAlert, Users } from 'lucide-react';
+import { BedDouble, BookOpen, ClipboardList, IndianRupee, TriangleAlert, Users } from 'lucide-react';
 import { EmptyState, SkeletonCard, formatDate } from '@/components/ui/display';
-import type { FeeSummary, GradeCardRow, HostelDetail, Registration, SubjectFaculty } from '@/lib/portal/protocol.mjs';
+import type { ExamMarkRow, FeeSummary, GradeCardRow, HostelDetail, PortalSemester, Registration, SubjectFaculty } from '@/lib/portal/protocol.mjs';
 import type { PortalSession } from '@/lib/portal/protocol.mjs';
+import { saveJiitRecord } from '@/lib/client/jiit-record';
 import { usePortalCall } from './use-portal-call';
 
 type Load<T> = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: T };
@@ -153,6 +154,72 @@ export function HostelPanel({ session, onExpired }: PanelProps) {
       <dl className="portal-facts">
         {facts.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
+    </div>
+  );
+}
+
+/** Sessional marks (T1, T2, T3 and others) for a semester, grouped by subject. */
+export function MarksPanel({ session, onExpired }: PanelProps) {
+  const call = usePortalCall(session);
+  const semesters = useOnce<PortalSemester[]>(session, onExpired, { op: 'marks-semesters' });
+  const [chosen, setChosen] = useState('');
+  const [marks, setMarks] = useState<Load<{ rows: ExamMarkRow[] }>>({ state: 'loading' });
+  const list = semesters.state === 'ready' ? semesters.data : [];
+  const registrationId = chosen || list[0]?.id || '';
+  const semesterCode = list.find(item => item.id === registrationId)?.code ?? '';
+
+  useEffect(() => {
+    if (!registrationId) return;
+    let cancelled = false;
+    void (async () => {
+      setMarks({ state: 'loading' });
+      const result = await call<{ rows: ExamMarkRow[] }>({ op: 'marks', registrationId });
+      if (cancelled) return;
+      if (!result.ok && result.expired) onExpired();
+      setMarks(result.ok ? { state: 'ready', data: result.data } : { state: 'error', message: result.message });
+      if (result.ok && semesterCode) saveJiitRecord({ marks: { semesterCode, savedAt: new Date().toISOString(), rows: result.data.rows } });
+    })();
+    return () => { cancelled = true; };
+  }, [call, registrationId, semesterCode, onExpired]);
+
+  if (semesters.state === 'loading') return <SkeletonCard lines={5} />;
+  if (semesters.state === 'error') return <Failure message={semesters.message} />;
+  if (list.length === 0) return <EmptyState icon={ClipboardList} title="No marks published yet" description="Marks appear here once your teachers publish them on the portal." />;
+
+  const bySubject = new Map<string, ExamMarkRow[]>();
+  for (const row of marks.state === 'ready' ? marks.data.rows : []) bySubject.set(row.subject, [...(bySubject.get(row.subject) ?? []), row]);
+  const exams = [...new Set((marks.state === 'ready' ? marks.data.rows : []).map(row => row.exam).filter(Boolean))];
+
+  return (
+    <div className="stack">
+      <div className="portal-toolbar">
+        <label className="field field-inline"><span>Semester</span>
+          <select className="input input-sm" value={registrationId} onChange={event => setChosen(event.target.value)}>
+            {list.map(item => <option key={item.id} value={item.id}>{item.code}</option>)}
+          </select>
+        </label>
+      </div>
+      {marks.state === 'loading' ? <SkeletonCard lines={5} />
+        : marks.state === 'error' ? <Failure message={marks.message} />
+        : bySubject.size === 0 ? <EmptyState icon={ClipboardList} title="No marks for this semester yet" description="Pick another semester, or check back after the next exam." />
+        : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th scope="col">Subject</th>{exams.map(exam => <th key={exam} scope="col">{exam}</th>)}</tr></thead>
+              <tbody>
+                {[...bySubject.entries()].map(([subject, rows]) => (
+                  <tr key={subject}>
+                    <th scope="row">{subject}{rows[0]?.code ? <span className="small muted"> {rows[0].code}</span> : null}</th>
+                    {exams.map(exam => {
+                      const row = rows.find(item => item.exam === exam);
+                      return <td key={exam}>{row?.obtained ?? '—'}{row?.full ? <span className="small muted"> / {row.full}</span> : null}</td>;
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
     </div>
   );
 }

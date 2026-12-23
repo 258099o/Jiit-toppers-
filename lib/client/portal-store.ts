@@ -78,6 +78,16 @@ export function savePortalSession(session: PortalSession, options: { stayConnect
   write(SESSION_KEY, JSON.stringify(session));
 }
 
+/** After JIIT agreed to extend the session: same token, a later end time. Keeps where it is stored. */
+export function markPortalSessionRenewed(session: PortalSession, hours = 6) {
+  write(SESSION_KEY, JSON.stringify({ ...session, expiresAt: new Date(Date.now() + hours * 3_600_000).toISOString() }));
+}
+
+/** Marks the session as ended so every view offers to reconnect. */
+export function markPortalSessionEnded(session: PortalSession) {
+  write(SESSION_KEY, JSON.stringify({ ...session, expiresAt: new Date(0).toISOString() }));
+}
+
 export function clearPortalSession() {
   write(SNAPSHOT_KEY, null);
   write(SESSION_KEY, null);
@@ -118,6 +128,6 @@ export function useAttendanceSnapshot(): AttendanceSnapshot | null {
 }
 
 export function contextOf(session: PortalSession) {
-  const { token, instituteId, memberId, clientId, memberType, name, enrollmentNo } = session;
-  return { token, instituteId, memberId, clientId, memberType, name, enrollmentNo };
+  const { token, instituteId, memberId, clientId, memberType, name, enrollmentNo, username, tokenDate } = session;
+  return { token, instituteId, memberId, clientId, memberType, name, enrollmentNo, ...(username ? { username } : {}), ...(tokenDate ? { tokenDate } : {}) };
 }

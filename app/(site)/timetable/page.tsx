@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
-import { StudentTools } from '@/components/student-tools';
 import { SavedWhere } from '@/components/shell/saved-where';
 import { CalendarDays, Clock3, Pencil } from 'lucide-react';
 import { EditView, TodayView, WeekView } from '@/components/timetable/timetable-views';
 import { PageHeader } from '@/components/ui/display';
-import { SharedTimetableImport, SkipDayCard } from '@/components/lazy-panels';
+import { RestPlanner, SharedTimetableImport, SkipDayCard } from '@/components/lazy-panels';
 import { UrlTabs } from '@/components/ui/url-tabs';
 
 export const metadata: Metadata = {
@@ -39,8 +38,8 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
       />
       <SharedTimetableImport />
       <SkipDayCard />
+      <RestPlanner />
 
-      <StudentTools topic="timetable" title="Other student-made timetable tools" />
     </div>
   );
 }

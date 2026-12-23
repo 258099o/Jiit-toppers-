@@ -109,9 +109,9 @@ export function sandstoneTexture(aniso: number, size = 512) {
     }
     blocks.push({ edges: edges.sort((a, b) => a - b), shade });
   }
-  const light = hex('#d8ad7c');
-  const dark = hex('#bb8a5c');
-  const mortar = hex('#a88a6a');
+  const light = hex('#b9b4aa');
+  const dark = hex('#8e897f');
+  const mortar = hex('#6c675f');
   return paint(size, (x, y) => {
     const r = Math.floor(y / rowH);
     const inRow = y - r * rowH;
@@ -140,8 +140,8 @@ export function sandstoneTexture(aniso: number, size = 512) {
 export function rockTexture(aniso: number, size = 512) {
   const fbm = makeFbm(21, size);
   const crack = makeFbm(22, size);
-  const light = hex('#b98758');
-  const dark = hex('#7d5233');
+  const light = hex('#8f8b84');
+  const dark = hex('#57544f');
   return paint(size, (x, y) => {
     const warp = fbm(x, y, 3) * 60;
     const band = 0.5 + 0.5 * Math.sin(((y + warp) / size) * Math.PI * 2 * 9);
@@ -156,8 +156,8 @@ export function rockTexture(aniso: number, size = 512) {
 /** Wind-rippled desert sand. Spans 20 m. */
 export function sandTexture(aniso: number, size = 512) {
   const fbm = makeFbm(31, size);
-  const base = hex('#d4ab76');
-  const lightC = hex('#e6c597');
+  const base = hex('#a3a08f');
+  const lightC = hex('#bdb9a6');
   return paint(size, (x, y) => {
     const warp = fbm(x, y, 3) * 50;
     const ripple = 0.5 + 0.5 * Math.sin(((x + y * 0.3 + warp) / size) * Math.PI * 2 * 24);

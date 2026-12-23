@@ -48,3 +48,11 @@ test('the bookmark output round-trips into a session', () => {
   run({ getItem: () => null }, { hostname: 'example.com' }, { open: () => { throw new Error('opened'); } }, () => { alerted = true; }, globalThis.btoa, globalThis.unescape, encodeURIComponent);
   assert.equal(alerted, true);
 });
+
+test('the session carries what the portal needs to extend it', () => {
+  const session = parseHandoff(`#jiit=${b64url({ ...good, username: '9924103000', tokenDate: 'Tue Dec 22 2026 13:49:00 GMT+0530 (India Standard Time)' })}`);
+  assert.equal(session?.username, '9924103000');
+  assert.match(session?.tokenDate ?? '', /^Tue Dec 22 2026/);
+  const bookmark = bookmarkletFor('https://example.test');
+  assert.ok(bookmark.includes("s.getItem('Username')") && bookmark.includes("s.getItem('tokendate')"));
+});

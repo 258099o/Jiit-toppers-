@@ -41,7 +41,6 @@ export const quickActions: QuickAction[] = [
   { label: 'What\'s in the mess today?', href: '/mess', hint: 'Mess menu', keywords: 'mess menu food lunch dinner today' },
   { label: 'When is the next holiday?', href: '/calendar', hint: 'Calendar', keywords: 'holiday break vacation calendar diwali holi when' },
   { label: 'Calculate SGPA', href: '/academics?tab=calculators', hint: 'Academics', keywords: 'sgpa gpa calculator semester' },
-  { label: 'Student-made JIIT tools', href: '/community#student-tools', hint: 'Community', keywords: 'pyqjiit jportal question papers timetable cabtrails open source github student projects' },
   { label: 'JIIT library (LRC)', href: 'https://lp.jiit.ac.in/lrcjiit/', hint: 'Official', keywords: 'library lrc books catalogue' },
   { label: 'Predict my CGPA', href: '/academics?tab=forecast', hint: 'Academics', keywords: 'cgpa predict predictor forecast target final grade expected sgpa' },
   { label: 'Can I skip Friday?', href: '/timetable#skip', hint: 'Timetable', keywords: 'skip bunk day friday monday miss classes safe attendance leave' },
