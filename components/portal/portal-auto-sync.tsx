@@ -54,7 +54,8 @@ export function PortalAutoSync() {
     return () => { window.clearTimeout(first); window.clearInterval(timer); document.removeEventListener('visibilitychange', run); };
   }, []);
 
-  if (!needsReconnect || pathname?.startsWith('/portal')) return null;
+  // Not on the home page: it shows what matters today, not what needs reconnecting.
+  if (!needsReconnect || pathname === '/' || pathname?.startsWith('/portal')) return null;
   return (
     <div className="portal-reconnect" role="status">
       <RefreshCw size={16} aria-hidden="true" />

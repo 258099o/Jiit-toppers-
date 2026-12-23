@@ -27,7 +27,7 @@ type Turn = AiPetChatTurn & { offer?: boolean; rated?: 'up' | 'down' };
  * assistant. With reduced motion, Topper stays still.
  */
 
-type Mood = 'idle' | 'walk' | 'dance' | 'wave' | 'sleep' | 'think' | 'cheer' | 'look';
+export type Mood = 'idle' | 'walk' | 'dance' | 'wave' | 'sleep' | 'think' | 'cheer' | 'look';
 type Prefs = { hidden: boolean; still: boolean };
 
 const PREFS_KEY = 'jiit-toppers:pet:v1';
@@ -51,7 +51,6 @@ const TIPS: Record<string, string> = {
   portal: 'Connect once to see how many classes you can miss.',
   academics: 'Your grades are predicted for you. Ask me what SGPA you are heading for.',
   exams: 'Add your datesheet and I will count down with you.',
-  home: 'Psst. Click me if you get stuck!',
   dashboard: 'You can rearrange this dashboard.',
 };
 
@@ -70,7 +69,7 @@ function reducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function OwlFigure({ mood }: { mood: Mood }) {
+export function OwlFigure({ mood }: { mood: Mood }) {
   const uid = useId().replace(/:/g, '');
   return (
     <svg className="topper-svg" viewBox="0 0 80 86" width="72" height="77" aria-hidden="true" focusable="false">
@@ -493,7 +492,8 @@ export function TopperPet({ currentSection, endpoint, firstName = null }: { curr
         </section>
       )}
 
-      <div className="topper-stage" style={{ transform: `translateX(${x}px)`, transitionDuration: `${walkMs}ms` }}>
+      {/* On the home page Topper already stands in the middle of the page, so the corner one stays out of the way until the chat opens. */}
+      <div className={`topper-stage${currentSection === 'home' && !open ? ' is-home' : ''}`} style={{ transform: `translateX(${x}px)`, transitionDuration: `${walkMs}ms` }}>
         {bubble && !open && <span className="topper-bubble" aria-hidden="true">{bubble}</span>}
         <button
           type="button"

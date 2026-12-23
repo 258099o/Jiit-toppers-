@@ -316,3 +316,4 @@
 .topper-rate { display: flex; align-items: center; gap: 4px; margin-top: 4px; opacity: 0.75; }
 .topper-rate:hover, .topper-rate:focus-within { opacity: 1; }
 .topper-rate small { font-size: 0.72rem; }
+.topper-stage.is-home { display: none; }
