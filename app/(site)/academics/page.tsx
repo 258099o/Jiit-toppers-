@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, BookOpenCheck, ClipboardList, FileSpreadsheet, LineChart as LineIcon, Target } from 'lucide-react';
+import { AlertTriangle, BookOpenCheck, ClipboardList, FileSpreadsheet, Target } from 'lucide-react';
 import { AcademicCalculators } from '@/components/academic-calculators';
 import { AcademicRecordsManager } from '@/components/lazy-panels';
 import { CgpaPredictor } from '@/components/academics/cgpa-predictor';
@@ -19,18 +19,18 @@ export const metadata: Metadata = {
 };
 export const dynamic = 'force-dynamic';
 
-const TABS = ['overview', 'forecast', 'records'] as const;
+const TABS = ['forecast', 'records'] as const;
 type Tab = (typeof TABS)[number];
-const ALIAS: Record<string, Tab> = { calculators: 'records' };
-const merge = (p: Record<Tab | 'calculators', ReactNode>): Record<Tab, ReactNode> => ({
-  overview: p.overview,
+// The old Overview tab showed the same prediction as the predictor; its saved-records charts now open Records & tools.
+const ALIAS: Record<string, Tab> = { calculators: 'records', overview: 'forecast' };
+const merge = (p: Record<Tab | 'calculators' | 'overview', ReactNode>): Record<Tab, ReactNode> => ({
   forecast: p.forecast,
-  records: <div className="stack stack-lg">{p.records}<section className="stack" aria-label="Calculators"><h2 className="h4">Calculators</h2>{p.calculators}</section></div>,
+  records: <div className="stack stack-lg">{p.overview}{p.records}<section className="stack" aria-label="Calculators"><h2 className="h4">Calculators</h2>{p.calculators}</section></div>,
 });
 
 export default async function AcademicsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
-  const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : ALIAS[tab ?? ''] ?? 'overview';
+  const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : ALIAS[tab ?? ''] ?? 'forecast';
   const viewer = await getViewer();
   const summary = viewer.user ? await loadAcademicSummary(viewer.user.id) : null;
   const gate = <ViewerGate viewer={viewer} next="/academics" feature="academic records" />;
@@ -48,12 +48,11 @@ export default async function AcademicsPage({ searchParams }: { searchParams: Pr
         label="Academics sections"
         initial={initial}
         options={[
-          { value: 'overview', label: 'Overview', icon: <LineIcon size={15} /> },
           { value: 'forecast', label: 'CGPA predictor', icon: <Target size={15} /> },
           { value: 'records', label: 'Records & tools', icon: <FileSpreadsheet size={15} /> },
         ]}
         panels={merge({
-          overview: viewer.user ? (summary ? <Overview summary={summary} /> : <DatabaseDown />) : gate,
+          overview: viewer.user ? (summary ? <Overview summary={summary} /> : <DatabaseDown />) : null,
           records: viewer.user ? <div className="legacy-ui"><AcademicRecordsManager /></div> : gate,
           calculators: <div className="legacy-ui"><AcademicCalculators /></div>,
           forecast: <CgpaPredictor fromRecords={(summary?.terms ?? []).flatMap(term => (term.sgpa !== null && term.semesterNumber ? [{ semester: term.semesterNumber, sgpa: term.sgpa, credits: term.gradedCredits }] : []))} />,
@@ -74,11 +73,7 @@ function DatabaseDown() {
 }
 
 function Overview({ summary }: { summary: AcademicSummary }) {
-  if (summary.terms.length === 0) {
-    return (
-      <CgpaPredictor />
-    );
-  }
+  if (summary.terms.length === 0) return null;
 
   const latest = summary.latestTerm;
   const trend = summary.terms.map(term => ({ label: `S${term.semesterNumber}`, value: term.sgpa }));

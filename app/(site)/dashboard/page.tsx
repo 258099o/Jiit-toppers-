@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AcademicSnapshot, AttendanceRisk } from '@/components/dashboard/live-snapshot';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
@@ -97,22 +98,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       span: 'w-6',
       node: (
         <Widget title="Academic snapshot" icon={<GraduationCap size={18} />} href="/academics" cta="Open academics">
-          {!user ? <SignedOutHint /> : !summary ? <p className="muted small">Records are temporarily unavailable.</p> : summary.terms.length === 0 ? (
+          <AcademicSnapshot fallback={!user ? <SignedOutHint /> : !summary ? <p className="muted small">Records are temporarily unavailable.</p> : summary.terms.length === 0 ? (
             <div className="stack stack-sm"><p className="muted small">Add your first semester to see your CGPA and trend.</p><Link className="btn btn-soft btn-sm" style={{ justifySelf: 'start' }} href="/academics?tab=records">Add a semester</Link></div>
           ) : (
             <div className="grid grid-2">
-              <Stat label="CGPA (estimate)" value={summary.cgpa?.toFixed(2) ?? '—'} hint={`${summary.gradedCredits} credits`} />
+              <Stat label="CGPA" value={summary.cgpa?.toFixed(2) ?? '—'} hint={`${summary.gradedCredits} credits`} />
               <Stat label={`SGPA · ${summary.latestTerm?.label}`} value={summary.latestTerm?.sgpa?.toFixed(2) ?? '—'} hint={<Link href="/academics?tab=forecast">Forecast next SGPA →</Link>} />
             </div>
-          )}
+          )} />
         </Widget>
       ),
     },
     attendance: {
       span: 'w-6',
       node: (
-        <Widget title="Attendance risk" icon={<AlertTriangle size={18} />} href="/academics?tab=calculators" cta="Plan attendance">
-          {!user ? <SignedOutHint /> : !summary?.latestTerm ? <p className="muted small">Save attendance snapshots to track your 75% target.</p> : (
+        <Widget title="Attendance risk" icon={<AlertTriangle size={18} />} href="/timetable#leave" cta="Plan a day off">
+          <AttendanceRisk fallback={!user ? <SignedOutHint /> : !summary?.latestTerm ? <p className="muted small">Save attendance snapshots to track your 75% target.</p> : (
             <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
               <ProgressRing value={summary.latestTerm.attendancePercent ?? 0} size={76} stroke={8} label="Overall attendance">
                 <strong>{summary.latestTerm.attendancePercent !== null ? `${Math.round(summary.latestTerm.attendancePercent)}%` : '—'}</strong>
@@ -128,7 +129,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 </ul>
               ) : <p className="small" style={{ flex: 1 }}><strong className="text-success">All subjects on track.</strong> <span className="muted">Every subject with a snapshot meets its target.</span></p>}
             </div>
-          )}
+          )} />
         </Widget>
       ),
     },
@@ -138,7 +139,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     },
     tasks: {
       span: 'w-6',
-      node: <Widget title="Study tasks" icon={<ListTodo size={18} />} href="/exams?tab=planner" cta="Open study plan"><LocalTasksWidget /></Widget>,
+      node: <Widget title="Study tasks" icon={<ListTodo size={18} />} href="/exams?tab=study" cta="Open study plan"><LocalTasksWidget /></Widget>,
     },
     applications: {
       span: 'w-6',

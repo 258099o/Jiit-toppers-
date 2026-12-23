@@ -35,7 +35,7 @@ export function YourDay() {
       <Panel title="Classes" icon={<Clock3 size={17} aria-hidden="true" />} href="/timetable" cta="Timetable"><NextClassCard compact /></Panel>
       <Panel title="Exams" icon={<CalendarClock size={17} aria-hidden="true" />} href="/exams" cta="Planner"><LocalExamsWidget /></Panel>
       <Panel title="Attendance" icon={<CalendarCheck size={17} aria-hidden="true" />} href="/portal" cta="My JIIT"><AttendanceAlerts compact /></Panel>
-      <Panel title="Study tasks" icon={<ListTodo size={17} aria-hidden="true" />} href="/exams?tab=planner" cta="Plan"><LocalTasksWidget /></Panel>
+      <Panel title="Study tasks" icon={<ListTodo size={17} aria-hidden="true" />} href="/exams?tab=study" cta="Plan"><LocalTasksWidget /></Panel>
     </div>
     </div>
   );
