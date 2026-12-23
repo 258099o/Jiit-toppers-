@@ -95,3 +95,31 @@ test('grades are learnt from the student\'s own history, with no input', async (
   assert.equal(predictGradeAuto({ code: '15B11MA311' }, model, full).grade, 'A+');
   assert.equal(predictGradeAuto({ code: 'X' }, null), null);
 });
+
+test('smooth grade points, ranges and confidence', async () => {
+  const { pointsForPercent, predictGradeAuto, predictSubjectGrade, learnGrades } = await import('../lib/academics/predict.mjs');
+  assert.equal(pointsForPercent(80), 9);
+  assert.equal(pointsForPercent(95), 10);
+  assert.ok(pointsForPercent(84) > pointsForPercent(76), 'near the A+ line counts for more');
+  assert.equal(pointsForPercent(30), 0);
+  for (const [pct, g] of [[86, 'A+'], [84, 'A'], [75, 'A'], [74, 'B+'], [47, 'C+'], [36, 'D']]) {
+    const pts = pointsForPercent(pct);
+    const nearest = Object.entries({ 'A+': 10, A: 9, 'B+': 8, B: 7, 'C+': 6, C: 5, D: 4, F: 0 }).reduce((b, [k, v]) => (Math.abs(v - pts) < Math.abs({ 'A+': 10, A: 9, 'B+': 8, B: 7, 'C+': 6, C: 5, D: 4, F: 0 }[b] - pts) ? k : b), 'A+');
+    assert.equal(nearest, g, `${pct}% -> ${pts}`);
+  }
+  const model = learnGrades([{ subjects: [
+    { code: '15B11CI111', name: 'A', gradePoint: 8, credits: 4 }, { code: '15B11MA111', name: 'B', gradePoint: 8, credits: 4 },
+    { code: '15B11PH111', name: 'C', gradePoint: 7, credits: 4 }, { code: '15B11EC111', name: 'D', gradePoint: 9, credits: 4 },
+  ] }]);
+  const history = predictGradeAuto({ code: '15B11CI312' }, model);
+  // T1 only (20 of 100), and strong: pulls up, but not all the way.
+  const t1 = predictSubjectGrade([{ obtained: 19, full: 20 }, { obtained: Number.NaN, full: 20 }, { obtained: Number.NaN, full: 35 }, { obtained: Number.NaN, full: 25 }]);
+  const early = predictGradeAuto({ code: '15B11CI312' }, model, t1);
+  assert.ok(early.points > history.points && early.points < 10, `${history.points} < ${early.points} < 10`);
+  // Every mark in: narrow range, high confidence.
+  const done = predictSubjectGrade([{ obtained: 18, full: 20 }, { obtained: 18, full: 20 }, { obtained: 32, full: 35 }, { obtained: 24, full: 25 }]);
+  const late = predictGradeAuto({ code: '15B11CI312' }, model, done);
+  assert.equal(late.confidence, 'high');
+  assert.equal(late.low, late.high);
+  assert.notEqual(early.confidence, 'high');
+});

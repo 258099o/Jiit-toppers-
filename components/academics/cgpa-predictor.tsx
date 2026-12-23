@@ -72,7 +72,11 @@ export function CgpaPredictor({ fromRecords = [] }: { fromRecords?: Sem[] }) {
   });
 
   const graded = subjects.filter(s => s.auto);
-  const sgpa = sgpaFromGrades(graded.map(s => ({ credits: s.credits, grade: s.auto!.grade })));
+  // Expected SGPA from each subject's expected points (more accurate than rounding to letters first), with a likely range.
+  const gradedCredits = graded.reduce((n, s) => n + (s.credits > 0 ? s.credits : 0), 0);
+  const expected = (pick: (s: (typeof graded)[number]) => number) => Math.round((graded.reduce((n, s) => n + (s.credits > 0 ? s.credits * pick(s) : 0), 0) / gradedCredits) * 100) / 100;
+  const sgpa = gradedCredits ? { sgpa: expected(s => s.auto!.points), credits: gradedCredits } : sgpaFromGrades([]);
+  const sgpaRange = gradedCredits ? { low: expected(s => GRADE_POINTS[s.auto!.low]), high: expected(s => GRADE_POINTS[s.auto!.high]) } : null;
   const now = cgpaFrom(past);
   const thisSem: Sem | null = sgpa ? { semester: (past.at(-1)?.semester ?? 0) + 1, sgpa: sgpa.sgpa, credits: sgpa.credits } : null;
   const after = thisSem ? cgpaFrom([...past, thisSem]) : null;
@@ -94,7 +98,7 @@ export function CgpaPredictor({ fromRecords = [] }: { fromRecords?: Sem[] }) {
       <section className="card stack cp-hero" aria-labelledby="cp-hero">
         <h3 id="cp-hero" className="sr-only">Prediction</h3>
         <div className="cp-figures">
-          {sgpa && <div><span className="small muted">SGPA this semester</span><strong>{f2(sgpa.sgpa)}</strong></div>}
+          {sgpa && <div><span className="small muted">SGPA this semester</span><strong>{f2(sgpa.sgpa)}</strong>{sgpaRange && sgpaRange.high - sgpaRange.low >= 0.1 && <span className="tiny muted">likely {f2(sgpaRange.low)} to {f2(sgpaRange.high)}</span>}</div>}
           {(after ?? now) && <div><span className="small muted">{after ? 'CGPA after this semester' : 'CGPA now'}</span><strong>{f2((after ?? now)!.cgpa)}</strong></div>}
           {finish && finish.remainingSemesters > 0 && <div><span className="small muted">CGPA at graduation, on this pace</span><strong>{f2(finish.trend)}</strong></div>}
         </div>
@@ -118,6 +122,7 @@ export function CgpaPredictor({ fromRecords = [] }: { fromRecords?: Sem[] }) {
                       {s.credits} credit{s.credits === 1 ? '' : 's'}
                       {written.length ? ` · ${written.map(p => `${p.label} ${p.obtained}/${p.full}`).join(', ')}` : ' · no marks yet'}
                       {s.fromMarks?.nextGrade ? ` · ${s.fromMarks.nextGrade.marks} more of ${s.fromMarks.nextGrade.outOf} for ${s.fromMarks.nextGrade.grade}` : ''}
+                      {s.auto ? ` · ${s.auto.low === s.auto.high ? 'sure' : `likely ${s.auto.low} to ${s.auto.high}`}, ${s.auto.confidence} confidence` : ''}
                     </span>
                   </div>
                   <span className={`cp-grade-pill grade-${(s.auto?.grade ?? 'na').replace('+', 'p')}`} aria-label={s.auto ? `Predicted grade ${s.auto.grade}, ${GRADE_POINTS[s.auto.grade as Grade]} points` : 'Not enough data'}>{s.auto?.grade ?? '—'}</span>

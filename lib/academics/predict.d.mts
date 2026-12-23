@@ -19,10 +19,11 @@ export declare function predictSubjectGrade(components: Array<{ obtained: number
 } | null;
 export declare function isLab(code?: string, name?: string): boolean;
 export declare function subjectArea(code?: string): string | null;
-export type GradeModel = { overall: number; theory: number; lab: number; areas: Record<string, { gp: number; n: number } | null>; subjects: number; semesters: number };
+export type GradeModel = { overall: number; theory: number; lab: number; areas: Record<string, { gp: number; n: number } | null>; subjects: number; semesters: number; spread?: number };
+export declare function pointsForPercent(percent: number, cutoffs?: Array<[Grade, number]>): number | null;
 export declare function learnGrades(semesters: Array<{ subjects: Array<{ code: string; name: string; gradePoint: number | null; credits: number | null }> }>): GradeModel | null;
 export declare function predictGradeAuto(
   subject: { code?: string; name?: string },
   model: GradeModel | null,
   fromMarks?: ReturnType<typeof predictSubjectGrade>,
-): { grade: Grade; points: number; source: 'history' | 'marks' | 'both' } | null;
+): { grade: Grade; points: number; source: 'history' | 'marks' | 'both'; low: Grade; high: Grade; confidence: 'high' | 'medium' | 'low' } | null;
