@@ -46,6 +46,10 @@ test('Topper can tell a student their predicted grades', async () => {
     gradeCards: { savedAt: 'x', semesters: [{ code: 'S1', subjects: [{ code: '15B11CI111', name: 'SDF', grade: 'A+', gradePoint: 10, credits: 4 }, { code: '15B11MA111', name: 'Maths 1', grade: 'B', gradePoint: 7, credits: 4 }] }] },
     subjects: { semesterCode: 'S2', savedAt: 'x', list: [{ code: '15B11CI211', name: 'Data Structures', credits: 4 }] },
   };
+  // No marks out yet: no prediction.
+  assert.match(myDataFacts({ record, today: '2026-12-23' }), /No marks are out yet/);
+  // The first marks are out: predict, leaning on them.
+  record.marks = { savedAt: '2026-12-20T00:00:00Z', rows: [{ code: '15B11CI211', subject: 'Data Structures', exam: 'T1', obtained: 18, full: 20 }] };
   const text = myDataFacts({ record, today: '2026-12-23' });
   assert.match(text, /Predicted grades this semester/);
   assert.match(text, /Data Structures: A/);

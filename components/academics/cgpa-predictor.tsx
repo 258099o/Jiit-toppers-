@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Sparkles } from 'lucide-react';
 import { useMemo } from 'react';
-import { GRADE_POINTS, MARK_SCHEME, cgpaFrom, isLab, learnGrades, predictFinal, predictGradeAuto, predictSubjectGrade, sgpaFromGrades, type Grade } from '@/lib/academics/predict.mjs';
+import { GRADE_POINTS, MARK_SCHEME, cgpaFrom, isLab, learnGrades, predictFinal, predictGradeAuto, predictSubjectGrade, type Grade } from '@/lib/academics/predict.mjs';
 import { useJiitRecord, type JiitRecord } from '@/lib/client/jiit-record';
 import { LineChart } from '@/components/ui/charts';
 
@@ -71,22 +71,22 @@ export function CgpaPredictor({ fromRecords = [] }: { fromRecords?: Sem[] }) {
     return { ...subject, parts, fromMarks, auto };
   });
 
-  const graded = subjects.filter(s => s.auto);
+  // Nothing is predicted until JIIT publishes at least one mark this semester. Once some are out, they lead,
+  // and past grades only fill in the subjects whose marks are not out yet.
+  const marksIn = subjects.some(s => s.fromMarks);
+  const graded = marksIn ? subjects.filter(s => s.auto) : [];
+  const waiting = graded.filter(s => !s.fromMarks).length;
   // Expected SGPA from each subject's expected points (more accurate than rounding to letters first), with a likely range.
   const gradedCredits = graded.reduce((n, s) => n + (s.credits > 0 ? s.credits : 0), 0);
   const expected = (pick: (s: (typeof graded)[number]) => number) => Math.round((graded.reduce((n, s) => n + (s.credits > 0 ? s.credits * pick(s) : 0), 0) / gradedCredits) * 100) / 100;
-  // With no subjects synced for this semester yet, the SGPA comes from the student's own semester trend instead.
-  const pace = predictFinal({ semesters: past, totalSemesters: SEMESTERS });
-  const fromTrend = !gradedCredits && pace && pace.trendPath.length ? { sgpa: pace.trendPath[0], credits: pace.creditsPerSemester } : null;
-  const sgpa = gradedCredits ? { sgpa: expected(s => s.auto!.points), credits: gradedCredits } : fromTrend ?? sgpaFromGrades([]);
+  const sgpa = gradedCredits ? { sgpa: expected(s => s.auto!.points), credits: gradedCredits } : null;
   const sgpaRange = gradedCredits ? { low: expected(s => GRADE_POINTS[s.auto!.low]), high: expected(s => GRADE_POINTS[s.auto!.high]) } : null;
   const now = cgpaFrom(past);
   const thisSem: Sem | null = sgpa ? { semester: (past.at(-1)?.semester ?? 0) + 1, sgpa: sgpa.sgpa, credits: sgpa.credits } : null;
   const after = thisSem ? cgpaFrom([...past, thisSem]) : null;
-  const finish = predictFinal({ semesters: thisSem ? [...past, thisSem] : past, totalSemesters: SEMESTERS });
-  const marksIn = subjects.some(s => s.fromMarks);
+  const finish = thisSem ? predictFinal({ semesters: [...past, thisSem], totalSemesters: SEMESTERS }) : null;
 
-  if (!sgpa && !now) {
+  if (!record) {
     return (
       <section className="card stack cp-empty">
         <h3 className="row" style={{ gap: 8 }}><Sparkles size={18} aria-hidden="true" /> Your prediction appears here by itself</h3>
@@ -101,14 +101,21 @@ export function CgpaPredictor({ fromRecords = [] }: { fromRecords?: Sem[] }) {
       <section className="card stack cp-hero" aria-labelledby="cp-hero">
         <h3 id="cp-hero" className="sr-only">Prediction</h3>
         <div className="cp-figures">
-          {sgpa && <div><span className="small muted">{fromTrend ? 'SGPA next semester, on your trend' : 'SGPA this semester'}</span><strong>{f2(sgpa.sgpa)}</strong>{sgpaRange && sgpaRange.high - sgpaRange.low >= 0.1 && <span className="tiny muted">likely {f2(sgpaRange.low)} to {f2(sgpaRange.high)}</span>}</div>}
+          {sgpa && <div><span className="small muted">SGPA this semester</span><strong>{f2(sgpa.sgpa)}</strong>{sgpaRange && sgpaRange.high - sgpaRange.low >= 0.1 && <span className="tiny muted">likely {f2(sgpaRange.low)} to {f2(sgpaRange.high)}</span>}</div>}
           {(after ?? now) && <div><span className="small muted">{after ? 'CGPA after this semester' : 'CGPA now'}</span><strong>{f2((after ?? now)!.cgpa)}</strong></div>}
           {finish && finish.remainingSemesters > 0 && <div><span className="small muted">CGPA at graduation, on this pace</span><strong>{f2(finish.trend)}</strong></div>}
         </div>
-        <p className="small muted" style={{ margin: 0 }}>
-          {model?.subjects ? `Learnt from your ${model.subjects} past grades` : model ? `Learnt from your ${model.semesters} past semester${model.semesters === 1 ? '' : 's'}` : 'Predicted'}
-          {marksIn ? ' and this semester’s marks so far.' : '. It updates as JIIT publishes your marks.'}
-        </p>
+        {marksIn ? (
+          <p className="small muted" style={{ margin: 0 }}>
+            Predicted from this semester’s marks so far{model ? ', with your past grades filling in' : ''}.
+            {waiting ? ` ${waiting} subject${waiting === 1 ? ' has' : 's have'} no marks out yet, so ${waiting === 1 ? 'it is' : 'they are'} estimated from your past grades.` : ''} It updates every time JIIT publishes marks.
+          </p>
+        ) : (
+          <p className="stack stack-xs" style={{ margin: 0 }}>
+            <strong>No result is out yet this semester.</strong>
+            <span className="small muted">Your SGPA and CGPA prediction appears here by itself as soon as JIIT publishes your first marks.</span>
+          </p>
+        )}
       </section>
 
       {subjects.length > 0 && (
@@ -123,12 +130,14 @@ export function CgpaPredictor({ fromRecords = [] }: { fromRecords?: Sem[] }) {
                     <strong className="truncate">{s.name}</strong>
                     <span className="tiny muted">
                       {s.credits} credit{s.credits === 1 ? '' : 's'}
-                      {written.length ? ` · ${written.map(p => `${p.label} ${p.obtained}/${p.full}`).join(', ')}` : ' · no marks yet'}
+                      {written.length ? ` · ${written.map(p => `${p.label} ${p.obtained}/${p.full}`).join(', ')}` : ' · no marks out yet'}
                       {s.fromMarks?.nextGrade ? ` · ${s.fromMarks.nextGrade.marks} more of ${s.fromMarks.nextGrade.outOf} for ${s.fromMarks.nextGrade.grade}` : ''}
-                      {s.auto ? ` · ${s.auto.low === s.auto.high ? 'sure' : `likely ${s.auto.low} to ${s.auto.high}`}, ${s.auto.confidence} confidence` : ''}
+                      {s.fromMarks && s.auto ? ` · ${s.auto.low === s.auto.high ? 'sure' : `likely ${s.auto.low} to ${s.auto.high}`}, ${s.auto.confidence} confidence` : ''}
                     </span>
                   </div>
-                  <span className={`cp-grade-pill grade-${(s.auto?.grade ?? 'na').replace('+', 'p')}`} aria-label={s.auto ? `Predicted grade ${s.auto.grade}, ${GRADE_POINTS[s.auto.grade as Grade]} points` : 'Not enough data'}>{s.auto?.grade ?? '—'}</span>
+                  {s.fromMarks && s.auto
+                    ? <span className={`cp-grade-pill grade-${s.auto.grade.replace('+', 'p')}`} aria-label={`Predicted grade ${s.auto.grade}, ${GRADE_POINTS[s.auto.grade as Grade]} points`}>{s.auto.grade}</span>
+                    : <span className="cp-grade-pill grade-na" aria-label="No marks out yet">—</span>}
                 </li>
               );
             })}
