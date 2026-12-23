@@ -50,7 +50,7 @@ export const quickActions: QuickAction[] = [
   { label: 'Plan a leave (going home?)', href: '/timetable#leave', hint: 'Timetable', keywords: 'leave going home trip vacation away week attendance miss classes plan holiday' },
   { label: 'Quiz me from my notes', href: '/exams?tab=study#quiz-title', hint: 'Exams', keywords: 'quiz test me notes practice questions mcq revise flashcards self test' },
   { label: 'My week (summary)', href: '/dashboard#week', hint: 'Dashboard', keywords: 'week weekly summary recap review next week this week attendance tasks exams' },
-  { label: 'Can I skip Friday?', href: '/timetable#skip', hint: 'Timetable', keywords: 'skip bunk day friday monday miss classes safe attendance leave' },
+  { label: 'Can I skip Friday?', href: '/timetable#leave', hint: 'Timetable', keywords: 'skip bunk day friday monday miss classes safe attendance leave' },
   { label: 'Plan attendance to 75%', href: '/academics?tab=calculators', hint: 'Academics', keywords: 'attendance 75 bunk skip classes' },
   { label: 'Share notes or papers', href: '/vault?tab=submit', hint: 'Study Vault', keywords: 'upload share submit notes drive pyq credit' },
   { label: 'Focus mode: hide the fort and Topper', href: 'jt:calm', hint: 'F', keywords: 'focus mode calm distraction hide world fort background study quiet' },

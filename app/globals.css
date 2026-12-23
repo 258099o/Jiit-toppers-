@@ -3484,3 +3484,4 @@ h4, .h5 { font-size: 1.02rem; font-weight: 650; }
 .setup-list li svg { flex: none; margin-top: 2px; }
 .setup-list li.is-done { color: var(--muted); }
 .setup-list li.is-done .strong { text-decoration: line-through; text-decoration-thickness: 1px; }
+.campus-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }

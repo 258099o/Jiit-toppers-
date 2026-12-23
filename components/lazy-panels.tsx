@@ -20,7 +20,6 @@ export const ApplicationBoard = dynamic(() => import('./careers/application-boar
 export const FocusTimer = dynamic(() => import('@/components/study/focus-timer').then(mod => mod.FocusTimer), { loading: () => <SkeletonCard lines={4} /> });
 export const Flashcards = dynamic(() => import('@/components/study/flashcards').then(mod => mod.Flashcards), { loading: () => <SkeletonCard lines={4} /> });
 export const ExamDay = dynamic(() => import('@/components/exams/exam-day').then(mod => mod.ExamDay));
-export const SkipDayCard = dynamic(() => import('@/components/attendance/skip-day-card').then(mod => mod.SkipDayCard), { ssr: false, loading: () => <SkeletonCard lines={3} /> });
 export const QuizMe = dynamic(() => import('@/components/study/quiz-me').then(mod => mod.QuizMe), { ssr: false, loading: () => <SkeletonCard lines={4} /> });
 export const LeavePlanner = dynamic(() => import('@/components/attendance/leave-planner').then(mod => mod.LeavePlanner), { ssr: false, loading: () => <SkeletonCard lines={3} /> });
 export const SharedTimetableImport = dynamic(() => import('@/components/timetable/share-timetable').then(mod => mod.SharedTimetableImport), { ssr: false });

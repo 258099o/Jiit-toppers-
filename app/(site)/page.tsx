@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, BookOpen, CalendarDays, LayoutDashboard, LogIn, UserRound } from 'lucide-react';
-import { YourDay } from '@/components/home/your-day';
+import { YourDayGate } from '@/components/home/your-day-gate';
+import { CampusStrip } from '@/components/home/campus-strip';
+import { SetupChecklist } from '@/components/automation/setup-checklist';
 import { LazyAttendance } from '@/components/landing/lazy-attendance';
 import { LegacyHashRedirect } from '@/components/landing/legacy-hash-redirect';
 import { NavIcon } from '@/components/shell/nav-icon';
@@ -83,6 +85,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
           </div>
 
           <div className="home-today card" role="status">
+            <CampusStrip />
             <CampusNow className="small" />
             {next && (
               <Link href="/calendar" className="home-today-next small">
@@ -92,7 +95,8 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
             )}
           </div>
 
-          {signedIn && <YourDay />}
+          <SetupChecklist signedIn={signedIn} />
+          <YourDayGate signedIn={signedIn} />
 
           <nav aria-label="Daily tools">
             <ul className="home-tiles">
@@ -120,7 +124,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         </div>
       </section>
 
-      <section data-fort-stop className="home-section lazy-section" aria-labelledby="try-title">
+      {!signedIn && <section data-fort-stop className="home-section lazy-section" aria-labelledby="try-title">
         <div className="container">
           <div className="card stack chapter-panel-wide">
             <h2 id="try-title" className="h3">Attendance calculator</h2>
@@ -128,7 +132,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
             <LazyAttendance />
           </div>
         </div>
-      </section>
+      </section>}
 
       <section data-fort-stop className="home-section home-foot" aria-label="About">
         <div className="container">

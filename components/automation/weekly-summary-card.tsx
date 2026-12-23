@@ -54,7 +54,7 @@ export function WeeklySummaryCard() {
             <p className="small muted" style={{ margin: 0 }}>Open attendance in <Link href="/portal">My JIIT</Link> to track it week to week.</p>
           )}
           {s.attendance && s.attendance.below.length > 0 && (
-            <p className="small" style={{ margin: 0 }}>Below {s.attendance.target}%: {s.attendance.below.join(', ')}. <Link href="/timetable#skip">Plan the catch-up</Link></p>
+            <p className="small" style={{ margin: 0 }}>Below {s.attendance.target}%: {s.attendance.below.join(', ')}. <Link href="/timetable#leave">See what a day off would cost</Link></p>
           )}
           {s.tasksPast.due > 0 && (
             <p className="small" style={{ margin: 0 }}>
