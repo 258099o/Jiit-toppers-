@@ -9,9 +9,9 @@ import { PortalWorkspace } from './portal-workspace';
 const noop = () => () => {};
 
 /** Chooses between the connect form and the connected workspace. Session state is client-only. */
-export function PortalGate() {
+export function PortalGate({ suggestedEnrollment = null }: { suggestedEnrollment?: string | null }) {
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
   const session = usePortalSession();
   if (!hydrated) return <SkeletonCard lines={6} />;
-  return session && !isExpired(session) ? <PortalWorkspace session={session} /> : <PortalConnect />;
+  return session && !isExpired(session) ? <PortalWorkspace session={session} /> : <PortalConnect suggestedEnrollment={suggestedEnrollment} />;
 }

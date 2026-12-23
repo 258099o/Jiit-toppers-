@@ -10,6 +10,7 @@ import { istYmd } from '@/lib/calendar/festivals.mjs';
 import { daysBetween, upcomingEntries } from '@/lib/calendar/jiit-calendar.mjs';
 import { dateRange } from '@/lib/calendar/format';
 import { getViewer } from '@/lib/auth/viewer';
+import { isCollegeEmail, parseDomains } from '@/lib/auth/college-email.mjs';
 import { primaryNav } from '@/lib/site/nav';
 import { QuickSetup } from '@/components/home/quick-setup';
 
@@ -58,9 +59,8 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
               <>
                 <h1 id="hero-title">{greeting}{firstName ? `, ${firstName}` : ''}.</h1>
                 <div className="lead home-greet-meta">
-                  {user.branch || semester
-                    ? <span>{[user.branch?.name, semester ? `Semester ${semester}` : null].filter(Boolean).join(' · ')}</span>
-                    : <QuickSetup />}
+                  {(user.branch || semester) && <span>{[user.branch?.name, semester ? `Semester ${semester}` : null].filter(Boolean).join(' · ')}</span>}
+                  {(!user.branch || !semester) && <QuickSetup needBranch={!user.branch} needSemester={!semester} college={isCollegeEmail(viewer.email, parseDomains(process.env.NEXT_PUBLIC_COLLEGE_EMAIL_DOMAINS))} />}
                 </div>
               </>
             ) : (

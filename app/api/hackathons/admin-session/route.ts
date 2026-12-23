@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
       {
         error: 'ADMIN_KEY_NOT_CONFIGURED',
         message:
-          'Server admin key is not configured. Sign in with an ADMIN Supabase account or configure HACKATHON_ADMIN_KEY in .env.local.',
+          'Server admin key is not configured. Sign in with an ADMIN account or configure HACKATHON_ADMIN_KEY in .env.local.',
       },
       503,
     );

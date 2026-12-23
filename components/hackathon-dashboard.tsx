@@ -408,8 +408,8 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
         <div className="jt-hack-hero-top">
           <div>
             <p className="jt-hack-subtitle">
-              Admin-verified National Hackathons, JIIT Sector 62/128 campus sprints, and Delhi-NCR
-              events. Completed hackathons are removed automatically after their end date.
+              Hackathons students send in, each checked by an admin against its official page before it
+              appears here. Spotted one? Use Request Hackathon. Finished events are removed after their end date.
             </p>
           </div>
 
@@ -974,7 +974,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
                     size={14}
                     style={{ display: 'inline', marginRight: 6, verticalAlign: '-2px' }}
                   />
-                  Admin sign-in requires either a Supabase account with <code>ADMIN</code> role in
+                  Admin sign-in requires either an account with the <code>ADMIN</code> role in
                   PostgreSQL or <code>HACKATHON_ADMIN_KEY</code> (min 16 chars) configured in{' '}
                   <code>.env.local</code>.
                 </p>

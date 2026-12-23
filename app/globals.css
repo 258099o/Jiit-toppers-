@@ -3011,3 +3011,23 @@ kbd { font: 600 0.72rem/1 var(--font-sans, system-ui); padding: 2px 5px; border-
 .quick-setup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .quick-setup > span { flex-basis: 100%; }
 .quick-setup select { width: auto; min-width: 9rem; }
+
+/* Google sign-in: Google's standard light button, in both themes. Comes after the plaque buttons so it wins. */
+.btn.btn-google {
+  --btn-bg: #ffffff;
+  --btn-fg: #1f1f1f;
+  --btn-border: #747775;
+  --btn-base: #c4c7c5;
+  color: #1f1f1f;
+  font-family: Roboto, 'Segoe UI', system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+.btn.btn-google:hover:not(:disabled) { --btn-bg: #f8faff; border-color: #4285f4; }
+.gsi-slot { display: flex; justify-content: center; min-height: 44px; }
+
+/* Background My JIIT sync: reconnect notice */
+.portal-reconnect { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px; max-width: min(560px, calc(100vw - 24px)); padding: 10px 12px 10px 14px; border-radius: 14px; background: var(--surface, #fffaf0); color: var(--ink, #172a4e); border: 1px solid color-mix(in srgb, var(--ink, #172a4e) 18%, transparent); box-shadow: 0 10px 30px rgba(23, 42, 78, 0.18); font-size: 0.9rem; }
+.portal-reconnect > span { flex: 1; }
+@media (max-width: 520px) { .portal-reconnect { bottom: 76px; flex-wrap: wrap; } }

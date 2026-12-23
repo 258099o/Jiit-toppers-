@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { CalendarCheck, CalendarPlus, CheckCircle2, GraduationCap, LogOut, RefreshCw, TriangleAlert } from 'lucide-react';
 import { LineChart } from '@/components/ui/charts';
 import { EmptyState, ProgressRing, SkeletonCard, formatDate } from '@/components/ui/display';
@@ -19,6 +19,11 @@ const SubjectsPanel = dynamic(() => import('./portal-extra-panels').then(mod => 
 const FeesPanel = dynamic(() => import('./portal-extra-panels').then(mod => mod.FeesPanel), { loading: () => <SkeletonCard /> });
 const HostelPanel = dynamic(() => import('./portal-extra-panels').then(mod => mod.HostelPanel), { loading: () => <SkeletonCard /> });
 import { usePortalCall } from './use-portal-call';
+import { autofillProfile, describeFilled } from '@/lib/client/autofill';
+import { plannerWithPortalResults, semesterFromPortal } from '@/lib/profile/autofill.mjs';
+import { useRouter } from 'next/navigation';
+
+const CGPA_PLANNER_KEY = 'jiit-toppers:cgpa-planner:v1';
 import type { ExamEvent, ExamSlot, PortalSemester, PortalSession, SemesterGrade, SubjectAttendance } from '@/lib/portal/protocol.mjs';
 
 type Tab = 'attendance' | 'exams' | 'results' | 'subjects' | 'fees' | 'hostel';
@@ -28,6 +33,16 @@ const TARGETS = [65, 70, 75, 80, 85];
 
 function AttendancePanel({ session, onExpired }: { session: PortalSession; onExpired: () => void }) {
   const call = usePortalCall(session);
+  const router = useRouter();
+  const toast = useToast();
+  // Not a dependency of the loading effect: it only reports what was filled.
+  const fillSemester = useEffectEvent((current: number) => {
+    void autofillProfile({ currentSemester: current }).then(filled => {
+      if (!filled.length) return;
+      toast.success('Profile filled in', describeFilled(filled));
+      router.refresh();
+    });
+  });
   const [semesters, setSemesters] = useState<PortalSemester[]>([]);
   const [styNumber, setStyNumber] = useState('');
   const [semesterId, setSemesterId] = useState('');
@@ -54,6 +69,8 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
       if (!meta.ok) { if (meta.expired) onExpired(); setLoad({ state: 'error', message: meta.message }); return; }
       setSemesters(meta.data.semesters);
       setStyNumber(meta.data.styNumber);
+      const current = semesterFromPortal(meta.data.styNumber);
+      if (current) fillSemester(current);
       const first = meta.data.semesters[0];
       if (!first) { setLoad({ state: 'ready', data: [] }); return; }
       setSemesterId(first.id);
@@ -286,6 +303,11 @@ function ResultsPanel({ session, onExpired }: { session: PortalSession; onExpire
       if (cancelled) return;
       if (!result.ok) { if (result.expired) onExpired(); setLoad({ state: 'error', message: result.message }); return; }
       setLoad({ state: 'ready', data: result.data });
+      // Fill the CGPA planner with these results unless the student already typed some.
+      try {
+        const next = plannerWithPortalResults(window.localStorage.getItem(CGPA_PLANNER_KEY), result.data);
+        if (next) window.localStorage.setItem(CGPA_PLANNER_KEY, next);
+      } catch { /* storage blocked */ }
     })();
     return () => { cancelled = true; };
   }, [call, onExpired]);
@@ -310,7 +332,7 @@ function ResultsPanel({ session, onExpired }: { session: PortalSession; onExpire
           <tbody>{load.data.map(row => <tr key={row.semester}><th scope="row">Semester {row.semester}</th><td className="num">{row.sgpa?.toFixed(2) ?? '—'}</td><td className="num">{row.cgpa?.toFixed(2) ?? '—'}</td><td className="num">{row.credits ?? '—'}</td></tr>)}</tbody>
         </table>
       </div>
-      <p className="tiny muted">Use these in the <a href="/academics?tab=calculators">CGPA planner</a> to work out the SGPA you need next.</p>
+      <p className="tiny muted">These results are already in your <a href="/academics?tab=calculators">CGPA planner</a>, so it can work out the SGPA you need next.</p>
     </div>
   );
 }

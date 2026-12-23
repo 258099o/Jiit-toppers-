@@ -31,7 +31,7 @@ export function findDuplicateHackathon<
 export function dedupeHackathons<
   T extends Pick<HackathonItem, 'id' | 'title' | 'organizer' | 'eventStartDate' | 'url'>,
 >(items: T[]): T[];
-export function buildSeedStoreRecords(now?: Date): StoredHackathonRecord[];
+export function buildSeedStoreRecords(now?: Date, items?: import('./hackathons').HackathonItem[]): StoredHackathonRecord[];
 export function purgeCompletedRecords(
   records: StoredHackathonRecord[],
   now?: Date,

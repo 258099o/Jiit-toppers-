@@ -6,7 +6,6 @@ import { GraduationCap, KeyRound, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/interactive';
 import { isCollegeEmail } from '@/lib/auth/college-email.mjs';
 import { neonAuthClient } from '@/lib/auth/neon-client';
-import { createClient } from '@/lib/supabase/client';
 
 /**
  * Passwordless email sign-in. One email carries both a sign-in link and a
@@ -14,7 +13,7 @@ import { createClient } from '@/lib/supabase/client';
  * still works: type the code here. Responses stay generic so they never
  * reveal whether an account exists.
  */
-export function SignInForm({ next, domains, collegeOnly, provider }: { next: string; domains: string[]; collegeOnly: boolean; provider: 'neon' | 'supabase' }) {
+export function SignInForm({ next, domains, collegeOnly }: { next: string; domains: string[]; collegeOnly: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -38,15 +37,9 @@ export function SignInForm({ next, domains, collegeOnly, provider }: { next: str
     setBusy(true);
     setMessage('');
     try {
-      let error: { status?: number } | null = null;
-      if (provider === 'neon') {
-        // Neon Auth emails a 6-digit code; the account is created on first sign-in.
-        ({ error } = await neonAuthClient().emailOtp.sendVerificationOtp({ email: cleanEmail, type: 'sign-in' }));
-      } else {
-        const callback = new URL('/auth/callback', window.location.origin);
-        callback.searchParams.set('next', next);
-        ({ error } = await createClient().auth.signInWithOtp({ email: cleanEmail, options: { emailRedirectTo: callback.toString(), shouldCreateUser: true } }));
-      }
+      // Neon Auth emails a 6-digit code; the account is created on first sign-in.
+      // The request goes through our own /api/auth relay, so it works on every network.
+      const { error } = await neonAuthClient().emailOtp.sendVerificationOtp({ email: cleanEmail, type: 'sign-in' });
       if (error) setMessage(error.status === 429 ? 'Too many sign-in emails were requested. Please wait a few minutes.' : 'We could not send a sign-in email. Check the address and try again later.');
       else { setSent(true); setCode(''); }
     } catch {
@@ -63,9 +56,7 @@ export function SignInForm({ next, domains, collegeOnly, provider }: { next: str
     setBusy(true);
     setMessage('');
     try {
-      const { error } = provider === 'neon'
-        ? await neonAuthClient().signIn.emailOtp({ email: cleanEmail, otp: token })
-        : await createClient().auth.verifyOtp({ email: cleanEmail, token, type: 'email' });
+      const { error } = await neonAuthClient().signIn.emailOtp({ email: cleanEmail, otp: token });
       if (error) { setMessage('That code is wrong or has expired. Request a new email if needed.'); return; }
       router.replace(next);
       router.refresh();
@@ -80,7 +71,7 @@ export function SignInForm({ next, domains, collegeOnly, provider }: { next: str
     return (
       <div className="stack">
         <div className="row" role="status"><span className="icon-tile"><MailCheck size={20} aria-hidden="true" /></span><strong>Check {college ? 'your college inbox' : 'your inbox'}</strong></div>
-        <p className="small muted">If {cleanEmail} can sign in, an email is on its way. {provider === 'neon' ? 'Type the 6-digit code from it below.' : 'Open the link on this device, or type the code from it below.'} Check spam if it doesn&apos;t arrive.</p>
+        <p className="small muted">If {cleanEmail} can sign in, an email is on its way. Type the 6-digit code from it below. Check spam if it doesn&apos;t arrive.</p>
         <form className="stack stack-sm" onSubmit={verify} noValidate>
           <label className="field">
             <span><KeyRound size={14} aria-hidden="true" /> Code from the email</span>
@@ -108,7 +99,7 @@ export function SignInForm({ next, domains, collegeOnly, provider }: { next: str
             : collegeOnly ? `Only college addresses (${domainHint}) can sign in.` : `Your college email (${domainHint}) gets a JIIT verified badge.`}
         </span>
       </label>
-      <Button variant="brand" size="lg" type="submit" loading={busy} disabled={!email.trim()}>{provider === 'neon' ? 'Email me a sign-in code' : 'Email me a sign-in link and code'}</Button>
+      <Button variant="brand" size="lg" type="submit" loading={busy} disabled={!email.trim()}>Email me a sign-in code</Button>
       <p className="field-error" role="alert" aria-live="polite">{message}</p>
     </form>
   );

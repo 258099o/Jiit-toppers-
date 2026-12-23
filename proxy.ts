@@ -1,6 +1,5 @@
-import { type NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { getNeonAuth } from '@/lib/auth/neon';
-import { updateSession } from '@/lib/supabase/proxy';
 
 // Pages decide for themselves who may see them (signed-out visitors get a
 // sign-in prompt, not a redirect), so every matched route is "public" to the
@@ -17,7 +16,7 @@ export async function proxy(request: NextRequest) {
     neonMiddleware ??= neon.middleware({ loginUrl: '/sign-in', publicRoutes: NEON_PASS_THROUGH });
     return neonMiddleware(request);
   }
-  return updateSession(request);
+  return NextResponse.next();
 }
 
 // Refresh the auth session on every page and API route that reads or

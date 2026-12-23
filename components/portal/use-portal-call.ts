@@ -14,12 +14,14 @@ const ERRORS: Record<string, string> = {
 
 export type PortalCallResult<T> = { ok: true; data: T } | { ok: false; message: string; expired: boolean };
 
-/** Calls one allow-listed read-only portal operation with this tab's session. */
+/** Calls one allow-listed read-only portal operation with the student's own session. */
+export async function portalCall<T>(session: PortalSession, body: Record<string, unknown>): Promise<PortalCallResult<T>> {
+  const result = await request<{ data: T }>('/api/portal/data', { method: 'POST', body: { ...body, ctx: contextOf(session) } });
+  if (result.ok) return { ok: true, data: result.data.data };
+  const expired = result.error === 'SESSION_EXPIRED';
+  return { ok: false, expired, message: ERRORS[result.error] ?? (result.message ? `JIIT portal: ${result.message}` : 'Could not load this from the portal.') };
+}
+
 export function usePortalCall(session: PortalSession) {
-  return useCallback(async <T,>(body: Record<string, unknown>): Promise<PortalCallResult<T>> => {
-    const result = await request<{ data: T }>('/api/portal/data', { method: 'POST', body: { ...body, ctx: contextOf(session) } });
-    if (result.ok) return { ok: true, data: result.data.data };
-    const expired = result.error === 'SESSION_EXPIRED';
-    return { ok: false, expired, message: ERRORS[result.error] ?? (result.message ? `JIIT portal: ${result.message}` : 'Could not load this from the portal.') };
-  }, [session]);
+  return useCallback(<T,>(body: Record<string, unknown>) => portalCall<T>(session, body), [session]);
 }

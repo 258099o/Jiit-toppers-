@@ -83,6 +83,12 @@ export async function upsertAppUser(identity: AuthIdentity): Promise<UpsertResul
       update: { email },
       select: appUserSelect,
     });
+    // An account made with an email code has no name; take it from a later
+    // Google sign-in, but never replace one the student chose.
+    if (!user.name && name) {
+      const named = await prisma.user.update({ where: { id: user.id }, data: { name }, select: appUserSelect });
+      return { ok: true, user: named };
+    }
     return { ok: true, user };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {

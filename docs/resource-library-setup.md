@@ -1,6 +1,6 @@
 # Resource library setup
 
-The community resource library stores Google Drive / Google Docs URLs as resource metadata in the existing PostgreSQL database. It does not upload files to Supabase Storage and does not require a Storage bucket or service-role key.
+The community resource library stores Google Drive / Google Docs URLs as resource metadata in the existing PostgreSQL database. It does not upload files and needs no storage bucket.
 
 ## Submission and moderation
 
@@ -15,8 +15,8 @@ The community resource library stores Google Drive / Google Docs URLs as resourc
 The existing Resource.sourceUrl column stores the Google Drive URL. No additional schema migration is required for this link-based change.
 
 The app continues to use its existing:
-- NEXT_PUBLIC_SUPABASE_URL
-- NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+- NEON_AUTH_BASE_URL
+- NEON_AUTH_COOKIE_SECRET
 - DATABASE_URL
 
 Apply any previously unapplied project migrations as part of the normal deployment process. Do not run migrations against a shared database until its target and backup/approval are confirmed.

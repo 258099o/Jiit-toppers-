@@ -85,7 +85,7 @@ export const DEFAULT_HACKATHON_FILTERS: HackathonFilters = {
 };
 
 export const NCR_CITIES: Set<string>;
-export const SEED_HACKATHONS: HackathonItem[];
+export const LEGACY_SAMPLE_HACKATHON_IDS: string[];
 
 export function normalizeCity(value: string): string;
 export function isNearCollege(item: HackathonItem): boolean;

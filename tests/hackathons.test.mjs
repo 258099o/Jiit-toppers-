@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   DEFAULT_HACKATHON_FILTERS,
-  SEED_HACKATHONS,
   buildTeamInviteText,
   daysUntilDate,
   filterHackathons,
@@ -15,6 +14,7 @@ import {
   sortHackathons,
 } from '../lib/hackathons.mjs';
 import { buildHackathonsIcs } from '../lib/hackathon-ics.mjs';
+import { SAMPLE_HACKATHONS as SEED_HACKATHONS } from './fixtures/sample-hackathons.mjs';
 
 const noidaPrefs = { campus: 'Sector 62', preferredCity: 'Noida' };
 

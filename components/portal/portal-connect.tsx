@@ -5,6 +5,9 @@ import { Eye, EyeOff, LockKeyhole, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/interactive';
 import { request } from '@/lib/client/request';
 import { savePortalSession } from '@/lib/client/portal-store';
+import { autofillProfile, describeFilled } from '@/lib/client/autofill';
+import { useToast } from '@/components/ui/toast';
+import { useRouter } from 'next/navigation';
 import type { PortalSession } from '@/lib/portal/protocol.mjs';
 
 type Captcha = { hidden: string; image: string };
@@ -25,7 +28,9 @@ function imageSrc(base64: string) {
 /** Sign in to the JIIT student portal with the student's own credentials and the portal's own captcha. */
 const REMEMBER_KEY = 'jiit-toppers:portal-enrollment:v1';
 
-export function PortalConnect() {
+export function PortalConnect({ suggestedEnrollment = null }: { suggestedEnrollment?: string | null }) {
+  const router = useRouter();
+  const toast = useToast();
   const [enrollment, setEnrollment] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -35,6 +40,7 @@ export function PortalConnect() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [remember, setRemember] = useState(false);
+  const [stayConnected, setStayConnected] = useState(true);
 
   const loadCaptcha = useCallback(async () => {
     setCaptchaError('');
@@ -54,9 +60,11 @@ export function PortalConnect() {
       try {
         const saved = window.localStorage.getItem(REMEMBER_KEY);
         if (saved) { setEnrollment(saved); setRemember(true); }
+        // A JIIT mailbox is named after the enrollment number, so start with that.
+        else if (suggestedEnrollment) setEnrollment(current => current || suggestedEnrollment);
       } catch { /* storage blocked */ }
     });
-  }, []);
+  }, [suggestedEnrollment]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -74,7 +82,12 @@ export function PortalConnect() {
         if (remember) window.localStorage.setItem(REMEMBER_KEY, enrollment.trim());
         else window.localStorage.removeItem(REMEMBER_KEY);
       } catch { /* storage blocked */ }
-      savePortalSession(result.data.session);
+      savePortalSession(result.data.session, { stayConnected });
+      void autofillProfile({ name: result.data.session.name }).then(filled => {
+        if (!filled.length) return;
+        toast.success('Profile filled in', describeFilled(filled));
+        router.refresh();
+      });
       return;
     }
     const portalMessage = result.message;
@@ -120,6 +133,7 @@ export function PortalConnect() {
           </div>
           <input className="input" aria-labelledby="captcha-label" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={12} value={answer} onChange={e => setAnswer(e.target.value)} placeholder="Type the characters above" />
         </div>
+        <label className="check"><input type="checkbox" checked={stayConnected} onChange={e => setStayConnected(e.target.checked)} /> <span>Stay connected on this device and sync automatically until JIIT ends the session</span></label>
         <label className="check"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> <span>Remember my enrollment number on this device (never the password)</span></label>
         {error && <p className="field-error" role="alert">{error}</p>}
         <Button variant="brand" size="lg" type="submit" loading={busy} disabled={!captcha || !enrollment.trim() || !password || !answer.trim()}>Connect securely</Button>
@@ -130,7 +144,7 @@ export function PortalConnect() {
         <ol className="portal-steps">
           <li><strong>You sign in to JIIT, not to us.</strong> Your details go over HTTPS to the official student portal through a relay on this site, because the portal blocks direct requests from other websites.</li>
           <li><strong>Your password is never stored.</strong> It is used once to start a portal session and then discarded. It is not logged or saved anywhere.</li>
-          <li><strong>Your data stays in this tab.</strong> Attendance, exams and grades are kept in this browser tab only and disappear when you close it or press Disconnect.</li>
+          <li><strong>Your data stays in this browser.</strong> With “Stay connected” the portal session is kept on this device so attendance syncs on its own until JIIT ends the session; without it, it lasts only for this tab. Disconnect forgets it at once.</li>
           <li><strong>Read-only.</strong> This connection can only read attendance, exam schedules and grades. It cannot change anything on the portal.</li>
         </ol>
         <p className="tiny muted">JIIT Toppers is an independent student project and is not affiliated with JIIT. If you would rather not connect, every calculator on this site also works with numbers you type in.</p>

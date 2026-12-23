@@ -9,6 +9,20 @@ import { activeAuthProvider, getIdentity } from '@/lib/auth/identity';
 import { GoogleSignInButton } from './google-button';
 import { SignInForm } from './sign-in-form';
 
+/**
+ * The addresses a browser visits during Neon's redirect sign-in: the branch's
+ * auth host and the shared Google return host one level up. Not secrets.
+ */
+function neonAuthOrigins(baseUrl: string | undefined) {
+  try {
+    const { origin, hostname } = new URL(baseUrl ?? '');
+    const shared = hostname.split('.').slice(1).join('.');
+    return shared.startsWith('neonauth.') ? [origin, `https://${shared}`] : [origin];
+  } catch {
+    return [];
+  }
+}
+
 export const metadata: Metadata = { title: 'Sign in', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
@@ -20,8 +34,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     reachable: identity.kind !== 'unavailable',
     email: identity.kind === 'ok' ? identity.identity.email : null,
   };
-  // Neon Auth ships shared Google credentials for development; Supabase needs its own switch.
-  const googleEnabled = provider === 'neon' || process.env.NEXT_PUBLIC_AUTH_GOOGLE_ENABLED === 'true';
+  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() || null;
+  const authOrigins = neonAuthOrigins(process.env.NEON_AUTH_BASE_URL);
   const next = safeRelativePath(params.next, '/dashboard');
   const callbackFailed = params.error === 'auth_callback_failed';
   const domains = parseDomains(process.env.NEXT_PUBLIC_COLLEGE_EMAIL_DOMAINS);
@@ -39,7 +53,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         </div>
         {callbackFailed && <div className="notice notice-danger" role="alert"><AlertTriangle size={16} aria-hidden="true" /><div><strong>That link didn&apos;t work.</strong><p className="small">It may have expired or already been used. Request a new one below.</p></div></div>}
         {!auth.configured ? (
-          <div className="notice notice-warning" role="status"><Settings2 size={16} aria-hidden="true" /><div><strong>Sign-in is not configured on this deployment.</strong><p className="small">Set <code>NEON_AUTH_BASE_URL</code> and <code>NEON_AUTH_COOKIE_SECRET</code> (or the Supabase keys). No email has been sent.</p></div></div>
+          <div className="notice notice-warning" role="status"><Settings2 size={16} aria-hidden="true" /><div><strong>Sign-in is not configured on this deployment.</strong><p className="small">Set <code>NEON_AUTH_BASE_URL</code> and <code>NEON_AUTH_COOKIE_SECRET</code>. No email has been sent.</p></div></div>
         ) : !auth.reachable ? (
           <div className="notice notice-warning" role="status"><AlertTriangle size={16} aria-hidden="true" /><div><strong>Sign-in is temporarily unavailable.</strong><p className="small">The sign-in service could not be reached from here. Your account is safe; try again in a minute. Meanwhile the <Link href="/calendar">calendar</Link>, <Link href="/mess">mess menu</Link> and <Link href="/hackathons">hackathons</Link> work without signing in.</p><a className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} href={`/sign-in?next=${encodeURIComponent(next)}`}><RotateCw size={14} aria-hidden="true" /> Try again</a></div></div>
         ) : auth.email ? (
@@ -52,9 +66,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           </div>
         ) : (
           <div className="stack">
-            <GoogleSignInButton next={next} enabled={googleEnabled} provider={provider ?? 'supabase'} />
+            <GoogleSignInButton next={next} authOrigins={authOrigins} googleClientId={googleClientId} />
             <div className="auth-divider" role="separator"><span>or</span></div>
-            <SignInForm next={next} domains={domains} collegeOnly={collegeOnly} provider={provider ?? 'supabase'} />
+            <SignInForm next={next} domains={domains} collegeOnly={collegeOnly} />
           </div>
         )}
         <p className="tiny muted row" style={{ gap: 6, flexWrap: 'nowrap', alignItems: 'flex-start' }}>

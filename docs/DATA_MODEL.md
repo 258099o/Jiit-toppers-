@@ -2,8 +2,8 @@
 
 ## Application identity
 
-- Supabase Auth is the identity provider.
-- `User.authProviderId` maps an application user to the verified Supabase Auth user ID.
+- Neon Auth (managed Better Auth) is the identity provider; its users and sessions live in the `neon_auth` schema.
+- `User.authProviderId` maps an application user to the verified Neon Auth user ID.
 - `User.email` is unique; an existing email is not silently linked to a different auth provider ID.
 - The application role is stored in PostgreSQL and defaults to `STUDENT`. User-editable auth metadata is not an authorization source.
 
@@ -42,6 +42,6 @@ The personal PYQ tracker is deliberately device-local. It stores only user-enter
 
 ## Operational constraints
 
-- Live Supabase migration history has not yet been inspected because the intended project is inactive.
+- Migration history lives in `prisma/migrations`; review the live Neon schema before applying changes.
 - Cross-account isolation has not yet been proven against a live database.
 - No production Vercel deployment or runtime smoke test has been verified.

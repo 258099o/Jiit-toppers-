@@ -12,6 +12,7 @@ import { IntroScreen } from '@/components/shell/intro-screen';
 import { IdleSignOut } from '@/components/shell/idle-sign-out';
 import { ServiceWorkerSetup } from '@/components/shell/app-install';
 import { KeyboardShortcuts } from '@/components/shell/keyboard-shortcuts';
+import { PortalAutoSync } from '@/components/portal/portal-auto-sync';
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
@@ -31,6 +32,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <SignInNudge state={viewer.state} />
         <ServiceWorkerSetup />
         <KeyboardShortcuts />
+        <PortalAutoSync />
         <SyncAgent state={viewer.state} userId={viewer.user?.id ?? null} />
         {viewer.state === 'signed-in' && <IdleSignOut />}
       </div>

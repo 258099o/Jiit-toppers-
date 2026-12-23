@@ -18,6 +18,7 @@ import { LocalExamsWidget, LocalTasksWidget } from '@/components/dashboard/local
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { NextClassCard } from '@/components/timetable/next-class-card';
 import { ClassroomPanel } from '@/components/classroom/classroom-panel';
+import { classroomConfig } from '@/lib/server/classroom';
 import { ProgressRing, Stat, formatDate, timeAgo } from '@/components/ui/display';
 import { Reveal } from '@/components/ui/motion';
 import { getViewer } from '@/lib/auth/viewer';
@@ -241,7 +242,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       <NextClassCard />
 
-      {user && <ClassroomPanel notice={classroom} />}
+      {user && classroomConfig() && <ClassroomPanel notice={classroom} />}
 
       <div className="dash-grid">
         {layout.map((id, index) => (
