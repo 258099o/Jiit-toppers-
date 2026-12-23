@@ -23,6 +23,13 @@ export const CLASSROOM_SCOPES = [
 const TOKEN_COOKIE = 'jt_classroom';
 const STATE_COOKIE = 'jt_classroom_state';
 const API = 'https://classroom.googleapis.com/v1';
+const MAX_COURSES = 40;
+
+async function inBatches<T, R>(items: T[], size: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(run))));
+  return out;
+}
 
 type Tokens = { uid: string; refresh: string | null; access: string; exp: number };
 
@@ -166,11 +173,20 @@ export async function loadClassroom(request: NextRequest, response: NextResponse
   };
 
   try {
-    const list = await get<{ courses?: { id: string; name: string; section?: string; alternateLink: string }[] }>('/courses?studentId=me&courseStates=ACTIVE&pageSize=20');
-    if (!list) return { status: 'error' };
-    const courses = (list.courses ?? []).slice(0, 12).map(c => ({ id: c.id, name: c.name, section: c.section ?? null, link: c.alternateLink }));
+    // Every active class (teachers rarely archive old ones), up to MAX_COURSES.
+    type RawCourse = { id: string; name: string; section?: string; alternateLink: string };
+    const raw: RawCourse[] = [];
+    let pageToken = '';
+    do {
+      const page = await get<{ courses?: RawCourse[]; nextPageToken?: string }>(`/courses?studentId=me&courseStates=ACTIVE&pageSize=50${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`);
+      if (!page) { if (raw.length) break; return { status: 'error' }; }
+      raw.push(...(page.courses ?? []));
+      pageToken = page.nextPageToken ?? '';
+    } while (pageToken && raw.length < MAX_COURSES);
+    const courses = raw.slice(0, MAX_COURSES).map(c => ({ id: c.id, name: c.name, section: c.section ?? null, link: c.alternateLink }));
     const now = Date.now();
-    const per = await Promise.all(courses.map(async course => {
+    // A few classes at a time, so a student with many classes doesn't burst Google's per-user quota.
+    const per = await inBatches(courses, 6, async course => {
       const [work, subs, notes] = await Promise.all([
         get<{ courseWork?: { id: string; title: string; dueDate?: { year: number; month: number; day: number }; dueTime?: { hours?: number; minutes?: number }; alternateLink: string; workType?: string; creationTime?: string }[] }>(`/courses/${encodeURIComponent(course.id)}/courseWork?orderBy=updateTime%20desc&pageSize=60`),
         get<{ studentSubmissions?: { courseWorkId: string; state?: string; late?: boolean }[] }>(`/courses/${encodeURIComponent(course.id)}/courseWork/-/studentSubmissions?userId=me&pageSize=100`),
@@ -179,7 +195,7 @@ export async function loadClassroom(request: NextRequest, response: NextResponse
       const items: ClassroomWork[] = classifyWork(course.name, work?.courseWork, subs?.studentSubmissions, now);
       const announcements: ClassroomAnnouncement[] = (notes?.announcements ?? []).map(a => ({ id: a.id, course: course.name, text: (a.text ?? '').slice(0, 280), at: a.updateTime, link: a.alternateLink }));
       return { items, announcements };
-    }));
+    });
     return {
       status: 'ok',
       courses,
