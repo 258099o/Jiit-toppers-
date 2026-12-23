@@ -15,7 +15,7 @@ const subject = (text: string) => `mailto:${OWNER.email}?subject=${encodeURIComp
 
 export default function ContactPage() {
   return (
-    <div className="container container-narrow stack stack-lg">
+    <div className="container container-narrow stack stack-lg reading-page">
       <PageHeader title="Contact" lead="Found a bug, want a feature, or want to help build JIIT Toppers? Write to me." />
 
       <section className="card contact-card" aria-labelledby="owner-name">

@@ -1858,7 +1858,7 @@ button:disabled { cursor: not-allowed; }
   font-weight: 700;
   font-size: 0.88rem;
 }
-.jt-primary:disabled { opacity: 0.55; }
+.jt-primary:disabled { opacity: 0.72; cursor: not-allowed; }
 .jt-danger {
   min-height: 38px;
   padding: 0 14px;
@@ -2795,10 +2795,10 @@ body { background-attachment: fixed; }
 .cal-top .list-item-body { display: grid; gap: 2px; }
 .cal-date { display: grid; min-width: 92px; gap: 1px; font-size: 0.85rem; color: var(--ink); }
 .cal-item .badge { flex-shrink: 0; }
-.cal-item.is-past { opacity: 0.55; }
+.cal-item.is-past .list-item-title, .cal-item.is-past strong { color: var(--muted); }
 .cal-item.is-now .list-item-title { color: var(--accent-text); }
 .cal-month { scroll-margin-top: 96px; align-content: start; }
-.cal-month.is-past { opacity: 0.8; }
+.cal-month.is-past { opacity: 1; }
 .cal-months { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; scrollbar-width: thin; }
 .cal-months .chip { flex-shrink: 0; }
 @media (max-width: 720px) {
@@ -3373,3 +3373,69 @@ h4, .h5 { font-size: 1.02rem; font-weight: 650; }
   .header-actions { gap: 6px; }
 }
 @media (max-width: 380px) { .site-header .brand-name { font-size: 0.95rem; } }
+
+/* Readability over the world. Text colour follows the theme, but the sky follows
+   the time of day, so inner pages wash the world in the theme's own colour and
+   page titles sit on a soft plaque. The castle still shows through. */
+.world:not([data-station='home']) .world-veil {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--bg) 58%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 74%, transparent) 30vh,
+    color-mix(in srgb, var(--bg) 84%, transparent) 65vh,
+    color-mix(in srgb, var(--bg) 90%, transparent) 100%);
+}
+.page-head-text {
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  padding: clamp(12px, 1.6vw, 18px) clamp(14px, 2vw, 24px);
+  margin-inline-start: calc(-1 * clamp(14px, 2vw, 24px));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  backdrop-filter: blur(8px) saturate(1.1);
+  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.55);
+}
+.page-head .eyebrow { color: var(--accent-text); }
+@media (max-width: 720px) { .page-head-text { margin-inline-start: 0; } }
+@supports not (backdrop-filter: blur(1px)) { .page-head-text { background: color-mix(in srgb, var(--bg) 92%, transparent); } }
+/* Long-form pages (changelog, privacy, contact, status) read on one surface. */
+.reading-page {
+  margin-block: clamp(12px, 2vw, 24px);
+  padding: clamp(16px, 3vw, 40px);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 20px 50px -30px rgba(0, 0, 0, 0.6);
+}
+.reading-page .page-head { padding-top: 0; }
+.reading-page .page-head-text { background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; margin: 0; }
+/* Home: the hero greeting and the closing note sit over the open sky. */
+.home-hero, .home-foot .container > p {
+  width: fit-content;
+  max-width: 100%;
+  padding: clamp(14px, 2vw, 24px) clamp(16px, 2.4vw, 28px);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: blur(8px) saturate(1.1);
+  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+  box-shadow: 0 14px 36px -22px rgba(0, 0, 0, 0.6);
+}
+.home-foot .container > p { padding: 10px 16px; border-radius: 12px; }
+/* Older sections (exam planner, records, vault lists) get the same surface as cards. */
+.legacy-ui {
+  padding: clamp(14px, 2.4vw, 28px);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+@supports not (backdrop-filter: blur(1px)) { .home-hero, .legacy-ui { background: color-mix(in srgb, var(--bg) 94%, transparent); } }
+:root:not([data-theme='dark']) .text-success { color: #24642f; }
+.home-foot .container > p { background: color-mix(in srgb, var(--bg) 90%, transparent); }
+.reminder-toggle { display: inline-grid; gap: 4px; justify-items: end; max-width: 340px; }
+.reminder-toggle small { text-align: end; line-height: 1.35; }
+.reminder-toggle .btn[aria-pressed='true'] { border-color: var(--success); }
+@media (max-width: 640px) { .reminder-toggle { justify-items: start; } .reminder-toggle small { text-align: start; } }

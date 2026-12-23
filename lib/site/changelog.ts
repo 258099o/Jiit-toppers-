@@ -7,6 +7,17 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-23',
+    title: 'Easier to read everywhere, reminders, and a more lived-in town',
+    items: [
+      'Text is easier to read in light and dark mode at every time of day: page titles, the home page and long pages now sit on a calm backing over the moving sky, and faint text, past calendar events and disabled buttons are darker.',
+      'Reminders: turn them on from “Today, worked out for you” and get a notification 10 minutes before each class, the evening before and an hour before each exam, and at 7 pm for study tasks still due today.',
+      'Your datesheet now fills the exam planner by itself when My JIIT syncs, so countdowns, the exam-day checklist and reminders need no copying.',
+      'The exam and study-task filters are now clear chips.',
+      'The town below the castle looks more lived in: limewashed houses in cream, ochre and faded terracotta among the stone ones, warmer castle stone and cliffs, and street lamps that light the road and squares after dark.',
+    ],
+  },
+  {
+    date: '2026-12-23',
     title: 'Your day worked out for you, a Topper that does things, and a new nav bar',
     items: [
       'The dashboard and My JIIT open with today worked out: your class right now, the next exam, which subject’s attendance needs you, overdue tasks and Classroom work due soon.',

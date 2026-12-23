@@ -74,7 +74,7 @@
   border-radius: 999px;
   border: 1.5px solid var(--honey-600);
   background: var(--gradient-gold, linear-gradient(180deg, var(--honey-400) 0%, var(--honey-500) 100%));
-  color: var(--ink);
+  color: #1b2f5b;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -94,7 +94,7 @@
   padding: 11px 16px;
   border-radius: 999px;
   border: 1.5px solid var(--border-strong);
-  background: linear-gradient(180deg, #ffffff 0%, var(--surface-2) 100%);
+  background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
   color: var(--ink);
   font-size: 13px;
   font-weight: 700;
@@ -334,7 +334,7 @@
   padding: 9px 16px;
   border-radius: 999px;
   border: 1.5px solid var(--border-strong);
-  background: linear-gradient(180deg, #ffffff 0%, var(--surface-2) 100%);
+  background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
   color: var(--ink);
   font-size: 13px;
   font-weight: 700;

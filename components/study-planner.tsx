@@ -129,7 +129,7 @@ export function StudyPlanner() {
     </form>
     {storageWarning && <p className="jt-storage-warning" role="alert">Browser storage is unavailable. Tasks remain in this tab for now and will be lost if it closes.</p>}
     <div className="jt-task-toolbar" role="group" aria-label="Filter study tasks">
-      {(['open', 'all', 'done'] as const).map(value => <button key={value} type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value === 'open' ? 'To do' : value === 'done' ? 'Completed' : 'All tasks'}</button>)}
+      {(['open', 'all', 'done'] as const).map(value => <button key={value} type="button" className={filter === value ? 'chip is-active' : 'chip'} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value === 'open' ? 'To do' : value === 'done' ? 'Completed' : 'All tasks'}</button>)}
     </div>
     {visibleTasks.length === 0
       ? <div className="jt-task-empty"><strong>{filter === 'done' ? 'Nothing completed yet.' : filter === 'open' ? 'Your list is clear.' : 'No tasks yet.'}</strong><span>Add a small, specific task to get started.</span></div>

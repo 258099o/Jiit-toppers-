@@ -211,12 +211,12 @@ export function ExamSchedulePlanner() {
     </form>
     <div className="jt-exam-toolbar">
       <div className="jt-task-toolbar" role="group" aria-label="Filter exam events">
-        {(['upcoming', 'all', 'past'] as const).map(value => <button key={value} type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value === 'upcoming' ? 'Upcoming' : value === 'past' ? 'Past' : 'All exams'}</button>)}
+        {(['upcoming', 'all', 'past'] as const).map(value => <button key={value} type="button" className={filter === value ? 'chip is-active' : 'chip'} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value === 'upcoming' ? 'Upcoming' : value === 'past' ? 'Past' : 'All exams'}</button>)}
       </div>
       <button className="jt-account-button" type="button" onClick={exportCalendar} disabled={events.length === 0}><Download size={15} aria-hidden="true"/>Export calendar (.ics)</button>
     </div>
     {visibleEvents.length === 0
-      ? <div className="jt-task-empty"><CalendarDays size={22} aria-hidden="true"/><strong>{filter === 'past' ? 'No past exams saved.' : filter === 'upcoming' ? 'No upcoming exams saved.' : 'No exams added yet.'}</strong><span>Add a date above or export your calendar when ready.</span></div>
+      ? <div className="jt-task-empty"><CalendarDays size={22} aria-hidden="true"/><strong>{filter === 'past' ? 'No past exams saved.' : filter === 'upcoming' ? 'No upcoming exams saved.' : 'No exams added yet.'}</strong><span>{' '}Connect My JIIT and your datesheet fills this in, or add a date above.</span></div>
       : <ul className="jt-exam-list">{visibleEvents.map(event => <li key={event.id}>
         <div className="jt-exam-date"><strong>{new Date(event.startsAt).toLocaleDateString('en-IN', { day: '2-digit' })}</strong><span>{new Date(event.startsAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</span></div>
         <div className="jt-exam-copy">

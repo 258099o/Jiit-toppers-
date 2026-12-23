@@ -75,7 +75,7 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
 
 export default function PrivacyPage() {
   return (
-    <div className="container container-narrow stack stack-lg">
+    <div className="container container-narrow stack stack-lg reading-page">
       <PageHeader title="Privacy" lead="What JIIT Toppers stores, where it lives, and how to remove it." />
       <nav aria-label="On this page" className="chip-group">
         {SECTIONS.map(section => <a key={section.id} className="chip" href={`#${section.id}`}>{section.title}</a>)}

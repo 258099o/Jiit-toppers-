@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'What’s new', description: 'Recent 
 
 export default function ChangelogPage() {
   return (
-    <div className="container container-narrow stack stack-lg">
+    <div className="container container-narrow stack stack-lg reading-page">
       <PageHeader title="What’s new" lead="Recent changes to JIIT Toppers." />
       <ol className="changelog">
         {CHANGELOG.map(entry => (

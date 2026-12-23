@@ -13,7 +13,7 @@ export default async function StatusPage() {
   const { at, checks } = await serviceChecks();
   const down = checks.filter(c => c.state === 'down');
   return (
-    <div className="container container-narrow stack stack-lg">
+    <div className="container container-narrow stack stack-lg reading-page">
       <PageHeader title="Status" lead={down.length === 0 ? 'Everything that is set up is working.' : `${down.length} ${down.length === 1 ? 'service is' : 'services are'} not working right now.`} />
       <ul className="list card status-list">
         {checks.map(check => {

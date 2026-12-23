@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { AlertTriangle, BookOpenCheck, CalendarClock, CheckCircle2, Sparkles } from 'lucide-react';
 import { addTasks, revisionPlanNow, useDailyBrief } from '@/lib/client/automation';
+import { ReminderToggle } from '@/components/automation/reminder-agent';
 
 const ICON = { urgent: AlertTriangle, warn: CalendarClock, info: BookOpenCheck, good: CheckCircle2 } as const;
 
@@ -23,11 +24,14 @@ export function DailyBrief({ compact = false }: { compact?: boolean }) {
     <section className="card stack brief" aria-labelledby="brief-title">
       <div className="row-between" style={{ gap: 12, flexWrap: 'wrap' }}>
         <h2 id="brief-title" className="h4 row" style={{ gap: 8 }}><Sparkles size={18} aria-hidden="true" /> Today, worked out for you</h2>
-        {planSize > 0 && (
-          added === null
-            ? <button type="button" className="btn btn-brand btn-sm" onClick={buildPlan}>Build my revision plan ({planSize} sessions)</button>
-            : <Link href="/exams?tab=study" className="btn btn-soft btn-sm">{added ? `Added ${added} sessions. See plan` : 'Plan already added. See plan'}</Link>
-        )}
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {planSize > 0 && (
+            added === null
+              ? <button type="button" className="btn btn-brand btn-sm" onClick={buildPlan}>Build my revision plan ({planSize} sessions)</button>
+              : <Link href="/exams?tab=study" className="btn btn-soft btn-sm">{added ? `Added ${added} sessions. See plan` : 'Plan already added. See plan'}</Link>
+          )}
+          {!compact && <ReminderToggle />}
+        </div>
       </div>
       {items.length === 0 ? (
         <p className="small muted" style={{ margin: 0 }}>

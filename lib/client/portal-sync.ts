@@ -4,6 +4,7 @@ import { portalCall } from '@/components/portal/use-portal-call';
 import { saveAttendanceSnapshot } from '@/lib/client/portal-store';
 import { rememberAttendance } from '@/lib/client/attendance-history';
 import { currentJiitRecord, saveJiitRecord } from '@/lib/client/jiit-record';
+import { addSlotsToPlanner } from '@/lib/client/exam-planner';
 import type { ExamEvent, ExamMarkRow, GradeCardRow, ExamSlot, PortalSemester, PortalSession, SemesterGrade, SubjectAttendance, SubjectFaculty } from '@/lib/portal/protocol.mjs';
 
 export type SyncOutcome = { expired: boolean; synced: string[]; failed: string[] };
@@ -58,6 +59,8 @@ export async function syncEverything(session: PortalSession): Promise<SyncOutcom
       if (slots.ok) withSlots.push({ name: event.name, slots: slots.data });
     }
     saveJiitRecord({ exams: { semesterCode: semester.code, savedAt: now(), events: withSlots } });
+    // Upcoming papers go straight into the exam planner: countdowns, the exam-day checklist and reminders need no copying.
+    for (const event of withSlots) addSlotsToPlanner(event.slots, event.name, { upcomingOnly: true });
     note('datesheet', true);
   })();
 

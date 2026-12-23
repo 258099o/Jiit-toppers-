@@ -6,7 +6,7 @@ import { daylightFor, type Weather } from '@/lib/world/sky.mjs';
 import { istHour, lampShare, townActivity } from '@/lib/world/town-clock.mjs';
 import { buildCityDetails, buildFestivals, buildRain, buildVillagers, inHouse, type HouseSpot } from './life';
 import { buildMobs } from './mobs';
-import { plasterTexture, prng, rockTexture, roofTexture, sandTexture, sandstoneTexture, triplanar } from './textures';
+import { facadeTexture, plasterTexture, prng, puffTexture, rockTexture, roofTexture, sandTexture, sandstoneTexture, triplanar } from './textures';
 
 /**
  * The 3D fort behind every page: a grey-stone castle of the old kingdoms, with
@@ -91,11 +91,11 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   const stdMat = (params: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, ...params });
   const M = {
     sand: triplanar(stdMat({ map: T.sand, color: '#a3a98c', roughness: 1 }), 18),
-    rock: triplanar(stdMat({ map: T.rock, color: '#9a9ea4', roughness: 0.96 }), 14, T.sand),
+    rock: triplanar(stdMat({ map: T.rock, color: '#978f85', roughness: 0.96 }), 14, T.sand),
     ground: triplanar(stdMat({ map: T.sand, color: '#a3ab86', roughness: 1, vertexColors: true }), 18),
-    stone: triplanar(stdMat({ map: T.sandstone, color: '#d2d2d0' }), 4, undefined, TOP),
+    stone: triplanar(stdMat({ map: T.sandstone, color: '#cdc7bc' }), 4, undefined, TOP),
     // Curtain walls lean back into the sun, so they are a shade darker to stay granite rather than bleach.
-    wallStone: triplanar(stdMat({ map: T.sandstone, color: '#c4c3bf' }), 4, undefined, TOP),
+    wallStone: triplanar(stdMat({ map: T.sandstone, color: '#c0b9ad' }), 4, undefined, TOP),
     stoneDark: triplanar(stdMat({ map: T.sandstone, color: '#a19f9a' }), 4, undefined, TOP),
     // Dressed quoins and string courses in a lighter, finer stone, as on real castles.
     trim: triplanar(stdMat({ map: T.sandstone, color: '#c2bdb3', roughness: 0.88 }), 2.5, undefined, TOP),
@@ -103,6 +103,9 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     // Slate for the spires and roofs.
     dome: triplanar(stdMat({ map: T.plaster, color: '#3e4552', roughness: 0.62 }), 4),
     house: triplanar(stdMat({ map: T.sandstone, roughness: 0.92 }), 3.2, T.plaster, TOP),
+    // Lime-plastered fronts, washed in cream, ochre and faded terracotta, streaked by the rain.
+    plastered: triplanar(stdMat({ map: facadeTexture(aniso, Math.min(512, texSize)), roughness: 0.95 }), 4, T.plaster, TOP),
+    lamp: new THREE.MeshStandardMaterial({ color: '#2a2016', roughness: 0.6, emissive: '#ffb45a', emissiveIntensity: 0 }),
     brass: stdMat({ color: '#a8863c', roughness: 0.4, metalness: 0.85 }),
     wood: stdMat({ color: '#4b3220', roughness: 0.85 }),
     iron: stdMat({ color: '#2d2823', roughness: 0.55, metalness: 0.75 }),
@@ -763,6 +766,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
 
   // ---------------------------------------------------------------- the town below the castle
   const houseSpots: HouseSpot[] = [];
+  let lampPool: THREE.MeshBasicMaterial | null = null;
+  let lampHalo: THREE.PointsMaterial | null = null;
   {
     const rand = prng(11);
     // Weathered stone, daub and limewash in muted greys, ochres and browns.
@@ -771,7 +776,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     const tints = ['#d9d6d0', '#cfc9bf', '#e0d6c4', '#bdb9b2', '#d4cdc0', '#c7bfb0', '#b3aea6', '#ece7dc', '#c9c0ae'];
     // Roofs: dark slate mostly, some old clay tile and a few thatched.
     const roofTints = ['#3d424a', '#353a41', '#454a52', '#393d43', '#5a4038', '#634639', '#55503f'];
-    const spots: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
+    const washes = ['#cdb38c', '#c49c74', '#bf8f6e', '#cbb894', '#b7a283', '#c4a084', '#c9ab80', '#b3997b', '#d0bd9e', '#a99a86'];
+    const spots: Array<{ m: THREE.Matrix4; c: THREE.Color; plaster?: boolean }> = [];
     const roofs: THREE.Matrix4[] = [];
     const gables: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
     /** A pitched roof on a house top, its ridge along the longer side. */
@@ -803,8 +809,10 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       tmp.rotation.set(0, rot, 0);
       tmp.scale.set(w, h, d);
       tmp.updateMatrix();
-      const tint = new THREE.Color(tints[Math.floor(rand() * tints.length)]).offsetHSL(0, 0, (rand() - 0.5) * 0.05);
-      spots.push({ m: tmp.matrix.clone(), c: tint });
+      // About half the town is plastered and washed; the rest shows its stone.
+      const plaster = rand() < 0.52;
+      const tint = new THREE.Color(plaster ? washes[Math.floor(rand() * washes.length)] : tints[Math.floor(rand() * tints.length)]).offsetHSL((rand() - 0.5) * 0.01, 0, (rand() - 0.5) * 0.05);
+      spots.push({ m: tmp.matrix.clone(), c: tint, plaster });
       houseSpots.push({ x, z, w, d, h, rot, tint });
       const house = houseSpots[houseSpots.length - 1];
       // Some houses step back for an upper room and terrace, as old city houses do.
@@ -819,8 +827,9 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
         tmp.position.set(ux, h + uh / 2, uz);
         tmp.scale.set(uw, uh, ud);
         tmp.updateMatrix();
-        const c = new THREE.Color(tints[Math.floor(rand() * tints.length)]).offsetHSL(0, 0, 0.03);
-        spots.push({ m: tmp.matrix.clone(), c });
+        const upperPlaster = rand() < 0.6;
+        const c = new THREE.Color(upperPlaster ? washes[Math.floor(rand() * washes.length)] : tints[Math.floor(rand() * tints.length)]).offsetHSL(0, 0, 0.02);
+        spots.push({ m: tmp.matrix.clone(), c, plaster: upperPlaster });
         house.upper = true;
         houseSpots.push({ x: ux, z: uz, w: uw, d: ud, h: h + uh, rot, base: h, tint: c, roofed: true });
         gable(ux, h + uh, uz, uw, ud, rot);
@@ -838,15 +847,46 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
         roofs.push(tmp.matrix.clone());
       }
     }
-    const houses = new THREE.InstancedMesh(G.box, M.house, spots.length);
-    spots.forEach(({ m, c }, i) => {
-      houses.setMatrixAt(i, m);
-      houses.setColorAt(i, c);
-    });
-    houses.instanceMatrix.needsUpdate = true;
-    houses.castShadow = true;
-    houses.receiveShadow = true;
-    world.add(houses);
+    for (const [material, list] of [[M.house, spots.filter(s => !s.plaster)], [M.plastered, spots.filter(s => s.plaster)]] as const) {
+      if (!list.length) continue;
+      const houses = new THREE.InstancedMesh(G.box, material, list.length);
+      list.forEach(({ m, c }, i) => {
+        houses.setMatrixAt(i, m);
+        houses.setColorAt(i, c);
+      });
+      houses.instanceMatrix.needsUpdate = true;
+      houses.castShadow = true;
+      houses.receiveShadow = true;
+      world.add(houses);
+    }
+
+    // Street lamps: iron posts with lanterns along the road and round the two squares,
+    // each throwing a warm pool of light on the paving after dark.
+    const lampSpots: Array<[number, number]> = [];
+    for (let z = 36; z < 176; z += 11) for (const side of [-1, 1]) lampSpots.push([6 + side * 4.2, z + (side > 0 ? 5.5 : 0)]);
+    for (const [cx, cz, r, n] of [[-34, 52, 12.5, 8], [36, 54, 14.5, 8]] as const) {
+      for (let i = 0; i < n; i += 1) lampSpots.push([cx + Math.cos((i / n) * Math.PI * 2 + 0.4) * r, cz + Math.sin((i / n) * Math.PI * 2 + 0.4) * r]);
+    }
+    const placed = lampSpots.filter(([x, z]) => !inHouse(houseSpots, x, z, 0.7));
+    const postM: THREE.Matrix4[] = [];
+    const lanternM: THREE.Matrix4[] = [];
+    const poolM: THREE.Matrix4[] = [];
+    for (const [x, z] of placed) {
+      tmp.rotation.set(0, 0, 0);
+      tmp.position.set(x, 1.7, z); tmp.scale.set(0.16, 3.4, 0.16); tmp.updateMatrix(); postM.push(tmp.matrix.clone());
+      tmp.position.set(x, 3.65, z); tmp.scale.set(0.5, 0.62, 0.5); tmp.updateMatrix(); lanternM.push(tmp.matrix.clone());
+      tmp.position.set(x, 0.08, z); tmp.rotation.set(-Math.PI / 2, 0, 0); tmp.scale.set(9, 9, 1); tmp.updateMatrix(); poolM.push(tmp.matrix.clone());
+    }
+    const fill = (mesh: THREE.InstancedMesh, list: THREE.Matrix4[]) => { list.forEach((m, i) => mesh.setMatrixAt(i, m)); mesh.instanceMatrix.needsUpdate = true; world.add(mesh); return mesh; };
+    fill(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.6, 1, 1, 6), M.iron, Math.max(1, postM.length)), postM).castShadow = true;
+    fill(new THREE.InstancedMesh(G.box, M.lamp, Math.max(1, lanternM.length)), lanternM);
+    const glowTex = puffTexture();
+    lampPool = new THREE.MeshBasicMaterial({ map: glowTex, color: '#ffae55', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    fill(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), lampPool, Math.max(1, poolM.length)), poolM).renderOrder = 2;
+    // A soft halo round each lantern, seen from afar.
+    const halo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(placed.flatMap(([x, z]) => [x, 3.65, z]), 3));
+    lampHalo = new THREE.PointsMaterial({ map: glowTex, color: '#ffbb66', size: 3.2, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    world.add(new THREE.Points(halo, lampHalo));
     // Gable roofs: a triangular prism one unit wide, high and deep, standing on its base.
     const prism = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 1)]), { depth: 1, bevelEnabled: false });
     prism.translate(0, 0, -0.5);
@@ -1022,6 +1062,11 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     // Lamps come on as the light goes: fort windows, city windows, the watchtower brazier.
     const dusk = 1 - day;
     M.window.emissiveIntensity = N.windows * dusk;
+    // Street lamps are lit from dusk to dawn.
+    const lit = THREE.MathUtils.smoothstep(dusk, 0.35, 0.8);
+    M.lamp.emissiveIntensity = 2.6 * lit;
+    if (lampPool) lampPool.opacity = 0.55 * lit;
+    if (lampHalo) lampHalo.opacity = 0.75 * lit;
     // People put their lamps out as they go to bed, house by house.
     city.setLamps(3.2 * dusk, lampShare(hour));
     for (const light of brazierLights) light.intensity = N.brazier * dusk;

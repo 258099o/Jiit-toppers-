@@ -320,7 +320,8 @@ export function buildCityDetails(ctx: Ctx) {
   banded.forEach((list, k) => { if (list.length) group.add(instanced(pane, lampMats[k], list.map(m => ({ m })), false)); });
   group.add(instanced(pane, darkMat, dark.map(m => ({ m })), false));
   const box = new THREE.BoxGeometry(1, 1, 1);
-  const lime = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 });
+  // Not pure white: old lime and dressed stone are a little grey and warm, which keeps the terraces from glaring.
+  const lime = new THREE.MeshStandardMaterial({ color: '#d6cfc2', roughness: 0.94 });
   group.add(instanced(box, new THREE.MeshStandardMaterial({ color: '#5a3b24', roughness: 0.8 }), doors.map(m => ({ m })), false));
   group.add(instanced(box, new THREE.MeshStandardMaterial({ color: '#8c877e', roughness: 0.9 }), [...ledges, ...hoods, ...frames].map(m => ({ m }))));
   group.add(instanced(box, lime, [...parapetsTinted, ...bands, ...plinths]));
