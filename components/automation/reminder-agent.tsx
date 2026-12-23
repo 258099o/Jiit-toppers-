@@ -6,10 +6,27 @@ import { dueReminders } from '@/lib/assistant/reminders.mjs';
 import { PLANNER_KEY } from '@/lib/client/exam-planner';
 import { TIMETABLE_KEY } from '@/components/timetable/use-timetable';
 import { TASKS_KEY } from '@/lib/client/automation';
+import { currentJiitRecord } from '@/lib/client/jiit-record';
+import { ATTENDANCE_HISTORY_KEY } from '@/lib/attendance/history.mjs';
+import { closedDates } from '@/lib/attendance/leave-plan.mjs';
+import { ACADEMIC_EVENTS, JIIT_HOLIDAYS, calendarEntries } from '@/lib/calendar/jiit-calendar.mjs';
+import { istYmd } from '@/lib/calendar/festivals.mjs';
+import { FLASHCARDS_KEY, dueCards } from '@/lib/study/leitner.mjs';
 
 const PREF_KEY = 'jiit-toppers:reminders:v1';
 const SENT_KEY = 'jiit-toppers:reminders-sent:v1';
 const PREF_EVENT = 'jiit-toppers:reminders-changed';
+const CLASSROOM_EVERY = 30 * 60_000;
+
+type Assignment = { id: string; title: string; due: string | null; course: string; link: string; state: string };
+
+/** Subjects below the attendance target, from the last My JIIT sync. */
+function shortSubjects(): string[] {
+  const history = readJson(ATTENDANCE_HISTORY_KEY) as { target?: number } | null;
+  const target = typeof history?.target === 'number' ? history.target : 75;
+  return (currentJiitRecord()?.attendance?.subjects ?? []).filter(s => s.held && s.attended != null && (s.attended / s.held) * 100 < target).map(s => s.name);
+}
+const CLOSED = closedDates([...JIIT_HOLIDAYS, ...ACADEMIC_EVENTS.filter(e => e.kind === 'break')]);
 
 const readJson = (key: string): unknown => { try { return JSON.parse(window.localStorage.getItem(key) ?? 'null'); } catch { return null; } };
 
@@ -34,7 +51,19 @@ export function ReminderAgent() {
   const on = useRemindersOn();
   useEffect(() => {
     if (!on) return;
+    // Classroom deadlines, kept in memory and refreshed every half hour (quietly empty when Classroom isn't connected).
+    let assignments: Assignment[] = [];
+    let fetchedAt = 0;
+    const refreshClassroom = () => {
+      if (Date.now() - fetchedAt < CLASSROOM_EVERY) return;
+      fetchedAt = Date.now();
+      fetch('/api/classroom', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then((body: { status?: string; work?: Assignment[] } | null) => {
+        if (body?.status === 'ok' && Array.isArray(body.work)) assignments = body.work;
+      }).catch(() => undefined);
+    };
+    const calendar = calendarEntries();
     const tick = () => {
+      refreshClassroom();
       const sent = (readJson(SENT_KEY) as Record<string, number> | null) ?? {};
       const timetable = readJson(TIMETABLE_KEY);
       const exams = readJson(PLANNER_KEY);
@@ -43,6 +72,11 @@ export function ReminderAgent() {
         timetable: Array.isArray(timetable) ? timetable : [],
         exams: Array.isArray(exams) ? exams : [],
         tasks: Array.isArray(tasks) ? tasks : [],
+        assignments,
+        calendar,
+        closed: CLOSED,
+        short: shortSubjects(),
+        flashcardsDue: (() => { const cards = readJson(FLASHCARDS_KEY); return Array.isArray(cards) ? dueCards(cards, istYmd()).length : 0; })(),
         now: Date.now(),
         sent,
       });
@@ -89,7 +123,7 @@ export function ReminderToggle() {
         {on ? 'Reminders on' : 'Remind me'}
       </button>
       {denied && <small className="muted">Notifications are blocked for this site. Allow them in your browser’s site settings, then try again.</small>}
-      {on && <small className="muted">10 min before class, the night before and an hour before exams, and at 7 pm for tasks due today. Works while the site is open in a tab.</small>}
+      {on && <small className="muted">Before every class, exam, Classroom deadline, study task and JIIT date (holidays, exam periods, deadlines), plus flashcards to review. Works while the site is open in a tab.</small>}
     </span>
   );
 }
