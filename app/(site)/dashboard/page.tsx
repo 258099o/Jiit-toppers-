@@ -19,6 +19,7 @@ import { ViewerGate } from '@/components/shell/viewer-gate';
 import { NextClassCard } from '@/components/timetable/next-class-card';
 import { DailyBrief } from '@/components/automation/daily-brief';
 import { WeeklySummaryCard } from '@/components/automation/weekly-summary-card';
+import { SetupChecklist } from '@/components/automation/setup-checklist';
 import { ClassroomPanel } from '@/components/classroom/classroom-panel';
 import { classroomConfig } from '@/lib/server/classroom';
 import { ProgressRing, Stat, formatDate, timeAgo } from '@/components/ui/display';
@@ -231,6 +232,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
       </header>
 
+      <SetupChecklist signedIn={Boolean(user)} />
       <DailyBrief />
       <WeeklySummaryCard />
 

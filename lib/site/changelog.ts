@@ -14,6 +14,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Plan a leave on the Timetable page: pick the dates and see each subject after the classes you would miss, how many classes in a row win it back, and the best times to go home, worked out around Sundays, holidays and breaks.',
       'Quiz me on Exams: questions from your notes, from the tutorials and assignments your teachers post on Google Classroom, or from a past paper you paste, plus a mode that walks you through the real questions with a hint from Topper. Your next exam’s class is picked for you, and anything you miss becomes flashcards.',
       'Your week on the dashboard: attendance and how it moved, study tasks done, the week ahead and what to do next, sent as a notification on Sunday evening when reminders are on.',
+      'Get set up on the dashboard: the few steps that make everything else work by itself, ticked off as you do them, with a progress bar. It goes away once you are done.',
     ],
   },
   {

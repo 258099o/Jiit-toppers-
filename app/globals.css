@@ -3476,3 +3476,11 @@ h4, .h5 { font-size: 1.02rem; font-weight: 650; }
 .inline-icons svg { display: inline-block; vertical-align: -2px; }
 .quiz-real { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border-strong); color: var(--ink); line-height: 1.6; white-space: pre-wrap; }
 .quiz-posts { max-height: 360px; overflow: auto; }
+.setup-bar { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+.setup-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .4s ease; }
+@media (prefers-reduced-motion: reduce) { .setup-bar > span { transition: none; } }
+.setup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.setup-list li { display: flex; gap: 10px; align-items: flex-start; color: var(--ink); }
+.setup-list li svg { flex: none; margin-top: 2px; }
+.setup-list li.is-done { color: var(--muted); }
+.setup-list li.is-done .strong { text-decoration: line-through; text-decoration-thickness: 1px; }
