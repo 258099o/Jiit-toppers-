@@ -48,7 +48,7 @@ export function EmptyState({ icon: Icon, title, description, children }: { icon:
   return (
     <div className="empty" role="status">
       <span className="empty-icon" aria-hidden="true"><Icon size={22} /></span>
-      <h3>{title}</h3>
+      <p className="empty-title">{title}</p>
       {description && <p>{description}</p>}
       {children && <div className="form-actions">{children}</div>}
     </div>

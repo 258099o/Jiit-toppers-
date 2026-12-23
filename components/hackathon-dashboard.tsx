@@ -407,12 +407,6 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
       <header className="jt-hack-hero">
         <div className="jt-hack-hero-top">
           <div>
-            <div className="jt-hack-title-wrap">
-              <div className="jt-hack-title-icon" aria-hidden="true">
-                <Trophy size={24} />
-              </div>
-              <h1>Hackathons</h1>
-            </div>
             <p className="jt-hack-subtitle">
               Admin-verified National Hackathons, JIIT Sector 62/128 campus sprints, and Delhi-NCR
               events. Completed hackathons are removed automatically after their end date.
@@ -738,6 +732,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
             <Search size={15} />
             <input
               type="search"
+              aria-label="Search hackathons"
               value={filters.query}
               onChange={(e) => setFilters((f) => ({ ...f, query: e.target.value }))}
               placeholder="Search SIH, AI/ML, Noida, Mumbai, Flipkart..."

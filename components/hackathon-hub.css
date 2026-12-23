@@ -133,13 +133,20 @@
 }
 
 .jt-hack-kpi-lavender {
-  background: linear-gradient(145deg, var(--honey-100) 0%, var(--honey-400) 100%);
+  background: linear-gradient(145deg, #fbe9b0 0%, var(--honey-400) 100%);
+}
+
+/* Honey cards stay light in both themes, so their text is the fixed navy the honey buttons use. */
+.jt-hack-kpi-mint,
+.jt-hack-kpi-lavender {
+  --ink: #172a4e;
+  --ink-2: #2b3d63;
+  color: var(--ink);
 }
 
 .jt-hack-kpi-aqua {
-  background: linear-gradient(145deg, var(--blue-50) 0%, var(--blue-100) 100%);
-  border-color: var(--blue-200);
-  color: var(--blue-700);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--blue-500) 14%, var(--surface)) 0%, color-mix(in srgb, var(--blue-500) 24%, var(--surface)) 100%);
+  border-color: color-mix(in srgb, var(--blue-500) 35%, transparent);
 }
 
 .jt-hack-kpi-head {
@@ -159,11 +166,6 @@
   color: var(--ink);
 }
 
-.jt-hack-kpi-aqua .jt-hack-kpi-icon {
-  background: var(--blue-700);
-  color: var(--honey-50);
-}
-
 .jt-hack-kpi-label {
   margin: 12px 0 2px;
   font-size: 12px;
@@ -171,19 +173,11 @@
   color: var(--ink-2);
 }
 
-.jt-hack-kpi-aqua .jt-hack-kpi-label {
-  color: var(--blue-600);
-}
-
 .jt-hack-kpi-value {
   margin: 0;
   font: 700 28px 'Space Grotesk', system-ui, sans-serif;
   letter-spacing: -0.03em;
   color: var(--ink);
-}
-
-.jt-hack-kpi-aqua .jt-hack-kpi-value {
-  color: var(--blue-700);
 }
 
 .jt-hack-notice {

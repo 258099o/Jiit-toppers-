@@ -26,14 +26,14 @@ export function SiteFooter() {
             </div>
           </div>
           <div>
-            <h4>Workspace</h4>
+            <h2 className="footer-title">Workspace</h2>
             <ul className="footer-links">
               <li><Link href="/dashboard">Dashboard</Link></li>
               {primaryNav.slice(0, 4).map(item => <li key={item.href}><Link href={item.href}>{item.label}</Link></li>)}
             </ul>
           </div>
           <div>
-            <h4>Campus life</h4>
+            <h2 className="footer-title">Campus life</h2>
             <ul className="footer-links">
               {primaryNav.slice(4).map(item => <li key={item.href}><Link href={item.href}>{item.label}</Link></li>)}
               <li><Link href="/settings">Settings</Link></li>
@@ -44,7 +44,7 @@ export function SiteFooter() {
             </ul>
           </div>
           <div>
-            <h4>Sources</h4>
+            <h2 className="footer-title">Sources</h2>
             <ul className="footer-links">
               <li><a href="https://www.jiit.ac.in/" target="_blank" rel="noopener noreferrer">Official JIIT website ↗</a></li>
               <li><a href="https://www.jiit.ac.in/latest-announcements" target="_blank" rel="noopener noreferrer">JIIT announcements ↗</a></li>

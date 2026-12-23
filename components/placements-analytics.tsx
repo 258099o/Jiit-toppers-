@@ -892,6 +892,7 @@ export function PlacementsAnalytics({ externalQuery = '' }: { externalQuery?: st
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             <input
               type="search"
+              aria-label="Filter companies by name or role"
               placeholder="Filter company or role..."
               value={companyFilter}
               onChange={(e) => setCompanyFilter(e.target.value)}
