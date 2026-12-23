@@ -3,16 +3,16 @@ import 'server-only';
 import {
   PORTAL_API, localName, normalizeAttendance, normalizeAttendanceMeta, normalizeExamEvents, normalizeExamSchedule,
   normalizeExamSemesters, normalizeFaculties, normalizeFeeSummary, normalizeGradeCard, normalizeHostel, normalizeRegistrations,
-  normalizeSession, normalizeSgpa, portalErrorMessage, sealPayload, type PortalSession,
+  normalizeSgpa, portalErrorMessage, sealPayload, type PortalSession,
 } from '@/lib/portal/protocol.mjs';
 
 /**
  * Stateless relay to the JIIT student portal.
  *
  * Browsers cannot call the portal directly from another origin, so these
- * requests go through our server. Nothing is stored: the password is used
- * once to obtain the portal's own token and then dropped, and the token lives
- * only in the student's browser tab. Request bodies are never logged.
+ * requests go through our server. Nothing is stored: the student signs in on
+ * JIIT's own portal (Google), brings that session over themselves, and the
+ * token lives only in their browser. Request bodies are never logged.
  */
 
 export type PortalFailure = { ok: false; code: 'PORTAL_REJECTED' | 'SESSION_EXPIRED' | 'PORTAL_UNAVAILABLE' | 'PORTAL_UNREACHABLE' | 'PORTAL_BAD_RESPONSE'; message: string | null };
@@ -55,34 +55,6 @@ async function call(path: string, options: { method?: 'GET' | 'POST'; body?: Bod
 }
 
 const sealed = async (value: unknown): Promise<Body> => ({ kind: 'json', value: await sealPayload(value) });
-
-export async function fetchCaptcha(): Promise<PortalResult<{ hidden: string; image: string }>> {
-  const result = await call('/token/getcaptcha', { method: 'GET' });
-  if (!result.ok) return result;
-  const captcha = result.data.captcha as { hidden?: unknown; image?: unknown } | undefined;
-  if (typeof captcha?.hidden !== 'string' || typeof captcha.image !== 'string' || captcha.image.length > 200_000) {
-    return { ok: false, code: 'PORTAL_BAD_RESPONSE', message: null };
-  }
-  return { ok: true, data: { hidden: captcha.hidden, image: captcha.image } };
-}
-
-/** Student sign-in with the portal's own two-step flow and captcha. */
-export async function portalLogin(input: { enrollment: string; password: string; captcha: string; hidden: string }): Promise<PortalResult<PortalSession>> {
-  const pre = await call('/token/pretoken-check', {
-    body: { kind: 'raw', value: await sealPayload({ username: input.enrollment, usertype: 'S', captcha: { captcha: input.captcha, hidden: input.hidden } }) },
-  });
-  if (!pre.ok) return pre;
-
-  const second: Record<string, unknown> = { ...pre.data };
-  delete second.rejectedData;
-  second.Modulename = 'STUDENTMODULE';
-  second.passwordotpvalue = input.password;
-  const token = await call('/token/generatewebtoken', { body: { kind: 'raw', value: await sealPayload(second) } });
-  if (!token.ok) return token;
-
-  const session = normalizeSession(token.data.regdata);
-  return session ? { ok: true, data: session } : { ok: false, code: 'PORTAL_BAD_RESPONSE', message: null };
-}
 
 export type PortalContext = Pick<PortalSession, 'token' | 'instituteId' | 'memberId' | 'clientId' | 'memberType' | 'name' | 'enrollmentNo'>;
 

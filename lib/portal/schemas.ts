@@ -2,13 +2,6 @@ import { z } from 'zod';
 
 const id = z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9._:@\-/ ]+$/, 'Unexpected characters');
 
-export const portalLoginSchema = z.object({
-  enrollment: z.string().trim().min(3, 'Enter your enrollment number').max(32).regex(/^[A-Za-z0-9]+$/, 'Use letters and digits only'),
-  password: z.string().min(1, 'Enter your portal password').max(128),
-  captcha: z.string().trim().min(1, 'Type the characters shown').max(12),
-  hidden: z.string().min(1).max(256),
-}).strict();
-
 export const portalContextSchema = z.object({
   token: z.string().min(20).max(4_000).regex(/^[A-Za-z0-9._\-]+$/),
   instituteId: id,

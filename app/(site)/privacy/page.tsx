@@ -34,7 +34,7 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
     title: 'The JIIT portal (My JIIT)',
     body: (
       <>
-        <p>Your portal password is sent once to the JIIT portal to log you in. It is never stored, logged or shown back. The portal session stays in that browser tab, or, if you choose “Stay connected”, on that device until JIIT ends it or you press Disconnect. While it lasts, attendance refreshes in the background from your browser. Our servers never keep the session.</p>
+        <p>You sign in to the JIIT portal with Google on JIIT’s own site, so we never see a password or your Google account. The “Send to JIIT Toppers” bookmark copies only the session that sign-in creates, inside the link’s #part, which is never sent to servers. That session stays in that browser tab, or, if you choose “Stay connected”, on that device until JIIT ends it or you press Disconnect. While it lasts, attendance refreshes in the background from your browser. Our servers never keep the session.</p>
         <p>Attendance, exam dates and results are fetched from the portal when you open them. We keep only the attendance counts, on your device and in your synced data, so the site can show trends and warn you early.</p>
       </>
     ),

@@ -65,7 +65,7 @@ export function PortalAutoSync() {
     <div className="portal-reconnect" role="status">
       <RefreshCw size={16} aria-hidden="true" />
       <span>Your JIIT portal session ended, so attendance stopped syncing.</span>
-      <Link href="/portal" className="btn btn-sm btn-brand">Reconnect</Link>
+      <Link href="/portal?connect=1" className="btn btn-sm btn-brand">Reconnect</Link>
       <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="Dismiss" onClick={() => setNeedsReconnect(false)}><X size={14} aria-hidden="true" /></button>
     </div>
   );

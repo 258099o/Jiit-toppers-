@@ -3,8 +3,6 @@ import { StudentTools } from '@/components/student-tools';
 import { PortalGate } from '@/components/portal/portal-gate';
 import { PageHeader } from '@/components/ui/display';
 import { getViewer } from '@/lib/auth/viewer';
-import { parseDomains } from '@/lib/auth/college-email.mjs';
-import { enrollmentFromEmail } from '@/lib/profile/autofill.mjs';
 
 export const metadata: Metadata = {
   title: 'My JIIT',
@@ -14,17 +12,17 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default async function PortalPage() {
-  const viewer = await getViewer();
-  // JIIT student mailboxes are named after the enrollment number.
-  const suggestedEnrollment = enrollmentFromEmail(viewer.email, parseDomains(process.env.NEXT_PUBLIC_COLLEGE_EMAIL_DOMAINS));
+export default async function PortalPage({ searchParams }: { searchParams: Promise<{ connect?: string }> }) {
+  const [viewer, { connect }] = await Promise.all([getViewer(), searchParams]);
+  const user = viewer.user;
+  const account = user ? { firstName: user.name?.trim().split(/\s+/)[0] ?? null, branch: user.branch?.name ?? null, semester: user.currentSemester ?? null } : null;
   return (
     <div className="container stack stack-lg">
       <PageHeader
         title="My JIIT"
-        lead="Live attendance, datesheet and results from the JIIT portal."
+        lead="Your attendance, results and datesheet in one place."
       />
-      <PortalGate suggestedEnrollment={suggestedEnrollment} />
+      <PortalGate account={account} openConnect={connect === '1'} />
       <StudentTools topic="portal" title="Other student-made portal apps" />
     </div>
   );

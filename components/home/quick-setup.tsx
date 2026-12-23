@@ -35,7 +35,7 @@ export function QuickSetup({ needBranch = true, needSemester = true, college = f
     <form className="quick-setup" onSubmit={submit} aria-label={needBranch && needSemester ? 'Set up your branch and semester' : needBranch ? 'Set your branch' : 'Set your semester'}>
       <span className="small">
         {needBranch && needSemester ? 'Tell us two things to see your own subjects and notes first:' : needBranch ? 'Add your branch to see its subjects first:' : 'Add your semester to see its notes first:'}
-        {college && needSemester && <> Or <Link href="/portal">connect My JIIT</Link> and we’ll fill your semester in for you.</>}
+        {college && needSemester && <> Or <Link href="/portal?connect=1">connect My JIIT</Link> and we’ll fill your semester in for you.</>}
       </span>
       {needBranch && <select className="input input-sm" value={branch} onChange={e => setBranch(e.target.value)} aria-label="Branch">
         <option value="">Branch</option>

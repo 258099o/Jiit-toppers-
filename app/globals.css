@@ -3031,3 +3031,21 @@ kbd { font: 600 0.72rem/1 var(--font-sans, system-ui); padding: 2px 5px; border-
 .portal-reconnect { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px; max-width: min(560px, calc(100vw - 24px)); padding: 10px 12px 10px 14px; border-radius: 14px; background: var(--surface, #fffaf0); color: var(--ink, #172a4e); border: 1px solid color-mix(in srgb, var(--ink, #172a4e) 18%, transparent); box-shadow: 0 10px 30px rgba(23, 42, 78, 0.18); font-size: 0.9rem; }
 .portal-reconnect > span { flex: 1; }
 @media (max-width: 520px) { .portal-reconnect { bottom: 76px; flex-wrap: wrap; } }
+
+/* My JIIT home (signed in, portal not connected) */
+.portal-home-attendance { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.portal-home-attendance li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--surface, #fffaf0) 70%, transparent); border-left: 4px solid var(--honey-400, #e7b84a); }
+.portal-home-attendance li > .tiny { grid-column: 1 / -1; }
+.portal-home-attendance li.is-below { border-left-color: #c0392b; }
+.portal-home-attendance li.is-safe { border-left-color: #2e8b57; }
+.portal-home-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.portal-home-tool { display: flex; align-items: center; gap: 10px; padding: 14px 16px; font-weight: 600; color: inherit; text-decoration: none; }
+.portal-home-tool:hover { border-color: var(--honey-400, #e7b84a); }
+.portal-home-connect .portal-connect { margin-top: 8px; }
+
+/* My JIIT: connect with the JIIT Google sign-in */
+.portal-handoff-steps { margin: 0; padding-left: 1.4rem; display: grid; gap: 14px; }
+.portal-handoff-steps > li { display: grid; gap: 6px; justify-items: start; }
+.portal-handoff-steps > li::marker { font-weight: 700; color: var(--honey-600, #b8860b); }
+.portal-bookmarklet { cursor: grab; }
+.portal-bookmarklet:active { cursor: grabbing; }

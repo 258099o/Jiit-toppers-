@@ -84,6 +84,15 @@ export function clearPortalSession() {
   try { window.localStorage.removeItem(DEVICE_KEY); } catch { /* storage blocked */ }
 }
 
+/** Whether a new session should be kept on this device (default yes). */
+const STAY_PREF_KEY = 'jiit-toppers:portal-stay-connected:v1';
+export function stayConnectedPreference() {
+  try { return window.localStorage.getItem(STAY_PREF_KEY) !== '0'; } catch { return true; }
+}
+export function setStayConnectedPreference(value: boolean) {
+  try { window.localStorage.setItem(STAY_PREF_KEY, value ? '1' : '0'); } catch { /* storage blocked */ }
+}
+
 /** Reads the current session outside React (background sync). */
 export function currentPortalSession(): PortalSession | null {
   return parse<PortalSession>(read(SESSION_KEY));
