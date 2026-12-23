@@ -1,0 +1,338 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
+import { CalendarClock, DoorOpen, Share2, UserRound } from 'lucide-react';
+import { EmptyState } from '@/components/ui/display';
+import { useTimetable, useNow, format12 } from '@/components/timetable/use-timetable';
+import { useLocalStorageState } from '@/lib/use-local-storage';
+import { DAYS, isoDay } from '@/lib/timetable/timetable.mjs';
+import { blockOf, DAY_END, DAY_START, freeFor, freePeriods, roomsAt, roomsForPeriod, roomsFromTimetable, searchTeachers, teacherAt, type Campus, type RoomUse, type Teacher } from '@/lib/rooms/free-rooms.mjs';
+
+const CAMPUS_KEY = 'jiit-toppers:rooms-campus:v1';
+/** The campus a student shares their rooms for, or '' when not sharing. */
+export const SHARE_KEY = 'jiit-toppers:rooms-share:v1';
+const SHARED_HASH_KEY = 'jiit-toppers:rooms-shared-hash:v1';
+
+const isCampus = (v: unknown): v is Campus => v === '62' || v === '128';
+const isShare = (v: unknown): v is '' | Campus => v === '' || isCampus(v);
+const clock = (minutes: number) => format12(`${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`);
+
+type Data = { rooms: RoomUse[]; teachers: Teacher[]; contributors: number };
+type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: Data };
+
+function useCampus() {
+  return useLocalStorageState<Campus>(CAMPUS_KEY, '62', isCampus);
+}
+
+function useCampusRooms(campus: Campus): Load {
+  const [result, setResult] = useState<{ campus: Campus; load: Load } | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/rooms?campus=${campus}`, { cache: 'no-store' })
+      .then(async res => {
+        const body = await res.json().catch(() => null);
+        if (!live) return;
+        if (!res.ok || !body) setResult({ campus, load: { state: 'error', message: res.status === 503 ? 'Room data is unavailable right now. Try again in a minute.' : 'Could not load rooms. Check your connection and try again.' } });
+        else setResult({ campus, load: { state: 'ready', data: body as Data } });
+      })
+      .catch(() => live && setResult({ campus, load: { state: 'error', message: 'Could not load rooms. Check your connection and try again.' } }));
+    return () => { live = false; };
+  }, [campus]);
+  return result && result.campus === campus ? result.load : { state: 'loading' };
+}
+
+function CampusPicker({ campus, setCampus }: { campus: Campus; setCampus: (c: Campus) => void }) {
+  return (
+    <div className="chip-group" role="group" aria-label="Campus">
+      {(['62', '128'] as const).map(c => (
+        <button key={c} type="button" className={campus === c ? 'chip is-active' : 'chip'} aria-pressed={campus === c} onClick={() => setCampus(c)}>Sector {c}</button>
+      ))}
+    </div>
+  );
+}
+
+function Basis({ contributors }: { contributors: number }) {
+  return (
+    <p className="small text-muted" style={{ margin: 0 }}>
+      Based on {contributors} shared timetable{contributors === 1 ? '' : 's'}. A room can still have a class nobody has shared, a lab or an event, so check the door before you settle in.
+    </p>
+  );
+}
+
+function NoData() {
+  return (
+    <EmptyState icon={DoorOpen} title="No rooms known for this campus yet" description="Rooms appear here once students share the rooms from their timetables. Share yours below to start the map." />
+  );
+}
+
+/** Rooms free now, or at a day and time you pick, for as long as you need. */
+/**
+ * The student's own free periods (gaps between their classes) on the next
+ * day that still has one, each with rooms free for the whole gap, the same
+ * block as their next class first. Worked out from their timetable; nothing
+ * to ask for.
+ */
+function MyFreePeriods({ rooms }: { rooms: RoomUse[] }) {
+  const [slots] = useTimetable();
+  const now = useNow();
+  const plan = useMemo(() => {
+    if (!now || !slots.length) return null;
+    const today = isoDay(now);
+    const minute = now.getHours() * 60 + now.getMinutes();
+    for (let i = 0; i < 7; i += 1) {
+      const day = ((today - 1 + i) % 7) + 1;
+      if (day === 7) continue;
+      const periods = freePeriods(slots, day).filter(p => i > 0 || p.end - Math.max(p.start, minute) >= 30);
+      if (periods.length) return { day, label: i === 0 ? 'today' : i === 1 ? 'tomorrow' : `on ${DAYS[day - 1]}`, periods: periods.map(p => ({ ...p, rooms: roomsForPeriod(rooms, day, p) })) };
+    }
+    return null;
+  }, [slots, now, rooms]);
+  if (!plan) return null;
+  return (
+    <section className="card stack stack-sm" aria-labelledby="rooms-mine-title">
+      <h2 id="rooms-mine-title" className="h5 row" style={{ gap: 8 }}><CalendarClock size={17} aria-hidden="true" /> Your free periods {plan.label}</h2>
+      <ul className="list">
+        {plan.periods.map(p => (
+          <li key={p.start} className="list-item">
+            <div className="list-item-body">
+              <span className="list-item-title">{clock(p.start)} to {clock(p.end)}</span>
+              <span className="list-item-meta">
+                Between {p.before} and {p.after}.{' '}
+                {p.rooms.length ? <>Free all the way through: {p.rooms.map(r => `${r.room}${r.sameBlock ? ' (near your next class)' : ''}`).join(', ')}.</> : 'No known room stays free for the whole gap; check the list below.'}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function FreeRoomsView() {
+  const [campus, setCampus] = useCampus();
+  const load = useCampusRooms(campus);
+  const now = useNow();
+  const [when, setWhen] = useState<'now' | 'pick'>('now');
+  const [pickDay, setPickDay] = useState(0);
+  const [pickTime, setPickTime] = useState('10:00');
+  const [need, setNeed] = useState(0);
+  const [query, setQuery] = useState('');
+
+  const day = when === 'now' ? (now ? isoDay(now) : 1) : pickDay || (now ? isoDay(now) : 1);
+  const minute = when === 'now' ? (now ? now.getHours() * 60 + now.getMinutes() : DAY_START) : (Number(pickTime.slice(0, 2)) * 60 + Number(pickTime.slice(3, 5)));
+  const closed = day === 7 || minute < DAY_START || minute >= DAY_END;
+
+  const list = useMemo(() => {
+    if (load.state !== 'ready') return null;
+    const q = query.trim().toUpperCase();
+    const all = roomsAt(load.data.rooms, day, minute).filter(r => !q || r.room.includes(q.replace(/\s+/g, '-')));
+    const free = need ? freeFor(load.data.rooms, day, minute, need).filter(r => !q || r.room.includes(q.replace(/\s+/g, '-'))) : all.filter(r => r.free);
+    return { free, busy: all.filter(r => !r.free) };
+  }, [load, day, minute, need, query]);
+
+  return (
+    <div className="stack">
+      <section className="card stack stack-sm" aria-labelledby="rooms-when-title">
+        <h2 id="rooms-when-title" className="h5">When and where</h2>
+        <CampusPicker campus={campus} setCampus={setCampus} />
+        <div className="chip-group" role="group" aria-label="Time">
+          <button type="button" className={when === 'now' ? 'chip is-active' : 'chip'} aria-pressed={when === 'now'} onClick={() => setWhen('now')}>Right now</button>
+          <button type="button" className={when === 'pick' ? 'chip is-active' : 'chip'} aria-pressed={when === 'pick'} onClick={() => { setWhen('pick'); if (!pickDay && now) setPickDay(Math.min(6, isoDay(now))); }}>Pick a time</button>
+        </div>
+        {when === 'pick' && (
+          <div className="rooms-pick">
+            <label className="field"><span>Day</span>
+              <select className="input" value={pickDay || 1} onChange={e => setPickDay(Number(e.target.value))}>
+                {DAYS.slice(0, 6).map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
+              </select>
+            </label>
+            <label className="field"><span>Time</span><input className="input" type="time" min="08:00" max="18:00" value={pickTime} onChange={e => setPickTime(e.target.value || '10:00')} /></label>
+          </div>
+        )}
+        <div className="chip-group" role="group" aria-label="How long you need it">
+          {[[0, 'Any length'], [60, '1 hour'], [120, '2 hours']].map(([m, label]) => (
+            <button key={m} type="button" className={need === m ? 'chip is-active' : 'chip'} aria-pressed={need === m} onClick={() => setNeed(m as number)}>{label}</button>
+          ))}
+        </div>
+        <label className="field"><span className="sr-only">Search rooms</span>
+          <input className="input" type="search" placeholder="Search a room or block, e.g. CR or G-1" value={query} onChange={e => setQuery(e.target.value)} />
+        </label>
+      </section>
+
+      {load.state === 'ready' && load.data.rooms.length > 0 && <MyFreePeriods rooms={load.data.rooms} />}
+      {load.state === 'loading' && <div className="skeleton" style={{ height: 220 }} aria-hidden="true" />}
+      {load.state === 'error' && <p className="card text-muted" role="alert">{load.message}</p>}
+      {load.state === 'ready' && (load.data.rooms.length === 0 ? <NoData /> : list && (
+        <section className="card stack stack-sm" aria-labelledby="rooms-free-title">
+          <div className="row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <h2 id="rooms-free-title" className="h5">
+              {closed ? 'Outside class hours' : `${list.free.length} free ${when === 'now' ? 'now' : `on ${DAYS[day - 1]} at ${clock(minute)}`}`}
+            </h2>
+            <span className="badge">Sector {campus}</span>
+          </div>
+          {closed && <p className="small text-muted" style={{ margin: 0 }}>Classes run {clock(DAY_START)} to {clock(DAY_END)}, Monday to Saturday. Pick a time to plan ahead.</p>}
+          {!closed && (list.free.length === 0
+            ? <p className="text-muted" style={{ margin: 0 }}>{need ? `No known room stays free for ${need / 60} hour${need === 60 ? '' : 's'} from then. Try a shorter time.` : 'Every known room has a class right now.'}</p>
+            : (
+              <ul className="list">
+                {list.free.map(r => (
+                  <li key={r.room} className="list-item">
+                    <div className="list-item-body">
+                      <span className="list-item-title">{r.room}</span>
+                      <span className="list-item-meta">{r.free && r.freeUntil >= DAY_END ? 'Free for the rest of the day' : `Free until ${clock(r.free ? r.freeUntil : 0)}`} · {blockOf(r.room)} block</span>
+                    </div>
+                    <span className="badge badge-success">Free</span>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          {!closed && list.busy.length > 0 && (
+            <details>
+              <summary className="small strong">In use ({list.busy.length})</summary>
+              <ul className="list">
+                {list.busy.map(r => (
+                  <li key={r.room} className="list-item">
+                    <div className="list-item-body">
+                      <span className="list-item-title">{r.room}</span>
+                      <span className="list-item-meta">Class until {clock(r.free ? 0 : r.busyUntil)}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <Basis contributors={load.data.contributors} />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** Where a teacher is teaching now and next, from the same shared timetables. */
+export function TeacherFinder() {
+  const [campus, setCampus] = useCampus();
+  const load = useCampusRooms(campus);
+  const now = useNow();
+  const [query, setQuery] = useState('');
+  const day = now ? isoDay(now) : 1;
+  const minute = now ? now.getHours() * 60 + now.getMinutes() : DAY_START;
+  const matches = load.state === 'ready' ? searchTeachers(load.data.teachers, query).slice(0, 8) : [];
+
+  return (
+    <div className="stack">
+      <section className="card stack stack-sm" aria-labelledby="teacher-title">
+        <h2 id="teacher-title" className="h5">Find a teacher</h2>
+        <CampusPicker campus={campus} setCampus={setCampus} />
+        <label className="field"><span className="sr-only">Teacher&apos;s name</span>
+          <input className="input" type="search" placeholder="Type a teacher's name" value={query} onChange={e => setQuery(e.target.value)} autoComplete="off" />
+        </label>
+        {load.state === 'ready' && <p className="small text-muted" style={{ margin: 0 }}>{load.data.teachers.length} teacher{load.data.teachers.length === 1 ? '' : 's'} known from shared timetables. Office hours and leave are not shown.</p>}
+      </section>
+
+      {load.state === 'loading' && <div className="skeleton" style={{ height: 160 }} aria-hidden="true" />}
+      {load.state === 'error' && <p className="card text-muted" role="alert">{load.message}</p>}
+      {load.state === 'ready' && load.data.teachers.length === 0 && (
+        <EmptyState icon={UserRound} title="No teachers known for this campus yet" description="Teachers appear once students share their timetables with teacher names. Share yours below." />
+      )}
+      {load.state === 'ready' && load.data.teachers.length > 0 && query.trim().length >= 2 && (matches.length === 0
+        ? <p className="card text-muted">No teacher matches “{query.trim()}” in the shared timetables.</p>
+        : (
+          <ul className="list card">
+            {matches.map(t => {
+              const { now: current, next, today } = teacherAt(t, day, minute);
+              const status = day === 7 ? 'No classes on Sunday'
+                : current ? `Teaching in ${current.room} until ${clock(current.end)}`
+                  : next ? `No class now · next at ${clock(next.start)} in ${next.room}`
+                    : today.length ? 'No more classes today' : 'No classes today';
+              return (
+                <li key={t.name} className="list-item">
+                  <div className="list-item-body">
+                    <span className="list-item-title">{t.name}</span>
+                    <span className="list-item-meta">{status}</span>
+                    {today.length > 0 && <span className="list-item-meta">Today: {today.map(s => `${clock(s.start)} ${s.room}`).join(' · ')}</span>}
+                  </div>
+                  {current ? <span className="badge badge-accent">{current.room}</span> : null}
+                </li>
+              );
+            })}
+          </ul>
+        ))}
+    </div>
+  );
+}
+
+/** Opt in or out of sharing your timetable's rooms, times and teacher names. */
+export function ShareRoomsCard({ signedIn }: { signedIn: boolean }) {
+  const [slots] = useTimetable();
+  const [campus] = useCampus();
+  const [share, setShare] = useLocalStorageState<'' | Campus>(SHARE_KEY, '', isShare);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const shareable = useMemo(() => roomsFromTimetable(slots), [slots]);
+
+  const start = async () => {
+    setBusy(true); setMessage(null);
+    const res = await fetch('/api/rooms/mine', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campus, slots: shareable }) }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) { setMessage('Could not share right now. Try again in a minute.'); return; }
+    setShare(campus);
+    window.localStorage.setItem(SHARED_HASH_KEY, JSON.stringify([campus, shareable]));
+    setMessage('Shared. Thank you: free rooms and teachers now include your timetable, and it updates when you edit it.');
+  };
+  const stop = async () => {
+    setBusy(true); setMessage(null);
+    const res = await fetch('/api/rooms/mine', { method: 'DELETE' }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) { setMessage('Could not stop sharing right now. Try again in a minute.'); return; }
+    setShare('');
+    window.localStorage.removeItem(SHARED_HASH_KEY);
+    setMessage('Stopped. What you shared has been deleted.');
+  };
+
+  return (
+    <section className="card stack stack-sm" aria-labelledby="share-rooms-title">
+      <h2 id="share-rooms-title" className="h5 row" style={{ gap: 8 }}><Share2 size={17} aria-hidden="true" /> Help fill the map</h2>
+      <p className="small" style={{ margin: 0 }}>
+        Share the rooms, times and teacher names from your timetable so everyone can see which rooms are free and where a teacher is. Your name and your subjects are never shared, and you can stop at any time.
+      </p>
+      {!signedIn ? (
+        <p className="small text-muted" style={{ margin: 0 }}><Link href="/sign-in?next=/rooms">Sign in</Link> to share your rooms.</p>
+      ) : shareable.length === 0 ? (
+        <p className="small text-muted" style={{ margin: 0 }}>Your timetable has no rooms yet. <Link href="/timetable?tab=week">Add your classes</Link> with their rooms, then come back.</p>
+      ) : share ? (
+        <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+          <span className="badge badge-success">Sharing for Sector {share}</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={stop} disabled={busy}>{busy ? 'Stopping…' : 'Stop sharing'}</button>
+        </div>
+      ) : (
+        <button type="button" className="btn btn-brand btn-sm" style={{ justifySelf: 'start' }} onClick={start} disabled={busy}>
+          {busy ? 'Sharing…' : `Share ${new Set(shareable.map(s => s.room)).size} rooms for Sector ${campus}`}
+        </button>
+      )}
+      {message && <p className="small" role="status" style={{ margin: 0 }}>{message}</p>}
+    </section>
+  );
+}
+
+/**
+ * Runs on every page while signed in: when a student who shares edits their
+ * timetable, the shared copy is updated (only room, time and teacher).
+ */
+export function RoomShareAgent({ signedIn }: { signedIn: boolean }) {
+  const [slots] = useTimetable();
+  const [share] = useLocalStorageState<'' | Campus>(SHARE_KEY, '', isShare);
+  useEffect(() => {
+    if (!signedIn || !share) return;
+    const shareable = roomsFromTimetable(slots);
+    const hash = JSON.stringify([share, shareable]);
+    if (window.localStorage.getItem(SHARED_HASH_KEY) === hash) return;
+    const timer = window.setTimeout(() => {
+      fetch('/api/rooms/mine', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campus: share, slots: shareable }) })
+        .then(res => { if (res.ok) window.localStorage.setItem(SHARED_HASH_KEY, hash); })
+        .catch(() => undefined);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [signedIn, share, slots]);
+  return null;
+}

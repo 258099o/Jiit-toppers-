@@ -8,6 +8,7 @@ import { getViewer } from '@/lib/auth/viewer';
 import { parseBody, sameOrigin } from '@/lib/http/api';
 import { DAY_NAMES, istNow, MEAL_LABEL, MEALS, mealsFor, weekStartOf } from '@/lib/mess/mess.mjs';
 import { allow } from '@/lib/server/ip-throttle';
+import { llmProvider } from '@/lib/server/llm';
 import { loadClassroom } from '@/lib/server/classroom';
 import { loadMessMenus } from '@/lib/server/mess';
 import { primaryNav, quickActions } from '@/lib/site/nav';
@@ -31,21 +32,6 @@ const bodySchema = z
   .strict();
 
 type Link = { label: string; href: string };
-
-/**
- * Which model gateway answers, if any: the Neon AI Gateway of this project's
- * branch (NEON_AI_GATEWAY_BASE_URL + NEON_AI_GATEWAY_TOKEN), or the Vercel AI
- * Gateway (AI_GATEWAY_API_KEY). AI_ASSISTANT_MODEL picks the model.
- */
-function llmProvider() {
-  const neonBase = process.env.NEON_AI_GATEWAY_BASE_URL?.trim().replace(/\/+$/, '');
-  const neonToken = process.env.NEON_AI_GATEWAY_TOKEN?.trim();
-  if (neonBase && neonToken) return { url: `${neonBase}/v1/chat/completions`, key: neonToken, model: process.env.AI_ASSISTANT_MODEL?.trim() || 'gemini-3-flash' };
-  const vercelKey = process.env.AI_GATEWAY_API_KEY?.trim();
-  const model = process.env.AI_ASSISTANT_MODEL?.trim();
-  if (vercelKey && model) return { url: 'https://ai-gateway.vercel.sh/v1/chat/completions', key: vercelKey, model };
-  return null;
-}
 
 type Student = { name: string | null; branch: string | null; semester: number | null };
 

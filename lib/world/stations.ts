@@ -54,6 +54,7 @@ const BY_PREFIX: Array<[string, string]> = [
   ['/exams', 'exams'],
   ['/careers', 'careers'],
   ['/campus', 'campus'],
+  ['/rooms', 'campus'],
   ['/community', 'community'],
   ['/hackathons', 'hackathons'],
   ['/dashboard', 'dashboard'],

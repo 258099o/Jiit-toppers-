@@ -7,7 +7,7 @@ import { ExamSchedulePlanner } from '@/components/exam-schedule-planner';
 import { StudyPlanner } from '@/components/study-planner';
 import { EmptyState, PageHeader, formatDate } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
-import { ExamDay, FocusTimer, Flashcards } from '@/components/lazy-panels';
+import { ExamDay, FocusTimer, Flashcards, QuizMe } from '@/components/lazy-panels';
 import { getViewer } from '@/lib/auth/viewer';
 import { loadPublishedExams } from '@/lib/server/exams';
 
@@ -49,7 +49,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
         ]}
         panels={{
           mine: <div className="stack"><ExamDay /><div className="legacy-ui"><ExamSchedulePlanner /></div>{exams && exams.length > 0 && <PublishedSchedule exams={exams} semester={semester} />}</div>,
-          study: <div className="stack"><AutoRevisionCard /><div className="legacy-ui"><StudyPlanner /></div><details className="card"><summary className="strong">Plan topics yourself</summary><div style={{ marginTop: 12 }}><RevisionPlanner /></div></details></div>,
+          study: <div className="stack"><AutoRevisionCard /><QuizMe /><div className="legacy-ui"><StudyPlanner /></div><details className="card"><summary className="strong">Plan topics yourself</summary><div style={{ marginTop: 12 }}><RevisionPlanner /></div></details></div>,
           focus: <div className="stack"><FocusTimer /><Flashcards /></div>,
         }}
       />

@@ -6,6 +6,17 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-24',
+    title: 'Free rooms, find a teacher, a leave planner, Quiz me and your week',
+    items: [
+      'Free rooms: empty classrooms right now or at any time, how long each stays free, and rooms free through your own free periods, near your next class. It fills in as students choose to share the rooms in their timetable (rooms, times and teacher names only, never names or subjects).',
+      'Find a teacher: where a teacher is teaching now and next, from the same shared timetables.',
+      'Plan a leave on the Timetable page: pick the dates and see each subject after the classes you would miss, how many classes in a row win it back, and the best times to go home, worked out around Sundays, holidays and breaks.',
+      'Quiz me on Exams: questions from your notes, from the tutorials and assignments your teachers post on Google Classroom, or from a past paper you paste, plus a mode that walks you through the real questions with a hint from Topper. Your next exam’s class is picked for you, and anything you miss becomes flashcards.',
+      'Your week on the dashboard: attendance and how it moved, study tasks done, the week ahead and what to do next, sent as a notification on Sunday evening when reminders are on.',
+    ],
+  },
+  {
     date: '2026-12-23',
     title: 'Easier to read everywhere, reminders, and a more lived-in town',
     items: [

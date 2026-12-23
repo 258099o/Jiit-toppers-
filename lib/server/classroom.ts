@@ -18,6 +18,8 @@ export const CLASSROOM_SCOPES = [
   'https://www.googleapis.com/auth/classroom.courses.readonly',
   'https://www.googleapis.com/auth/classroom.coursework.me.readonly',
   'https://www.googleapis.com/auth/classroom.announcements.readonly',
+  // Posted materials (tutorial sheets, notes) for Quiz me. Students who linked before this was added reconnect once.
+  'https://www.googleapis.com/auth/classroom.courseworkmaterials.readonly',
 ];
 
 const TOKEN_COOKIE = 'jt_classroom';
@@ -152,7 +154,10 @@ type Loaded =
  * the whole term first; see lib/classroom/leftover.mjs), recently turned-in
  * work, and recent announcements. Refreshes the access token when needed and re-seals it.
  */
-export async function loadClassroom(request: NextRequest, response: NextResponse, userId: string): Promise<Loaded> {
+type Get = <T>(path: string) => Promise<T | null>;
+
+/** The student's own Classroom API access: their sealed token, refreshed and re-sealed when needed. */
+async function classroomSession(request: NextRequest, response: NextResponse, userId: string): Promise<{ status: 'unconfigured' | 'disconnected' | 'expired' } | { status: 'ok'; get: Get }> {
   const config = classroomConfig();
   if (!config) return { status: 'unconfigured' };
   let tokens = open<Tokens>(request.cookies.get(TOKEN_COOKIE)?.value, config.key);
@@ -171,6 +176,13 @@ export async function loadClassroom(request: NextRequest, response: NextResponse
     if (res.status === 401) throw new Error('UNAUTHORIZED');
     return res.ok ? ((await res.json()) as T) : null;
   };
+  return { status: 'ok', get };
+}
+
+export async function loadClassroom(request: NextRequest, response: NextResponse, userId: string): Promise<Loaded> {
+  const session = await classroomSession(request, response, userId);
+  if (session.status !== 'ok') return session;
+  const { get } = session;
 
   try {
     // Every active class (teachers rarely archive old ones), up to MAX_COURSES.
@@ -202,6 +214,49 @@ export async function loadClassroom(request: NextRequest, response: NextResponse
       work: sortWork(per.flatMap(p => p.items)),
       announcements: per.flatMap(p => p.announcements).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6),
     };
+  } catch (error) {
+    return error instanceof Error && error.message === 'UNAUTHORIZED' ? { status: 'expired' } : { status: 'error' };
+  }
+}
+
+export type MaterialAttachment = { title: string; link: string };
+export type MaterialItem = { id: string; kind: 'work' | 'material' | 'announcement'; title: string; text: string; link: string; at: string; attachments: MaterialAttachment[] };
+type RawAttachment = { driveFile?: { driveFile?: { title?: string; alternateLink?: string } }; link?: { title?: string; url?: string }; youtubeVideo?: { title?: string; alternateLink?: string }; form?: { title?: string; formUrl?: string } };
+
+const attachmentsOf = (list: RawAttachment[] | undefined): MaterialAttachment[] =>
+  (list ?? []).flatMap(a => {
+    const item = a.driveFile?.driveFile ? { title: a.driveFile.driveFile.title, link: a.driveFile.driveFile.alternateLink }
+      : a.link ? { title: a.link.title ?? a.link.url, link: a.link.url }
+      : a.youtubeVideo ? { title: a.youtubeVideo.title, link: a.youtubeVideo.alternateLink }
+      : a.form ? { title: a.form.title, link: a.form.formUrl } : null;
+    return item?.link && /^https:\/\//.test(item.link) ? [{ title: (item.title ?? 'Attachment').slice(0, 160), link: item.link }] : [];
+  }).slice(0, 10);
+
+/**
+ * The text a teacher posted in one of the student's own courses: assignment
+ * and tutorial instructions, posted materials (when the student granted that
+ * scope) and announcements, with the names and links of attached files. File
+ * contents on Drive are not read. Only courses the student is enrolled in.
+ */
+export async function loadCourseMaterial(request: NextRequest, response: NextResponse, userId: string, courseId: string): Promise<{ status: 'unconfigured' | 'disconnected' | 'expired' | 'error' | 'not-found' } | { status: 'ok'; course: string; items: MaterialItem[]; materialsReadable: boolean }> {
+  const session = await classroomSession(request, response, userId);
+  if (session.status !== 'ok') return session;
+  const { get } = session;
+  try {
+    const course = await get<{ id: string; name: string }>(`/courses/${encodeURIComponent(courseId)}`);
+    if (!course) return { status: 'not-found' };
+    const id = encodeURIComponent(course.id);
+    const [work, materials, notes] = await Promise.all([
+      get<{ courseWork?: { id: string; title?: string; description?: string; alternateLink: string; creationTime?: string; materials?: RawAttachment[] }[] }>(`/courses/${id}/courseWork?orderBy=updateTime%20desc&pageSize=60`),
+      get<{ courseWorkMaterial?: { id: string; title?: string; description?: string; alternateLink: string; creationTime?: string; materials?: RawAttachment[] }[] }>(`/courses/${id}/courseWorkMaterials?pageSize=60`),
+      get<{ announcements?: { id: string; text?: string; alternateLink: string; updateTime: string; materials?: RawAttachment[] }[] }>(`/courses/${id}/announcements?pageSize=30`),
+    ]);
+    const items: MaterialItem[] = [
+      ...(work?.courseWork ?? []).map(w => ({ id: `w:${w.id}`, kind: 'work' as const, title: (w.title ?? 'Assignment').slice(0, 200), text: (w.description ?? '').slice(0, 12_000), link: w.alternateLink, at: w.creationTime ?? '', attachments: attachmentsOf(w.materials) })),
+      ...(materials?.courseWorkMaterial ?? []).map(m => ({ id: `m:${m.id}`, kind: 'material' as const, title: (m.title ?? 'Material').slice(0, 200), text: (m.description ?? '').slice(0, 12_000), link: m.alternateLink, at: m.creationTime ?? '', attachments: attachmentsOf(m.materials) })),
+      ...(notes?.announcements ?? []).map(a => ({ id: `a:${a.id}`, kind: 'announcement' as const, title: (a.text ?? '').split('\n')[0].slice(0, 120) || 'Announcement', text: (a.text ?? '').slice(0, 12_000), link: a.alternateLink, at: a.updateTime, attachments: attachmentsOf(a.materials) })),
+    ].sort((a, b) => b.at.localeCompare(a.at));
+    return { status: 'ok', course: course.name, items, materialsReadable: materials !== null };
   } catch (error) {
     return error instanceof Error && error.message === 'UNAUTHORIZED' ? { status: 'expired' } : { status: 'error' };
   }

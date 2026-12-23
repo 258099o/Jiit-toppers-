@@ -3,7 +3,7 @@ import { SavedWhere } from '@/components/shell/saved-where';
 import { CalendarDays, Clock3, Pencil } from 'lucide-react';
 import { EditView, TodayView, WeekView } from '@/components/timetable/timetable-views';
 import { PageHeader } from '@/components/ui/display';
-import { RestPlanner, SharedTimetableImport, SkipDayCard } from '@/components/lazy-panels';
+import { LeavePlanner, RestPlanner, SharedTimetableImport, SkipDayCard } from '@/components/lazy-panels';
 import { UrlTabs } from '@/components/ui/url-tabs';
 
 export const metadata: Metadata = {
@@ -38,6 +38,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
       />
       <SharedTimetableImport />
       <SkipDayCard />
+      <LeavePlanner />
       <RestPlanner />
 
     </div>

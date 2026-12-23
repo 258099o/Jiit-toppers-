@@ -14,6 +14,7 @@ import { ServiceWorkerSetup } from '@/components/shell/app-install';
 import { KeyboardShortcuts } from '@/components/shell/keyboard-shortcuts';
 import { PortalAutoSync } from '@/components/portal/portal-auto-sync';
 import { ReminderAgent } from '@/components/automation/reminder-agent';
+import { RoomShareAgent } from '@/components/rooms/rooms-board';
 import { FestivalGreeting } from '@/components/shell/festival-greeting';
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
@@ -37,6 +38,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <KeyboardShortcuts />
         <PortalAutoSync />
         <ReminderAgent />
+        <RoomShareAgent signedIn={viewer.state === 'signed-in'} />
         <FestivalGreeting firstName={firstName} />
         <SyncAgent state={viewer.state} userId={viewer.user?.id ?? null} />
         {viewer.state === 'signed-in' && <IdleSignOut />}
