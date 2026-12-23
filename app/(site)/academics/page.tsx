@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, BookOpenCheck, Calculator, ClipboardList, FileSpreadsheet, LineChart as LineIcon, Target } from 'lucide-react';
+import { AlertTriangle, BookOpenCheck, ClipboardList, FileSpreadsheet, LineChart as LineIcon, Target } from 'lucide-react';
 import { AcademicCalculators } from '@/components/academic-calculators';
 import { AcademicRecordsManager } from '@/components/lazy-panels';
-import { ForecastPanel } from '@/components/academics/forecast-panel';
 import { CgpaPredictor } from '@/components/academics/cgpa-predictor';
-import { OfficialJiitLinks } from '@/components/official-jiit-links';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { BarChart, LineChart } from '@/components/ui/charts';
 import { EmptyState, PageHeader, ProgressRing, Stat } from '@/components/ui/display';
@@ -20,12 +19,18 @@ export const metadata: Metadata = {
 };
 export const dynamic = 'force-dynamic';
 
-const TABS = ['overview', 'records', 'calculators', 'forecast'] as const;
+const TABS = ['overview', 'forecast', 'records'] as const;
 type Tab = (typeof TABS)[number];
+const ALIAS: Record<string, Tab> = { calculators: 'records' };
+const merge = (p: Record<Tab | 'calculators', ReactNode>): Record<Tab, ReactNode> => ({
+  overview: p.overview,
+  forecast: p.forecast,
+  records: <div className="stack stack-lg">{p.records}<section className="stack" aria-label="Calculators"><h2 className="h4">Calculators</h2>{p.calculators}</section></div>,
+});
 
 export default async function AcademicsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
-  const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : 'overview';
+  const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : ALIAS[tab ?? ''] ?? 'overview';
   const viewer = await getViewer();
   const summary = viewer.user ? await loadAcademicSummary(viewer.user.id) : null;
   const gate = <ViewerGate viewer={viewer} next="/academics" feature="academic records" />;
@@ -44,28 +49,17 @@ export default async function AcademicsPage({ searchParams }: { searchParams: Pr
         initial={initial}
         options={[
           { value: 'overview', label: 'Overview', icon: <LineIcon size={15} /> },
-          { value: 'records', label: 'Records', icon: <FileSpreadsheet size={15} /> },
-          { value: 'calculators', label: 'Calculators', icon: <Calculator size={15} /> },
           { value: 'forecast', label: 'CGPA predictor', icon: <Target size={15} /> },
+          { value: 'records', label: 'Records & tools', icon: <FileSpreadsheet size={15} /> },
         ]}
-        panels={{
+        panels={merge({
           overview: viewer.user ? (summary ? <Overview summary={summary} /> : <DatabaseDown />) : gate,
           records: viewer.user ? <div className="legacy-ui"><AcademicRecordsManager /></div> : gate,
           calculators: <div className="legacy-ui"><AcademicCalculators /></div>,
-          forecast: (
-            <div className="stack">
-              <CgpaPredictor fromRecords={(summary?.terms ?? []).flatMap(term => (term.sgpa !== null && term.semesterNumber ? [{ semester: term.semesterNumber, sgpa: term.sgpa, credits: term.gradedCredits }] : []))} />
-              <details className="card">
-                <summary className="strong">Only next semester: required SGPA</summary>
-                <div style={{ marginTop: 12 }}><ForecastPanel initialCgpa={summary?.cgpa ?? null} initialCredits={summary?.gradedCredits ?? 0} /></div>
-              </details>
-              {!viewer.user && <p className="small muted">Sign in and add your results to pre-fill your current CGPA automatically.</p>}
-            </div>
-          ),
-        }}
+          forecast: <CgpaPredictor fromRecords={(summary?.terms ?? []).flatMap(term => (term.sgpa !== null && term.semesterNumber ? [{ semester: term.semesterNumber, sgpa: term.sgpa, credits: term.gradedCredits }] : []))} />,
+        })}
       />
 
-      <OfficialJiitLinks section="academics" title="Official academic sources" />
     </div>
   );
 }
@@ -114,7 +108,7 @@ function Overview({ summary }: { summary: AcademicSummary }) {
           <AlertTriangle size={18} aria-hidden="true" />
           <div>
             <strong>Below target in {summary.atRisk.map(subject => subject.code).join(', ')}</strong>
-            <p className="small">Use the attendance planner to see how many classes you need. <Link href="/academics?tab=calculators">Open calculators</Link></p>
+            <p className="small">Use the attendance planner to see how many classes you need. <Link href="/academics?tab=records">Open calculators</Link></p>
           </div>
         </div>
       )}

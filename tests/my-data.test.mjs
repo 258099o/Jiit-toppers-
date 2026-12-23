@@ -39,3 +39,15 @@ test('attendance facts say what can be skipped or must be attended', () => {
 test('no data gives no facts', () => {
   assert.equal(myDataFacts({ today: '2026-12-23' }), '');
 });
+
+test('Topper can tell a student their predicted grades', async () => {
+  const { myDataFacts } = await import('../lib/assistant/my-data.mjs');
+  const record = {
+    gradeCards: { savedAt: 'x', semesters: [{ code: 'S1', subjects: [{ code: '15B11CI111', name: 'SDF', grade: 'A+', gradePoint: 10, credits: 4 }, { code: '15B11MA111', name: 'Maths 1', grade: 'B', gradePoint: 7, credits: 4 }] }] },
+    subjects: { semesterCode: 'S2', savedAt: 'x', list: [{ code: '15B11CI211', name: 'Data Structures', credits: 4 }] },
+  };
+  const text = myDataFacts({ record, today: '2026-12-23' });
+  assert.match(text, /Predicted grades this semester/);
+  assert.match(text, /Data Structures: A/);
+  assert.match(text, /Predicted SGPA/);
+});

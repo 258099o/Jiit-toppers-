@@ -14,7 +14,7 @@ import { NavIcon } from './nav-icon';
 import { ThemeToggle } from './theme';
 
 // The command palette is opened by few visitors, so its code loads on intent
-// (hovering or focusing Search, or pressing Ctrl K) instead of with every page.
+// (hovering or focusing Search) instead of with every page.
 const loadPalette = () => import('./command-palette').then(mod => mod.CommandPalette);
 const CommandPalette = dynamic(loadPalette);
 
@@ -79,10 +79,7 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setPaletteOpen(open => !open);
-      } else if (event.key === '/' && !typing) {
+      if (event.key === '/' && !typing && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();
         setPaletteOpen(true);
       }
@@ -119,26 +116,27 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
             {primaryNav.filter(item => !item.headerHidden && !item.headerMore).map(item => {
               const active = isActive(pathname, item.href);
               return (
-                <Link key={item.href} href={item.href} className="nav-link" aria-current={active ? 'page' : undefined}>
+                <Link key={item.href} href={item.href} className="nav-link" aria-current={active ? 'page' : undefined} title={item.description}>
                   {active && <motion.span layoutId="nav-indicator" className="nav-indicator" transition={{ type: 'spring', stiffness: 380, damping: 34 }} />}
-                  <span>{item.label}</span>
+                  <NavIcon name={item.icon} size={16} />
+                  <span className="nav-label">{item.label}</span>
                 </Link>
               );
             })}
             <Menu label="More sections" align="left" trigger={<span className={`nav-more${primaryNav.some(item => item.headerMore && isActive(pathname, item.href)) ? ' is-active' : ''}`}>More <ChevronDown size={14} aria-hidden="true" /></span>}>
               {primaryNav.filter(item => item.headerMore).map(item => (
-                <Link key={item.href} role="menuitem" className="menu-item" href={item.href} aria-current={isActive(pathname, item.href) ? 'page' : undefined}>
-                  <NavIcon name={item.icon} size={16} /> {item.label}
+                <Link key={item.href} role="menuitem" className="menu-item menu-item-rich" href={item.href} aria-current={isActive(pathname, item.href) ? 'page' : undefined}>
+                  <NavIcon name={item.icon} size={16} />
+                  <span><strong>{item.label}</strong><small>{item.description}</small></span>
                 </Link>
               ))}
             </Menu>
           </nav>
 
           <div className="header-actions">
-            <button type="button" className="search-trigger" onClick={() => setPaletteOpen(true)} onPointerEnter={() => void loadPalette()} onFocus={() => void loadPalette()} aria-label="Search pages and actions (Ctrl+K)">
+            <button type="button" className="search-trigger" onClick={() => setPaletteOpen(true)} onPointerEnter={() => void loadPalette()} onFocus={() => void loadPalette()} aria-label="Search pages and actions" title="Search">
               <Search size={16} aria-hidden="true" />
               <span className="search-label">Search</span>
-              <span className="kbd">Ctrl K</span>
             </button>
             <ThemeToggle />
             {signedIn ? (

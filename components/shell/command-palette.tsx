@@ -40,7 +40,7 @@ function score(entry: Entry, query: string) {
   return (entry.label.toLowerCase().startsWith(terms[0] ?? '') ? 2 : 0) + (entry.kind === 'page' ? 1 : 0);
 }
 
-/** ⌘K / Ctrl+K command palette for jumping between sections and common actions. */
+/** Search palette for jumping between sections and common actions. */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
   const [query, setQuery] = useState('');

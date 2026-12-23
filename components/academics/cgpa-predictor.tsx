@@ -1,162 +1,147 @@
 'use client';
 
+import Link from 'next/link';
+import { Sparkles } from 'lucide-react';
 import { useMemo } from 'react';
-import { Plus, Sparkles, Trash2, TrendingUp } from 'lucide-react';
-import { useLocalStorageState } from '@/lib/use-local-storage';
-import { GRADE_POINTS, cgpaFrom, predictFinal, requiredAverage, sgpaFromGrades, type Grade, semesterTrend } from '@/lib/academics/predict.mjs';
+import { GRADE_POINTS, MARK_SCHEME, cgpaFrom, isLab, learnGrades, predictFinal, predictGradeAuto, predictSubjectGrade, sgpaFromGrades, type Grade } from '@/lib/academics/predict.mjs';
+import { useJiitRecord, type JiitRecord } from '@/lib/client/jiit-record';
 import { LineChart } from '@/components/ui/charts';
 
-export const CGPA_PLANNER_KEY = 'jiit-toppers:cgpa-planner:v1';
-const GRADES = Object.keys(GRADE_POINTS) as Grade[];
 const SEMESTERS = 8;
-
-type Row = { sgpa: string; credits: string };
-type Subject = { name: string; credits: string; grade: Grade };
-type Plan = { semesters: Row[]; subjects: Subject[]; target: string; creditsNeeded?: string };
-
-const EMPTY: Plan = {
-  semesters: Array.from({ length: SEMESTERS }, () => ({ sgpa: '', credits: '' })),
-  subjects: [{ name: '', credits: '4', grade: 'A' }, { name: '', credits: '4', grade: 'A' }, { name: '', credits: '3', grade: 'B+' }],
-  target: '8.5',
-};
-const isPlan = (v: unknown): v is Plan => !!v && typeof v === 'object' && Array.isArray((v as Plan).semesters) && Array.isArray((v as Plan).subjects);
-const n = (s: string) => (s.trim() === '' ? Number.NaN : Number(s));
 const f2 = (x: number) => x.toFixed(2);
+type MarkKey = (typeof MARK_SCHEME)[number]['key'];
+type Sem = { semester: number; sgpa: number; credits: number };
+
+/** Which mark a portal exam name stands for (T1, T2, T3 / end term, teacher assessment). */
+function markKey(exam: string): MarkKey | null {
+  const e = exam.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (/^(T1|TEST1|MID1)/.test(e)) return 't1';
+  if (/^(T2|TEST2|MID2)/.test(e)) return 't2';
+  if (/^(T3|TEST3|END|FINAL)/.test(e)) return 't3';
+  if (/^(TA|TEACHER|ASSESS|INTERNAL|ATT)/.test(e)) return 'ta';
+  return null;
+}
+
+/** This semester's subjects: registered subjects with credits, else the attendance list. */
+function currentSubjects(record: JiitRecord | null) {
+  const registered = record?.subjects?.list ?? [];
+  if (registered.length) return registered.map(s => ({ code: s.code, name: s.name, credits: s.credits ?? (isLab(s.code, s.name) ? 1 : 4) }));
+  return (record?.attendance?.subjects ?? []).map(s => ({ code: s.code, name: s.name, credits: isLab(s.code, s.name) ? 1 : 4 }));
+}
+
+/** Past semesters: JIIT's published results, else grade cards, else saved records. */
+function pastSemesters(record: JiitRecord | null, fromRecords: Sem[]): Sem[] {
+  const results = (record?.results?.semesters ?? []).flatMap(r => {
+    const credits = r.credits ?? r.earnedCredits;
+    return r.sgpa != null && credits ? [{ semester: r.semester, sgpa: r.sgpa, credits }] : [];
+  });
+  if (results.length) return results;
+  const cards = (record?.gradeCards?.semesters ?? []).flatMap((card, i) => {
+    const rows = card.subjects.filter(s => s.gradePoint != null && s.credits);
+    const credits = rows.reduce((a, s) => a + (s.credits ?? 0), 0);
+    return credits ? [{ semester: i + 1, sgpa: Math.round((rows.reduce((a, s) => a + (s.gradePoint ?? 0) * (s.credits ?? 0), 0) / credits) * 100) / 100, credits }] : [];
+  });
+  return cards.length ? cards : fromRecords;
+}
 
 /**
- * CGPA predictor: exact CGPA from semester results (credit-weighted), SGPA
- * from expected grades, and where the student will finish by semester 8.
- * Saved with the account when signed in; pre-filled from saved results.
+ * Predicts this semester's grades and the CGPA they lead to, with nothing to
+ * fill in: subjects and credits come from the student's JIIT registration,
+ * each grade is learnt from their own past grade cards and moves with every
+ * mark JIIT publishes.
  */
-export function CgpaPredictor({ fromRecords = [] }: { fromRecords?: Array<{ semester: number; sgpa: number; credits: number }> }) {
-  const seeded = useMemo<Plan>(() => {
-    if (!fromRecords.length) return EMPTY;
-    const semesters = EMPTY.semesters.map((row, i) => {
-      const hit = fromRecords.find(r => r.semester === i + 1);
-      return hit ? { sgpa: String(hit.sgpa), credits: String(hit.credits) } : row;
+export function CgpaPredictor({ fromRecords = [] }: { fromRecords?: Sem[] }) {
+  const record = useJiitRecord();
+  const past = useMemo(() => pastSemesters(record, fromRecords).sort((a, b) => a.semester - b.semester), [record, fromRecords]);
+
+  const model = useMemo(() => {
+    const cards = record?.gradeCards?.semesters ?? [];
+    if (cards.length) return learnGrades(cards);
+    const now = cgpaFrom(past);
+    return now ? { overall: now.cgpa, theory: now.cgpa, lab: Math.min(10, now.cgpa + 0.6), areas: {}, subjects: 0, semesters: past.length } : null;
+  }, [record?.gradeCards, past]);
+
+  const subjects = currentSubjects(record).map(subject => {
+    const parts = MARK_SCHEME.map(m => {
+      const row = (record?.marks?.rows ?? []).find(r => (subject.code ? r.code === subject.code : r.subject === subject.name) && markKey(r.exam) === m.key && r.obtained != null && r.full);
+      return { key: m.key, label: m.label, full: row?.full ?? m.full, obtained: row?.obtained ?? Number.NaN };
     });
-    return { ...EMPTY, semesters };
-  }, [fromRecords]);
-  const [plan, setPlan] = useLocalStorageState<Plan>(CGPA_PLANNER_KEY, seeded, isPlan);
+    const fromMarks = predictSubjectGrade(parts);
+    const auto = predictGradeAuto(subject, model, fromMarks);
+    return { ...subject, parts, fromMarks, auto };
+  });
 
-  const semesters = plan.semesters.map((row, i) => ({ semester: i + 1, sgpa: n(row.sgpa), credits: n(row.credits) })).filter(r => Number.isFinite(r.sgpa) && Number.isFinite(r.credits) && r.credits > 0 && r.sgpa >= 0 && r.sgpa <= 10);
-  const now = cgpaFrom(semesters);
-  const expected = sgpaFromGrades(plan.subjects.map(s => ({ credits: n(s.credits), grade: s.grade })));
-  const withExpected = expected ? [...semesters, { semester: (semesters.at(-1)?.semester ?? 0) + 1, sgpa: expected.sgpa, credits: expected.credits }] : semesters;
-  const afterThis = expected ? cgpaFrom(withExpected) : null;
-  const forecast = predictFinal({ semesters: withExpected, totalSemesters: SEMESTERS });
-  const target = n(plan.target);
-  const remainingCredits = forecast ? forecast.remainingSemesters * forecast.creditsPerSemester : 0;
-  const base = afterThis ?? now;
-  const needed = base && forecast && forecast.remainingSemesters > 0 ? requiredAverage({ cgpa: base.cgpa, credits: base.credits, target, remainingCredits }) : null;
+  const graded = subjects.filter(s => s.auto);
+  const sgpa = sgpaFromGrades(graded.map(s => ({ credits: s.credits, grade: s.auto!.grade })));
+  const now = cgpaFrom(past);
+  const thisSem: Sem | null = sgpa ? { semester: (past.at(-1)?.semester ?? 0) + 1, sgpa: sgpa.sgpa, credits: sgpa.credits } : null;
+  const after = thisSem ? cgpaFrom([...past, thisSem]) : null;
+  const finish = predictFinal({ semesters: thisSem ? [...past, thisSem] : past, totalSemesters: SEMESTERS });
+  const marksIn = subjects.some(s => s.fromMarks);
 
-  const trend = semesterTrend(semesters);
-  const creditsNeeded = n(plan.creditsNeeded ?? '');
-
-  const update = (next: Partial<Plan>) => setPlan(prev => ({ ...prev, ...next }));
-  const setRow = (i: number, key: keyof Row, value: string) => update({ semesters: plan.semesters.map((r, j) => (j === i ? { ...r, [key]: value } : r)) });
-  const setSubject = (i: number, next: Partial<Subject>) => update({ subjects: plan.subjects.map((s, j) => (j === i ? { ...s, ...next } : s)) });
+  if (!sgpa && !now) {
+    return (
+      <section className="card stack cp-empty">
+        <h3 className="row" style={{ gap: 8 }}><Sparkles size={18} aria-hidden="true" /> Your prediction appears here by itself</h3>
+        <p className="small muted" style={{ margin: 0 }}>Connect your JIIT portal once. Your subjects, credits, past grade cards and marks sync in, and this page predicts every grade, your SGPA and your CGPA. Nothing to type.</p>
+        <div><Link href="/portal" className="btn btn-brand">Connect JIIT portal</Link></div>
+      </section>
+    );
+  }
 
   return (
     <div className="stack">
-      <div className="grid grid-2">
-        <section className="card stack cp-card" aria-labelledby="cp-results">
-          <div className="card-head"><div><h3 id="cp-results">Your results so far</h3><p>SGPA and graded credits from each grade card.</p></div></div>
-          <div className="table-wrap">
-            <table className="table cp-table">
-              <caption className="sr-only">Semester SGPA and credits</caption>
-              <thead><tr><th scope="col">Sem</th><th scope="col">SGPA</th><th scope="col">Credits</th></tr></thead>
-              <tbody>
-                {plan.semesters.map((row, i) => (
-                  <tr key={i}>
-                    <th scope="row">{i + 1}</th>
-                    <td><input className="input" inputMode="decimal" aria-label={`Semester ${i + 1} SGPA`} value={row.sgpa} onChange={e => setRow(i, 'sgpa', e.target.value)} placeholder="—" /></td>
-                    <td><input className="input" inputMode="decimal" aria-label={`Semester ${i + 1} credits`} value={row.credits} onChange={e => setRow(i, 'credits', e.target.value)} placeholder="—" /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="cp-big" aria-live="polite">
-            {now ? <><strong>{f2(now.cgpa)}</strong> <span className="small muted">CGPA over {now.credits} credits</span></> : <span className="small muted">Enter at least one semester to see your CGPA.</span>}
-          </p>
-        </section>
+      <section className="card stack cp-hero" aria-labelledby="cp-hero">
+        <h3 id="cp-hero" className="sr-only">Prediction</h3>
+        <div className="cp-figures">
+          {sgpa && <div><span className="small muted">SGPA this semester</span><strong>{f2(sgpa.sgpa)}</strong></div>}
+          {(after ?? now) && <div><span className="small muted">{after ? 'CGPA after this semester' : 'CGPA now'}</span><strong>{f2((after ?? now)!.cgpa)}</strong></div>}
+          {finish && finish.remainingSemesters > 0 && <div><span className="small muted">CGPA at graduation, on this pace</span><strong>{f2(finish.trend)}</strong></div>}
+        </div>
+        <p className="small muted" style={{ margin: 0 }}>
+          {model?.subjects ? `Learnt from your ${model.subjects} past grades` : model ? `Learnt from your ${model.semesters} past semester${model.semesters === 1 ? '' : 's'}` : 'Predicted'}
+          {marksIn ? ' and this semester’s marks so far.' : '. It updates as JIIT publishes your marks.'}
+        </p>
+      </section>
 
-        <section className="card stack cp-card" aria-labelledby="cp-expected">
-          <div className="card-head"><div><h3 id="cp-expected">This semester&apos;s expected grades</h3><p>Your best guess per subject. Credits from your registration.</p></div></div>
-          <ul className="cp-subjects">
-            {plan.subjects.map((s, i) => (
-              <li key={i}>
-                <input className="input" aria-label={`Subject ${i + 1} name`} value={s.name} onChange={e => setSubject(i, { name: e.target.value })} placeholder={`Subject ${i + 1}`} />
-                <input className="input cp-credits" inputMode="decimal" aria-label={`Subject ${i + 1} credits`} value={s.credits} onChange={e => setSubject(i, { credits: e.target.value })} />
-                <select className="input cp-grade" aria-label={`Subject ${i + 1} expected grade`} value={s.grade} onChange={e => setSubject(i, { grade: e.target.value as Grade })}>
-                  {GRADES.map(g => <option key={g} value={g}>{g} ({GRADE_POINTS[g]})</option>)}
-                </select>
-                <button type="button" className="btn btn-ghost btn-sm" aria-label={`Remove subject ${i + 1}`} onClick={() => update({ subjects: plan.subjects.filter((_, j) => j !== i) })}><Trash2 size={14} /></button>
-              </li>
-            ))}
+      {subjects.length > 0 && (
+        <section className="card stack" aria-labelledby="cp-subjects">
+          <h3 id="cp-subjects" className="h4">Predicted grades</h3>
+          <ul className="cp-predictions">
+            {subjects.map(s => {
+              const written = s.parts.filter(p => Number.isFinite(p.obtained));
+              return (
+                <li key={s.code || s.name}>
+                  <div className="cp-subject">
+                    <strong className="truncate">{s.name}</strong>
+                    <span className="tiny muted">
+                      {s.credits} credit{s.credits === 1 ? '' : 's'}
+                      {written.length ? ` · ${written.map(p => `${p.label} ${p.obtained}/${p.full}`).join(', ')}` : ' · no marks yet'}
+                      {s.fromMarks?.nextGrade ? ` · ${s.fromMarks.nextGrade.marks} more of ${s.fromMarks.nextGrade.outOf} for ${s.fromMarks.nextGrade.grade}` : ''}
+                    </span>
+                  </div>
+                  <span className={`cp-grade-pill grade-${(s.auto?.grade ?? 'na').replace('+', 'p')}`} aria-label={s.auto ? `Predicted grade ${s.auto.grade}, ${GRADE_POINTS[s.auto.grade as Grade]} points` : 'Not enough data'}>{s.auto?.grade ?? '—'}</span>
+                </li>
+              );
+            })}
           </ul>
-          <button type="button" className="btn btn-soft btn-sm" style={{ justifySelf: 'start' }} disabled={plan.subjects.length >= 14} onClick={() => update({ subjects: [...plan.subjects, { name: '', credits: '3', grade: 'A' }] })}><Plus size={14} aria-hidden="true" /> Add subject</button>
-          <p className="cp-big" aria-live="polite">
-            {expected ? <><strong>{f2(expected.sgpa)}</strong> <span className="small muted">predicted SGPA ({expected.credits} credits){afterThis ? <>; CGPA becomes <strong>{f2(afterThis.cgpa)}</strong></> : null}</span></> : <span className="small muted">Add subjects with credits to predict this semester.</span>}
-          </p>
-        </section>
-      </div>
-
-      {trend && (
-        <section className="card stack" aria-labelledby="cp-trend">
-          <div className="card-head"><div><h3 id="cp-trend">How your semesters went</h3><p>Each semester&apos;s SGPA against your CGPA so far.</p></div></div>
-          {trend.running.length > 1 && (
-            <LineChart label="SGPA by semester" data={trend.running.map(r => ({ label: `Sem ${r.semester}`, value: r.sgpa }))} min={Math.max(0, Math.floor(Math.min(...trend.running.map(r => r.sgpa)) - 1))} max={10} target={trend.latest.cgpa} targetLabel={`CGPA ${f2(trend.latest.cgpa)}`} height={200} />
-          )}
-          <div className="cp-forecast">
-            <div><span className="small muted">Best semester</span><strong>Sem {trend.best.semester}: {f2(trend.best.sgpa)}</strong></div>
-            <div><span className="small muted">Weakest semester</span><strong>Sem {trend.weakest.semester}: {f2(trend.weakest.sgpa)}</strong></div>
-            <div><span className="small muted">Latest vs your earlier average</span><strong>{trend.change === null ? '—' : `${trend.change > 0 ? '+' : ''}${f2(trend.change)}`}</strong></div>
-          </div>
-          <div className="row" style={{ gap: 12, alignItems: 'end', flexWrap: 'wrap' }}>
-            <label className="field" style={{ maxWidth: 200 }}><span className="field-label">Credits needed to graduate</span><input className="input" inputMode="numeric" value={plan.creditsNeeded ?? ''} onChange={e => update({ creditsNeeded: e.target.value })} placeholder="From your scheme" /></label>
-            <p className="small" style={{ margin: 0, flex: '1 1 260px' }} aria-live="polite">
-              {Number.isFinite(creditsNeeded) && creditsNeeded > 0
-                ? <><strong>{trend.credits}</strong> of {creditsNeeded} credits done{creditsNeeded > trend.credits ? <>; <strong>{Math.round((creditsNeeded - trend.credits) * 10) / 10}</strong> to go.</> : '. You have the credits you need.'}</>
-                : <><strong>{trend.credits}</strong> graded credits so far. Add the total from your programme scheme to track what&apos;s left.</>}
-            </p>
-          </div>
-          {Number.isFinite(creditsNeeded) && creditsNeeded > 0 && (
-            <div className="meter" role="img" aria-label={`${Math.round(Math.min(100, (trend.credits / creditsNeeded) * 100))} percent of credits done`}><span className="meter-fill" style={{ width: `${Math.min(100, (trend.credits / creditsNeeded) * 100)}%` }} /></div>
-          )}
         </section>
       )}
 
-      <section className="card stack" aria-labelledby="cp-finish">
-        <div className="card-head"><div><h3 id="cp-finish"><TrendingUp size={18} aria-hidden="true" /> Where you&apos;ll finish</h3><p>Projected CGPA after semester {SEMESTERS}, from your results{expected ? ' and this semester\u2019s expected grades' : ''}.</p></div></div>
-        {!forecast ? (
-          <p className="small muted">Enter your semester results above to see a prediction.</p>
-        ) : forecast.remainingSemesters === 0 ? (
-          <p>Final CGPA: <strong>{f2(forecast.current)}</strong></p>
-        ) : (
-          <>
-            <div className="cp-forecast">
-              <div><span className="small muted">If you keep your recent pace ({f2(forecast.steadySgpa)})</span><strong>{f2(forecast.steady)}</strong></div>
-              <div><span className="small muted">If your trend continues</span><strong>{f2(forecast.trend)}</strong></div>
-              <div><span className="small muted">Range: worst to best</span><strong>{f2(forecast.worst)}–{f2(forecast.best)}</strong></div>
-            </div>
-            <div className="row" style={{ gap: 10, alignItems: 'end' }}>
-              <label className="field" style={{ maxWidth: 160 }}><span className="field-label">Target CGPA</span><input className="input" inputMode="decimal" value={plan.target} onChange={e => update({ target: e.target.value })} /></label>
-              <p className="small" style={{ margin: 0, flex: '1 1 260px' }} aria-live="polite">
-                <Sparkles size={14} aria-hidden="true" />{' '}
-                {!needed ? 'Enter a target from 0 to 10.'
-                  : needed.alreadyMet ? 'You will stay above this target whatever happens.'
-                  : needed.achievable ? <>Average <strong>{f2(needed.required)}</strong> SGPA over your last {forecast.remainingSemesters} {forecast.remainingSemesters === 1 ? 'semester' : 'semesters'} (about {Math.round(remainingCredits)} credits) to finish at {plan.target}.</>
-                  : <>Out of reach: it would need {f2(needed.required)} SGPA, above the 10-point maximum. The best possible finish is {f2(forecast.best)}.</>}
-              </p>
-            </div>
-          </>
-        )}
-        <p className="tiny muted" style={{ margin: 0 }}>
-          Credit-weighted, as on JIIT grade cards (A+ 10, A 9, B+ 8, B 7, C+ 6, C 5, D 4, F 0). Remaining semesters are assumed to carry {forecast ? Math.round(forecast.creditsPerSemester) : 'your average'} credits each. Your official grade card is final.
-        </p>
-      </section>
+      {past.length > 1 && (
+        <section className="card stack" aria-labelledby="cp-trend">
+          <h3 id="cp-trend" className="h4">Semester by semester</h3>
+          <LineChart
+            label="SGPA by semester, with this semester predicted"
+            data={[...past, ...(thisSem ? [thisSem] : [])].map(r => ({ label: `Sem ${r.semester}${thisSem && r === thisSem ? '*' : ''}`, value: r.sgpa }))}
+            min={Math.max(0, Math.floor(Math.min(...past.map(r => r.sgpa), thisSem?.sgpa ?? 10) - 1))}
+            max={10}
+            height={180}
+          />
+        </section>
+      )}
+
+      <p className="tiny muted" style={{ margin: 0 }}>An estimate: JIIT grades relatively, so real cut-offs move with your class.</p>
     </div>
   );
 }

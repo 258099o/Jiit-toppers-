@@ -3,8 +3,8 @@
 import { portalCall } from '@/components/portal/use-portal-call';
 import { saveAttendanceSnapshot } from '@/lib/client/portal-store';
 import { rememberAttendance } from '@/lib/client/attendance-history';
-import { saveJiitRecord } from '@/lib/client/jiit-record';
-import type { ExamEvent, ExamSlot, PortalSemester, PortalSession, SemesterGrade, SubjectAttendance } from '@/lib/portal/protocol.mjs';
+import { currentJiitRecord, saveJiitRecord } from '@/lib/client/jiit-record';
+import type { ExamEvent, ExamMarkRow, GradeCardRow, ExamSlot, PortalSemester, PortalSession, SemesterGrade, SubjectAttendance, SubjectFaculty } from '@/lib/portal/protocol.mjs';
 
 export type SyncOutcome = { expired: boolean; synced: string[]; failed: string[] };
 
@@ -12,8 +12,9 @@ const now = () => new Date().toISOString();
 
 /**
  * Pulls everything a student checks on the portal in one go, with their own
- * session: attendance, the datesheet and results. (Marks are a PDF on the
- * portal and are opened on demand.) Each part is saved as
+ * session: attendance, the datesheet, results, and this semester's subjects
+ * with their credits and any marks JIIT returns as data (the marks sheet
+ * itself is a PDF, opened on demand). Each part is saved as
  * soon as it arrives and a part that fails leaves its last copy in place.
  */
 export async function syncEverything(session: PortalSession): Promise<SyncOutcome> {
@@ -67,6 +68,37 @@ export async function syncEverything(session: PortalSession): Promise<SyncOutcom
     note('results', true);
   })();
 
-  await Promise.allSettled([attendanceJob, examsJob, resultsJob]);
+  // This semester's subjects and credits (for the grade predictor), and marks when the portal has them as data.
+  const subjectsJob = (async () => {
+    const semesters = await portalCall<PortalSemester[]>(session, { op: 'marks-semesters' });
+    if (!semesters.ok || !semesters.data.length) return note('subjects', false, !semesters.ok && semesters.expired);
+    await attendanceJob;
+    const current = currentJiitRecord()?.attendance?.semesterCode;
+    const semester = semesters.data.find(s => s.code === current) ?? semesters.data[0];
+    const [faculty, marks] = await Promise.all([
+      portalCall<{ subjects: SubjectFaculty[] }>(session, { op: 'subject-faculties', registrationId: semester.id }),
+      portalCall<{ rows: ExamMarkRow[] }>(session, { op: 'marks', registrationId: semester.id }),
+    ]);
+    if (faculty.ok && faculty.data.subjects.length) {
+      saveJiitRecord({ subjects: { semesterCode: semester.code, savedAt: now(), list: faculty.data.subjects.map(s => ({ code: s.code, name: s.name, credits: s.credits })) } });
+    }
+    if (marks.ok && marks.data.rows.length) saveJiitRecord({ marks: { semesterCode: semester.code, savedAt: now(), rows: marks.data.rows } });
+    note('subjects', faculty.ok, !faculty.ok && faculty.expired);
+  })();
+
+  // Every grade card, so the grade predictor can learn how this student does by subject.
+  const gradeCardsJob = (async () => {
+    const list = await portalCall<PortalSemester[]>(session, { op: 'grade-card-semesters' });
+    if (!list.ok) return note('grade cards', false, list.expired);
+    const cards = [];
+    for (const semester of [...list.data].reverse().slice(-10)) {
+      const card = await portalCall<{ subjects: GradeCardRow[] }>(session, { op: 'grade-card', registrationId: semester.id });
+      if (card.ok && card.data.subjects.length) cards.push({ code: semester.code, subjects: card.data.subjects });
+    }
+    if (cards.length) saveJiitRecord({ gradeCards: { savedAt: now(), semesters: cards } });
+    note('grade cards', cards.length > 0 || list.data.length === 0);
+  })();
+
+  await Promise.allSettled([attendanceJob, examsJob, resultsJob, subjectsJob, gradeCardsJob]);
   return outcome;
 }

@@ -43,7 +43,7 @@ const PROMPTS: Record<string, string[]> = {
 
 const TIPS: Record<string, string> = {
   portal: 'Connect once to see how many classes you can miss.',
-  academics: 'Try the CGPA planner. I do the maths.',
+  academics: 'Your grades are predicted for you. Ask me what SGPA you are heading for.',
   exams: 'Add your datesheet and I will count down with you.',
   home: 'Psst. Click me if you get stuck!',
   dashboard: 'You can rearrange this dashboard.',

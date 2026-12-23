@@ -1,18 +1,25 @@
 import type { Metadata } from 'next';
-import { CalendarDays, ExternalLink, Globe, Megaphone, Users } from 'lucide-react';
-import { OfficialJiitLinks } from '@/components/official-jiit-links';
-import { EmptyState, PageHeader, SourceLine, TrustBadge, formatDate, hostOf } from '@/components/ui/display';
+import type { ReactNode } from 'react';
+import { CalendarDays, ExternalLink, Globe, Megaphone, Trophy, Users } from 'lucide-react';
+import { HackathonDashboard } from '@/components/lazy-panels';
+import { EmptyState, PageHeader, formatDate } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
 import { loadCampus } from '@/lib/server/campus';
 
 export const metadata: Metadata = {
   title: 'Campus',
-  description: 'Sourced announcements, upcoming events and student clubs at JIIT Noida, with links to official university pages.',
+  description: 'Sourced announcements, upcoming events, student clubs and hackathons at JIIT Noida, with links to official pages.',
 };
 export const dynamic = 'force-dynamic';
 
-const TABS = ['announcements', 'events', 'clubs'] as const;
+const TABS = ['updates', 'clubs', 'hackathons'] as const;
 type Tab = (typeof TABS)[number];
+const ALIAS: Record<string, Tab> = { announcements: 'updates', events: 'updates' };
+const merge = (p: Record<Exclude<Tab, 'updates'> | 'announcements' | 'events', ReactNode>): Record<Tab, ReactNode> => ({
+  updates: <div className="stack stack-lg"><section className="stack" aria-label="Events"><h2 className="h4">Events</h2>{p.events}</section><section className="stack" aria-label="Announcements"><h2 className="h4">Announcements</h2>{p.announcements}</section></div>,
+  clubs: p.clubs,
+  hackathons: p.hackathons,
+});
 
 const when = (start: Date | null, end: Date | null) => {
   if (!start) return 'Date to be announced';
@@ -20,9 +27,9 @@ const when = (start: Date | null, end: Date | null) => {
   return end ? `${day} – ${formatDate(end, end.toDateString() === start.toDateString() ? { hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short' })}` : day;
 };
 
-export default async function CampusPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab } = await searchParams;
-  const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : 'announcements';
+export default async function CampusPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string }> }) {
+  const { tab, q } = await searchParams;
+  const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : ALIAS[tab ?? ''] ?? 'updates';
   const data = await loadCampus();
   const unavailable = <EmptyState icon={Megaphone} title="Campus updates are unavailable" description="The database is not reachable on this deployment. The official JIIT links below always work." />;
 
@@ -33,7 +40,7 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
     <div className="container stack stack-lg">
       <PageHeader
         title="Campus"
-        lead="Announcements, events and clubs, each linked to its source."
+        lead="Announcements, events, clubs and hackathons, each linked to its source."
       />
 
       <UrlTabs<Tab>
@@ -41,11 +48,12 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
         label="Campus sections"
         initial={initial}
         options={[
-          { value: 'announcements', label: `Announcements${data ? ` (${data.announcements.length})` : ''}`, icon: <Megaphone size={15} /> },
-          { value: 'events', label: 'Events', icon: <CalendarDays size={15} /> },
+          { value: 'updates', label: 'Events & news', icon: <CalendarDays size={15} /> },
           { value: 'clubs', label: 'Clubs', icon: <Users size={15} /> },
+          { value: 'hackathons', label: 'Hackathons', icon: <Trophy size={15} /> },
         ]}
-        panels={{
+        panels={merge({
+          hackathons: <HackathonDashboard externalQuery={typeof q === 'string' ? q.slice(0, 80) : ''} />,
           announcements: !data ? unavailable : data.announcements.length === 0 ? (
             <EmptyState icon={Megaphone} title="No announcements published yet" description="Moderators publish notices here with a link to the original source." />
           ) : (
@@ -53,13 +61,11 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
               {data.announcements.map(item => (
                 <article key={item.id} id={`announcement-${item.id}`} className="card stack stack-sm" style={{ scrollMarginTop: 96 }}>
                   <div className="row" style={{ gap: 8 }}>
-                    <TrustBadge trust={item.trust} />
                     {item.campus && <span className="badge">{item.campus.name}</span>}
                     {item.publishedAt && <span className="tiny muted">{formatDate(item.publishedAt)}</span>}
                   </div>
                   <h3>{item.title}</h3>
                   <p className="small" style={{ whiteSpace: 'pre-line' }}>{item.content}</p>
-                  {item.sourceUrl && <SourceLine label={hostOf(item.sourceUrl)} href={item.sourceUrl} checkedAt={item.sourceCheckedAt} />}
                 </article>
               ))}
             </div>
@@ -72,12 +78,10 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
                 <article key={item.id} className="card stack stack-sm">
                   <div className="row" style={{ gap: 8 }}>
                     {item.category && <span className="badge badge-accent">{item.category}</span>}
-                    <TrustBadge trust={item.trust} />
                   </div>
                   <h3>{item.title}</h3>
                   <p className="small muted">{[when(item.startsAt, item.endsAt), item.venue, item.campus?.name].filter(Boolean).join(' · ')}</p>
                   {item.description && <p className="small" style={{ whiteSpace: 'pre-line' }}>{item.description}</p>}
-                  {item.sourceUrl && <SourceLine label={hostOf(item.sourceUrl)} href={item.sourceUrl} />}
                 </article>
               ))}
             </div>
@@ -92,7 +96,7 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
                   <div className="grid grid-3">
                     {clubs.map(club => (
                       <article key={club.id} className="card stack stack-sm">
-                        <div className="row-between"><strong>{club.name}</strong><TrustBadge trust={club.trust} /></div>
+                        <div className="row-between"><strong>{club.name}</strong></div>
                         <p className="small muted">{club.description}</p>
                         <div className="row" style={{ gap: 6 }}>
                           {club.websiteUrl && <a className="btn btn-ghost btn-xs" href={club.websiteUrl} target="_blank" rel="noopener noreferrer"><Globe size={13} aria-hidden="true" /> Website</a>}
@@ -105,10 +109,9 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
               ))}
             </div>
           ),
-        }}
+        })}
       />
 
-      <OfficialJiitLinks section="campus" title="Official campus pages" />
     </div>
   );
 }

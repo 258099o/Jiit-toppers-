@@ -12,6 +12,7 @@ import { clearPortalSession, saveAttendanceSnapshot } from '@/lib/client/portal-
 import { saveJiitRecord } from '@/lib/client/jiit-record';
 import { rememberAttendance, rememberTarget, useAttendanceHistory } from '@/lib/client/attendance-history';
 import { recentChange, subjectKey, subjectSeries } from '@/lib/attendance/history.mjs';
+import { forecastAttendance } from '@/lib/attendance/forecast.mjs';
 import { Sparkline } from '@/components/attendance/sparkline';
 import dynamic from 'next/dynamic';
 
@@ -28,7 +29,7 @@ import { useRouter } from 'next/navigation';
 const CGPA_PLANNER_KEY = 'jiit-toppers:cgpa-planner:v1';
 import type { ExamEvent, ExamSlot, PortalSemester, PortalSession, SemesterGrade, SubjectAttendance } from '@/lib/portal/protocol.mjs';
 
-type Tab = 'attendance' | 'exams' | 'marks' | 'results' | 'subjects' | 'fees' | 'hostel';
+type Tab = 'attendance' | 'exams' | 'results' | 'more';
 type Load<T> = { state: 'idle' } | { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: T };
 
 const TARGETS = [65, 70, 75, 80, 85];
@@ -171,10 +172,16 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
                       const series = subjectSeries(history, subjectKey(subject));
                       if (series.length < 2) return null;
                       const change = recentChange(series, 7);
+                      const forecast = forecastAttendance(series, { today: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), target });
                       return (
                         <div className="portal-trend">
                           <Sparkline points={series.map(point => point.pct)} target={target} label={`${subject.name} attendance over the last ${series.length} visits`} />
                           {change !== null && <span className={`tiny ${change < 0 ? 'text-danger' : 'muted'}`}>{change > 0 ? '+' : ''}{change} points this week</span>}
+                          {forecast && forecast.classesLeft > 0 && (
+                            <span className={`tiny ${forecast.onTrack ? 'muted' : 'text-danger'}`}>
+                              Heading for {forecast.projected}% by semester end{!forecast.onTrack && forecast.needOfLeft?.possible ? `; attend ${forecast.needOfLeft.attend} of the next ${forecast.needOfLeft.outOf}` : ''}
+                            </span>
+                          )}
                         </div>
                       );
                     })()}
@@ -354,7 +361,7 @@ function ResultsPanel({ session, onExpired }: { session: PortalSession; onExpire
           <tbody>{load.data.map(row => <tr key={row.semester}><th scope="row">Semester {row.semester}</th><td className="num">{row.sgpa?.toFixed(2) ?? '—'}</td><td className="num">{row.cgpa?.toFixed(2) ?? '—'}</td><td className="num">{row.credits ?? '—'}</td></tr>)}</tbody>
         </table>
       </div>
-      <p className="tiny muted">These results are already in your <a href="/academics?tab=calculators">CGPA planner</a>, so it can work out the SGPA you need next.</p>
+      <p className="tiny muted">Your <a href="/academics?tab=forecast">grade predictor</a> uses these results to predict this semester.</p>
     </div>
   );
 }
@@ -389,21 +396,15 @@ export function PortalWorkspace({ session }: { session: PortalSession }) {
       )}
       <Tabs<Tab> label="Portal data" idPrefix="portal" value={tab} onChange={setTab} options={[
         { value: 'attendance', label: 'Attendance' },
-        { value: 'exams', label: 'Datesheet' },
-        { value: 'marks', label: 'Marks' },
-        { value: 'results', label: 'Results' },
-        { value: 'subjects', label: 'Subjects' },
-        { value: 'fees', label: 'Fees' },
-        { value: 'hostel', label: 'Hostel' },
+        { value: 'exams', label: 'Exams & marks' },
+        { value: 'results', label: 'Results & subjects' },
+        { value: 'more', label: 'Fees & hostel' },
       ]} />
       <TabPanel key={`${tab}-${refreshKey}`} idPrefix="portal" value={tab}>
         {tab === 'attendance' ? <AttendancePanel session={session} onExpired={onExpired} />
-          : tab === 'exams' ? <ExamsPanel session={session} onExpired={onExpired} />
-          : tab === 'marks' ? <MarksPanel session={session} onExpired={onExpired} />
-          : tab === 'subjects' ? <SubjectsPanel session={session} onExpired={onExpired} />
-          : tab === 'fees' ? <FeesPanel session={session} onExpired={onExpired} />
-          : tab === 'hostel' ? <HostelPanel session={session} onExpired={onExpired} />
-          : <ResultsPanel session={session} onExpired={onExpired} />}
+          : tab === 'exams' ? <div className="stack stack-lg"><ExamsPanel session={session} onExpired={onExpired} /><section className="stack" aria-label="Marks"><h3 className="h4">Marks</h3><MarksPanel session={session} onExpired={onExpired} /></section></div>
+          : tab === 'more' ? <div className="stack stack-lg"><section className="stack" aria-label="Fees"><h3 className="h4">Fees</h3><FeesPanel session={session} onExpired={onExpired} /></section><section className="stack" aria-label="Hostel"><h3 className="h4">Hostel</h3><HostelPanel session={session} onExpired={onExpired} /></section></div>
+          : <div className="stack stack-lg"><ResultsPanel session={session} onExpired={onExpired} /><section className="stack" aria-label="Subjects"><h3 className="h4">Subjects and teachers</h3><SubjectsPanel session={session} onExpired={onExpired} /></section></div>}
       </TabPanel>
     </div>
   );

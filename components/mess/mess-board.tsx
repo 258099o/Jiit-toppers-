@@ -133,7 +133,6 @@ export function MessBoard({ menus, weekStart, canPublish }: { menus: PublishedMe
           <div className="mess-source small">
             <span><Soup size={14} aria-hidden="true" /> {selected.mess}</span>
             <span><CalendarRange size={14} aria-hidden="true" /> {selected.weekStart === weekStart ? 'This week’s menu' : `Menu published for the week of ${formatDate(selected.weekStart)}`}</span>
-            {selected.sourceUrl && <a href={selected.sourceUrl} target="_blank" rel="noreferrer">{selected.sourceLabel || 'Source'} <ExternalLink size={12} aria-hidden="true" /></a>}
           </div>
           {selected.notes && <p className="notice">{selected.notes}</p>}
           <Today menu={selected.menu} />

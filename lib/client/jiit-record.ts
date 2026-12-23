@@ -1,7 +1,10 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import type { ExamMarkRow, ExamSlot, SemesterGrade, SubjectAttendance } from '@/lib/portal/protocol.mjs';
+import type { ExamMarkRow, ExamSlot, GradeCardRow, SemesterGrade, SubjectAttendance } from '@/lib/portal/protocol.mjs';
+
+/** This semester's registered subjects with their credits. */
+export type RecordSubject = { code: string; name: string; credits: number | null };
 
 /**
  * The last copy of the student's own JIIT portal data: attendance, datesheet,
@@ -18,6 +21,9 @@ export type JiitRecord = {
   exams?: { semesterCode: string; savedAt: string; events: { name: string; slots: ExamSlot[] }[] };
   marks?: { semesterCode: string; savedAt: string; rows: ExamMarkRow[] };
   results?: { savedAt: string; semesters: SemesterGrade[] };
+  subjects?: { semesterCode: string; savedAt: string; list: RecordSubject[] };
+  /** Every published grade card, oldest first: what the grade predictor learns from. */
+  gradeCards?: { savedAt: string; semesters: Array<{ code: string; subjects: GradeCardRow[] }> };
 };
 
 let cacheRaw: string | null | undefined;

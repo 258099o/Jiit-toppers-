@@ -14,7 +14,7 @@ export type PortalAccount = { firstName: string | null; branch: string | null; s
 const TOOLS = [
   { href: '/timetable', label: 'Timetable', icon: CalendarDays },
   { href: '/exams', label: 'Exam planner', icon: NotebookTabs },
-  { href: '/academics?tab=calculators', label: 'CGPA planner', icon: Calculator },
+  { href: '/academics?tab=forecast', label: 'Grade predictor', icon: Calculator },
   { href: '/calendar', label: 'Academic calendar', icon: CalendarRange },
 ];
 

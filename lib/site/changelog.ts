@@ -7,6 +7,18 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-23',
+    title: 'Grades that predict themselves, fewer tabs, a cleaner nav bar',
+    items: [
+      'The CGPA predictor needs no typing: it learns from your past grade cards and predicts every subject’s grade, your SGPA, your CGPA after this semester and where you’ll graduate. Each mark JIIT publishes moves it.',
+      'My JIIT now projects each subject’s attendance to the end of the semester from your own recent pace, and tells you how many of the remaining classes you need.',
+      'Topper can answer “what grade will I get?” and “what SGPA am I heading for?” from your own predictions.',
+      'Fewer tabs everywhere: related sections now sit together (Exams 3, Careers 3, Vault 3, Campus 3, My JIIT 4). Old links still open the right place.',
+      'Hackathons moved into Campus, next to events and clubs.',
+      'The nav bar keeps its links on mid-size screens with icons and names in tooltips, and the More menu says what each section is for.',
+    ],
+  },
+  {
+    date: '2026-12-23',
     title: 'Classroom deadlines, a stone castle and a real night sky',
     items: [
       'A Classroom page lists assignments due across all your classes, adds them to your study plan and exports the due dates to your calendar.',

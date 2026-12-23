@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cgpaFrom, predictFinal, requiredAverage, sgpaFromGrades } from '../lib/academics/predict.mjs';
+import { gradeForPercent, predictSubjectGrade } from '../lib/academics/predict.mjs';
 
 test('CGPA is credit-weighted, not a plain average of SGPAs', () => {
   // (9 × 20 + 7 × 26) / 46 = 7.869…; the plain average would be 8.
@@ -46,4 +47,51 @@ test('semester trend: running CGPA, best and weakest, latest against earlier ave
   assert.equal(t.change, 1.5);
   assert.equal(t.credits, 60);
   assert.equal(semesterTrend([]), null);
+});
+
+test('grades are predicted from marks as soon as they are typed', () => {
+  // Only T1 in: 12/15 = 80% so far, on course for an A.
+  const early = predictSubjectGrade([{ obtained: 12, full: 15 }, { obtained: NaN, full: 25 }, { obtained: NaN, full: 35 }, { obtained: NaN, full: 25 }]);
+  assert.equal(early.grade, 'A');
+  assert.equal(early.percent, 80);
+  assert.equal(early.complete, false);
+  // 85 of 100 needed for A+: 73 more of the 85 marks still to come.
+  assert.deepEqual(early.nextGrade, { grade: 'A+', marks: 73, outOf: 85 });
+  // All in: 14 + 20 + 25 + 22 = 81.
+  const done = predictSubjectGrade([{ obtained: 14, full: 15 }, { obtained: 20, full: 25 }, { obtained: 25, full: 35 }, { obtained: 22, full: 25 }]);
+  assert.equal(done.grade, 'A');
+  assert.equal(done.complete, true);
+  assert.equal(done.nextGrade, null);
+  assert.equal(predictSubjectGrade([{ obtained: NaN, full: 15 }]), null);
+  assert.equal(gradeForPercent(34), 'F');
+  assert.equal(gradeForPercent(90), 'A+');
+});
+
+test('grades are learnt from the student\'s own history, with no input', async () => {
+  const { learnGrades, predictGradeAuto, predictSubjectGrade: fromMarks } = await import('../lib/academics/predict.mjs');
+  const history = [
+    { subjects: [
+      { code: '15B11CI111', name: 'Software Development Fundamentals', gradePoint: 10, credits: 4 },
+      { code: '15B11MA111', name: 'Mathematics 1', gradePoint: 7, credits: 4 },
+      { code: '15B11PH111', name: 'Physics 1', gradePoint: 7, credits: 4 },
+      { code: '15B17CI171', name: 'SDF Lab', gradePoint: 10, credits: 1 },
+    ] },
+    { subjects: [
+      { code: '15B11CI211', name: 'Data Structures', gradePoint: 9, credits: 4 },
+      { code: '15B11MA211', name: 'Mathematics 2', gradePoint: 7, credits: 4 },
+      { code: '15B17CI271', name: 'DS Lab', gradePoint: 9, credits: 1 },
+    ] },
+  ];
+  const model = learnGrades(history);
+  assert.equal(model.semesters, 2);
+  // Strong in CS, weaker in maths: the same student gets different predictions.
+  const cs = predictGradeAuto({ code: '15B11CI312', name: 'DBMS' }, model);
+  const maths = predictGradeAuto({ code: '15B11MA311', name: 'Mathematics 3' }, model);
+  assert.equal(cs.source, 'history');
+  assert.ok(cs.points > maths.points, `${cs.points} > ${maths.points}`);
+  assert.equal(predictGradeAuto({ code: '15B17CI371', name: 'DBMS Lab' }, model).grade, 'A');
+  // Marks take over as they come in: all marks written means marks decide.
+  const full = fromMarks([{ obtained: 14, full: 15 }, { obtained: 24, full: 25 }, { obtained: 33, full: 35 }, { obtained: 24, full: 25 }]);
+  assert.equal(predictGradeAuto({ code: '15B11MA311' }, model, full).grade, 'A+');
+  assert.equal(predictGradeAuto({ code: 'X' }, null), null);
 });

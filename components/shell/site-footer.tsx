@@ -44,10 +44,8 @@ export function SiteFooter() {
             </ul>
           </div>
           <div>
-            <h2 className="footer-title">Sources</h2>
+            <h2 className="footer-title">More</h2>
             <ul className="footer-links">
-              <li><a href="https://www.jiit.ac.in/" target="_blank" rel="noopener noreferrer">Official JIIT website ↗</a></li>
-              <li><a href="https://www.jiit.ac.in/latest-announcements" target="_blank" rel="noopener noreferrer">JIIT announcements ↗</a></li>
               <li><a href={OWNER.repo} target="_blank" rel="noopener noreferrer">GitHub repository ↗</a></li>
               <FeedbackLinks />
               <li><a href={OWNER.portfolio} target="_blank" rel="noopener noreferrer">Builder&apos;s portfolio ↗</a></li>

@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
-import { CalendarClock, CalendarDays, Download, ListTodo, Sparkles, Layers, Timer } from 'lucide-react';
+import { CalendarClock, CalendarDays, Download, Sparkles, Timer } from 'lucide-react';
 import { Countdown } from '@/components/exams/countdown';
 import { RevisionPlanner } from '@/components/exams/revision-planner';
 import { ExamSchedulePlanner } from '@/components/exam-schedule-planner';
-import { OfficialJiitLinks } from '@/components/official-jiit-links';
 import { StudyPlanner } from '@/components/study-planner';
-import { EmptyState, PageHeader, SourceLine, TrustBadge, formatDate, hostOf } from '@/components/ui/display';
+import { EmptyState, PageHeader, formatDate } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
 import { ExamDay, FocusTimer, Flashcards } from '@/components/lazy-panels';
 import { getViewer } from '@/lib/auth/viewer';
@@ -17,12 +16,14 @@ export const metadata: Metadata = {
 };
 export const dynamic = 'force-dynamic';
 
-const TABS = ['schedule', 'mine', 'revision', 'planner', 'focus', 'cards'] as const;
+const TABS = ['mine', 'study', 'focus'] as const;
+/** Older links to tabs that were merged. */
+const ALIAS: Record<string, Tab> = { schedule: 'mine', revision: 'study', planner: 'study', cards: 'focus' };
 type Tab = (typeof TABS)[number];
 
 export default async function ExamsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
-  const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : 'schedule';
+  const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : ALIAS[tab ?? ''] ?? 'mine';
   const viewer = await getViewer();
   const semester = viewer.user?.currentSemester ?? undefined;
   const exams = await loadPublishedExams(semester);
@@ -41,24 +42,17 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
         label="Exam sections"
         initial={initial}
         options={[
-          { value: 'schedule', label: 'Published dates', icon: <CalendarDays size={15} /> },
           { value: 'mine', label: 'My exams', icon: <CalendarClock size={15} /> },
-          { value: 'revision', label: 'Revision plan', icon: <Sparkles size={15} /> },
-          { value: 'planner', label: 'Study tasks', icon: <ListTodo size={15} /> },
-          { value: 'focus', label: 'Focus timer', icon: <Timer size={15} /> },
-          { value: 'cards', label: 'Flashcards', icon: <Layers size={15} /> },
+          { value: 'study', label: 'Study plan', icon: <Sparkles size={15} /> },
+          { value: 'focus', label: 'Focus', icon: <Timer size={15} /> },
         ]}
         panels={{
-          schedule: <PublishedSchedule exams={exams} semester={semester} />,
-          mine: <div className="stack"><ExamDay /><div className="legacy-ui"><ExamSchedulePlanner /></div></div>,
-          revision: <RevisionPlanner />,
-          planner: <div className="legacy-ui"><StudyPlanner /></div>,
-          focus: <FocusTimer />,
-          cards: <Flashcards />,
+          mine: <div className="stack"><ExamDay /><div className="legacy-ui"><ExamSchedulePlanner /></div>{exams && exams.length > 0 && <PublishedSchedule exams={exams} semester={semester} />}</div>,
+          study: <div className="stack"><RevisionPlanner /><div className="legacy-ui"><StudyPlanner /></div></div>,
+          focus: <div className="stack"><FocusTimer /><Flashcards /></div>,
         }}
       />
 
-      <OfficialJiitLinks section="exams" title="Official exam sources" />
     </div>
   );
 }
@@ -85,13 +79,11 @@ function PublishedSchedule({ exams, semester }: { exams: Exams | null; semester?
             <div className="row" style={{ gap: 8 }}>
               <span className="list-item-title">{exam.title}</span>
               <span className="badge">{exam.type.replace('_', ' ')}</span>
-              <TrustBadge trust={exam.trust} />
             </div>
             <div className="list-item-meta">
               {[exam.subjectLabel, exam.semester ? `Semester ${exam.semester}` : null, exam.startsAt ? formatDate(exam.startsAt, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'Date to be announced', exam.room].filter(Boolean).join(' · ')}
             </div>
             {exam.syllabus && <details className="small"><summary>Syllabus</summary><p className="muted" style={{ whiteSpace: 'pre-line' }}>{exam.syllabus}</p></details>}
-            {exam.sourceUrl && <SourceLine label={hostOf(exam.sourceUrl)} href={exam.sourceUrl} checkedAt={exam.sourceCheckedAt} />}
           </div>
         </li>
       ))}

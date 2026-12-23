@@ -1,21 +1,7 @@
-import type { Metadata } from 'next';
-import { HackathonDashboard } from '@/components/lazy-panels';
-import { PageHeader } from '@/components/ui/display';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = {
-  title: 'Hackathons',
-  description: 'Hackathons with their official links and dates, filterable by mode and status, with calendar export.',
-};
-
+/** Hackathons moved into Campus, next to events and clubs. */
 export default async function HackathonsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
-  return (
-    <div className="container stack stack-lg">
-      <PageHeader
-        title="Hackathons"
-        lead="Upcoming hackathons with official links and dates."
-      />
-      <HackathonDashboard externalQuery={typeof q === 'string' ? q.slice(0, 80) : ''} />
-    </div>
-  );
+  redirect(`/campus?tab=hackathons${typeof q === 'string' && q ? `&q=${encodeURIComponent(q.slice(0, 80))}` : ''}`);
 }

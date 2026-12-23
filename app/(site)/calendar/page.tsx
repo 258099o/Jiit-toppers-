@@ -106,13 +106,6 @@ export default function CalendarPage() {
         ))}
       </div>
 
-      <p className="small muted">
-        Source:{' '}
-        <a href={JIIT_CALENDAR_SOURCE.url} target="_blank" rel="noreferrer">
-          {JIIT_CALENDAR_SOURCE.label} (PDF) <ExternalLink size={12} aria-hidden="true" />
-        </a>
-        , last checked {dateRange({ start: JIIT_CALENDAR_SOURCE.checked })} {JIIT_CALENDAR_SOURCE.checked.slice(0, 4)}. Dates can change; notices from the institute always win.
-      </p>
     </div>
   );
 }

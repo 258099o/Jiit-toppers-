@@ -61,7 +61,7 @@ export function KeyboardShortcuts() {
   return (
     <Dialog open={open} onClose={() => setOpen(false)} title="Keyboard shortcuts" description="They work anywhere except while you are typing.">
       <dl className="shortcut-list">
-        <div><dt><kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>/</kbd></dt><dd>Search</dd></div>
+        <div><dt><kbd>/</kbd></dt><dd>Search</dd></div>
         <div><dt><kbd>F</kbd></dt><dd>Focus mode: hide the fort and Topper</dd></div>
         <div><dt><kbd>R</kbd></dt><dd>Reading mode: larger text</dd></div>
         {GO.map(item => <div key={item.key}><dt><kbd>G</kbd> then <kbd>{item.key.toUpperCase()}</kbd></dt><dd>{item.label}</dd></div>)}

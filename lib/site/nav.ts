@@ -21,9 +21,8 @@ export const primaryNav: NavItem[] = [
   { href: '/classroom', label: 'Classroom', description: 'Assignments due & class announcements', icon: 'classroom', keywords: 'google classroom assignment homework due deadline submit turn in announcement teacher coursework', headerMore: true },
   { href: '/exams', label: 'Exams', description: 'Schedules, countdowns & revision', icon: 'exams', keywords: 'exam schedule t1 t2 t3 end sem revision calendar ics study planner tasks' },
   { href: '/careers', label: 'Careers', description: 'Placements, applications & prep', icon: 'careers', keywords: 'placement internship job application resume interview prep company', headerMore: true },
-  { href: '/campus', label: 'Campus', description: 'Announcements, events & clubs', icon: 'campus', keywords: 'announcement event club calendar sector 62 128 campus links utilities', headerMore: true },
+  { href: '/campus', label: 'Campus', description: 'Announcements, events, clubs & hackathons', icon: 'campus', keywords: 'announcement event club calendar sector 62 128 campus links utilities hackathon sih coding competition', headerMore: true },
   { href: '/community', label: 'Community', description: 'Questions, discussions & projects', icon: 'community', keywords: 'discussion question answer forum project collaboration team', headerMore: true },
-  { href: '/hackathons', label: 'Hackathons', description: 'Verified hackathons & calendars', icon: 'hackathons', keywords: 'hackathon sih coding competition team event', headerMore: true },
 ];
 
 export const dashboardNav: NavItem = {
@@ -64,5 +63,5 @@ export const legacyHashRoutes: Record<string, string> = {
   placements: '/careers',
   campus: '/campus',
   community: '/community',
-  hackathons: '/hackathons',
+  hackathons: '/campus?tab=hackathons',
 };
