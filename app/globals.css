@@ -3585,3 +3585,17 @@ a.around-item:hover strong { text-decoration: underline; }
   .stage-owl-btn, .launcher-tile { transition: none; }
   .stage-owl-btn:hover, .launcher-tile:hover { transform: none; }
 }
+
+/* Light theme over a dark sky (twilight, night): a stronger light veil so dark text stays readable on every page. */
+html:not([data-theme='dark'])[data-sky='twilight'] .world-veil {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 38%, transparent) 0%, color-mix(in srgb, var(--bg) 66%, transparent) 30vh, color-mix(in srgb, var(--bg) 82%, transparent) 100%);
+}
+html:not([data-theme='dark'])[data-sky='night'] .world-veil {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 62%, transparent) 0%, color-mix(in srgb, var(--bg) 80%, transparent) 30vh, color-mix(in srgb, var(--bg) 88%, transparent) 100%);
+}
+html:not([data-theme='dark'])[data-sky='night'] .world[data-station='home'] .world-veil {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 50%, transparent) 0%, color-mix(in srgb, var(--bg) 72%, transparent) 40vh, color-mix(in srgb, var(--bg) 84%, transparent) 100%);
+}
+html:not([data-theme='dark'])[data-sky='night'] .page-head h1,
+html:not([data-theme='dark'])[data-sky='night'] .page-head .lead,
+html:not([data-theme='dark'])[data-sky='night'] .page-head .eyebrow { text-shadow: 0 0 2px var(--bg), 0 0 12px var(--bg); }

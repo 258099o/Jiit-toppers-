@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { festivalOn, istYmd } from '@/lib/calendar/festivals.mjs';
-import { JIIT_NOIDA, moonPosition, solarAzimuth, solarElevation, type Weather } from '@/lib/world/sky.mjs';
+import { JIIT_NOIDA, moonPosition, phaseFor, solarAzimuth, solarElevation, type Weather } from '@/lib/world/sky.mjs';
 import { stationFor } from '@/lib/world/stations';
 import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs } from '@/lib/world/world-prefs';
 import type { FortWorld, SkyState } from './fort-world';
@@ -26,6 +26,15 @@ function skyNow(liveWeather: Weather | null): SkyState {
     weather: prefs.weather === 'live' ? (liveWeather ?? 'clear') : prefs.weather,
     festival,
   };
+}
+
+/**
+ * Tells the page how dark the sky behind it is (day, twilight or night), so
+ * the light theme can lay a stronger veil over a night sky and keep text readable.
+ */
+function markSky(sky: SkyState) {
+  const phase = sky.mode === 'day' ? 'day' : sky.mode === 'night' ? 'night' : phaseFor(sky.elevation);
+  if (document.documentElement.dataset.sky !== phase) document.documentElement.dataset.sky = phase;
 }
 
 /**
@@ -57,7 +66,8 @@ export function WorldBackground() {
     let cancelled = false;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let liveWeather: Weather | null = null;
-    const refresh = () => worldRef.current?.setSky(skyNow(liveWeather));
+    const refresh = () => { const sky = skyNow(liveWeather); markSky(sky); worldRef.current?.setSky(sky); };
+    markSky(skyNow(liveWeather));
     const loadWeather = () => {
       if (readWorldPrefs().weather !== 'live' || document.hidden) return;
       void fetchCampusWeather().then(data => {
