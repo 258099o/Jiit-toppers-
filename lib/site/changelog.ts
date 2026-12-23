@@ -7,6 +7,17 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-23',
+    title: 'Classroom deadlines, marks PDF and a dragon over the fort',
+    items: [
+      'A Classroom page lists assignments due across all your classes, adds them to your study plan and exports the due dates to your calendar.',
+      'My JIIT shows your marks straight from JIIT’s marks sheet, ready to open or download.',
+      'Sort attendance by lowest percentage first to see which subjects are closest to the cut-off.',
+      'Now and then a dragon flies in, lands on the fort wall, roars and leaves. Call it from search with “dragon”.',
+      'Knights patrol the road and the wall guards carry shields, and torches after dark.',
+    ],
+  },
+  {
+    date: '2026-12-23',
     title: 'Skip a day safely, share timetables, save notes',
     items: [
       '“Can I skip a day?” on the timetable shows what missing a day’s classes does to each subject’s attendance.',

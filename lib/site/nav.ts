@@ -50,6 +50,7 @@ export const quickActions: QuickAction[] = [
   { label: 'Share notes or papers', href: '/vault?tab=submit', hint: 'Study Vault', keywords: 'upload share submit notes drive pyq credit' },
   { label: 'Focus mode: hide the fort and Topper', href: 'jt:calm', hint: 'F', keywords: 'focus mode calm distraction hide world fort background study quiet' },
   { label: 'Reading mode: larger text', href: 'jt:reading', hint: 'R', keywords: 'reading mode large text font size accessibility' },
+  { label: 'Call the dragon to the fort', href: 'jt:dragon', hint: 'Fort', keywords: 'dragon fort kingdom fly visit fun' },
   { label: 'Keyboard shortcuts', href: 'jt:shortcuts', hint: '?', keywords: 'keyboard shortcuts keys hotkeys' },
   { label: 'Service status', href: '/status', hint: 'Status', keywords: 'status down working outage portal database' },
   { label: "What's new", href: '/changelog', hint: 'Changelog', keywords: 'changelog new updates release features' },

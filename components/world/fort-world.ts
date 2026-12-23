@@ -5,6 +5,7 @@ import type { FestivalLook } from '@/lib/calendar/festivals.mjs';
 import { daylightFor, type Weather } from '@/lib/world/sky.mjs';
 import { buildCityDetails, buildFestivals, buildRain, buildVillagers, inHouse, type HouseSpot } from './life';
 import { buildMobs } from './mobs';
+import { buildDragon, DRAGON_EVENT } from './dragon';
 import { facadeTexture, plasterTexture, prng, rockTexture, sandTexture, sandstoneTexture, triplanar } from './textures';
 
 /**
@@ -846,6 +847,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   const decor = buildFestivals(lifeCtx);
   const rain = buildRain(lifeCtx);
   const mobs = buildMobs(lifeCtx);
+  const dragon = buildDragon(lifeCtx);
 
   // Surfaces that darken and shine when wet.
   const wettable = [M.paving, M.stone, M.stoneDark, M.trim, M.house, M.sand, M.ground, M.rock, M.dome].map(m => ({ m, rough: m.roughness, color: m.color.clone() }));
@@ -883,6 +885,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     sunVec.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
     const day = daylightFor(elevation);
     mobs.setDaylight(day);
+    dragon.setDaylight(day);
     renderer.shadowMap.needsUpdate = true;
     const wx = WEATHER[state.weather] ?? WEATHER.clear;
     const { day: D, night: N } = LOOK;
@@ -920,7 +923,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     fog.color.set(N.fog).lerp(new THREE.Color(D.fog), day);
     const glow = Math.max(0, 1 - Math.abs(elevation) / 9) * 0.4;
     if (glow > 0) fog.color.lerp(new THREE.Color('#e3a27a'), glow * (1 - wx.tintAmt));
-    tintColor.set(wx.tint).multiplyScalar(THREE.MathUtils.lerp(0.22, 1, day));
+    // After dark haze and fog take on the night: kept dark so the hills sink into the sky instead of glowing pale.
+    tintColor.set(wx.tint).multiplyScalar(THREE.MathUtils.lerp(0.06, 1, day));
     fog.color.lerp(tintColor, wx.tintAmt);
     fog.density = THREE.MathUtils.lerp(N.fogDensity, D.fogDensity, day) * wx.fog;
     renderer.toneMappingExposure = THREE.MathUtils.lerp(N.exposure, D.exposure, day) * wx.exposure;
@@ -1071,9 +1075,11 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       if (settled && now - lastFrame < 1 / lifeFps) return;
       lastFrame = now;
       mobs.update(now);
+      dragon.update(now);
       draw();
       return;
     }
+    dragon.group.visible = false;
     draw();
     // Settled: stop drawing until something changes.
     if (settled) {
@@ -1091,6 +1097,12 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
 
   // ---------------------------------------------------------------- events
   const onScroll = () => { readScroll(); wake(); };
+  // The command palette can call the dragon in (only while the world is moving).
+  const onDragon = () => {
+    if (!alive()) return;
+    dragon.summon(clock.elapsedTime);
+    wake();
+  };
   const onVisibility = () => {
     if (document.hidden) {
       renderer.setAnimationLoop(null);
@@ -1104,6 +1116,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   layoutObserver.observe(document.body);
   window.addEventListener('scroll', onScroll, { passive: true });
   document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener(DRAGON_EVENT, onDragon);
 
   readScroll();
   target(camPos, camLook);
@@ -1136,6 +1149,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       layoutObserver.disconnect();
       window.removeEventListener('scroll', onScroll);
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener(DRAGON_EVENT, onDragon);
       for (const root of [scene, dayEnvScene, nightEnvScene]) {
         root.traverse(object => {
           const mesh = object as THREE.Mesh;

@@ -113,6 +113,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       const command = entry.href.slice(3);
       if (command === 'shortcuts') window.dispatchEvent(new Event(SHORTCUT_EVENT));
       else if (command === 'calm' || command === 'reading') toggleMode(command);
+      // The fort's dragon (see components/world/dragon.ts); a no-op while the world is still.
+      else if (command === 'dragon') window.dispatchEvent(new Event('jiit-toppers:dragon'));
       return;
     }
     // Official JIIT pages open in a new tab so the student keeps their place here.

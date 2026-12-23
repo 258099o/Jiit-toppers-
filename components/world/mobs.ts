@@ -21,6 +21,8 @@ export type Mobs = {
 const CLOTHES = ['#d9772b', '#b8322a', '#d6577e', '#e8a31d', '#efe9dd', '#33437a', '#3f7a4a', '#2f8c8a', '#7a2633', '#f2c94c'];
 const SKIN = ['#8d5a3b', '#a06a45', '#b47c55', '#6f452c', '#c48a62'];
 const TURBAN = ['#e07a1f', '#c62828', '#f4b41a', '#d81b60', '#f5f0e6'];
+/** House colours for the watch and the riders: crimson, old gold, night blue, iron grey. */
+const HOUSES = ['#7a1f24', '#a8812c', '#24324f', '#3d4148'];
 
 /** A walk along a polyline: there and back again (ping-pong), or round a loop. */
 class Route {
@@ -141,17 +143,23 @@ export function buildMobs(ctx: Ctx): Mobs {
   const turbans = new THREE.InstancedMesh(new THREE.SphereGeometry(0.19, 10, 6), clothMat, n);
   const legs = new THREE.InstancedMesh(legGeo, clothMat, n * 2);
   const spears = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 5), new THREE.MeshStandardMaterial({ color: '#4b3220', roughness: 0.8 }), guards.length || 1);
+  // The night watch: a house shield on one arm, and a torch on the spear after dark.
+  const shieldGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.07, 14);
+  shieldGeo.rotateZ(Math.PI / 2);
+  const shields = new THREE.InstancedMesh(shieldGeo, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, metalness: 0.35 }), guards.length || 1);
+  const torches = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffb257' }), guards.length || 1);
+  guards.forEach((_, i) => shields.setColorAt(i, new THREE.Color(HOUSES[i % HOUSES.length])));
   people.forEach((p, i) => {
     const guard = i >= walkers.length;
-    const cloth = new THREE.Color(guard ? '#7a2633' : CLOTHES[Math.floor(rand() * CLOTHES.length)]);
+    const cloth = new THREE.Color(guard ? HOUSES[(i - walkers.length) % HOUSES.length] : CLOTHES[Math.floor(rand() * CLOTHES.length)]);
     torsos.setColorAt(i, cloth);
     heads.setColorAt(i, new THREE.Color(SKIN[Math.floor(rand() * SKIN.length)]));
-    turbans.setColorAt(i, new THREE.Color(guard ? '#e07a1f' : rand() < 0.5 ? TURBAN[Math.floor(rand() * TURBAN.length)] : '#1d1510'));
-    const trousers = new THREE.Color(guard ? '#efe6d4' : rand() < 0.5 ? '#efe6d4' : cloth.getHex());
+    turbans.setColorAt(i, new THREE.Color(guard ? '#8d949c' : rand() < 0.5 ? TURBAN[Math.floor(rand() * TURBAN.length)] : '#1d1510'));
+    const trousers = new THREE.Color(guard ? '#4a4d52' : rand() < 0.5 ? '#efe6d4' : cloth.getHex());
     legs.setColorAt(i * 2, trousers);
     legs.setColorAt(i * 2 + 1, trousers);
   });
-  for (const mesh of [torsos, heads, turbans, legs, spears]) {
+  for (const mesh of [torsos, heads, turbans, legs, spears, shields, torches]) {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.castShadow = false;
     mesh.receiveShadow = true;
@@ -170,7 +178,7 @@ export function buildMobs(ctx: Ctx): Mobs {
     return mesh;
   };
   /** A four-legged animal facing +z, legs pivoting at the hip. */
-  const quadruped = (kind: 'cow' | 'camel' | 'dog' | 'horse', route: Route, speed: number) => {
+  const quadruped = (kind: 'cow' | 'camel' | 'dog' | 'horse', route: Route, speed: number, knight?: string) => {
     const node = new THREE.Group();
     const spec = {
       cow: { col: rand() < 0.5 ? '#ece4d4' : '#8a6a4a', leg: 0.8, body: [0.62, 0.65, 1.6], neck: 0, head: [0.4, 0.42, 0.5] },
@@ -196,7 +204,20 @@ export function buildMobs(ctx: Ctx): Mobs {
     part(m, 0, neckTop + (spec.neck ? 0.05 : 0.1), bd / 2 + hd / 2 + (spec.neck ? 0.05 : -0.05), hw, hh, hd, node);
     if (kind === 'cow') part(hide('#3b2a1c'), 0, neckTop + 0.34, bd / 2 + 0.1, 0.5, 0.06, 0.06, node);
     if (kind === 'dog') part(m, 0, spec.leg + bh * 0.9, -bd / 2 - 0.12, 0.06, 0.06, 0.26, node).rotation.x = -0.7;
-    if (kind === 'horse' || kind === 'camel') {
+    if (kind === 'horse' && knight) {
+      // A knight in steel with a lance flying his house's pennant, the horse in a matching caparison.
+      part(hide(knight), 0, spec.leg + bh * 0.45, 0, bw * 1.12, bh * 0.7, bd * 0.96, node);
+      const rider = new THREE.Group();
+      rider.position.set(0, spec.leg + bh + 0.05, -0.05);
+      const steel = new THREE.MeshStandardMaterial({ color: '#9aa2ab', roughness: 0.35, metalness: 0.8 });
+      part(steel, 0, 0.38, 0, 0.44, 0.78, 0.34, rider);
+      part(steel, 0, 0.95, 0, 0.32, 0.36, 0.34, rider);
+      part(hide(knight), 0, 0.5, -0.2, 0.5, 0.7, 0.06, rider);
+      const lance = part(hide('#5a4128'), 0.3, 1.35, 0.3, 0.06, 2.8, 0.06, rider);
+      lance.rotation.x = 0.35;
+      part(hide(knight), 0.3, 2.45, 0.78, 0.04, 0.32, 0.6, rider).rotation.x = 0.35;
+      node.add(rider);
+    } else if (kind === 'horse' || kind === 'camel') {
       // A rider in a saffron turban.
       const rider = new THREE.Group();
       rider.position.set(0, spec.leg + bh + (kind === 'camel' ? 0.45 : 0.05), -0.05);
@@ -213,6 +234,11 @@ export function buildMobs(ctx: Ctx): Mobs {
   quadruped('camel', new Route(Array.from({ length: 10 }, (_, k) => v(-34 + Math.cos((k / 10) * Math.PI * 2) * 13.5, 0.05, 52 + Math.sin((k / 10) * Math.PI * 2) * 13.5)), true), 0.9);
   quadruped('camel', new Route([v(-58, 0.05, 66), v(-48, 0.05, 40), v(-62, 0.05, 30)], false), 0.8);
   quadruped('horse', new Route([v(4.5, 0.2, 170), v(4.5, 0.2, 86), v(4.5, 0.42, 82), v(0.5, T + 0.42, 30), v(0.5, T + 0.05, 18)], false), 2.6);
+  // A patrol of knights riding the road between the city and the gate.
+  HOUSES.slice(0, 3).forEach((house, i) => {
+    const lane = 7.5 + (i % 2) * 1.2;
+    quadruped('horse', new Route([v(lane, 0.2, 176 - i * 3), v(lane, 0.2, 86), v(lane - 0.6, 0.42, 82), v(2.4, T + 0.42, 30), v(2.4, T + 0.05, 20)], false), 2.2, house);
+  });
   let dogs = 0;
   for (let i = 0; i < 400 && dogs < 7 * dense; i += 1) {
     const p = walkers[Math.floor(rand() * walkers.length)];
@@ -280,7 +306,8 @@ export function buildMobs(ctx: Ctx): Mobs {
     tmp.updateMatrix();
     heads.setMatrixAt(i, tmp.matrix);
     tmp.position.y = pos.y + (1.8 + bob) * s;
-    tmp.scale.set(s * 1.12, s * 0.66, s * 1.12);
+    if (i >= walkers.length) tmp.scale.set(s * 1.02, s * 0.95, s * 1.08);
+    else tmp.scale.set(s * 1.12, s * 0.66, s * 1.12);
     tmp.updateMatrix();
     turbans.setMatrixAt(i, tmp.matrix);
     const side = new THREE.Vector3(Math.cos(heading) * 0.11 * s, 0, -Math.sin(heading) * 0.11 * s);
@@ -296,12 +323,24 @@ export function buildMobs(ctx: Ctx): Mobs {
       tmp.rotation.set(0, 0, 0);
       tmp.updateMatrix();
       spears.setMatrixAt(i - walkers.length, tmp.matrix);
+      // A torch burns at the spear's head after dark.
+      if (daylight < 0.45) {
+        tmp.position.y = pos.y + 2.45 * s;
+        tmp.scale.setScalar(s * (0.9 + Math.sin(t * 13 + i) * 0.12));
+        tmp.updateMatrix();
+        torches.setMatrixAt(i - walkers.length, tmp.matrix);
+      } else torches.setMatrixAt(i - walkers.length, hidden);
+      tmp.position.set(pos.x - side.x * 2.4, pos.y + 1.05 * s, pos.z - side.z * 2.4);
+      tmp.rotation.set(0, heading, 0);
+      tmp.scale.set(s, s, s);
+      tmp.updateMatrix();
+      shields.setMatrixAt(i - walkers.length, tmp.matrix);
     }
   }
 
   function update(t: number) {
     people.forEach((p, i) => placePerson(i, p, t));
-    for (const mesh of [torsos, heads, turbans, legs, spears]) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [torsos, heads, turbans, legs, spears, shields, torches]) mesh.instanceMatrix.needsUpdate = true;
 
     for (const b of beasts) {
       const cycle = t + b.offset;

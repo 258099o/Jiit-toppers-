@@ -33,6 +33,9 @@ type Load<T> = { state: 'idle' } | { state: 'loading' } | { state: 'error'; mess
 
 const TARGETS = [65, 70, 75, 80, 85];
 
+type SortOrder = 'low' | 'high' | 'name';
+const SORT_ORDERS: Array<[SortOrder, string]> = [['low', 'Lowest first'], ['high', 'Highest first'], ['name', 'A to Z']];
+
 function AttendancePanel({ session, onExpired }: { session: PortalSession; onExpired: () => void }) {
   const call = usePortalCall(session);
   const router = useRouter();
@@ -52,6 +55,7 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
   const [target, setTargetState] = useState(() => history?.target ?? 75);
   const setTarget = (value: number) => { setTargetState(value); rememberTarget(value); };
   const [load, setLoad] = useState<Load<SubjectAttendance[]>>({ state: 'idle' });
+  const [order, setOrder] = useState<SortOrder>('low');
 
   const fetchSemester = useCallback(async (semester: PortalSemester, sty: string) => {
     setLoad({ state: 'loading' });
@@ -91,6 +95,15 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
     return held ? (attended / held) * 100 : withPct.length ? withPct.reduce((sum, subject) => sum + (subject.percentage ?? 0), 0) / withPct.length : null;
   }, [subjects, withPct]);
   const below = withPct.filter(subject => (subject.percentage ?? 0) < target).length;
+  // Lowest first puts the subjects closest to the cut-off at the top.
+  const sorted = useMemo(() => {
+    const list = [...subjects];
+    const pct = (subject: SubjectAttendance) => subject.percentage ?? Number.POSITIVE_INFINITY;
+    if (order === 'low') list.sort((a, b) => pct(a) - pct(b));
+    else if (order === 'high') list.sort((a, b) => (b.percentage ?? -1) - (a.percentage ?? -1));
+    else list.sort((a, b) => a.name.localeCompare(b.name));
+    return list;
+  }, [subjects, order]);
 
   return (
     <div className="stack">
@@ -125,8 +138,13 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
                 <p className="small muted">Numbers come straight from the JIIT portal. Skip and catch-up counts assume every remaining class is held and are an estimate, not a university rule.</p>
               </div>
             </div>
+            <div className="seg" role="radiogroup" aria-label="Sort subjects">
+              {SORT_ORDERS.map(([value, label]) => (
+                <button key={value} type="button" role="radio" aria-checked={order === value} className={`seg-item${order === value ? ' is-active' : ''}`} onClick={() => setOrder(value)}>{label}</button>
+              ))}
+            </div>
             <ul className="portal-subjects">
-              {subjects.map(subject => {
+              {sorted.map(subject => {
                 const pct = subject.percentage;
                 const counts = subject.held !== null && subject.attended !== null;
                 const skip = counts ? calculateSkippableClasses({ held: subject.held!, attended: subject.attended!, target }) : null;
