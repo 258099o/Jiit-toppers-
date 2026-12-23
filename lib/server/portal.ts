@@ -222,7 +222,33 @@ export async function examMarks(ctx: PortalContext, registrationId: string) {
   // The official page sends companyid from session storage, which is empty for students.
   const result = await call('/studentsexamview/getstudent-exammarks', {
     token: ctx.token,
-    body: await sealed({ instituteid: ctx.instituteId, registrationid: registrationId, companyid: null }),
+    body: await sealed({ instituteid: ctx.instituteId, registrationid: registrationId }),
   });
   return result.ok ? { ok: true as const, data: normalizeExamMarks(result.data) } : result;
+}
+
+/**
+ * JIIT's own "Subject Marks (Event Wise)" PDF for one semester, fetched with
+ * the student's session and handed straight back to them. Nothing is kept.
+ */
+export async function marksPdf(ctx: PortalContext, registrationId: string, registrationCode: string): Promise<PortalResult<ArrayBuffer>> {
+  const path = `/studentsexamview/printstudent-exammarks/${encodeURIComponent(ctx.instituteId)}/${encodeURIComponent(registrationId)}/${encodeURIComponent(registrationCode)}`;
+  let response: Response;
+  try {
+    response = await fetch(`${PORTAL_API}${path}`, {
+      headers: { LocalName: await localName(), Authorization: `Bearer ${ctx.token}` },
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    return { ok: false, code: 'PORTAL_UNREACHABLE', message: null };
+  }
+  if (response.status === 401 || response.status === 403) return { ok: false, code: 'SESSION_EXPIRED', message: null };
+  if (!response.ok) return { ok: false, code: 'PORTAL_UNAVAILABLE', message: null };
+  const bytes = await response.arrayBuffer();
+  // A real PDF starts with "%PDF"; anything else (an error page) is not passed on.
+  const head = new Uint8Array(bytes.slice(0, 4));
+  if (bytes.byteLength > 8_000_000 || String.fromCharCode(...head) !== '%PDF') return { ok: false, code: 'PORTAL_BAD_RESPONSE', message: null };
+  return { ok: true, data: bytes };
 }

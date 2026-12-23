@@ -3299,3 +3299,5 @@ h4, .h5 { font-size: 1.02rem; font-weight: 650; }
   .keep-portcullis { animation: none; transform: translateY(-40px); }
   .keep-banner, .keep-loader-bar { animation: none; }
 }
+.marks-pdf { width: 100%; height: min(78vh, 900px); border: 1px solid var(--stone-line); border-radius: 8px; background: var(--surface-2); }
+@media (max-width: 640px) { .marks-pdf { height: 60vh; } }

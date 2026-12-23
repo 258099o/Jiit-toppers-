@@ -27,7 +27,7 @@ export function PortalRecord() {
   const graded = (results?.semesters ?? []).filter(row => row.sgpa !== null || row.cgpa !== null);
   const latest = graded[graded.length - 1];
 
-  if (!exams && !marks && !results) return null;
+  if (!exams && !marks?.rows.length && !results) return null;
   return (
     <div className="portal-record">
       {exams && (
@@ -54,7 +54,7 @@ export function PortalRecord() {
         </section>
       )}
 
-      {marks && (
+      {marks && marks.rows.length > 0 && (
         <section className="card stack" aria-labelledby="record-marks">
           <div className="row record-head">
             <h2 id="record-marks" className="h4"><ClipboardList size={18} aria-hidden="true" /> Marks · {marks.semesterCode}</h2>

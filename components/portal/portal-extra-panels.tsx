@@ -5,8 +5,9 @@ import { BedDouble, BookOpen, ClipboardList, IndianRupee, TriangleAlert, Users }
 import { EmptyState, SkeletonCard, formatDate } from '@/components/ui/display';
 import type { ExamMarkRow, FeeSummary, GradeCardRow, HostelDetail, PortalSemester, Registration, SubjectFaculty } from '@/lib/portal/protocol.mjs';
 import type { PortalSession } from '@/lib/portal/protocol.mjs';
-import { saveJiitRecord } from '@/lib/client/jiit-record';
-import { usePortalCall } from './use-portal-call';
+import { currentJiitRecord } from '@/lib/client/jiit-record';
+import { contextOf } from '@/lib/client/portal-store';
+import { renewPortalSession, usePortalCall } from './use-portal-call';
 
 type Load<T> = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: T };
 type PanelProps = { session: PortalSession; onExpired: () => void };
@@ -158,66 +159,64 @@ export function HostelPanel({ session, onExpired }: PanelProps) {
   );
 }
 
-/** Sessional marks (T1, T2, T3 and others) for a semester, grouped by subject. */
+/**
+ * Sessional marks. JIIT publishes them as a PDF per semester ("Subject Marks,
+ * event wise"), so this fetches that PDF with the student's own session and
+ * opens it; nothing is stored.
+ */
 export function MarksPanel({ session, onExpired }: PanelProps) {
-  const call = usePortalCall(session);
   const semesters = useOnce<PortalSemester[]>(session, onExpired, { op: 'marks-semesters' });
   const [chosen, setChosen] = useState('');
-  const [marks, setMarks] = useState<Load<{ rows: ExamMarkRow[] }>>({ state: 'loading' });
+  const [pdf, setPdf] = useState<Load<string>>({ state: 'loading' });
   const list = semesters.state === 'ready' ? semesters.data : [];
-  const registrationId = chosen || list[0]?.id || '';
-  const semesterCode = list.find(item => item.id === registrationId)?.code ?? '';
+  // Start on the semester being studied now (from attendance), else the newest.
+  const current = currentJiitRecord()?.attendance?.semesterCode;
+  const semester = list.find(item => item.id === chosen) ?? list.find(item => item.code === current) ?? list[0];
 
   useEffect(() => {
-    if (!registrationId) return;
+    if (!semester) return;
     let cancelled = false;
+    let url = '';
     void (async () => {
-      setMarks({ state: 'loading' });
-      const result = await call<{ rows: ExamMarkRow[] }>({ op: 'marks', registrationId });
+      setPdf({ state: 'loading' });
+      const load = () => fetch('/api/portal/marks-pdf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ctx: contextOf(session), registrationId: semester.id, registrationCode: semester.code }) });
+      let response = await load().catch(() => null);
+      if (response?.status === 401 && (await renewPortalSession(session))) response = await load().catch(() => null);
       if (cancelled) return;
-      if (!result.ok && result.expired) onExpired();
-      setMarks(result.ok ? { state: 'ready', data: result.data } : { state: 'error', message: result.message });
-      if (result.ok && semesterCode) saveJiitRecord({ marks: { semesterCode, savedAt: new Date().toISOString(), rows: result.data.rows } });
+      if (!response) { setPdf({ state: 'error', message: 'The JIIT portal is not responding right now.' }); return; }
+      if (response.status === 401) { onExpired(); setPdf({ state: 'error', message: 'Your portal session has ended. Connect again to see marks.' }); return; }
+      if (!response.ok) { setPdf({ state: 'error', message: 'JIIT has no marks sheet for this semester yet.' }); return; }
+      url = URL.createObjectURL(await response.blob());
+      if (cancelled) { URL.revokeObjectURL(url); return; }
+      setPdf({ state: 'ready', data: url });
     })();
-    return () => { cancelled = true; };
-  }, [call, registrationId, semesterCode, onExpired]);
+    return () => { cancelled = true; if (url) URL.revokeObjectURL(url); };
+  }, [session, semester, onExpired]);
 
   if (semesters.state === 'loading') return <SkeletonCard lines={5} />;
   if (semesters.state === 'error') return <Failure message={semesters.message} />;
-  if (list.length === 0) return <EmptyState icon={ClipboardList} title="No marks published yet" description="Marks appear here once your teachers publish them on the portal." />;
-
-  const bySubject = new Map<string, ExamMarkRow[]>();
-  for (const row of marks.state === 'ready' ? marks.data.rows : []) bySubject.set(row.subject, [...(bySubject.get(row.subject) ?? []), row]);
-  const exams = [...new Set((marks.state === 'ready' ? marks.data.rows : []).map(row => row.exam).filter(Boolean))];
+  if (!semester) return <EmptyState icon={ClipboardList} title="No marks published yet" description="Marks appear here once your teachers publish them on the portal." />;
 
   return (
     <div className="stack">
       <div className="portal-toolbar">
         <label className="field field-inline"><span>Semester</span>
-          <select className="input input-sm" value={registrationId} onChange={event => setChosen(event.target.value)}>
+          <select className="input input-sm" value={semester.id} onChange={event => setChosen(event.target.value)}>
             {list.map(item => <option key={item.id} value={item.id}>{item.code}</option>)}
           </select>
         </label>
       </div>
-      {marks.state === 'loading' ? <SkeletonCard lines={5} />
-        : marks.state === 'error' ? <Failure message={marks.message} />
-        : bySubject.size === 0 ? <EmptyState icon={ClipboardList} title="No marks for this semester yet" description="Pick another semester, or check back after the next exam." />
+      {pdf.state === 'loading' ? <SkeletonCard lines={3} />
+        : pdf.state === 'error' ? <EmptyState icon={ClipboardList} title="No marks sheet" description={pdf.message} />
         : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th scope="col">Subject</th>{exams.map(exam => <th key={exam} scope="col">{exam}</th>)}</tr></thead>
-              <tbody>
-                {[...bySubject.entries()].map(([subject, rows]) => (
-                  <tr key={subject}>
-                    <th scope="row">{subject}{rows[0]?.code ? <span className="small muted"> {rows[0].code}</span> : null}</th>
-                    {exams.map(exam => {
-                      const row = rows.find(item => item.exam === exam);
-                      return <td key={exam}>{row?.obtained ?? '—'}{row?.full ? <span className="small muted"> / {row.full}</span> : null}</td>;
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="stack">
+            <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+              <a className="btn btn-brand" href={pdf.data} target="_blank" rel="noopener">Open marks for {semester.code}</a>
+              <a className="btn btn-secondary" href={pdf.data} download={`marks-${semester.code}.pdf`}>Download</a>
+            </div>
+            <object className="marks-pdf" data={pdf.data} type="application/pdf" aria-label={`Marks for ${semester.code}`}>
+              <p className="small muted">Your browser can’t show the PDF here. Use Open or Download above.</p>
+            </object>
           </div>
         )}
     </div>

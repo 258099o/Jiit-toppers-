@@ -4,7 +4,7 @@ import { portalCall } from '@/components/portal/use-portal-call';
 import { saveAttendanceSnapshot } from '@/lib/client/portal-store';
 import { rememberAttendance } from '@/lib/client/attendance-history';
 import { saveJiitRecord } from '@/lib/client/jiit-record';
-import type { ExamEvent, ExamMarkRow, ExamSlot, PortalSemester, PortalSession, SemesterGrade, SubjectAttendance } from '@/lib/portal/protocol.mjs';
+import type { ExamEvent, ExamSlot, PortalSemester, PortalSession, SemesterGrade, SubjectAttendance } from '@/lib/portal/protocol.mjs';
 
 export type SyncOutcome = { expired: boolean; synced: string[]; failed: string[] };
 
@@ -12,7 +12,8 @@ const now = () => new Date().toISOString();
 
 /**
  * Pulls everything a student checks on the portal in one go, with their own
- * session: attendance, the datesheet, marks and results. Each part is saved as
+ * session: attendance, the datesheet and results. (Marks are a PDF on the
+ * portal and are opened on demand.) Each part is saved as
  * soon as it arrives and a part that fails leaves its last copy in place.
  */
 export async function syncEverything(session: PortalSession): Promise<SyncOutcome> {
@@ -40,10 +41,16 @@ export async function syncEverything(session: PortalSession): Promise<SyncOutcom
   const examsJob = (async () => {
     const semesters = await portalCall<PortalSemester[]>(session, { op: 'exam-semesters' });
     if (!semesters.ok) return note('datesheet', false, semesters.expired);
-    const semester = semesters.data[0];
+    // The newest semester is often registered before it has any exams; use the newest one that does.
+    let semester: PortalSemester | undefined;
+    let found: ExamEvent[] = [];
+    for (const candidate of semesters.data.slice(0, 3)) {
+      const events = await portalCall<ExamEvent[]>(session, { op: 'exam-events', registrationId: candidate.id });
+      if (!events.ok) { if (events.expired) return note('datesheet', false, true); continue; }
+      if (events.data.length) { semester = candidate; found = events.data; break; }
+    }
     if (!semester) return note('datesheet', true);
-    const events = await portalCall<ExamEvent[]>(session, { op: 'exam-events', registrationId: semester.id });
-    if (!events.ok) return note('datesheet', false, events.expired);
+    const events = { data: found };
     const withSlots: { name: string; slots: ExamSlot[] }[] = [];
     for (const event of events.data.slice(0, 4)) {
       const slots = await portalCall<ExamSlot[]>(session, { op: 'exam-schedule', registrationId: event.registrationId || semester.id, examEventId: event.id });
@@ -53,17 +60,6 @@ export async function syncEverything(session: PortalSession): Promise<SyncOutcom
     note('datesheet', true);
   })();
 
-  const marksJob = (async () => {
-    const semesters = await portalCall<PortalSemester[]>(session, { op: 'marks-semesters' });
-    if (!semesters.ok) return note('marks', false, semesters.expired);
-    const semester = semesters.data[0];
-    if (!semester) return note('marks', true);
-    const marks = await portalCall<{ rows: ExamMarkRow[] }>(session, { op: 'marks', registrationId: semester.id });
-    if (!marks.ok) return note('marks', false, marks.expired);
-    saveJiitRecord({ marks: { semesterCode: semester.code, savedAt: now(), rows: marks.data.rows } });
-    note('marks', true);
-  })();
-
   const resultsJob = (async () => {
     const grades = await portalCall<SemesterGrade[]>(session, { op: 'grades' });
     if (!grades.ok) return note('results', false, grades.expired);
@@ -71,6 +67,6 @@ export async function syncEverything(session: PortalSession): Promise<SyncOutcom
     note('results', true);
   })();
 
-  await Promise.allSettled([attendanceJob, examsJob, marksJob, resultsJob]);
+  await Promise.allSettled([attendanceJob, examsJob, resultsJob]);
   return outcome;
 }
