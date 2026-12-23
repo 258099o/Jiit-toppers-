@@ -16,7 +16,7 @@ const TABS = ['updates', 'clubs', 'hackathons'] as const;
 type Tab = (typeof TABS)[number];
 const ALIAS: Record<string, Tab> = { announcements: 'updates', events: 'updates' };
 const merge = (p: Record<Exclude<Tab, 'updates'> | 'announcements' | 'events', ReactNode>): Record<Tab, ReactNode> => ({
-  updates: <div className="stack stack-lg"><section className="stack" aria-label="Events"><h2 className="h4">Events</h2>{p.events}</section><section className="stack" aria-label="Announcements"><h2 className="h4">Announcements</h2>{p.announcements}</section></div>,
+  updates: <div className="stack stack-lg"><section className="stack" aria-label="Events"><h2 className="h4 section-plaque">Events</h2>{p.events}</section><section className="stack" aria-label="Announcements"><h2 className="h4 section-plaque">Announcements</h2>{p.announcements}</section></div>,
   clubs: p.clubs,
   hackathons: p.hackathons,
 });

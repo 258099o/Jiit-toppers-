@@ -24,7 +24,7 @@ const ALIAS: Record<string, Tab> = { experiences: 'placements', resumes: 'applic
 type Parts = Record<Tab | 'resumes' | 'experiences' | 'prep', ReactNode>;
 /** Related sections share a tab. */
 const merge = (p: Parts): Record<Tab, ReactNode> => ({
-  placements: <div className="stack stack-lg">{p.placements}<section className="stack" aria-label="Interview experiences"><h2 className="h4">Interview experiences</h2>{p.experiences}</section></div>,
+  placements: <div className="stack stack-lg">{p.placements}<section className="stack" aria-label="Interview experiences"><h2 className="h4 section-plaque">Interview experiences</h2>{p.experiences}</section></div>,
   applications: <div className="stack stack-lg">{p.applications}<section className="stack" aria-label="Resumes"><h2 className="h4">Resumes</h2>{p.resumes}</section></div>,
   opportunities: <div className="stack stack-lg">{p.opportunities}<section className="stack" aria-label="Preparation"><h2 className="h4">Prepare</h2>{p.prep}</section></div>,
 });

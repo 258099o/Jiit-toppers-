@@ -3439,3 +3439,23 @@ h4, .h5 { font-size: 1.02rem; font-weight: 650; }
 .reminder-toggle small { text-align: end; line-height: 1.35; }
 .reminder-toggle .btn[aria-pressed='true'] { border-color: var(--success); }
 @media (max-width: 640px) { .reminder-toggle { justify-items: start; } .reminder-toggle small { text-align: start; } }
+
+/* Short text that sits straight on the 3D sky (section headings, "saved to" notes,
+   source notes, the ghost button beside batch chips) gets a small backing so it
+   reads in both themes at any hour. */
+:is(.section-plaque, .saved-where, .place-source) {
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.section-plaque { padding: 6px 14px; margin-inline-start: -14px; }
+:is(.saved-where, .place-source) { padding: 6px 12px; color: var(--ink-2); }
+.place-toolbar .btn-ghost { background: color-mix(in srgb, var(--bg) 84%, transparent); border-color: var(--border); }
+@media (max-width: 720px) { .section-plaque { margin-inline-start: 0; } }
+@supports not (backdrop-filter: blur(1px)) {
+  :is(.section-plaque, .saved-where, .place-source, .place-toolbar .btn-ghost) { background: color-mix(in srgb, var(--bg) 94%, transparent); }
+}
