@@ -7,6 +7,16 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-23',
+    title: 'Skip a day safely, share timetables, save notes',
+    items: [
+      '“Can I skip a day?” on the timetable shows what missing a day’s classes does to each subject’s attendance.',
+      'Share your timetable with your section as a link; classmates open it and import.',
+      'Save notes and papers in the Study Vault and filter to just the saved ones.',
+      'Set your branch and semester from the home page in two clicks.',
+    ],
+  },
+  {
+    date: '2026-12-23',
     title: 'Exam day, quick reviews and a status page',
     items: [
       'An exam-day checklist appears two days before each exam in your planner, with a link to its papers and notes.',

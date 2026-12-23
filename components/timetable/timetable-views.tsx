@@ -12,6 +12,7 @@ import {
   type SlotKind, type TimetableSlot,
 } from '@/lib/timetable/timetable.mjs';
 import { NextClassCard } from './next-class-card';
+import { ShareTimetableButton } from './share-timetable';
 import { KIND_LABEL, format12, useNow, useTimetable } from './use-timetable';
 
 const PROBLEM: Record<string, string> = {
@@ -268,12 +269,13 @@ export function EditView() {
       </section>
 
       <section className="card stack stack-sm" aria-labelledby="tt-io-title">
-        <h2 id="tt-io-title" className="h5">Import, export and calendar</h2>
+        <h2 id="tt-io-title" className="h5">Share, import, export and calendar</h2>
         <p className="text-muted small">CSV columns: <span className="mono">day, start, end, subject, kind, room, teacher, code</span>. Days can be names (Mon) or numbers (1 = Monday); times are 24-hour.</p>
         <div className="row">
           <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={e => { const file = e.target.files?.[0]; if (file) void importFile(file); e.target.value = ''; }} />
           <Button onClick={() => fileRef.current?.click()}><Upload size={15} aria-hidden="true" /> Import CSV</Button>
           <Button onClick={() => download('jiit-timetable.csv', toCsv(slots), 'text/csv;charset=utf-8')} disabled={slots.length === 0}><Download size={15} aria-hidden="true" /> Export CSV</Button>
+          <ShareTimetableButton />
           <Button variant="ghost" onClick={() => download('jiit-timetable-template.csv', 'day,start,end,subject,kind,room,teacher,code\n', 'text/csv;charset=utf-8')}><FileUp size={15} aria-hidden="true" /> Blank template</Button>
         </div>
         <div className="tt-ics">

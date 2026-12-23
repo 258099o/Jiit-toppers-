@@ -7,6 +7,11 @@ import { Dialog } from '@/components/ui/dialog';
 import { Pagination, usePaged } from '@/components/ui/interactive';
 import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
 import { STUDY_CATALOG } from '@/lib/study/catalog.mjs';
+import { useLocalStorageState } from '@/lib/use-local-storage';
+
+/** Resources the student saved for later, kept on the device and synced with their account. */
+const SAVED_KEY = 'jiit-toppers:vault-saved:v1';
+const isIdList = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 500 && v.every(x => typeof x === 'string');
 
 type ResourceStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REMOVED';
 type ResourceLinkInput = { title: string; url: string };
@@ -67,6 +72,9 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   const [semesterFilter, setSemesterFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState(initialCategory);
   const [preview, setPreview] = useState<{ title: string; src: string; href: string } | null>(null);
+  const [saved, setSaved] = useLocalStorageState<string[]>(SAVED_KEY, [], isIdList);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const toggleSaved = (id: string) => setSaved(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [id, ...prev].slice(0, 500)));
 
   const refresh = useCallback(async () => {
     try {
@@ -98,10 +106,11 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
         resources: group.resources.filter(resource =>
           snapshot.isAdmin && tab === 'REPORTS'
             ? Boolean(resource.reports?.length)
-            : resource.status === (snapshot.isAdmin ? tab : 'APPROVED')),
+            : resource.status === (snapshot.isAdmin ? tab : 'APPROVED'))
+          .filter(resource => !savedOnly || saved.includes(resource.id)),
       }))
       .filter(group => group.resources.length > 0);
-  }, [snapshot.submissions, snapshot.isAdmin, tab, resourceQuery, semesterFilter, categoryFilter]);
+  }, [snapshot.submissions, snapshot.isAdmin, tab, resourceQuery, semesterFilter, categoryFilter, savedOnly, saved]);
 
   const paged = usePaged(visibleSubmissions, 8, [tab, resourceQuery, semesterFilter, categoryFilter].join('|'));
 
@@ -266,6 +275,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       <input aria-label="Search resources" value={resourceQuery} onChange={event => setResourceQuery(event.target.value)} placeholder="Search subject or resource title" />
       <select aria-label="Filter by semester" value={semesterFilter} onChange={event => setSemesterFilter(event.target.value)}><option value="ALL">All semesters</option>{Array.from({ length: 8 }, (_, index) => <option key={index + 1} value={index + 1}>Semester {index + 1}</option>)}</select>
       <select aria-label="Filter by category" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="ALL">All categories</option>{CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+      {!snapshot.isAdmin && <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(v => !v)}>{savedOnly ? 'Showing saved' : `Saved (${saved.length})`}</button>}
     </div>
 
     {snapshot.isAdmin && <div className="jt-resource-admin">
@@ -295,6 +305,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
             {snapshot.isAdmin && resource.status === 'PENDING' && <><button type="button" onClick={() => void moderate(resource.id, 'APPROVE')}>Approve</button><button type="button" onClick={() => void moderate(resource.id, 'REJECT')}>Reject</button></>}
             {snapshot.isAdmin && <><button type="button" onClick={() => void editTitle(resource)}>Edit title</button><button type="button" onClick={() => void deleteResource(resource)}>Delete</button></>}
             {!snapshot.isAdmin && resource.status === 'PENDING' && <button type="button" onClick={() => void deleteResource(resource)}>Delete</button>}
+            {!snapshot.isAdmin && resource.status === 'APPROVED' && <button type="button" aria-pressed={saved.includes(resource.id)} onClick={() => toggleSaved(resource.id)}>{saved.includes(resource.id) ? 'Saved' : 'Save'}</button>}
             {!snapshot.isAdmin && resource.status === 'APPROVED' && <button type="button" onClick={() => { setReportingId(resource.id); setReportReason(''); }}>Report</button>}
           </div>
           {reportingId === resource.id && <div className="jt-resource-report-form"><label>Why are you reporting this resource?<textarea value={reportReason} onChange={event => setReportReason(event.target.value)} maxLength={300} placeholder="Incorrect content, duplicate, inappropriate link…" /></label><button type="button" disabled={reportReason.trim().length < 3} onClick={() => void reportResource(resource.id)}>Send report</button><button type="button" onClick={() => setReportingId('')}>Cancel</button></div>}

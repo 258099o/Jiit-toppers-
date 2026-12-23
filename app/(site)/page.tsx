@@ -11,6 +11,7 @@ import { daysBetween, upcomingEntries } from '@/lib/calendar/jiit-calendar.mjs';
 import { dateRange } from '@/lib/calendar/format';
 import { getViewer } from '@/lib/auth/viewer';
 import { primaryNav } from '@/lib/site/nav';
+import { QuickSetup } from '@/components/home/quick-setup';
 
 export const metadata: Metadata = {
   title: 'JIIT Toppers: attendance, timetable, mess, exams and notes',
@@ -56,11 +57,11 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
             {user ? (
               <>
                 <h1 id="hero-title">{greeting}{firstName ? `, ${firstName}` : ''}.</h1>
-                <p className="lead home-greet-meta">
+                <div className="lead home-greet-meta">
                   {user.branch || semester
                     ? <span>{[user.branch?.name, semester ? `Semester ${semester}` : null].filter(Boolean).join(' · ')}</span>
-                    : <span>Add your branch and semester to see your own subjects and notes first. <Link href="/account">Set up profile</Link></span>}
-                </p>
+                    : <QuickSetup />}
+                </div>
               </>
             ) : (
               <>
