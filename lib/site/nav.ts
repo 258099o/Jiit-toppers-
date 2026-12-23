@@ -2,7 +2,7 @@ export type NavItem = {
   href: string;
   label: string;
   description: string;
-  icon: 'dashboard' | 'portal' | 'timetable' | 'mess' | 'calendar' | 'academics' | 'vault' | 'exams' | 'careers' | 'campus' | 'community' | 'hackathons';
+  icon: 'dashboard' | 'portal' | 'timetable' | 'mess' | 'calendar' | 'academics' | 'vault' | 'exams' | 'careers' | 'campus' | 'community' | 'hackathons' | 'classroom';
   keywords: string;
   /** Hidden from the desktop header bar (still in the drawer, footer and search). */
   headerHidden?: boolean;
@@ -18,6 +18,7 @@ export const primaryNav: NavItem[] = [
   { href: '/calendar', label: 'Calendar', description: 'JIIT academic calendar & holidays', icon: 'calendar', keywords: 'calendar academic holiday holidays break vacation diwali holi t1 t2 end sem exam dates results registration', headerMore: true },
   { href: '/academics', label: 'Academics', description: 'Grades, attendance, SGPA & CGPA', icon: 'academics', keywords: 'grades gpa sgpa cgpa attendance credits subjects semester forecast calculator csv import' },
   { href: '/vault', label: 'Study Vault', description: 'Notes, PYQs & shared resources', icon: 'vault', keywords: 'notes pyq papers resources library drive tutorial lab book cheat sheet' },
+  { href: '/classroom', label: 'Classroom', description: 'Assignments due & class announcements', icon: 'classroom', keywords: 'google classroom assignment homework due deadline submit turn in announcement teacher coursework', headerMore: true },
   { href: '/exams', label: 'Exams', description: 'Schedules, countdowns & revision', icon: 'exams', keywords: 'exam schedule t1 t2 t3 end sem revision calendar ics study planner tasks' },
   { href: '/careers', label: 'Careers', description: 'Placements, applications & prep', icon: 'careers', keywords: 'placement internship job application resume interview prep company', headerMore: true },
   { href: '/campus', label: 'Campus', description: 'Announcements, events & clubs', icon: 'campus', keywords: 'announcement event club calendar sector 62 128 campus links utilities', headerMore: true },
@@ -36,6 +37,7 @@ export const dashboardNav: NavItem = {
 export type QuickAction = { label: string; href: string; hint: string; keywords: string };
 
 export const quickActions: QuickAction[] = [
+  { label: 'What assignments are due?', href: '/classroom', hint: 'Classroom', keywords: 'classroom assignment homework due deadline pending' },
   { label: 'Check my live attendance', href: '/portal', hint: 'My JIIT', keywords: 'attendance live portal webkiosk bunk' },
   { label: 'What class do I have next?', href: '/timetable', hint: 'Timetable', keywords: 'timetable next class room today schedule' },
   { label: 'What\'s in the mess today?', href: '/mess', hint: 'Mess menu', keywords: 'mess menu food lunch dinner today' },

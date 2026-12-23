@@ -242,7 +242,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       <NextClassCard />
 
-      {user && classroomConfig() && <ClassroomPanel notice={classroom} />}
+      {user && classroomConfig() && <ClassroomPanel notice={classroom} compact />}
 
       <div className="dash-grid">
         {layout.map((id, index) => (
