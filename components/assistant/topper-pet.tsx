@@ -8,6 +8,12 @@ import { useVoiceChat } from './use-voice-chat';
 import { ASK_TOPPER_EVENT } from '@/lib/site/events';
 import { dispatchAiPetEvent, sendAiPetMessage, type AiPetChatTurn } from '@/lib/ai-pet-bridge';
 import { myDataFor } from '@/lib/client/assistant-context';
+import { useRouter } from 'next/navigation';
+import { parseAction } from '@/lib/assistant/actions.mjs';
+import { briefNow, runTopperAction } from '@/lib/client/automation';
+import { rememberTarget } from '@/lib/client/attendance-history';
+import { istYmd } from '@/lib/calendar/festivals.mjs';
+import { dashboardNav, primaryNav } from '@/lib/site/nav';
 import { LOCAL_AI_SIZE, askLocalAi, detectLocalAi, enableLocalAi, getLocalAi, getLocalAiServer, subscribeLocalAi, stopLocalAi, cancelLocalAi } from '@/lib/client/local-ai';
 import './topper-pet.css';
 
@@ -30,15 +36,15 @@ const WALK_SPEED = 46; // px per second
 const SLEEP_AFTER_MS = 60_000;
 
 const PROMPTS: Record<string, string[]> = {
-  portal: ['How is attendance calculated?', 'Is my password stored?', 'Add exams to my planner'],
-  academics: ['How do I calculate SGPA?', 'What SGPA do I need for 8 CGPA?', 'Import grades from CSV'],
-  exams: ['When is T1?', 'When are end-sem exams?', 'Plan revision for T2'],
+  portal: ['Which subject is my attendance worst in?', 'How many classes can I miss?', 'Set attendance target to 80'],
+  academics: ['What grades will I get this semester?', 'What SGPA am I heading for?', 'What SGPA do I need for 8 CGPA?'],
+  exams: ['Plan my revision', 'When is my next exam?', 'Add task solve T2 past papers by friday'],
   resources: ['Find notes for a subject', 'How do I share notes?', 'Where are past papers?'],
   placements: ['Track my applications', 'Prep plan for placements', 'Share an interview experience'],
-  default: ['Explain Fourier series simply', 'Solve: integral of x·eˣ dx', 'When is the next holiday?', "What's in the mess today?"],
+  default: ["What's on today?", 'Plan my revision', 'Explain Fourier series simply', "What's in the mess today?"],
   mess: ["What's in the mess today?", 'When is dinner?', 'Weather at JIIT now?'],
   timetable: ['When is T1?', 'When do classes start?', 'Next holiday?'],
-  dashboard: ['Make me a T2 study plan', 'Explain recursion with an example', 'When are end-sem exams?'],
+  dashboard: ["What's on today?", 'Plan my revision', 'What SGPA am I heading for?'],
 };
 
 const TIPS: Record<string, string> = {
@@ -132,6 +138,8 @@ export function TopperPet({ currentSection, endpoint, firstName = null }: { curr
     { role: 'assistant', text: `Hoo${firstName ? `, ${firstName}` : ''}! I'm Topper. Ask me any study doubt or problem to solve, code to explain, or anything about JIIT: dates, mess, attendance, notes, placements. Tap the mic to talk.` },
   ]);
 
+  const router = useRouter();
+  const briefed = useRef(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -270,6 +278,13 @@ export function TopperPet({ currentSection, endpoint, firstName = null }: { curr
       later(() => setMood('idle'), 1200);
     }
     setOpen(next);
+    if (next && !briefed.current) {
+      briefed.current = true;
+      const items = briefNow();
+      if (items.length) {
+        setMessages(previous => [...previous, { role: 'assistant', text: `Here’s your day:\n${items.map(item => `- ${item.text}`).join('\n')}`, links: items.slice(0, 3).map(item => ({ label: item.id === 'attendance' ? 'Attendance' : item.id === 'exam' || item.id === 'plan' || item.id === 'tasks' || item.id === 'today' ? 'Study plan' : item.id === 'class' ? 'Timetable' : item.id === 'classroom' ? 'Classroom' : 'Open', href: item.href })).filter((link, i, all) => all.findIndex(other => other.href === link.href) === i) }]);
+      }
+    }
     if (next) void detectLocalAi();
     dispatchAiPetEvent(next ? 'open' : 'close', { section: currentSection });
   };
@@ -280,6 +295,22 @@ export function TopperPet({ currentSection, endpoint, firstName = null }: { curr
     const history: Turn[] = [...messages, { role: 'user' as const, text: prompt }];
     setMessages(history);
     setInput('');
+    // Things Topper can just do, on this device.
+    const action = parseAction(prompt, istYmd(), [...primaryNav, dashboardNav]);
+    if (action) {
+      const done = runTopperAction(action, value => { rememberTarget(value); return Boolean(window.localStorage.getItem('jiit-toppers:attendance-history:v1')); });
+      setMessages(previous => [...previous, { role: 'assistant', text: done.reply, links: done.links }]);
+      setMood('cheer');
+      later(() => setMood('idle'), 1100);
+      if (done.navigate) router.push(done.navigate);
+      return speakable(done.reply);
+    }
+    if (/^(what'?s|what is) (on )?(today|my day)\??$|^(brief|today|my day)\??$/i.test(prompt)) {
+      const items = briefNow();
+      const reply = items.length ? items.map(item => `- ${item.text}`).join('\n') : 'Nothing needs you today. Connect My JIIT and add your timetable, and I’ll tell you your next class, exams and attendance each day.';
+      setMessages(previous => [...previous, { role: 'assistant', text: reply }]);
+      return speakable(reply);
+    }
     setSending(true);
     setMood('think');
     try {

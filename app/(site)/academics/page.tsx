@@ -39,8 +39,8 @@ export default async function AcademicsPage({ searchParams }: { searchParams: Pr
     <div className="container stack stack-lg">
       <PageHeader
         title="Academics"
-        lead="Your grades, SGPA and CGPA calculators, and attendance planning."
-        actions={<Link href="/academics?tab=records" className="btn btn-brand"><ClipboardList size={16} aria-hidden="true" /> Manage records</Link>}
+        lead="Your grades, SGPA and CGPA, tracked and predicted from your JIIT record."
+        actions={<Link href="/academics?tab=forecast" className="btn btn-brand"><ClipboardList size={16} aria-hidden="true" /> See my predictions</Link>}
       />
 
       <UrlTabs<Tab>
@@ -76,9 +76,7 @@ function DatabaseDown() {
 function Overview({ summary }: { summary: AcademicSummary }) {
   if (summary.terms.length === 0) {
     return (
-      <EmptyState icon={BookOpenCheck} title="No academic records yet" description="Add a semester and its subjects, or import a CSV you exported yourself. Your SGPA, CGPA and attendance trends will appear here.">
-        <Link href="/academics?tab=records" className="btn btn-brand">Add your first semester</Link>
-      </EmptyState>
+      <CgpaPredictor />
     );
   }
 

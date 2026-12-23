@@ -6,6 +6,7 @@ import { currentJiitRecord } from '@/lib/client/jiit-record';
 import { TIMETABLE_KEY } from '@/components/timetable/use-timetable';
 
 const TASKS_KEY = 'jiit-toppers:study-tasks:v1';
+const HISTORY_KEY = 'jiit-toppers:attendance-history:v1';
 
 function readJson(key: string): unknown {
   try { return JSON.parse(window.localStorage.getItem(key) ?? 'null'); } catch { return null; }
@@ -24,6 +25,7 @@ export function myDataFor(question: string): string {
     record: currentJiitRecord(),
     timetable: Array.isArray(timetable) ? timetable : [],
     tasks: Array.isArray(tasks) ? tasks : [],
+    history: readJson(HISTORY_KEY) as never,
     today: istYmd(),
   });
 }

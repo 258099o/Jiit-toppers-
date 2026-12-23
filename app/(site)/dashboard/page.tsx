@@ -17,6 +17,7 @@ import { CustomizeDashboard, type WidgetMeta } from '@/components/dashboard/cust
 import { LocalExamsWidget, LocalTasksWidget } from '@/components/dashboard/local-widgets';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { NextClassCard } from '@/components/timetable/next-class-card';
+import { DailyBrief } from '@/components/automation/daily-brief';
 import { ClassroomPanel } from '@/components/classroom/classroom-panel';
 import { classroomConfig } from '@/lib/server/classroom';
 import { ProgressRing, Stat, formatDate, timeAgo } from '@/components/ui/display';
@@ -228,6 +229,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </div>
         </div>
       </header>
+
+      <DailyBrief />
 
       {!user && <ViewerGate viewer={viewer} next="/dashboard" feature="dashboard widgets" />}
 

@@ -7,6 +7,7 @@ import { EmptyState, formatDate } from '@/components/ui/display';
 import { useAttendanceHistory } from '@/lib/client/attendance-history';
 import { attendanceRisk, latestSubjects } from '@/lib/attendance/history.mjs';
 import { PortalConnect } from './portal-connect';
+import { DailyBrief } from '@/components/automation/daily-brief';
 import { PortalRecord } from './portal-record';
 
 export type PortalAccount = { firstName: string | null; branch: string | null; semester: number | null };
@@ -43,6 +44,8 @@ export function PortalHome({ account, openConnect = false }: { account: PortalAc
         </div>
         <Link href="/account" className="btn btn-ghost btn-sm">Edit profile</Link>
       </section>
+
+      <DailyBrief compact />
 
       <section className="card stack" aria-labelledby="portal-attendance-title">
         <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>

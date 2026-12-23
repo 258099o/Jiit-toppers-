@@ -133,7 +133,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
       <section data-fort-stop className="home-section home-foot" aria-label="About">
         <div className="container">
           <p className="small muted">
-            Built by JIIT students, not affiliated with JIIT. Your grades and applications are private to you, and every number links to its source.{' '}
+            Built by JIIT students, not affiliated with JIIT. Your grades and applications are private to you.{' '}
             <Link href="/settings#data">How your data is handled <ArrowRight size={13} aria-hidden="true" /></Link>
           </p>
         </div>

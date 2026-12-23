@@ -65,3 +65,12 @@ export const legacyHashRoutes: Record<string, string> = {
   community: '/community',
   hackathons: '/campus?tab=hackathons',
 };
+
+/** How the header groups the sections: a few labelled menus instead of a long row. */
+export type NavGroup = { id: string; label: string; hint: string; items: NavItem[] };
+const pick = (...hrefs: string[]) => hrefs.flatMap(href => primaryNav.filter(item => item.href === href));
+export const navGroups: NavGroup[] = [
+  { id: 'jiit', label: 'My JIIT', hint: 'Your college day', items: pick('/portal', '/timetable', '/classroom') },
+  { id: 'study', label: 'Study', hint: 'Grades, exams and notes', items: pick('/academics', '/exams', '/vault') },
+  { id: 'campus', label: 'Campus', hint: 'Food, dates, people and careers', items: pick('/mess', '/calendar', '/campus', '/careers', '/community') },
+];

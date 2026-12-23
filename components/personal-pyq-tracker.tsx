@@ -142,7 +142,7 @@ export function PersonalPyqTracker() {
         <div className="jt-grid jt-two">
           <label>Paper title<input required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Data Structures End Semester" /></label>
           <label>Subject (optional)<input maxLength={80} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject name or code" /></label>
-          <label>Source URL<input required type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" /></label>
+          <label>Link<input required type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" /></label>
           <label>Paper year (optional)<input inputMode="numeric" maxLength={4} value={year} onChange={(e) => setYear(e.target.value)} placeholder="2025" /></label>
         </div>
         <label>Personal notes (optional)<textarea maxLength={1000} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Topics to revise, attempt notes…" /></label>
@@ -165,7 +165,7 @@ export function PersonalPyqTracker() {
               {entry.notes && <p>{entry.notes}</p>}
               <label>Preparation status<select value={entry.status} onChange={(e) => commitEntries(entries.map((item) => item.id === entry.id ? { ...item, status: e.target.value as Status } : item))}>{statuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></label>
               <div className="jt-source-footer">
-                <a href={entry.url} target="_blank" rel="noopener noreferrer">Open original source <ExternalLink size={14} aria-hidden="true" /></a>
+                <a href={entry.url} target="_blank" rel="noopener noreferrer">Open <ExternalLink size={14} aria-hidden="true" /></a>
                 <button className="jt-secondary" type="button" aria-label={`Delete ${entry.title}`} onClick={() => commitEntries(entries.filter((item) => item.id !== entry.id))}><Trash2 size={15} /> Delete</button>
               </div>
             </article>

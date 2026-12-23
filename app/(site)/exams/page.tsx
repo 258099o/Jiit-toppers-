@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { CalendarClock, CalendarDays, Download, Sparkles, Timer } from 'lucide-react';
 import { Countdown } from '@/components/exams/countdown';
 import { RevisionPlanner } from '@/components/exams/revision-planner';
+import { AutoRevisionCard } from '@/components/automation/daily-brief';
 import { ExamSchedulePlanner } from '@/components/exam-schedule-planner';
 import { StudyPlanner } from '@/components/study-planner';
 import { EmptyState, PageHeader, formatDate } from '@/components/ui/display';
@@ -48,7 +49,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
         ]}
         panels={{
           mine: <div className="stack"><ExamDay /><div className="legacy-ui"><ExamSchedulePlanner /></div>{exams && exams.length > 0 && <PublishedSchedule exams={exams} semester={semester} />}</div>,
-          study: <div className="stack"><RevisionPlanner /><div className="legacy-ui"><StudyPlanner /></div></div>,
+          study: <div className="stack"><AutoRevisionCard /><div className="legacy-ui"><StudyPlanner /></div><details className="card"><summary className="strong">Plan topics yourself</summary><div style={{ marginTop: 12 }}><RevisionPlanner /></div></details></div>,
           focus: <div className="stack"><FocusTimer /><Flashcards /></div>,
         }}
       />

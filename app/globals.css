@@ -490,23 +490,12 @@ button:disabled { cursor: not-allowed; }
 
 .mobile-toggle { display: none; }
 
-.nav-link { gap: 7px; }
-.nav-link > svg { position: relative; z-index: 1; flex: none; opacity: 0.85; }
-.nav-link[aria-current='page'] > svg { opacity: 1; }
 .menu-item.menu-item-rich { align-items: flex-start; min-width: 250px; }
 .menu-item-rich > svg { margin-top: 3px; }
 .menu-item-rich > span { display: grid; gap: 1px; }
 .menu-item-rich small { font-size: 0.76rem; color: var(--ink-3, var(--ink-2)); font-weight: 400; }
-/* Mid-size screens: icon-only links (label kept for screen readers), so the bar stays. */
-@media (max-width: 1180px) {
-  .nav-link { padding: 8px 10px; }
-  .nav-link:not([aria-current='page']) .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .search-trigger .search-label { display: none; }
-  .search-trigger { width: 38px; padding: 0; justify-content: center; }
-  .brand-name small { display: none; }
-}
-@media (max-width: 900px) {
-  .nav-desktop { display: none; }
+@media (max-width: 860px) {
+  .nav-desktop, .nav-groups { display: none; }
   .mobile-toggle { display: inline-grid; }
   .header-actions { margin-left: auto; }
 }
@@ -3333,3 +3322,54 @@ h4, .h5 { font-size: 1.02rem; font-weight: 650; }
 }
 .marks-pdf { width: 100%; height: min(78vh, 900px); border: 1px solid var(--stone-line); border-radius: 8px; background: var(--surface-2); }
 @media (max-width: 640px) { .marks-pdf { height: 60vh; } }
+
+/* Automatic daily brief and revision plan */
+.brief-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.brief-list li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: start; padding: 9px 10px; border-radius: 10px; border-left: 3px solid transparent; }
+.brief-list li > svg { margin-top: 3px; }
+.brief-list li a { color: inherit; text-decoration: none; line-height: 1.45; }
+.brief-list li a:hover { text-decoration: underline; }
+.brief-list li[data-tone='urgent'] { border-left-color: var(--danger, #b4473c); background: color-mix(in srgb, var(--danger, #b4473c) 9%, transparent); }
+.brief-list li[data-tone='urgent'] > svg { color: var(--danger, #b4473c); }
+.brief-list li[data-tone='warn'] { border-left-color: var(--warning, #c58b22); background: color-mix(in srgb, var(--warning, #c58b22) 8%, transparent); }
+.brief-list li[data-tone='good'] > svg { color: var(--success, #3f8f5a); }
+.auto-plan { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.auto-plan li { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 10px; font-size: 0.9rem; padding: 6px 0; border-top: 1px solid var(--border); }
+.auto-plan li:first-child { border-top: 0; }
+@media (max-width: 480px) { .auto-plan li { grid-template-columns: 1fr; gap: 2px; } }
+
+/* Header sections: "Today" and three labelled groups, each opening a panel. */
+.nav-groups { display: flex; align-items: center; gap: 4px; margin-inline: auto; padding: 4px; border-radius: 10px; background: rgba(0, 0, 0, 0.22); border: 1px solid #4a443c; }
+.nav-group { position: relative; }
+.nav-group-btn { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; font-family: var(--font-head); font-weight: 700; font-size: 0.92rem; letter-spacing: 0.02em; color: var(--ink-2); text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.nav-group-btn > :not(.nav-group-indicator) { position: relative; z-index: 1; }
+.nav-group-btn:hover, .nav-group-btn[aria-expanded='true'] { color: #fff6df; background: rgba(255, 255, 255, 0.07); }
+.nav-group-btn[aria-current='page'], .nav-group-btn[data-current] { color: #fff6df; }
+.nav-group-btn:focus-visible { outline: 2px solid var(--brass-2); outline-offset: 2px; }
+.nav-group-indicator { position: absolute; inset: 0; z-index: 0; border-radius: 8px; background: linear-gradient(180deg, #8e2433, #5c121c); border: 1px solid #2a080d; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -2px 0 var(--brass-2); }
+.nav-group-current { font-family: var(--font-sans); font-weight: 600; font-size: 0.76rem; letter-spacing: 0; padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.3); color: #f3dca0; }
+.nav-group-chevron { opacity: 0.75; transition: transform 0.18s var(--ease-out); }
+.nav-group-btn[aria-expanded='true'] .nav-group-chevron { transform: rotate(180deg); }
+.nav-panel { position: absolute; top: calc(100% + 12px); left: 50%; translate: -50% 0; z-index: 60; width: min(380px, 92vw); padding: 8px; border-radius: 14px; color: var(--ink); background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 30%), #24211e; border: 1px solid #0f0d0b; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -2px 0 color-mix(in srgb, var(--brass-2) 60%, transparent), 0 26px 50px -18px rgba(0, 0, 0, 0.75); }
+.nav-panel-hint { margin: 4px 10px 6px; font-size: 0.76rem; color: var(--muted); }
+.nav-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.nav-panel-link { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 12px; align-items: center; padding: 9px 10px; border-radius: 10px; color: var(--ink); text-decoration: none; }
+.nav-panel-link:hover, .nav-panel-link:focus-visible { background: rgba(255, 255, 255, 0.07); outline: none; }
+.nav-panel-link:focus-visible { box-shadow: 0 0 0 2px var(--brass-2); }
+.nav-panel-link[aria-current='page'] { background: rgba(142, 36, 51, 0.38); box-shadow: inset 3px 0 0 var(--brass-2); }
+.nav-panel-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: rgba(0, 0, 0, 0.3); border: 1px solid #4a443c; color: #e6c15a; }
+.nav-panel-text strong { display: block; font-size: 0.94rem; }
+.nav-panel-text small { display: block; margin-top: 1px; font-size: 0.78rem; line-height: 1.35; color: var(--muted); }
+@media (max-width: 1100px) { .nav-group-current { display: none; } .nav-group-btn { padding: 0 11px; } }
+@media (max-width: 960px) { .brand-name small { display: none; } .search-trigger .search-label { display: none; } .search-trigger { width: 38px; padding: 0; justify-content: center; } }
+@media (prefers-reduced-motion: reduce) { .nav-group-chevron { transition: none; } }
+.drawer-group + .drawer-group { margin-top: 6px; }
+.drawer-group-label { margin: 10px 12px 4px; font-family: var(--font-head); font-weight: 700; font-size: 0.84rem; letter-spacing: 0.04em; color: var(--muted); }
+@media (max-width: 860px) { .nav-groups { display: none; } }
+/* Phones: the tab bar's "More" opens the same drawer, so the header drops its
+   duplicate menu button and tightens up to fit. */
+@media (max-width: 640px) {
+  .mobile-toggle { display: none; }
+  .header-actions { gap: 6px; }
+}
+@media (max-width: 380px) { .site-header .brand-name { font-size: 0.95rem; } }

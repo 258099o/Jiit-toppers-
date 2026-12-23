@@ -8,7 +8,7 @@ import { loadCampus } from '@/lib/server/campus';
 
 export const metadata: Metadata = {
   title: 'Campus',
-  description: 'Sourced announcements, upcoming events, student clubs and hackathons at JIIT Noida, with links to official pages.',
+  description: 'Announcements, upcoming events, student clubs and hackathons at JIIT Noida.',
 };
 export const dynamic = 'force-dynamic';
 
@@ -40,7 +40,7 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
     <div className="container stack stack-lg">
       <PageHeader
         title="Campus"
-        lead="Announcements, events, clubs and hackathons, each linked to its source."
+        lead="What’s happening on campus: events, news, clubs and hackathons."
       />
 
       <UrlTabs<Tab>

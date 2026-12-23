@@ -13,7 +13,7 @@ import { loadApprovedExperiences, loadOpportunities } from '@/lib/server/careers
 
 export const metadata: Metadata = {
   title: 'Careers',
-  description: 'Sourced JIIT placement statistics, a private application tracker, resume versions, moderated interview experiences and verified opportunities.',
+  description: 'JIIT placement statistics, a private application tracker, resume versions, interview experiences and open opportunities.',
 };
 export const dynamic = 'force-dynamic';
 

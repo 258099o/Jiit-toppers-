@@ -7,6 +7,18 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-23',
+    title: 'Your day worked out for you, a Topper that does things, and a new nav bar',
+    items: [
+      'The dashboard and My JIIT open with today worked out: your class right now, the next exam, which subject’s attendance needs you, overdue tasks and Classroom work due soon.',
+      'One tap builds a revision plan from your datesheet, with more sessions for weaker subjects and a final review the day before each paper.',
+      'Topper now does things, not just answers: “plan my revision”, “add task solve T2 papers by friday”, “set attendance target to 80” or “open timetable”. It also tells you your day when you open it.',
+      'Topper knows where each subject’s attendance is heading by the end of the semester.',
+      'The nav bar is now four clear sections (Today, My JIIT, Study, Campus); each opens a panel that says what every page is for, and the phone menu uses the same groups.',
+      'Academics shows your synced JIIT grades and predictions straight away, instead of asking you to type a semester.',
+    ],
+  },
+  {
+    date: '2026-12-23',
     title: 'Grades that predict themselves, fewer tabs, a cleaner nav bar',
     items: [
       'The CGPA predictor needs no typing: it learns from your past grade cards and predicts every subject’s grade, your SGPA, your CGPA after this semester and where you’ll graduate. Each mark JIIT publishes moves it.',
@@ -14,7 +26,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Topper can answer “what grade will I get?” and “what SGPA am I heading for?” from your own predictions.',
       'Fewer tabs everywhere: related sections now sit together (Exams 3, Careers 3, Vault 3, Campus 3, My JIIT 4). Old links still open the right place.',
       'Hackathons moved into Campus, next to events and clubs.',
-      'The nav bar keeps its links on mid-size screens with icons and names in tooltips, and the More menu says what each section is for.',
     ],
   },
   {
