@@ -75,7 +75,10 @@ export function CgpaPredictor({ fromRecords = [] }: { fromRecords?: Sem[] }) {
   // Expected SGPA from each subject's expected points (more accurate than rounding to letters first), with a likely range.
   const gradedCredits = graded.reduce((n, s) => n + (s.credits > 0 ? s.credits : 0), 0);
   const expected = (pick: (s: (typeof graded)[number]) => number) => Math.round((graded.reduce((n, s) => n + (s.credits > 0 ? s.credits * pick(s) : 0), 0) / gradedCredits) * 100) / 100;
-  const sgpa = gradedCredits ? { sgpa: expected(s => s.auto!.points), credits: gradedCredits } : sgpaFromGrades([]);
+  // With no subjects synced for this semester yet, the SGPA comes from the student's own semester trend instead.
+  const pace = predictFinal({ semesters: past, totalSemesters: SEMESTERS });
+  const fromTrend = !gradedCredits && pace && pace.trendPath.length ? { sgpa: pace.trendPath[0], credits: pace.creditsPerSemester } : null;
+  const sgpa = gradedCredits ? { sgpa: expected(s => s.auto!.points), credits: gradedCredits } : fromTrend ?? sgpaFromGrades([]);
   const sgpaRange = gradedCredits ? { low: expected(s => GRADE_POINTS[s.auto!.low]), high: expected(s => GRADE_POINTS[s.auto!.high]) } : null;
   const now = cgpaFrom(past);
   const thisSem: Sem | null = sgpa ? { semester: (past.at(-1)?.semester ?? 0) + 1, sgpa: sgpa.sgpa, credits: sgpa.credits } : null;
@@ -98,7 +101,7 @@ export function CgpaPredictor({ fromRecords = [] }: { fromRecords?: Sem[] }) {
       <section className="card stack cp-hero" aria-labelledby="cp-hero">
         <h3 id="cp-hero" className="sr-only">Prediction</h3>
         <div className="cp-figures">
-          {sgpa && <div><span className="small muted">SGPA this semester</span><strong>{f2(sgpa.sgpa)}</strong>{sgpaRange && sgpaRange.high - sgpaRange.low >= 0.1 && <span className="tiny muted">likely {f2(sgpaRange.low)} to {f2(sgpaRange.high)}</span>}</div>}
+          {sgpa && <div><span className="small muted">{fromTrend ? 'SGPA next semester, on your trend' : 'SGPA this semester'}</span><strong>{f2(sgpa.sgpa)}</strong>{sgpaRange && sgpaRange.high - sgpaRange.low >= 0.1 && <span className="tiny muted">likely {f2(sgpaRange.low)} to {f2(sgpaRange.high)}</span>}</div>}
           {(after ?? now) && <div><span className="small muted">{after ? 'CGPA after this semester' : 'CGPA now'}</span><strong>{f2((after ?? now)!.cgpa)}</strong></div>}
           {finish && finish.remainingSemesters > 0 && <div><span className="small muted">CGPA at graduation, on this pace</span><strong>{f2(finish.trend)}</strong></div>}
         </div>

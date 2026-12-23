@@ -11,6 +11,8 @@ import { allow } from '@/lib/server/ip-throttle';
 import { llmProvider } from '@/lib/server/llm';
 import { loadClassroom } from '@/lib/server/classroom';
 import { loadMessMenus } from '@/lib/server/mess';
+import { loadCampusRooms } from '@/lib/server/rooms';
+import { DAY_END, DAY_START, roomsAt, searchTeachers, teacherAt } from '@/lib/rooms/free-rooms.mjs';
 import { primaryNav, quickActions } from '@/lib/site/nav';
 import { searchContent } from '@/lib/server/search';
 import { loadCampusWeather } from '@/lib/server/weather';
@@ -81,6 +83,42 @@ async function classroomLine(request: NextRequest, cookies: NextResponse, userId
   return lines.join('\n');
 }
 
+/** Day (1 = Monday) and minute of the day in India. */
+function istClock() {
+  const d = new Date(Date.now() + 5.5 * 3_600_000);
+  return { day: d.getUTCDay() || 7, minute: d.getUTCHours() * 60 + d.getUTCMinutes() };
+}
+const hhmm = (m: number) => `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(m % 60).padStart(2, '0')} ${m < 720 ? 'am' : 'pm'}`;
+
+/** Free classrooms right now on both campuses, from timetables students shared. */
+async function roomsLine() {
+  const { day, minute } = istClock();
+  if (day === 7 || minute < DAY_START || minute >= DAY_END) return 'It is outside class hours (Monday to Saturday, 8 am to 6 pm), so most rooms are free. The Free rooms page (/rooms) lets you pick a time to plan ahead.';
+  const lines: string[] = [];
+  for (const campus of ['62', '128'] as const) {
+    const data = await loadCampusRooms(campus).catch(() => null);
+    if (!data?.rooms.length) { lines.push(`Sector ${campus}: no rooms known yet (students fill this in by sharing their timetable on /rooms).`); continue; }
+    const free = roomsAt(data.rooms, day, minute).filter(r => r.free).slice(0, 8);
+    lines.push(`Sector ${campus}, free now: ${free.length ? free.map(r => `${r.room} (until ${r.freeUntil >= DAY_END ? 'end of day' : hhmm(r.freeUntil)})`).join(', ') : 'none known'}. Based on ${data.contributors} shared timetables; a room may still have an unshared class.`);
+  }
+  return lines.join('\n');
+}
+
+/** Where a teacher is teaching now and next, from shared timetables. */
+async function teacherLine(message: string) {
+  const name = message.replace(/\b(where|is|are|was|find|the|my|teacher|faculty|sir|ma'?am|madam|prof(essor)?|dr|mr|ms|mrs|class|now|today|right|teaching|kaha|hai|kahan)\b|[?.!,]/gi, ' ').trim();
+  if (name.length < 3) return null;
+  const { day, minute } = istClock();
+  for (const campus of ['62', '128'] as const) {
+    const data = await loadCampusRooms(campus).catch(() => null);
+    const hit = data ? searchTeachers(data.teachers, name)[0] : null;
+    if (!hit) continue;
+    const at = teacherAt(hit, day, minute);
+    return `${hit.name} (Sector ${campus}, from shared timetables): ${at.now ? `teaching in ${at.now.room} until ${hhmm(at.now.end)}` : 'not teaching right now'}${at.next ? `; next in ${at.next.room} at ${hhmm(at.next.start)}` : at.now ? '' : '; no more classes today'}. Office hours and leave are not known.`;
+  }
+  return `No teacher matching "${name.slice(0, 40)}" in the shared timetables yet. The Find a teacher tab on /rooms fills in as students share.`;
+}
+
 const CLASSROOM_WORDS = /\b(classroom|assignments?|homework|due|deadlines?|submit|submission|turn(ed)? in|announcements?|coursework|pending work)\b/;
 
 type Own = { request: NextRequest; cookies: NextResponse; userId: string | null; myData: string };
@@ -104,6 +142,14 @@ async function gatherFacts(message: string, signedIn: boolean, own: Own) {
   if (cal) {
     facts.push(cal);
     links.push({ label: 'JIIT calendar', href: '/calendar' });
+  }
+  if (/\b(free|empty|vacant|khali)\b.*\b(rooms?|class ?rooms?|labs?)\b|\brooms?\b.*\b(free|empty|vacant|khali)\b|\bstudy (space|spot)\b/.test(q)) {
+    facts.push(await roomsLine());
+    links.push({ label: 'Free rooms', href: '/rooms' });
+  }
+  if (/\b(where is|where's|kaha|kahan|find)\b.*\b(sir|ma'?am|madam|prof|professor|dr|teacher|faculty)\b|\b(sir|ma'?am|prof|dr)\b.*\b(where|kaha|kahan)\b/.test(q)) {
+    const line = await teacherLine(message);
+    if (line) { facts.push(line); links.push({ label: 'Find a teacher', href: '/rooms?tab=teachers' }); }
   }
   if (/\b(weather|rain|temperature|temp|hot|cold|fog|sunset|sunrise|morning|evening|night|mausam|barish)\b/.test(q)) {
     facts.push(await weatherLine());
