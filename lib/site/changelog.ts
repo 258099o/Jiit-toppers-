@@ -7,12 +7,15 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-23',
-    title: 'Classroom deadlines, marks PDF and a dragon over the fort',
+    title: 'Classroom deadlines, a stone castle and a real night sky',
     items: [
       'A Classroom page lists assignments due across all your classes, adds them to your study plan and exports the due dates to your calendar.',
       'My JIIT shows your marks straight from JIIT’s marks sheet, ready to open or download.',
       'Sort attendance by lowest percentage first to see which subjects are closest to the cut-off.',
-      'Now and then a dragon flies in, lands on the fort wall, roars and leaves. Call it from search with “dragon”.',
+      'The fort is now a grey-stone castle above a town of stone houses under slate and tile roofs, with pine woods and snow-capped mountains behind.',
+      'Townsfolk keep India time: the streets fill in the morning, empty out by about 11 pm, and lamps go out house by house as people go to bed. The watch stays on the walls all night.',
+      'The moon rises and sets where it really does over JIIT Noida, in tonight’s real phase, and moonlight dims towards new moon.',
+      'On festival days a greeting card wishes you by name while the castle is decorated.',
       'Knights patrol the road and the wall guards carry shields, and torches after dark.',
     ],
   },

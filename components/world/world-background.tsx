@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { festivalOn, istYmd } from '@/lib/calendar/festivals.mjs';
-import { JIIT_NOIDA, solarAzimuth, solarElevation, type Weather } from '@/lib/world/sky.mjs';
+import { JIIT_NOIDA, moonPosition, solarAzimuth, solarElevation, type Weather } from '@/lib/world/sky.mjs';
 import { stationFor } from '@/lib/world/stations';
 import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs } from '@/lib/world/world-prefs';
 import type { FortWorld, SkyState } from './fort-world';
@@ -22,6 +22,7 @@ function skyNow(liveWeather: Weather | null): SkyState {
     mode,
     elevation: solarElevation(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon),
     azimuth: solarAzimuth(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon),
+    moon: moonPosition(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon),
     weather: prefs.weather === 'live' ? (liveWeather ?? 'clear') : prefs.weather,
     festival,
   };

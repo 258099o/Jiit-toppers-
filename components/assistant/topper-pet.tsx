@@ -7,6 +7,7 @@ import { RichText, speakable } from './rich-text';
 import { useVoiceChat } from './use-voice-chat';
 import { ASK_TOPPER_EVENT } from '@/lib/site/events';
 import { dispatchAiPetEvent, sendAiPetMessage, type AiPetChatTurn } from '@/lib/ai-pet-bridge';
+import { myDataFor } from '@/lib/client/assistant-context';
 import { LOCAL_AI_SIZE, askLocalAi, detectLocalAi, enableLocalAi, getLocalAi, getLocalAiServer, subscribeLocalAi, stopLocalAi, cancelLocalAi } from '@/lib/client/local-ai';
 import './topper-pet.css';
 
@@ -283,7 +284,7 @@ export function TopperPet({ currentSection, endpoint, firstName = null }: { curr
     setMood('think');
     try {
       const past = history.slice(-12).map(({ role, text }) => ({ role, text }));
-      const result = await sendAiPetMessage({ prompt, history: past, section: currentSection, customEndpoint: endpoint ?? '/api/assistant', voice });
+      const result = await sendAiPetMessage({ prompt, history: past, section: currentSection, customEndpoint: endpoint ?? '/api/assistant', voice, myData: myDataFor(prompt) });
       setConnected(result.mode === 'assistant_llm' || result.mode === 'connected_endpoint' || result.mode === 'connected_handler');
       let reply = result.reply;
       // No hosted model: answer on this device when it can (free, private).

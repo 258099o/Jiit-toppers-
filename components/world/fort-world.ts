@@ -3,14 +3,16 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { HOME_PATH, STATIONS, TOP, type Station, type Vec3 } from '@/lib/world/stations';
 import type { FestivalLook } from '@/lib/calendar/festivals.mjs';
 import { daylightFor, type Weather } from '@/lib/world/sky.mjs';
+import { istHour, lampShare, townActivity } from '@/lib/world/town-clock.mjs';
 import { buildCityDetails, buildFestivals, buildRain, buildVillagers, inHouse, type HouseSpot } from './life';
 import { buildMobs } from './mobs';
-import { buildDragon, DRAGON_EVENT } from './dragon';
-import { facadeTexture, plasterTexture, prng, rockTexture, sandTexture, sandstoneTexture, triplanar } from './textures';
+import { plasterTexture, prng, rockTexture, roofTexture, sandTexture, sandstoneTexture, triplanar } from './textures';
 
 /**
- * The 3D fort behind every page: a sandstone hill fort on a rock plateau above
- * a blue-washed city, lit by a physically based sky. Everything is built in
+ * The 3D fort behind every page: a grey-stone castle of the old kingdoms, with
+ * slate spires, square battlements and a keep, on a rock plateau above a town
+ * of stone and timber houses under slate and tile roofs and dark pine woods,
+ * lit by a physically based sky. Everything is built in
  * code (no downloaded models or images).
  *
  * The sky follows the real sun over JIIT Noida (or a fixed day or night look),
@@ -28,6 +30,8 @@ export type SkyState = {
   /** Sun elevation and azimuth (degrees), used in live mode. */
   elevation: number;
   azimuth: number;
+  /** The real moon over JIIT Noida (see moonPosition in lib/world/sky.mjs); absent: a fixed full moon. */
+  moon?: { elevation: number; azimuth: number; illumination: number; waxing: boolean };
   weather: Weather;
   festival: FestivalLook | null;
 };
@@ -55,7 +59,7 @@ const SUN_DIR = new THREE.Vector3(-0.62, 0.42, 0.66).normalize();
 const MOON_DIR = new THREE.Vector3(0.55, 0.62, -0.56).normalize();
 
 const LOOK = {
-  day: { fog: '#cdc8bd', fogDensity: 0.0019, exposure: 0.9, env: 0.45, light: '#ffdcae', intensity: 4.2, windows: 0, brazier: 0 },
+  day: { fog: '#b9c3cf', fogDensity: 0.0015, exposure: 0.9, env: 0.45, light: '#ffdcae', intensity: 4.2, windows: 0, brazier: 0 },
   night: { fog: '#141f3b', fogDensity: 0.0024, exposure: 1.15, env: 0.8, light: '#b3c8f0', intensity: 1.2, windows: 3.4, brazier: 110 },
 };
 
@@ -82,23 +86,24 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     sandstone: sandstoneTexture(aniso, texSize),
     rock: rockTexture(aniso, texSize),
     sand: sandTexture(aniso, texSize),
-    facade: facadeTexture(aniso, texSize),
     plaster: plasterTexture(aniso, Math.min(256, texSize)),
   };
   const stdMat = (params: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, ...params });
   const M = {
-    sand: triplanar(stdMat({ map: T.sand, roughness: 1 }), 18),
-    rock: triplanar(stdMat({ map: T.rock, roughness: 0.96 }), 14, T.sand),
-    ground: triplanar(stdMat({ map: T.sand, roughness: 1, vertexColors: true }), 18),
-    stone: triplanar(stdMat({ map: T.sandstone }), 4, undefined, TOP),
-    // Curtain walls lean back into the sun, so they get a deeper ochre to stay sandstone rather than bleach.
-    wallStone: triplanar(stdMat({ map: T.sandstone, color: '#c9c4ba' }), 4, undefined, TOP),
-    stoneDark: triplanar(stdMat({ map: T.sandstone, color: '#a7a299' }), 4, undefined, TOP),
-    trim: triplanar(stdMat({ map: T.sandstone, color: '#e9e4d8', roughness: 0.85 }), 2.2, undefined, TOP),
-    paving: triplanar(stdMat({ map: T.sandstone, color: '#cfc9bc', roughness: 0.95 }), 3.2),
-    dome: triplanar(stdMat({ map: T.plaster, color: '#5d6470', roughness: 0.7 }), 4),
-    house: triplanar(stdMat({ map: T.facade, roughness: 0.9 }), 4, T.plaster, TOP),
-    brass: stdMat({ color: '#c39132', roughness: 0.35, metalness: 0.85 }),
+    sand: triplanar(stdMat({ map: T.sand, color: '#a3a98c', roughness: 1 }), 18),
+    rock: triplanar(stdMat({ map: T.rock, color: '#9a9ea4', roughness: 0.96 }), 14, T.sand),
+    ground: triplanar(stdMat({ map: T.sand, color: '#a3ab86', roughness: 1, vertexColors: true }), 18),
+    stone: triplanar(stdMat({ map: T.sandstone, color: '#d2d2d0' }), 4, undefined, TOP),
+    // Curtain walls lean back into the sun, so they are a shade darker to stay granite rather than bleach.
+    wallStone: triplanar(stdMat({ map: T.sandstone, color: '#c4c3bf' }), 4, undefined, TOP),
+    stoneDark: triplanar(stdMat({ map: T.sandstone, color: '#a19f9a' }), 4, undefined, TOP),
+    // Dressed quoins and string courses in a lighter, finer stone, as on real castles.
+    trim: triplanar(stdMat({ map: T.sandstone, color: '#c2bdb3', roughness: 0.88 }), 2.5, undefined, TOP),
+    paving: triplanar(stdMat({ map: T.sandstone, color: '#a8a8a3', roughness: 0.95 }), 3.2),
+    // Slate for the spires and roofs.
+    dome: triplanar(stdMat({ map: T.plaster, color: '#3e4552', roughness: 0.62 }), 4),
+    house: triplanar(stdMat({ map: T.sandstone, roughness: 0.92 }), 3.2, T.plaster, TOP),
+    brass: stdMat({ color: '#a8863c', roughness: 0.4, metalness: 0.85 }),
     wood: stdMat({ color: '#4b3220', roughness: 0.85 }),
     iron: stdMat({ color: '#2d2823', roughness: 0.55, metalness: 0.75 }),
     // Lamp-lit passage seen through the open gate.
@@ -107,9 +112,10 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     foliage: stdMat({ color: '#ffffff', roughness: 0.95 }),
     garden: stdMat({ color: '#55683a', roughness: 0.95 }),
     water: stdMat({ color: '#4d6b80', roughness: 0.12, metalness: 0.1 }),
-    clothRed: stdMat({ color: '#7d1d2a', roughness: 0.9, side: THREE.DoubleSide }),
-    clothSaffron: stdMat({ color: '#b88a22', roughness: 0.9, side: THREE.DoubleSide }),
-    clothIndigo: stdMat({ color: '#23262e', roughness: 0.9, side: THREE.DoubleSide }),
+    clothRed: stdMat({ color: '#5e2026', roughness: 0.9, side: THREE.DoubleSide }),
+    // House banners: crimson, old gold, and the grey and black of the north.
+    clothSaffron: stdMat({ color: '#7d6a3e', roughness: 0.9, side: THREE.DoubleSide }),
+    clothIndigo: stdMat({ color: '#2b2f37', roughness: 0.9, side: THREE.DoubleSide }),
     ember: new THREE.MeshBasicMaterial({ color: '#ff9a3c' }),
   };
 
@@ -124,7 +130,11 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   arch.translate(0, 0, -0.5);
   arch.scale(1, 1 / 1.1, 1);
 
-  // A Rajput dome: a slight bulge above the drum, drawn in to a point.
+  // A slate spire: a steep cone with a slight flare at the eaves.
+  const spireProfile = [
+    [0, 0], [1.06, 0], [1.0, 0.08], [0.78, 0.42], [0.52, 0.82], [0.26, 1.2], [0.06, 1.48], [0, 1.52],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  // A rounded bowl (cauldrons, braziers).
   const domeProfile = [
     [0.0, 0], [1.0, 0], [1.08, 0.22], [1.06, 0.48], [0.92, 0.78], [0.68, 1.06], [0.4, 1.28], [0.16, 1.44], [0.05, 1.52], [0, 1.56],
   ].map(([x, y]) => new THREE.Vector2(x, y));
@@ -132,7 +142,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   const G = {
     box: new THREE.BoxGeometry(1, 1, 1),
     cyl: new THREE.CylinderGeometry(1, 1, 1, 28),
-    dome: new THREE.LatheGeometry(domeProfile, 28),
+    dome: new THREE.LatheGeometry(spireProfile, 20),
+    bowl: new THREE.LatheGeometry(domeProfile, 28),
     arch,
     leaf: (() => {
       const g = new THREE.IcosahedronGeometry(1, 2);
@@ -174,7 +185,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   };
   const dome = (x: number, y: number, z: number, r: number) => {
     add(G.dome, M.dome, x, y, z, r, r, r);
-    cyl(M.brass, x, y + r * 1.5, z, 0.06 * r + 0.05, 0.5 * r + 0.3);
+    cyl(M.iron, x, y + r * 1.48, z, 0.03 * r + 0.03, 0.3 * r + 0.3);
   };
 
   /** Arched openings in a row along x (facing +z) or along z (facing +x). */
@@ -206,12 +217,19 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     add(clothGeo, cloth, x, y + 3.8, z, 1, 1, 1);
   }
 
-  function chhatri(x: number, y: number, z: number, s = 1) {
-    const p = 1.1 * s;
-    box(M.trim, x, y, z, 3.0 * s, 0.35 * s, 3.0 * s);
-    for (const [dx, dz] of [[-p, -p], [p, -p], [-p, p], [p, p]]) cyl(M.trim, x + dx, y + 0.35 * s, z + dz, 0.16 * s, 1.9 * s);
-    box(M.trim, x, y + 2.25 * s, z, 3.4 * s, 0.32 * s, 3.4 * s);
-    dome(x, y + 2.57 * s, z, 1.35 * s);
+  /** An open round turret: a stone drum on corbels with a crenellated parapet, as on Doune's corners. */
+  function turret(x: number, y: number, z: number, s = 1) {
+    cyl(M.stone, x, y, z, 1.4 * s, 2.3 * s);
+    for (let k = 0; k < 12; k += 1) {
+      const a = (k / 12) * Math.PI * 2;
+      box(M.stoneDark, x + Math.cos(a) * 1.5 * s, y + 2.05 * s, z + Math.sin(a) * 1.5 * s, 0.26 * s, 0.5 * s, 0.4 * s, -a);
+    }
+    cyl(M.stone, x, y + 2.3 * s, z, 1.66 * s, 0.7 * s);
+    for (let k = 0; k < 10; k += 1) {
+      if (k % 2) continue;
+      const a = (k / 10) * Math.PI * 2;
+      box(M.stone, x + Math.cos(a) * 1.5 * s, y + 3.25 * s, z + Math.sin(a) * 1.5 * s, 0.62 * s, 0.55 * s, 0.36 * s, -a);
+    }
   }
 
   // ---------------------------------------------------------------- sky and light
@@ -260,9 +278,34 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     return new THREE.Points(geo, new THREE.PointsMaterial({ color: '#fff7e6', size: 1.4, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85 }));
   })();
   scene.add(stars);
-  const moon = new THREE.Mesh(new THREE.CircleGeometry(22, 48), new THREE.MeshBasicMaterial({ color: '#f4ecd8', fog: false, transparent: true }));
+  // The moon's disc, drawn in its real phase: lit fraction and which side is lit.
+  const moonMat = new THREE.ShaderMaterial({
+    uniforms: { uLit: { value: 1 }, uWaxing: { value: 1 }, uOpacity: { value: 1 } },
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform float uLit; uniform float uWaxing; uniform float uOpacity; varying vec2 vUv;',
+      'float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
+      'void main() {',
+      '  vec2 p = vUv * 2.0 - 1.0;',
+      '  if (dot(p, p) > 1.0) discard;',
+      '  float h = sqrt(max(0.0, 1.0 - p.y * p.y));',
+      '  float x = uWaxing > 0.5 ? p.x : -p.x;',
+      '  float lit = smoothstep(-0.035, 0.035, x - (1.0 - 2.0 * uLit) * h);',
+      // Maria: a few darker seas, broadly where they sit on the real moon.
+      '  float seas = smoothstep(0.32, 0.0, length(p - vec2(-0.22, 0.28))) * 0.22 + smoothstep(0.26, 0.0, length(p - vec2(0.18, 0.1))) * 0.18 + smoothstep(0.22, 0.0, length(p - vec2(-0.05, -0.32))) * 0.14;',
+      '  vec3 face = vec3(0.96, 0.93, 0.85) * (1.0 - seas) * (0.94 + 0.06 * hash(floor(p * 40.0)));',
+      '  vec3 col = mix(vec3(0.11, 0.13, 0.19), face, lit);',
+      '  gl_FragColor = vec4(col, uOpacity * mix(0.18, 1.0, lit));',
+      '}',
+    ].join('\n'),
+  });
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(22, 48), moonMat);
   moon.position.copy(MOON_DIR).multiplyScalar(1500);
   moon.lookAt(0, 0, 0);
+  const moonVec = new THREE.Vector3();
   scene.add(moon);
 
   // Image-based light from each sky, so shaded sides pick up the sky's colour.
@@ -306,16 +349,23 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       const d = Math.hypot(x, z - 30);
       const ramp = Math.min(1, Math.max(0, (d - 200) / 220));
       const dune = (Math.sin(x * 0.011 + Math.cos(z * 0.004) * 2) * 0.6 + Math.cos(z * 0.015 + x * 0.003) * 0.4) * 14 + Math.sin(x * 0.05) * Math.cos(z * 0.045) * 2;
-      // Rocky ridges of the Aravalli kind rising on the horizon, layer behind layer.
+      // Mountains rising on the horizon, layer behind layer: pine forest on the lower slopes, bare rock above, snow on the peaks.
       const far = Math.min(1, Math.max(0, (d - 380) / 520));
       const ridge = (1 - Math.abs(Math.sin(x * 0.0042 + Math.sin(z * 0.0031) * 1.7))) ** 2 * 0.65 + (Math.sin(x * 0.0021 + z * 0.0017) * 0.5 + 0.5) * 0.35;
       const crag = Math.sin(x * 0.019 + z * 0.013) * Math.cos(z * 0.021 - x * 0.007);
-      const hill = (ridge * 120 + crag * 14) * far * far;
+      const hill = (ridge * 165 + crag * 18) * far * far;
       pos.setY(i, dune * ramp + hill);
-      // Sand on the flats, brown rock up the slopes, patches of khejri scrub between.
-      const rockiness = Math.min(1, hill / 70);
-      const scrub = Math.max(0, Math.sin(x * 0.013) * Math.cos(z * 0.011) + Math.sin((x + z) * 0.004)) * 0.35 * (1 - rockiness) * Math.min(1, d / 260);
-      colors.push(1 - rockiness * 0.36 - scrub * 0.3, 1 - rockiness * 0.42 - scrub * 0.12, 1 - rockiness * 0.5 - scrub * 0.42);
+      // Heath and pasture on the flats with darker gorse and bracken, pine forest up the
+      // lower slopes, bare grey rock above the tree line, and snow on the highest peaks.
+      const heath = Math.max(0, Math.sin(x * 0.013) * Math.cos(z * 0.011) + Math.sin((x + z) * 0.004)) * 0.35 * Math.min(1, d / 260);
+      let c = [0.86 - heath * 0.2, 0.9 - heath * 0.16, 0.66 - heath * 0.14];
+      const forest = Math.min(1, hill / 18) * (1 - Math.min(1, Math.max(0, (hill - 70) / 30)));
+      c = c.map((v, k) => v + ([0.36, 0.44, 0.34][k] - v) * forest);
+      const rock = Math.min(1, Math.max(0, (hill - 65) / 35));
+      c = c.map((v, k) => v + ([0.7, 0.7, 0.72][k] - v) * rock);
+      const snow = Math.min(1, Math.max(0, (hill - 120 - crag * 8) / 20));
+      c = c.map((v, k) => v + ([1.55, 1.58, 1.62][k] - v) * snow);
+      colors.push(c[0], c[1], c[2]);
     }
     ground.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     ground.computeVertexNormals();
@@ -376,7 +426,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   {
     const WALL_H = 5.5;
     const BASE_T = 2.7; // wall thickness at the foot
-    const TOP_T = 2.0; // and at the walk: Rajput walls lean in (batter) as they rise
+    const TOP_T = 2.0; // and at the walk: the curtain walls lean in (batter) as they rise
     // A box whose top face is narrower in depth than its base, so the wall slopes inward.
     const battered = (() => {
       const g = new THREE.BoxGeometry(1, 1, 1);
@@ -385,19 +435,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       g.computeVertexNormals();
       return g;
     })();
-    // Kangura: the pointed, leaf-shaped merlon of Rajput forts.
-    const kangura = (() => {
-      const shape = new THREE.Shape();
-      shape.moveTo(-0.5, 0);
-      shape.lineTo(0.5, 0);
-      shape.lineTo(0.5, 0.55);
-      shape.quadraticCurveTo(0.5, 0.82, 0, 1);
-      shape.quadraticCurveTo(-0.5, 0.82, -0.5, 0.55);
-      shape.lineTo(-0.5, 0);
-      const g = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 4 });
-      g.translate(0, -0.5, -0.5);
-      return g;
-    })();
+    // Square merlons with a cap stone, as on the castles of the north.
+    const merlon = new THREE.BoxGeometry(1, 1, 1);
     const merlonSpots: THREE.Matrix4[] = [];
     const slits: THREE.Matrix4[] = [];
     const corbels: THREE.Matrix4[] = [];
@@ -509,7 +548,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       mesh.receiveShadow = true;
       world.add(mesh);
     };
-    instanced(kangura, M.wallStone, merlonSpots);
+    instanced(merlon, M.wallStone, merlonSpots);
     instanced(G.box, M.wallStone, inner);
     instanced(G.box, M.trim, corbels);
     instanced(G.box, new THREE.MeshStandardMaterial({ color: '#1d150e', roughness: 1 }), slits, false);
@@ -526,7 +565,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     for (const x of [-6.5, 6.5]) {
       cyl(M.stoneDark, x, TOP - 1, z, 3.6, 14, 3.1);
       cyl(M.trim, x, TOP + 13, z, 3.4, 0.5);
-      chhatri(x, TOP + 13.5, z, 0.95);
+      turret(x, TOP + 13.5, z, 0.95);
       windows(x, TOP + 7, z + 3.15, 1, 0, 0.9, 1.8);
     }
     box(M.stone, 0, TOP, z, 9.6, 11, 4.8);
@@ -558,7 +597,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       gateLeaves.push(hinge);
     }
     windows(0, TOP + 8.8, z + 2.45, 3, 2.2, 0.8, 1.4);
-    for (let i = 0; i < 3; i += 1) chhatri(-3 + i * 3, TOP + 11.6, z, 0.62);
+    for (let i = 0; i < 3; i += 1) turret(-3 + i * 3, TOP + 11.6, z, 0.62);
     flag(-6.5, TOP + 18.5, z, M.clothSaffron);
     flag(6.5, TOP + 18.5, z, M.clothRed);
   }
@@ -586,7 +625,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     box(M.stoneDark, x + 3, TOP + 6.5, z - 2, 1.8, 4.5, 1.8);
     box(M.trim, x + 3, TOP + 11, z - 2, 2.2, 0.4, 2.2);
     windows(x, TOP + 1.6, z + 4.05, 3, 3, 1, 2);
-    add(G.dome, M.brass, x + 7.5, TOP + 1.6, z + 5, 1.4, -1, 1.4);
+    add(G.bowl, M.brass, x + 7.5, TOP + 1.6, z + 5, 1.4, -1, 1.4);
   }
 
   // Records hall (Academics)
@@ -597,9 +636,9 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     box(M.trim, x, TOP + 7, z, 19, 0.6, 8);
     openings(M.trim, x, TOP, z + 3.5, 5, 3.2, 2.2, 4.8);
     windows(x, TOP, z + 3.62, 5, 3.2, 1.6, 4.2);
-    chhatri(x, TOP + 7.6, z, 1.2);
-    chhatri(x - 7, TOP + 7.6, z, 0.85);
-    chhatri(x + 7, TOP + 7.6, z, 0.85);
+    turret(x, TOP + 7.6, z, 1.2);
+    turret(x - 7, TOP + 7.6, z, 0.85);
+    turret(x + 7, TOP + 7.6, z, 0.85);
   }
 
   // Library tower (Study Vault)
@@ -611,7 +650,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     cyl(M.trim, x, TOP + 18, z, 3.7, 0.6);
     windows(x, TOP + 3, z + 3.45, 1, 0, 1.2, 2.6);
     windows(x, TOP + 14, z + 3.1, 1, 0, 1, 2);
-    chhatri(x, TOP + 18.6, z, 1.45);
+    turret(x, TOP + 18.6, z, 1.45);
     flag(x, TOP + 24.6, z, M.clothIndigo);
   }
 
@@ -625,7 +664,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     box(M.stone, x, TOP + 22, z, 6, 1.2, 6);
     for (const [dx, dz] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]]) box(M.stone, x + dx, TOP + 23.2, z + dz, 1, 1.4, 1);
     windows(x, TOP + 7, z + 2.9, 1, 0, 1, 2.2);
-    add(G.dome, M.brass, x, TOP + 23.7, z, 1.2, -0.7, 1.2);
+    add(G.bowl, M.brass, x, TOP + 23.7, z, 1.2, -0.7, 1.2);
     embers.push(add(new THREE.SphereGeometry(0.9, 16, 8), M.ember, x, TOP + 23.9, z, 1, 0.45, 1, false));
     const glow = new THREE.PointLight('#ff9d47', 0, 80, 1.7);
     glow.position.set(x, TOP + 25.5, z);
@@ -667,7 +706,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     openings(M.trim, x, TOP, z + 5, 7, 3.4, 2.6, 7.2);
     windows(x, TOP, z + 5.12, 7, 3.4, 2, 6.4);
     dome(x, TOP + 14.7, z, 4.3);
-    for (const dx of [-10, 10]) chhatri(x + dx, TOP + 10.7, z + 2, 1);
+    for (const dx of [-10, 10]) turret(x + dx, TOP + 10.7, z + 2, 1);
     flag(x - 13, TOP + 10.7, z, M.clothSaffron);
     flag(x + 13, TOP + 10.7, z, M.clothRed);
   }
@@ -722,14 +761,29 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     }
   }
 
-  // ---------------------------------------------------------------- the blue city
+  // ---------------------------------------------------------------- the town below the castle
   const houseSpots: HouseSpot[] = [];
   {
     const rand = prng(11);
-    // Lime-washed houses: most in the indigo blues of the old city, some left white or sand.
-    const tints = ['#6a8cbd', '#7b98c4', '#8fa8cf', '#5e7cae', '#b4c3da', '#e4d9c6', '#d3c1a2', '#7290bf'];
+    // Weathered stone, daub and limewash in muted greys, ochres and browns.
+    // The stone texture carries the masonry; tints shift each house towards grey granite,
+    // buff sandstone, darker field stone or a limewashed front.
+    const tints = ['#d9d6d0', '#cfc9bf', '#e0d6c4', '#bdb9b2', '#d4cdc0', '#c7bfb0', '#b3aea6', '#ece7dc', '#c9c0ae'];
+    // Roofs: dark slate mostly, some old clay tile and a few thatched.
+    const roofTints = ['#3d424a', '#353a41', '#454a52', '#393d43', '#5a4038', '#634639', '#55503f'];
     const spots: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
     const roofs: THREE.Matrix4[] = [];
+    const gables: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
+    /** A pitched roof on a house top, its ridge along the longer side. */
+    const gable = (x: number, top: number, z: number, w: number, d: number, rot: number) => {
+      const along = w > d;
+      const pitch = Math.min(w, d) * (0.42 + rand() * 0.16);
+      tmp.position.set(x, top, z);
+      tmp.rotation.set(0, rot + (along ? Math.PI / 2 : 0), 0);
+      tmp.scale.set((along ? d : w) + 0.6, pitch, (along ? w : d) + 0.5);
+      tmp.updateMatrix();
+      gables.push({ m: tmp.matrix.clone(), c: new THREE.Color(roofTints[Math.floor(rand() * roofTints.length)]).offsetHSL(0, 0, (rand() - 0.5) * 0.04) });
+    };
     const tmp = new THREE.Object3D();
     let guard = 0;
     while (spots.length < (lowPower ? 650 : 1400) && guard < 24000) {
@@ -749,9 +803,10 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       tmp.rotation.set(0, rot, 0);
       tmp.scale.set(w, h, d);
       tmp.updateMatrix();
-      const tint = new THREE.Color(tints[Math.floor(rand() * tints.length)]);
+      const tint = new THREE.Color(tints[Math.floor(rand() * tints.length)]).offsetHSL(0, 0, (rand() - 0.5) * 0.05);
       spots.push({ m: tmp.matrix.clone(), c: tint });
       houseSpots.push({ x, z, w, d, h, rot, tint });
+      const house = houseSpots[houseSpots.length - 1];
       // Some houses step back for an upper room and terrace, as old city houses do.
       if (h < 9 && rand() < (lowPower ? 0.2 : 0.38)) {
         const uw = w * (0.48 + rand() * 0.22);
@@ -766,10 +821,15 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
         tmp.updateMatrix();
         const c = new THREE.Color(tints[Math.floor(rand() * tints.length)]).offsetHSL(0, 0, 0.03);
         spots.push({ m: tmp.matrix.clone(), c });
-        houseSpots[houseSpots.length - 1].upper = true;
-        houseSpots.push({ x: ux, z: uz, w: uw, d: ud, h: h + uh, rot, base: h, tint: c });
+        house.upper = true;
+        houseSpots.push({ x: ux, z: uz, w: uw, d: ud, h: h + uh, rot, base: h, tint: c, roofed: true });
+        gable(ux, h + uh, uz, uw, ud, rot);
+      } else if (rand() < 0.78) {
+        // Most houses are roofed; the rest keep a flat walled terrace.
+        house.roofed = true;
+        gable(x, h, z, w, d, rot);
       }
-      if (rand() < 0.4) {
+      if (!house.roofed && rand() < 0.4) {
         // A stair hut or water tank on the roof.
         const s = 1.2 + rand() * 1.2;
         tmp.position.set(x + (rand() - 0.5) * (w - s), h + s * 0.45, z + (rand() - 0.5) * (d - s));
@@ -787,6 +847,19 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     houses.castShadow = true;
     houses.receiveShadow = true;
     world.add(houses);
+    // Gable roofs: a triangular prism one unit wide, high and deep, standing on its base.
+    const prism = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 1)]), { depth: 1, bevelEnabled: false });
+    prism.translate(0, 0, -0.5);
+    const roofMesh = new THREE.InstancedMesh(prism, triplanar(stdMat({ map: roofTexture(aniso, Math.min(256, texSize)), roughness: 0.8 }), 3), Math.max(1, gables.length));
+    gables.forEach(({ m, c }, i) => {
+      roofMesh.setMatrixAt(i, m);
+      roofMesh.setColorAt(i, c);
+    });
+    roofMesh.count = gables.length;
+    roofMesh.instanceMatrix.needsUpdate = true;
+    roofMesh.castShadow = true;
+    roofMesh.receiveShadow = true;
+    world.add(roofMesh);
     const huts = new THREE.InstancedMesh(G.box, M.dome, roofs.length);
     roofs.forEach((m, i) => huts.setMatrixAt(i, m));
     huts.instanceMatrix.needsUpdate = true;
@@ -794,7 +867,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     huts.receiveShadow = true;
     world.add(huts);
 
-    const greens = ['#5b6e3b', '#4f6234', '#6a7a42', '#46582f'];
+    const greens = ['#2c4030', '#324736', '#283b2c', '#3a4f39', '#33452f'];
     const trees: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
     const trunks: THREE.Matrix4[] = [];
     for (let i = 0; i < 220; i += 1) {
@@ -810,17 +883,16 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       tmp.scale.set(0.16 + s * 0.05, trunk, 0.16 + s * 0.05);
       tmp.updateMatrix();
       trunks.push(tmp.matrix.clone());
-      // A wide canopy of two or three clumps (neem and khejri spread out, not up).
-      const clumps = 2 + Math.floor(rand() * 2);
-      for (let k = 0; k < clumps; k += 1) {
-        const a = rand() * Math.PI * 2;
-        const off = k === 0 ? 0 : s * 0.55;
-        const ks = k === 0 ? s : s * (0.6 + rand() * 0.25);
-        tmp.position.set(x + Math.cos(a) * off, trunk + ks * 0.55 - (k === 0 ? 0 : 0.3), z + Math.sin(a) * off);
-        tmp.rotation.set(rand(), rand() * Math.PI, rand());
-        tmp.scale.set(ks, ks * 0.78, ks);
+      // A pine: three tiers of boughs, narrowing to the top.
+      const tall = s * (2.2 + rand() * 0.8);
+      for (let k = 0; k < 3; k += 1) {
+        const r = s * (0.95 - k * 0.24);
+        const th = tall * (0.5 - k * 0.08);
+        tmp.position.set(x, trunk * 0.55 + k * tall * 0.26 + th / 2, z);
+        tmp.rotation.set((rand() - 0.5) * 0.06, rand() * Math.PI, (rand() - 0.5) * 0.06);
+        tmp.scale.set(r, th, r);
         tmp.updateMatrix();
-        trees.push({ m: tmp.matrix.clone(), c: green.clone().offsetHSL(0, 0, (rand() - 0.5) * 0.05) });
+        trees.push({ m: tmp.matrix.clone(), c: green.clone().offsetHSL(0, 0, (rand() - 0.5) * 0.04 + k * 0.012) });
       }
     }
     const trunkMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.7, 1, 1, 6), M.wood, trunks.length);
@@ -829,7 +901,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     trunkMesh.castShadow = true;
     trunkMesh.receiveShadow = true;
     world.add(trunkMesh);
-    const treeMesh = new THREE.InstancedMesh(G.leaf, M.foliage, trees.length);
+    const treeMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 9), M.foliage, trees.length);
     trees.forEach(({ m, c }, i) => {
       treeMesh.setMatrixAt(i, m);
       treeMesh.setColorAt(i, c);
@@ -842,12 +914,11 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
 
   // ---------------------------------------------------------------- people, festivals, weather
   const lifeCtx = { world, lowPower, top: TOP, wall: WALL, wallHeight: 5.5, houses: houseSpots };
-  buildVillagers(lifeCtx);
+  const villagers = buildVillagers(lifeCtx);
   const city = buildCityDetails(lifeCtx);
   const decor = buildFestivals(lifeCtx);
   const rain = buildRain(lifeCtx);
   const mobs = buildMobs(lifeCtx);
-  const dragon = buildDragon(lifeCtx);
 
   // Surfaces that darken and shine when wet.
   const wettable = [M.paving, M.stone, M.stoneDark, M.trim, M.house, M.sand, M.ground, M.rock, M.dome].map(m => ({ m, rough: m.roughness, color: m.color.clone() }));
@@ -884,8 +955,11 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     const az = THREE.MathUtils.degToRad(azimuth);
     sunVec.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
     const day = daylightFor(elevation);
+    // The town's clock: the real hour in India, or noon and near midnight when the sky is pinned.
+    const hour = state.mode === 'day' ? 12 : state.mode === 'night' ? 23 : istHour();
     mobs.setDaylight(day);
-    dragon.setDaylight(day);
+    mobs.setHour(hour);
+    villagers.setActivity(townActivity(hour));
     renderer.shadowMap.needsUpdate = true;
     const wx = WEATHER[state.weather] ?? WEATHER.clear;
     const { day: D, night: N } = LOOK;
@@ -902,9 +976,22 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     const starMat = stars.material as THREE.PointsMaterial;
     starMat.opacity = 0.85 * (1 - day) ** 2 * wx.stars;
     stars.visible = starMat.opacity > 0.01;
-    const moonMat = moon.material as THREE.MeshBasicMaterial;
-    moonMat.opacity = (1 - ramp(0.1, 0.5, day)) * (wx.stars > 0 ? 1 : 0.15);
-    moon.visible = moonMat.opacity > 0.01;
+    // The moon where it really is over JIIT now, in its real phase; when the sky is
+    // pinned to night, or no moon is given, a full moon in its usual place.
+    const real = state.mode === 'live' ? state.moon : undefined;
+    if (real) {
+      const mel = THREE.MathUtils.degToRad(Math.max(real.elevation, -3));
+      const maz = THREE.MathUtils.degToRad(real.azimuth);
+      moonVec.set(Math.sin(maz) * Math.cos(mel), Math.sin(mel), -Math.cos(maz) * Math.cos(mel)).normalize();
+    } else moonVec.copy(MOON_DIR);
+    moon.position.copy(moonVec).multiplyScalar(1500);
+    moon.lookAt(0, 0, 0);
+    const moonUp = !real || real.elevation > -1;
+    const illumination = real ? real.illumination : 1;
+    moonMat.uniforms.uLit.value = illumination;
+    moonMat.uniforms.uWaxing.value = !real || real.waxing ? 1 : 0;
+    moonMat.uniforms.uOpacity.value = moonUp ? (1 - ramp(0.1, 0.5, day)) * (wx.stars > 0 ? 1 : 0.15) * (illumination > 0.02 ? 1 : 0) : 0;
+    moon.visible = moonMat.uniforms.uOpacity.value > 0.01;
     scene.environment = day > 0.5 ? dayEnv.texture : nightEnv.texture;
     scene.environmentIntensity = THREE.MathUtils.lerp(N.env, D.env, day) * (0.7 + 0.3 * wx.sun);
 
@@ -914,9 +1001,12 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       sun.color.set('#ff9455').lerp(new THREE.Color(D.light), ramp(0, 25, elevation));
       sun.intensity = D.intensity * ramp(-1, 12, elevation) * wx.sun;
     } else {
-      sun.position.copy(MOON_DIR).multiplyScalar(260).add(sun.target.position);
+      // Moonlight comes from the moon and fades towards new moon; with the moon
+      // down, only a faint skyglow is left.
+      sun.position.copy(moonUp ? moonVec : MOON_DIR).multiplyScalar(260).add(sun.target.position);
       sun.color.set(N.light);
-      sun.intensity = N.intensity * ramp(-1, -8, elevation) * Math.max(0.25, wx.sun);
+      const moonlight = moonUp ? 0.3 + 0.7 * illumination : 0.22;
+      sun.intensity = N.intensity * ramp(-1, -8, elevation) * Math.max(0.25, wx.sun) * moonlight;
     }
 
     // Fog: night blue to day sand, warm at sunrise and sunset, grey in bad weather.
@@ -932,7 +1022,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     // Lamps come on as the light goes: fort windows, city windows, the watchtower brazier.
     const dusk = 1 - day;
     M.window.emissiveIntensity = N.windows * dusk;
-    city.litMaterial.emissiveIntensity = 3.2 * dusk;
+    // People put their lamps out as they go to bed, house by house.
+    city.setLamps(3.2 * dusk, lampShare(hour));
     for (const light of brazierLights) light.intensity = N.brazier * dusk;
     for (const ember of embers) ember.visible = day < 0.6;
 
@@ -1075,11 +1166,9 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       if (settled && now - lastFrame < 1 / lifeFps) return;
       lastFrame = now;
       mobs.update(now);
-      dragon.update(now);
       draw();
       return;
     }
-    dragon.group.visible = false;
     draw();
     // Settled: stop drawing until something changes.
     if (settled) {
@@ -1097,12 +1186,6 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
 
   // ---------------------------------------------------------------- events
   const onScroll = () => { readScroll(); wake(); };
-  // The command palette can call the dragon in (only while the world is moving).
-  const onDragon = () => {
-    if (!alive()) return;
-    dragon.summon(clock.elapsedTime);
-    wake();
-  };
   const onVisibility = () => {
     if (document.hidden) {
       renderer.setAnimationLoop(null);
@@ -1116,7 +1199,6 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   layoutObserver.observe(document.body);
   window.addEventListener('scroll', onScroll, { passive: true });
   document.addEventListener('visibilitychange', onVisibility);
-  window.addEventListener(DRAGON_EVENT, onDragon);
 
   readScroll();
   target(camPos, camLook);
@@ -1149,7 +1231,6 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       layoutObserver.disconnect();
       window.removeEventListener('scroll', onScroll);
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener(DRAGON_EVENT, onDragon);
       for (const root of [scene, dayEnvScene, nightEnvScene]) {
         root.traverse(object => {
           const mesh = object as THREE.Mesh;

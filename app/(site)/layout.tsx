@@ -13,9 +13,11 @@ import { IdleSignOut } from '@/components/shell/idle-sign-out';
 import { ServiceWorkerSetup } from '@/components/shell/app-install';
 import { KeyboardShortcuts } from '@/components/shell/keyboard-shortcuts';
 import { PortalAutoSync } from '@/components/portal/portal-auto-sync';
+import { FestivalGreeting } from '@/components/shell/festival-greeting';
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
+  const firstName = viewer.user?.name?.trim().split(/\s+/)[0] ?? null;
   return (
     <Providers>
       <IntroScreen />
@@ -28,11 +30,12 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         </main>
         <NextStop />
         <SiteFooter />
-        <SiteAssistant firstName={viewer.user?.name?.trim().split(/\s+/)[0] ?? null} />
+        <SiteAssistant firstName={firstName} />
         <SignInNudge state={viewer.state} />
         <ServiceWorkerSetup />
         <KeyboardShortcuts />
         <PortalAutoSync />
+        <FestivalGreeting firstName={firstName} />
         <SyncAgent state={viewer.state} userId={viewer.user?.id ?? null} />
         {viewer.state === 'signed-in' && <IdleSignOut />}
       </div>

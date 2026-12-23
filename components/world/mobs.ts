@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { townActivity } from '@/lib/world/town-clock.mjs';
 import { inHouse, wallTopPoints, type Ctx } from './life';
 import { prng } from './textures';
 
@@ -16,11 +17,14 @@ export type Mobs = {
   update: (t: number) => void;
   /** 0 = night, 1 = full day: who is out and about. */
   setDaylight: (day: number) => void;
+  /** The hour in India (0 to 24): townsfolk keep a real day, asleep indoors late at night. */
+  setHour: (hour: number) => void;
 };
 
-const CLOTHES = ['#d9772b', '#b8322a', '#d6577e', '#e8a31d', '#efe9dd', '#33437a', '#3f7a4a', '#2f8c8a', '#7a2633', '#f2c94c'];
-const SKIN = ['#8d5a3b', '#a06a45', '#b47c55', '#6f452c', '#c48a62'];
-const TURBAN = ['#e07a1f', '#c62828', '#f4b41a', '#d81b60', '#f5f0e6'];
+// Homespun wool and linen; hoods and hair (see life.ts).
+const CLOTHES = ['#5b4a3a', '#6e5a43', '#4a5560', '#7a2a2a', '#3f4a36', '#8a7a5a', '#594e6b', '#a39b86', '#2f3640', '#734c2f'];
+const SKIN = ['#e0b896', '#c99a74', '#b07d58', '#8d5a3b', '#d6a985'];
+const TURBAN = ['#3b2a1f', '#2a221c', '#5a4632', '#6d665c', '#1d1a17'];
 /** House colours for the watch and the riders: crimson, old gold, night blue, iron grey. */
 const HOUSES = ['#7a1f24', '#a8812c', '#24324f', '#3d4148'];
 
@@ -155,7 +159,7 @@ export function buildMobs(ctx: Ctx): Mobs {
     torsos.setColorAt(i, cloth);
     heads.setColorAt(i, new THREE.Color(SKIN[Math.floor(rand() * SKIN.length)]));
     turbans.setColorAt(i, new THREE.Color(guard ? '#8d949c' : rand() < 0.5 ? TURBAN[Math.floor(rand() * TURBAN.length)] : '#1d1510'));
-    const trousers = new THREE.Color(guard ? '#4a4d52' : rand() < 0.5 ? '#efe6d4' : cloth.getHex());
+    const trousers = new THREE.Color(guard ? '#4a4d52' : rand() < 0.5 ? '#4b4136' : cloth.getHex());
     legs.setColorAt(i * 2, trousers);
     legs.setColorAt(i * 2 + 1, trousers);
   });
@@ -221,9 +225,9 @@ export function buildMobs(ctx: Ctx): Mobs {
       // A rider in a saffron turban.
       const rider = new THREE.Group();
       rider.position.set(0, spec.leg + bh + (kind === 'camel' ? 0.45 : 0.05), -0.05);
-      part(hide(kind === 'horse' ? '#7a2633' : '#efe9dd'), 0, 0.38, 0, 0.42, 0.76, 0.32, rider);
+      part(hide(kind === 'horse' ? '#5b4a3a' : '#4a5560'), 0, 0.38, 0, 0.42, 0.76, 0.32, rider);
       part(hide('#a06a45'), 0, 0.92, 0, 0.3, 0.3, 0.3, rider);
-      part(hide('#e07a1f'), 0, 1.1, 0, 0.36, 0.16, 0.36, rider);
+      part(hide('#3b2a1f'), 0, 1.1, 0, 0.36, 0.16, 0.36, rider);
       node.add(rider);
     }
     node.traverse(o => { o.castShadow = false; o.receiveShadow = true; });
@@ -231,8 +235,8 @@ export function buildMobs(ctx: Ctx): Mobs {
     beasts.push({ node, legs: legsOut, route, speed, offset: rand() * route.length * 2, stride: kind === 'dog' ? 9 : kind === 'camel' ? 2.4 : 3.2, pause: kind === 'cow' ? 0.45 : 0.1 });
   };
   for (let i = 0; i < 3; i += 1) quadruped('cow', new Route([v(4 + i * 2, 0.2, 100 + i * 18), v(8 - i, 0.2, 128 + i * 16), v(5 + i, 0.2, 150 + i * 6)], false), 0.35);
-  quadruped('camel', new Route(Array.from({ length: 10 }, (_, k) => v(-34 + Math.cos((k / 10) * Math.PI * 2) * 13.5, 0.05, 52 + Math.sin((k / 10) * Math.PI * 2) * 13.5)), true), 0.9);
-  quadruped('camel', new Route([v(-58, 0.05, 66), v(-48, 0.05, 40), v(-62, 0.05, 30)], false), 0.8);
+  quadruped('horse', new Route(Array.from({ length: 10 }, (_, k) => v(-34 + Math.cos((k / 10) * Math.PI * 2) * 13.5, 0.05, 52 + Math.sin((k / 10) * Math.PI * 2) * 13.5)), true), 0.9);
+  quadruped('horse', new Route([v(-58, 0.05, 66), v(-48, 0.05, 40), v(-62, 0.05, 30)], false), 0.8);
   quadruped('horse', new Route([v(4.5, 0.2, 170), v(4.5, 0.2, 86), v(4.5, 0.42, 82), v(0.5, T + 0.42, 30), v(0.5, T + 0.05, 18)], false), 2.6);
   // A patrol of knights riding the road between the city and the gate.
   HOUSES.slice(0, 3).forEach((house, i) => {
@@ -280,7 +284,12 @@ export function buildMobs(ctx: Ctx): Mobs {
   const pos = new THREE.Vector3();
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   let daylight = 1;
-  const out = (i: number, p: Walker) => p.nightOwl || daylight > 0.25 || (i * 0.618) % 1 < daylight * 2.5;
+  // Share of the town out of doors at this hour (see lib/world/town-clock.mjs).
+  // Each walker has a fixed place in the order people leave and come home, so
+  // the streets thin out one by one rather than everyone vanishing at once.
+  // The watch keeps its rounds all night, and a few night owls stay out.
+  let activity = 1;
+  const out = (i: number, p: Walker) => p.nightOwl ? activity > 0.02 || (i * 0.381) % 1 < 0.5 : (i * 0.618) % 1 < activity;
 
   function placePerson(i: number, p: Walker, t: number) {
     if (!out(i, p)) {
@@ -389,6 +398,9 @@ export function buildMobs(ctx: Ctx): Mobs {
     update,
     setDaylight(day) {
       daylight = day;
+    },
+    setHour(hour) {
+      activity = townActivity(hour);
     },
   };
 }

@@ -33,4 +33,6 @@ export function sendAiPetMessage(params: {
   fetchImpl?: typeof fetch;
   /** Spoken conversation: ask for short, plain replies. */
   voice?: boolean;
+  /** The student's own data for this question (lib/client/assistant-context.ts). */
+  myData?: string;
 }): Promise<AiPetReplyResult>;

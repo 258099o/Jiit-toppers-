@@ -8,7 +8,9 @@ import { getViewer } from '@/lib/auth/viewer';
 import { parseBody, sameOrigin } from '@/lib/http/api';
 import { DAY_NAMES, istNow, MEAL_LABEL, MEALS, mealsFor, weekStartOf } from '@/lib/mess/mess.mjs';
 import { allow } from '@/lib/server/ip-throttle';
+import { loadClassroom } from '@/lib/server/classroom';
 import { loadMessMenus } from '@/lib/server/mess';
+import { primaryNav, quickActions } from '@/lib/site/nav';
 import { searchContent } from '@/lib/server/search';
 import { loadCampusWeather } from '@/lib/server/weather';
 import { JIIT_NOIDA, timeOfDay, WEATHER_LABEL } from '@/lib/world/sky.mjs';
@@ -23,6 +25,8 @@ const bodySchema = z
     section: z.string().max(40).optional(),
     /** Spoken conversation: short, plain sentences with no formatting. */
     voice: z.boolean().optional(),
+    /** The student's own attendance, exams, marks, timetable and tasks, from their browser (lib/client/assistant-context.ts). */
+    myData: z.string().max(8000).optional(),
   })
   .strict();
 
@@ -68,12 +72,48 @@ async function messLine() {
     .join(' ');
 }
 
+/**
+ * The signed-in student's own Google Classroom: classes, work still to turn in
+ * and recent announcements, read live with their own sealed token. A token
+ * refresh is written to `cookies` so the reply can carry it.
+ */
+async function classroomLine(request: NextRequest, cookies: NextResponse, userId: string) {
+  const result = await loadClassroom(request, cookies, userId);
+  if (result.status === 'unconfigured') return 'Google Classroom is not set up on this site yet.';
+  if (result.status === 'disconnected' || result.status === 'expired') return 'Your Google Classroom is not connected, or the connection expired. Connect it on the Classroom page (/classroom).';
+  if (result.status !== 'ok') return 'Google Classroom could not be read just now.';
+  const todo = result.work.filter(w => w.state !== 'done').slice(0, 15);
+  const lines = [`Your Google Classroom (live): ${result.courses.length} classes: ${result.courses.map(c => c.name).join(', ') || 'none'}.`];
+  lines.push(todo.length ? 'Work still to turn in:' : 'Nothing is waiting to be turned in.');
+  for (const w of todo) {
+    const due = w.due ? `, due ${w.due.slice(0, 16).replace('T', ' ')}` : ', no due date';
+    lines.push(`- ${w.title} (${w.course})${due}${w.state === 'missing' ? ', overdue' : ''}`);
+  }
+  const news = result.announcements.slice(0, 4);
+  if (news.length) lines.push('Recent announcements:');
+  for (const a of news) lines.push(`- ${a.at.slice(0, 10)} ${a.course}: ${a.text.replace(/\s+/g, ' ').slice(0, 220)}`);
+  return lines.join('\n');
+}
+
+const CLASSROOM_WORDS = /\b(classroom|assignments?|homework|due|deadlines?|submit|submission|turn(ed)? in|announcements?|coursework|pending work)\b/;
+
+type Own = { request: NextRequest; cookies: NextResponse; userId: string | null; myData: string };
+
 /** Facts from live data the answer can use, chosen by what the question is about. */
-async function gatherFacts(message: string, signedIn: boolean) {
+async function gatherFacts(message: string, signedIn: boolean, own: Own) {
   const q = message.toLowerCase();
   const today = istYmd();
   const facts: string[] = [];
   const links: Link[] = [];
+  // The student's own record and plans, sent from their browser for this question only.
+  if (own.myData.trim()) {
+    facts.push(`From your own record on this device:\n${own.myData.trim()}`);
+    links.push({ label: 'My JIIT', href: '/portal' });
+  }
+  if (CLASSROOM_WORDS.test(q)) {
+    facts.push(own.userId ? await classroomLine(own.request, own.cookies, own.userId) : 'Sign in to JIIT Toppers first, then connect Google Classroom, and I can read your assignments.');
+    links.push({ label: 'Classroom', href: '/classroom' });
+  }
   const cal = calendarAnswer(message, today);
   if (cal) {
     facts.push(cal);
@@ -101,6 +141,16 @@ async function gatherFacts(message: string, signedIn: boolean) {
   return { today, facts, links };
 }
 
+const SITE_MAP = [
+  ...primaryNav.map(p => `${p.label} (${p.href}: ${p.description})`),
+  'Dashboard (/dashboard)',
+  'Settings (/settings)',
+  "What's new (/changelog)",
+  'Service status (/status)',
+  'Contact (/contact)',
+].join(', ');
+const QUICK_ACTIONS = quickActions.filter(a => a.href.startsWith('/')).map(a => `${a.label} (${a.href})`).join('; ');
+
 const STOP = new Set(['what', 'when', 'where', 'which', 'with', 'that', 'this', 'there', 'have', 'does', 'will', 'from', 'about', 'should', 'could', 'would', 'your', 'mine', 'today', 'tell', 'show', 'need', 'want', 'kya', 'hai', 'kab', 'please']);
 
 /** Topper's instructions and JIIT context, shared by the hosted model and the on-device one. */
@@ -116,7 +166,9 @@ function systemPrompt(facts: string[], today: string, student: Student, voice: b
       : 'Use Markdown: short paragraphs, numbered steps, **bold** for the final answer, fenced code blocks with a language. Keep simple questions short.',
     'For anything about JIIT itself, use the facts below; never invent dates, marks, attendance, placement numbers or rules. If you do not know a JIIT-specific fact, say so and point to the right page or the official notice.',
     who ? `The student: ${who}. Use their branch and semester to pick examples and subjects when relevant.` : '',
-    'Pages: My JIIT (/portal: live attendance, datesheet, results from the official portal), Timetable (/timetable), Mess menu (/mess), Calendar (/calendar), Academics (/academics: SGPA/CGPA calculators and forecast), Study Vault (/vault: moderated notes and PYQs), Exams (/exams: countdowns, revision plans), Careers (/careers), Campus (/campus), Community (/community), Hackathons (/hackathons), Settings (/settings).',
+    `This site's pages (send students to the right one by its path): ${SITE_MAP}.`,
+    `Things students can do here: ${QUICK_ACTIONS}.`,
+    "When the facts include the student's own data (attendance, exams, marks, results, timetable, tasks, Google Classroom), answer from it directly and specifically: name the subjects, numbers and dates. It is their own data; never guess beyond it, and mention when it was last saved if it may be out of date.",
     `Today (India) is ${today}. Upcoming on the official JIIT calendar:\n${upcoming}`,
     facts.length ? `Live facts for this question:\n${facts.join('\n')}` : '',
   ].filter(Boolean).join('\n\n');
@@ -140,7 +192,10 @@ async function askModel(provider: NonNullable<ReturnType<typeof llmProvider>>, m
 }
 
 /**
- * Topper's answers. Date, weather, mess and content questions are answered
+ * Topper's answers. Questions about the student themself are answered from
+ * their own data: attendance, datesheet, marks, results, timetable and tasks
+ * sent from their browser with that question only, and their Google Classroom
+ * read live with their own token. Date, weather, mess and content questions are answered
  * from live data (the JIIT calendar, Open-Meteo, published menus, the site's
  * own content). With a model gateway configured (see llmProvider) a language
  * model tutors on any study question and writes replies from those same
@@ -151,26 +206,30 @@ export async function POST(request: NextRequest) {
   if (!allow('assistant', request, 20, 60_000)) return NextResponse.json({ error: 'RATE_LIMITED', reply: 'Too many questions in a minute. Take a breath and try again shortly.' }, { status: 429 });
   const parsed = await parseBody(request, bodySchema, 120_000, 'INVALID_MESSAGE');
   if (!parsed.ok) return parsed.response;
-  const { message, history = [], section = 'home', voice = false } = parsed.data;
+  const { message, history = [], section = 'home', voice = false, myData = '' } = parsed.data;
   const user = (await getViewer()).user;
   const signedIn = Boolean(user);
   const student: Student = { name: user?.name?.split(' ')[0] ?? null, branch: user?.branch?.name ?? null, semester: user?.currentSemester ?? null };
-  const { today, facts, links } = await gatherFacts(message, signedIn);
+  const cookies = NextResponse.json({});
+  const { today, facts, links } = await gatherFacts(message, signedIn, { request, cookies, userId: user?.id ?? null, myData });
+  // Every reply carries a refreshed Classroom token cookie, if one was set.
+  const send = (body: Record<string, unknown>) => {
+    const response = NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } });
+    for (const cookie of cookies.cookies.getAll()) response.cookies.set(cookie);
+    return response;
+  };
 
   const provider = llmProvider();
   if (provider) {
     try {
       const reply = await askModel(provider, message, history, facts, today, student, voice);
-      if (reply) return NextResponse.json({ reply, mode: 'assistant_llm', links }, { headers: { 'Cache-Control': 'no-store' } });
+      if (reply) return send({ reply, mode: 'assistant_llm', links });
     } catch {
       // Fall through to the data-only answer.
     }
   }
   // No hosted model: send the facts, plus the context a model on the
   // student's own device can answer with (see lib/client/local-ai.ts).
-  const reply = facts.length ? facts.join(' ') : buildLocalAssistantReply(message, section);
-  return NextResponse.json(
-    { reply, mode: 'assistant_local', links, needsModel: !facts.length, context: systemPrompt(facts, today, student, voice) },
-    { headers: { 'Cache-Control': 'no-store' } },
-  );
+  const reply = facts.length ? facts.join('\n\n') : buildLocalAssistantReply(message, section);
+  return send({ reply, mode: 'assistant_local', links, needsModel: !facts.length, context: systemPrompt(facts, today, student, voice) });
 }

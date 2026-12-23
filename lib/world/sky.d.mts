@@ -9,3 +9,4 @@ export declare const WEATHERS: readonly Weather[];
 export declare function weatherFromCode(code: unknown, visibilityMetres?: unknown): Weather;
 export declare const WEATHER_LABEL: Record<Weather, string>;
 export declare function timeOfDay(ms: number, lat: number, lon: number): 'night' | 'morning' | 'afternoon' | 'evening';
+export declare function moonPosition(ms: number, lat: number, lon: number): { elevation: number; azimuth: number; illumination: number; waxing: boolean };

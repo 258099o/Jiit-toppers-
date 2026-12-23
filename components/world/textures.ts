@@ -89,50 +89,98 @@ function paint(size: number, pixel: (x: number, y: number) => number[], maxAniso
   return texture;
 }
 
-/** Dressed sandstone blocks with mortar joints, weathering streaks and grain. Spans 4 m. */
+/**
+ * Coursed rubble masonry, as on real castles: rough stones of uneven size laid
+ * in rows of varying height, each stone its own shade of grey, buff or brown,
+ * deep shadowed mortar joints, lichen patches and rain-washed grime. Spans 4 m.
+ */
 export function sandstoneTexture(aniso: number, size = 512) {
   const fbm = makeFbm(11, size);
   const grain = makeFbm(12, size);
   const rand = prng(13);
-  const rows = 8;
-  const rowH = size / rows;
-  const blocks: Array<{ edges: number[]; shade: number[] }> = [];
-  for (let r = 0; r < rows; r += 1) {
+  // Course heights vary: 5 to 9 % of the tile each (20 to 36 cm on a 4 m tile).
+  const rows: Array<{ top: number; h: number; edges: number[]; tone: number[][] }> = [];
+  // Seen from a distance the stones differ only a little: a weathered grey-buff, not a mosaic.
+  const tones = ['#b0aca4', '#aaa69e', '#b3ada2', '#a7a5a0', '#aea89e', '#a9a8a5', '#b4afa6', '#a39f98'].map(hex);
+  let top = 0;
+  while (top < size) {
+    let h = Math.round(size * (0.05 + rand() * 0.04));
+    if (size - top - h < size * 0.05) h = size - top;
     const edges: number[] = [];
-    const shade: number[] = [];
-    let x = Math.floor(rand() * 90);
+    const tone: number[][] = [];
+    let x = Math.floor(rand() * 40);
     const start = x;
     while (x < start + size) {
       edges.push(x % size);
-      shade.push(0.94 + rand() * 0.11);
-      x += 70 + Math.floor(rand() * 90);
+      tone.push(tones[Math.floor(rand() * tones.length)].map(v => v * (0.95 + rand() * 0.08)));
+      x += Math.round(h * (0.9 + rand() * 1.6));
     }
-    blocks.push({ edges: edges.sort((a, b) => a - b), shade });
+    const order = edges.map((e, i) => ({ e, t: tone[i] })).sort((m, n) => m.e - n.e);
+    rows.push({ top, h, edges: order.map(o => o.e), tone: order.map(o => o.t) });
+    top += h;
   }
-  const light = hex('#b9b4aa');
-  const dark = hex('#8e897f');
-  const mortar = hex('#6c675f');
+  const mortar = hex('#77736b');
+  const lichen = hex('#8f9168');
+  const moss = hex('#5d6a45');
+  const grime = hex('#5a5650');
+  return paint(size, (x, y) => {
+    // Wobble the joints so the stones read as rough-cut, not sawn.
+    const wob = (fbm(x, y, 12, 2) - 0.5) * 6;
+    const yy = Math.min(size - 1, Math.max(0, y + wob));
+    let r = 0;
+    while (r < rows.length - 1 && yy >= rows[r + 1].top) r += 1;
+    const row = rows[r];
+    const xx = x + (grain(x, y, 10, 2) - 0.5) * 6;
+    let k = row.edges.length - 1;
+    let gap = size;
+    for (let i = 0; i < row.edges.length; i += 1) {
+      const d = Math.min(Math.abs(xx - row.edges[i]), size - Math.abs(xx - row.edges[i]));
+      if (d < gap) gap = d;
+      if (xx >= row.edges[i]) k = i;
+    }
+    const inRow = yy - row.top;
+    const edgeDist = Math.min(gap, inRow, row.h - inRow);
+    const n = fbm(x, y, 4);
+    const g = grain(x, y, 64, 3); // periods up to 256: the noise grid's size
+    if (edgeDist < 1.6) return mortar.map(v => v * (0.85 + g * 0.25));
+    // Each stone: its own tone, pitted grain, darker towards its joints and lower edge.
+    let color = row.tone[k].map(v => v * (0.9 + g * 0.16));
+    const ao = Math.min(1, 0.84 + (edgeDist / 7) * 0.16) * (inRow > row.h * 0.75 ? 0.96 : 1);
+    color = color.map(v => v * ao);
+    // Lichen and moss in patches; grime streaks running down.
+    const l = fbm(x * 1.3 + 400, y * 1.3, 5);
+    if (l > 0.68) color = mix(color, l > 0.76 ? moss : lichen, Math.min(0.35, (l - 0.68) * 2));
+    const streak = fbm(x * 0.9, y * 0.05, 20, 2);
+    if (streak > 0.58) color = mix(color, grime, (streak - 0.58) * 1.1);
+    return color.map(v => v * (0.94 + n * 0.12));
+  }, aniso);
+}
+
+/**
+ * Roof covering in courses: slates or clay tiles laid in overlapping rows with
+ * staggered joints, each a slightly different shade, with lichen and soot.
+ * Neutral grey so the instance colour gives slate, tile or thatch. Spans 3 m.
+ */
+export function roofTexture(aniso: number, size = 256) {
+  const fbm = makeFbm(61, size);
+  const rand = prng(62);
+  const rows = 14;
+  const rowH = size / rows;
+  const shades = Array.from({ length: rows * 12 }, () => 0.84 + rand() * 0.22);
   return paint(size, (x, y) => {
     const r = Math.floor(y / rowH);
-    const inRow = y - r * rowH;
-    const { edges, shade } = blocks[r];
-    let k = 0;
-    let gap = size;
-    for (let i = 0; i < edges.length; i += 1) {
-      const d = Math.min(Math.abs(x - edges[i]), size - Math.abs(x - edges[i]));
-      if (d < gap) gap = d;
-      if (x >= edges[i]) k = i;
-    }
-    const edgeDist = Math.min(gap, inRow, rowH - inRow);
-    const n = fbm(x, y, 4);
-    const g = grain(x, y, 64, 2);
-    if (edgeDist < 1.5) return mix(mortar, dark, n * 0.5).map(v => v * (0.92 + g * 0.1));
-    let color = mix(dark, light, Math.min(1, Math.max(0, n * 1.1)));
-    const ao = edgeDist < 5 ? 0.9 + (edgeDist / 5) * 0.1 : 1;
-    const streak = 0.94 + fbm(x * 0.2, y * 0.02, 16, 2) * 0.08;
-    const s = shade[k % shade.length] * ao * streak * (0.95 + g * 0.1);
-    color = color.map(v => v * s);
-    return color;
+    const w = rowH * 1.3;
+    const offset = r % 2 ? w / 2 : 0;
+    const c = Math.floor((x + offset) / w);
+    const inX = (x + offset) % w;
+    const inY = y - r * rowH;
+    // The lower edge of each course throws a shadow onto the one below.
+    const shadow = inY > rowH * 0.82 ? 0.55 : inY < rowH * 0.12 ? 0.86 : 1;
+    const joint = inX < 1.2 ? 0.62 : 1;
+    const n = fbm(x, y, 5);
+    const base = 178 * shades[(r * 12 + c) % shades.length] * shadow * joint * (0.9 + n * 0.18);
+    const l = fbm(x + 200, y, 4);
+    return l > 0.7 ? [base * 1.0, base * 1.02, base * 0.82] : [base, base, base * 1.02];
   }, aniso);
 }
 
