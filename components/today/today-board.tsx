@@ -39,7 +39,11 @@ function attendanceFor(record: JiitRecord | null, slot: TimetableSlot) {
   const name = norm(slot.subject);
   const hit = subjects.find(s => code && (norm(s.code) === code || norm(s.code).endsWith(code) || code.endsWith(norm(s.code))))
     ?? subjects.find(s => name && (norm(s.name) === name || norm(s.name).includes(name) || name.includes(norm(s.name))));
-  return hit ? pct(hit.percentage) : null;
+  if (!hit) return null;
+  const now = pct(hit.percentage);
+  // What skipping this one class would do: one more held, none more attended.
+  const skip = hit.held !== null && hit.attended !== null ? (hit.attended / (hit.held + 1)) * 100 : null;
+  return now === null ? null : { now, skipDrop: skip === null ? null : now - skip };
 }
 
 /** Everything the student can be told is new: marks and grades, as stable keys with a readable line. */
@@ -296,7 +300,7 @@ function DayTimeline({ slots, record, day, today, now }: { slots: TimetableSlot[
                   <span className="tb-slot-time"><Clock size={14} aria-hidden="true" /> {t12(slot.start)} – {t12(slot.end)}</span>
                   <span className="tb-kind">{KIND[slot.kind]}</span>
                   {live && <span className="tb-now">Now</span>}
-                  {att !== null && <span className={`tb-att-pill tone-${tone(att)}`}>{att.toFixed(1)}%</span>}
+                  {att && <span className={`tb-att-pill tone-${tone(att.now)}`} title={att.skipDrop !== null ? `Skipping this class takes ${slot.subject} to ${(att.now - att.skipDrop).toFixed(1)}%` : undefined}>{att.now.toFixed(1)}%{att.skipDrop !== null && !past && <span className="tb-skip"> skip: −{att.skipDrop.toFixed(1)}%</span>}</span>}
                 </div>
                 <strong className="tb-slot-subject">{slot.subject}</strong>
                 {slot.code && <span className="tb-slot-code">{slot.code}</span>}

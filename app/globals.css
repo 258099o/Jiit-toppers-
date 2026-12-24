@@ -3702,3 +3702,4 @@ html:not([data-theme='dark'])[data-sky='night'] .page-head .eyebrow { text-shado
   .tb-ring { width: 104px; height: 104px; }
 }
 @media (prefers-reduced-motion: reduce) { .tb-live { animation: none; } .tb-ring-fill { transition: none; } }
+.tb-skip { font-weight: 600; color: var(--muted); }
