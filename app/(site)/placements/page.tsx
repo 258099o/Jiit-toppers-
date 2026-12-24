@@ -6,10 +6,14 @@ import { InterviewExperiencesSection } from '@/components/careers/interview-expe
 import { PageHeader } from '@/components/ui/display';
 import { getViewer } from '@/lib/auth/viewer';
 import { loadApprovedExperiences } from '@/lib/server/careers';
+import { pageMetadata } from '@/lib/site/seo';
 
 export const metadata: Metadata = {
-  title: 'Placements',
-  description: 'JIIT placement statistics by graduating batch, package tiers, year-by-year trends and interview experiences.',
+  ...pageMetadata({
+    path: '/placements',
+    title: 'JIIT Noida Placements, Packages & Interview Experiences',
+    description: 'JIIT placement statistics by graduating batch, package tiers, year-by-year trends and student interview experiences.',
+  }),
 };
 export const dynamic = 'force-dynamic';
 

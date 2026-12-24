@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
-
+import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { pageMetadata } from '@/lib/site/seo';
 import { BarChart3, CalendarDays, ExternalLink, Globe, Megaphone, Users } from 'lucide-react';
 import { InterviewExperiencesSection } from '@/components/careers/interview-experiences';
 import { PlacementsAnalytics } from '@/components/lazy-panels';
@@ -11,7 +12,11 @@ import { loadCampus } from '@/lib/server/campus';
 import { loadApprovedExperiences } from '@/lib/server/careers';
 
 export const metadata: Metadata = {
-
+  ...pageMetadata({
+    path: '/campus',
+    title: 'JIIT Noida Events, Clubs and Placements',
+    description: 'What is happening at JIIT Noida: campus announcements, upcoming events, student clubs and placements in one place.',
+  }),
 };
 export const dynamic = 'force-dynamic';
 
