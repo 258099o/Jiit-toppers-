@@ -47,6 +47,7 @@ import {
   type StudentLocationPrefs,
 } from '@/lib/hackathons';
 import { HackathonCard } from './hackathon-card';
+import { messageFor, request } from '@/lib/client/request';
 import dynamic from 'next/dynamic';
 
 // The editor opens on a click, so its code is fetched only then.
@@ -271,19 +272,14 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
     payload: ValidatedHackathonPayload,
   ): Promise<{ ok: boolean; error?: string }> {
     if (modalMode === 'STUDENT_REQUEST') {
-      const res = await fetch('/api/hackathons', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const body = (await res.json()) as { message?: string; error?: string };
+      const res = await request<{ message?: string }>('/api/hackathons', { method: 'POST', body: payload });
       if (!res.ok) {
-        return { ok: false, error: body.message || body.error || 'Submission rejected.' };
+        return { ok: false, error: res.message ?? messageFor(res) };
       }
       setModalMode(null);
       setEditingItem(null);
       showNotice(
-        body.message ||
+        res.data.message ||
           'Request sent to Admin for verification. It will show after Admin approval.',
       );
       await fetchHackathons();
@@ -292,14 +288,9 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
 
     if (!editingItem) return { ok: false, error: 'Missing target hackathon.' };
     const action = modalMode === 'ADMIN_APPROVE' ? 'APPROVE' : 'UPDATE';
-    const res = await fetch(`/api/hackathons/${encodeURIComponent(editingItem.id)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, updates: payload }),
-    });
-    const body = (await res.json()) as { message?: string; error?: string };
+    const res = await request(`/api/hackathons/${encodeURIComponent(editingItem.id)}`, { method: 'PATCH', body: { action, updates: payload } });
     if (!res.ok) {
-      return { ok: false, error: body.message || body.error || 'Admin update failed.' };
+      return { ok: false, error: res.message ?? messageFor(res) };
     }
     setModalMode(null);
     setEditingItem(null);
@@ -309,14 +300,9 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
   }
 
   async function handleAdminQuickAction(id: string, action: 'APPROVE' | 'REJECT') {
-    const res = await fetch(`/api/hackathons/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action }),
-    });
-    const body = (await res.json()) as { message?: string; error?: string };
+    const res = await request(`/api/hackathons/${encodeURIComponent(id)}`, { method: 'PATCH', body: { action } });
     if (!res.ok) {
-      showNotice(body.message || body.error || 'Admin action failed or unauthorized.');
+      showNotice(res.message ?? messageFor(res));
       return;
     }
     showNotice(
@@ -328,11 +314,9 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
   }
 
   async function handleAdminDelete(id: string) {
-    const res = await fetch(`/api/hackathons/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
+    const res = await request(`/api/hackathons/${encodeURIComponent(id)}`, { method: 'DELETE' });
     if (!res.ok) {
-      showNotice('Only Admin can delete hackathons.');
+      showNotice(res.status === 401 || res.status === 403 ? 'Only Admin can delete hackathons.' : messageFor(res));
       return;
     }
     showNotice('Deleted hackathon entry.');
@@ -342,14 +326,9 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
   async function handleAdminSignIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAdminLoginError('');
-    const res = await fetch('/api/hackathons/admin-session', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ adminKey: adminKeyInput }),
-    });
-    const body = (await res.json()) as { message?: string; error?: string };
+    const res = await request('/api/hackathons/admin-session', { method: 'POST', body: { adminKey: adminKeyInput } });
     if (!res.ok) {
-      setAdminLoginError(body.message || body.error || 'Invalid Admin key.');
+      setAdminLoginError(res.message ?? messageFor(res));
       return;
     }
     setAdminKeyInput('');
@@ -359,7 +338,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
   }
 
   async function handleAdminSignOut() {
-    await fetch('/api/hackathons/admin-session', { method: 'DELETE' });
+    await request('/api/hackathons/admin-session', { method: 'DELETE' });
     setIsAdmin(false);
     setPendingRequests([]);
     showNotice('Signed out of Admin mode.');
@@ -950,7 +929,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
                     required
                     value={adminKeyInput}
                     onChange={(e) => setAdminKeyInput(e.target.value)}
-                    placeholder="Enter server HACKATHON_ADMIN_KEY"
+                    placeholder="Enter the admin key"
                     autoComplete="current-password"
                   />
                 </label>

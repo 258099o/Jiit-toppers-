@@ -15,7 +15,7 @@ export default async function NewThreadPage() {
     <div className="container container-narrow stack stack-lg">
       <Link href="/community" className="link-arrow small"><ArrowLeft size={14} aria-hidden="true" /> Back to community</Link>
       <PageHeader title="Ask a question" lead="A clear title gets faster answers. Your name is shown with your post." />
-      {viewer.user ? <div className="card"><DiscussionForm /></div> : <ViewerGate viewer={viewer} next="/community/new" feature="posts" />}
+      {viewer.user ? <div className="card"><DiscussionForm /></div> : <ViewerGate viewer={viewer} next="/community/new" feature="posts" action="write a post" />}
     </div>
   );
 }

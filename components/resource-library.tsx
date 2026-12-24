@@ -8,6 +8,7 @@ import { Pagination, usePaged } from '@/components/ui/interactive';
 import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
 import { STUDY_CATALOG } from '@/lib/study/catalog.mjs';
 import { useLocalStorageState } from '@/lib/use-local-storage';
+import { messageFor, request } from '@/lib/client/request';
 
 /** Resources the student saved for later, kept on the device and synced with their account. */
 const SAVED_KEY = 'jiit-toppers:vault-saved:v1';
@@ -179,12 +180,8 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       if (!answer.confirmed) return;
       rejectionNote = answer.reason;
     }
-    const response = await fetch('/api/resources/' + encodeURIComponent(resourceId), {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, rejectionNote }),
-    });
-    const data = await response.json();
-    if (!response.ok) { setError(data.error || 'Admin action failed.'); return; }
+    const response = await request('/api/resources/' + encodeURIComponent(resourceId), { method: 'PATCH', body: { action, rejectionNote } });
+    if (!response.ok) { setError(response.message ?? messageFor(response)); return; }
     showNotice(action === 'APPROVE' ? 'Resource approved.' : action === 'REJECT' ? 'Resource rejected.' : 'Resource removed.');
     await refresh();
   }
@@ -193,11 +190,8 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     const answer = await confirm({ title: 'Edit resource title', confirmLabel: 'Save title', requireReason: { label: 'Title', initialValue: resource.title, maxLength: 160 } });
     const title = answer.reason.trim();
     if (!answer.confirmed || !title || title === resource.title) return;
-    const response = await fetch('/api/resources/' + encodeURIComponent(resource.id), {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'UPDATE_TITLE', title }),
-    });
-    if (!response.ok) { setError('Could not update resource title.'); return; }
+    const response = await request('/api/resources/' + encodeURIComponent(resource.id), { method: 'PATCH', body: { action: 'UPDATE_TITLE', title } });
+    if (!response.ok) { setError(response.status ? 'Could not update resource title.' : messageFor(response)); return; }
     showNotice('Resource title updated.');
     await refresh();
   }
@@ -205,19 +199,15 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   async function deleteResource(resource: ResourceFile) {
     const answer = await confirm({ title: 'Delete this resource link?', description: 'This permanently removes it from the vault. This cannot be undone.', confirmLabel: 'Delete', tone: 'danger' });
     if (!answer.confirmed) return;
-    const response = await fetch('/api/resources/' + encodeURIComponent(resource.id), { method: 'DELETE' });
-    if (!response.ok) { setError('Could not delete resource.'); return; }
+    const response = await request('/api/resources/' + encodeURIComponent(resource.id), { method: 'DELETE' });
+    if (!response.ok) { setError(response.status ? 'Could not delete resource.' : messageFor(response)); return; }
     showNotice('Resource deleted.');
     await refresh();
   }
 
   async function reportResource(resourceId: string) {
-    const response = await fetch('/api/resources/' + encodeURIComponent(resourceId) + '/report', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason: reportReason }),
-    });
-    const data = await response.json();
-    if (!response.ok) { setError(data.error || 'Report failed.'); return; }
+    const response = await request('/api/resources/' + encodeURIComponent(resourceId) + '/report', { method: 'POST', body: { reason: reportReason } });
+    if (!response.ok) { setError(response.message ?? messageFor(response)); return; }
     setReportingId('');
     setReportReason('');
     showNotice('Report sent to admins.');
@@ -225,11 +215,8 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   }
 
   async function resolveReport(resourceId: string, reportId: string) {
-    const response = await fetch('/api/resources/' + encodeURIComponent(resourceId), {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'RESOLVE_REPORT', reportId }),
-    });
-    if (!response.ok) { setError('Could not resolve report.'); return; }
+    const response = await request('/api/resources/' + encodeURIComponent(resourceId), { method: 'PATCH', body: { action: 'RESOLVE_REPORT', reportId } });
+    if (!response.ok) { setError(response.status ? 'Could not resolve report.' : messageFor(response)); return; }
     showNotice('Report marked as reviewed.');
     await refresh();
   }

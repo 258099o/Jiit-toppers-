@@ -11,6 +11,7 @@ const MESSAGES: Record<string, string> = {
   DATABASE_UNAVAILABLE: 'The database is unavailable right now. Nothing was changed.',
   CROSS_ORIGIN_REQUEST: 'This request was blocked for your security. Reload the page and try again.',
   DUPLICATE: 'That already exists.',
+  NETWORK_ERROR: "Couldn't reach JIIT Toppers. Check your connection and try again.",
 };
 
 export function messageFor(result: { error: string; issues?: { path?: string; message: string }[] }) {

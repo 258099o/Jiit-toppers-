@@ -6,7 +6,7 @@ import type { Viewer } from '@/lib/auth/viewer';
  * Explains why personal data is not shown: signed out, auth not configured,
  * or a backend problem. Never pretends data exists.
  */
-export function ViewerGate({ viewer, next, feature }: { viewer: Viewer; next: string; feature: string }) {
+export function ViewerGate({ viewer, next, feature, action }: { viewer: Viewer; next: string; feature: string; /** Replaces "see your {feature}" when signing in is for doing something, e.g. "write a post". */ action?: string }) {
   if (viewer.state === 'unconfigured') {
     return (
       <div className="notice notice-warning" role="status">
@@ -35,7 +35,7 @@ export function ViewerGate({ viewer, next, feature }: { viewer: Viewer; next: st
         <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
           <span className="icon-tile"><Lock size={20} aria-hidden="true" /></span>
           <div>
-            <strong>{viewer.problem === 'SESSION_EXPIRED' ? 'Your session expired' : `Sign in to see your ${feature}`}</strong>
+            <strong>{viewer.problem === 'SESSION_EXPIRED' ? 'Your session expired' : `Sign in to ${action ?? `see your ${feature}`}`}</strong>
             <p className="small muted">Your records are private to your account and are never shared with other students.</p>
           </div>
         </div>

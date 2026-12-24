@@ -78,7 +78,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const role = viewer.user?.role;
   const header = <PageHeader title="Moderation" lead="Review reports and submissions. Every action is logged." />;
 
-  if (!viewer.user) return <div className="container stack stack-lg">{header}<ViewerGate viewer={viewer} next="/admin" feature="moderation" /></div>;
+  if (!viewer.user) return <div className="container stack stack-lg">{header}<ViewerGate viewer={viewer} next="/admin" feature="moderation queue" /></div>;
   if (role !== 'MODERATOR' && role !== 'ADMIN') {
     return (
       <div className="container container-narrow stack stack-lg">

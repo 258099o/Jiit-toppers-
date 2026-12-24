@@ -33,8 +33,7 @@ export async function POST(request: NextRequest) {
     return jsonNoStore(
       {
         error: 'ADMIN_KEY_NOT_CONFIGURED',
-        message:
-          'Server admin key is not configured. Sign in with an ADMIN account or configure HACKATHON_ADMIN_KEY in .env.local.',
+        message: 'Admin key sign-in is not available. Sign in with an admin account instead.',
       },
       503,
     );
