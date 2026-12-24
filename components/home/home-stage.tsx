@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerE
 import { ArrowUp, ChevronsRight } from 'lucide-react';
 import { OwlFigure, type Mood } from '@/components/assistant/topper-pet';
 import { ASK_TOPPER_EVENT } from '@/lib/site/events';
+import { GetAndroidApp } from '@/components/shell/app-install';
 import { useTodayLine } from '@/components/home/today-hero';
 import { useNextCountdown } from '@/components/home/use-countdown';
 import { useNow } from '@/components/timetable/use-timetable';
@@ -126,6 +127,7 @@ export function HomeStage({ title, lead, menus }: { title: string; lead: string;
       <div className="stage-copy">
         <h1 id="hero-title" className="stage-title">{title}</h1>
         <p className="stage-lead">{lead}</p>
+        <div className="stage-get-app"><GetAndroidApp compact /></div>
       </div>
 
       <div className="stage-owl" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>

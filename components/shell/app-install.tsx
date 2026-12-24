@@ -27,6 +27,9 @@ export function ServiceWorkerSetup() {
   return null;
 }
 
+/** iPhone and iPad can't install an APK, so the Android download is never offered there. */
+const ios = () => typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
 const standalone = () => typeof window !== 'undefined' && (window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
 
 /** "Install the app" for Settings: the browser's own prompt where it exists, instructions elsewhere. */
@@ -88,7 +91,7 @@ export function GetAndroidApp({ compact = false }: { compact?: boolean }) {
     return () => { live = false; listeners.delete(update); window.clearTimeout(timer); };
   }, []);
   if (installed || size === undefined) return null;
-  if (size !== null) {
+  if (size !== null && !ios()) {
     const mb = size ? ` (${(size / 1_048_576).toFixed(1)} MB)` : '';
     return (
       <a className={`btn btn-brand ${compact ? 'btn-sm' : ''}`} href={APK_PATH} download="JIIT-Toppers.apk" type="application/vnd.android.package-archive">
@@ -97,4 +100,25 @@ export function GetAndroidApp({ compact = false }: { compact?: boolean }) {
     );
   }
   return compact ? (deferred ? <InstallApp /> : null) : <InstallApp />;
+}
+
+/**
+ * The header's "Get app": the same one-tap APK download, kept small. Hidden
+ * inside the installed app, on iPhone, and when no APK is published.
+ */
+export function HeaderGetApp() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (standalone() || ios()) return;
+    let live = true;
+    void apkSize().then(s => { if (live) setShow(s !== null); });
+    return () => { live = false; };
+  }, []);
+  if (!show) return null;
+  return (
+    <a className="btn btn-secondary btn-sm header-get-app" href={APK_PATH} download="JIIT-Toppers.apk" type="application/vnd.android.package-archive" aria-label="Get app (Android)" title="Download the Android app">
+      <Download size={15} aria-hidden="true" />
+      <span className="header-get-app-label">Get app</span>
+    </a>
+  );
 }

@@ -13,6 +13,7 @@ import dynamic from 'next/dynamic';
 import { NavGroups } from '@/components/shell/nav-groups';
 import { NavIcon } from './nav-icon';
 import { ThemeToggle } from './theme';
+import { HeaderGetApp } from './app-install';
 
 // The command palette is opened by few visitors, so its code loads on intent
 // (hovering or focusing Search) instead of with every page.
@@ -120,6 +121,7 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
               <Search size={16} aria-hidden="true" />
               <span className="search-label">Search</span>
             </button>
+            <HeaderGetApp />
             <Link href="/contact" className="icon-btn header-support" aria-label="Report a problem or get help" title="Report a problem">
               <LifeBuoy size={17} aria-hidden="true" />
             </Link>
