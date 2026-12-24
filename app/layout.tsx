@@ -22,7 +22,7 @@ const cinzel = Cinzel({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'JIIT Toppers: attendance, timetable, mess menu and exams for JIIT Noida',
+    default: 'JIIT Toppers · Attendance, timetable, mess menu & exams · JIIT Noida',
     template: '%s · JIIT Toppers',
   },
   description:

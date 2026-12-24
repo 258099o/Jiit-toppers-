@@ -1,11 +1,15 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import Link from 'next/link';
 import { PageHeader } from '@/components/ui/display';
 import { OWNER } from '@/lib/site/owner';
 
 export const metadata: Metadata = {
-  title: 'Privacy',
-  description: 'What JIIT Toppers stores, where it lives, and how to download or delete it.',
+  ...pageMetadata({
+    path: '/privacy',
+    title: 'Privacy Policy',
+    description: 'What JIIT Toppers stores, where it lives, and how to download or delete your data.',
+  }),
 };
 
 const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [

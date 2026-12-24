@@ -10,7 +10,7 @@ import { primaryNav } from '@/lib/site/nav';
 import { siteJsonLd } from '@/lib/site/seo';
 
 export const metadata: Metadata = {
-  title: { absolute: 'JIIT Toppers: attendance, timetable, mess menu and exams for JIIT Noida' },
+  title: { absolute: 'JIIT Toppers · Attendance, timetable, mess menu & exams · JIIT Noida' },
   description:
     'JIIT Toppers is a free student-built app for JIIT Noida: live attendance, timetable, mess menu, exam dates, notes, free rooms and placements in one place, on the web and Android.',
   alternates: { canonical: '/' },

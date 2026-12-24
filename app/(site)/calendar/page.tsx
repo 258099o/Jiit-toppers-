@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import { CalendarDays, ExternalLink, PartyPopper } from 'lucide-react';
 import { PageHeader } from '@/components/ui/display';
 import { dateRange, KIND, monthLabel, weekday } from '@/lib/calendar/format';
@@ -7,8 +8,11 @@ import { calendarEntries, daysBetween, entriesOn, JIIT_CALENDAR_SOURCE, type Cal
 import { LongWeekends } from '@/components/calendar/long-weekends';
 
 export const metadata: Metadata = {
-  title: 'Academic calendar',
-  description: 'JIIT Noida academic calendar 2026-27: classes, tests, end-semester exams, breaks, results and holidays.',
+  ...pageMetadata({
+    path: '/calendar',
+    title: 'JIIT Noida Academic Calendar 2026-27',
+    description: 'The JIIT Noida academic calendar for 2026-27: when classes start, tests, end-semester exams, breaks, results and holidays.',
+  }),
 };
 export const dynamic = 'force-dynamic';
 

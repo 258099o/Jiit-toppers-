@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { BookMarked, FileSearch, Layers, Upload } from 'lucide-react';
@@ -12,8 +13,11 @@ import { getViewer } from '@/lib/auth/viewer';
 import { branchByCode } from '@/lib/study/branches.mjs';
 
 export const metadata: Metadata = {
-  title: 'Study Vault',
-  description: 'Moderated notes, lab files and previous-year papers shared by JIIT students, plus a personal PYQ tracker.',
+  ...pageMetadata({
+    path: '/vault',
+    title: 'JIIT Notes and Previous-Year Papers (PYQs)',
+    description: 'Notes, lab files and previous-year question papers (PYQs) shared by JIIT Noida students, sorted by semester and checked by moderators.',
+  }),
 };
 export const dynamic = 'force-dynamic';
 

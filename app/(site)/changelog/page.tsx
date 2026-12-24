@@ -1,8 +1,15 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import { PageHeader } from '@/components/ui/display';
 import { CHANGELOG } from '@/lib/site/changelog';
 
-export const metadata: Metadata = { title: 'What’s new', description: 'Recent changes to JIIT Toppers.' };
+export const metadata: Metadata = {
+  ...pageMetadata({
+    path: '/changelog',
+    title: 'What’s New in JIIT Toppers',
+    description: 'The latest features and fixes in JIIT Toppers, the free student-built app for JIIT Noida.',
+  }),
+};
 
 export default function ChangelogPage() {
   return (
