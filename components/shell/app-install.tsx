@@ -57,3 +57,44 @@ export function InstallApp() {
     </p>
   );
 }
+
+/** Where the signed Android app is served from: this site itself, so the download never leaves it. */
+export const APK_PATH = '/downloads/jiit-toppers.apk';
+let apkCheck: Promise<number | null> | null = null;
+
+/** The APK's size in bytes if it is published on this site, else null. Checked once per page load. */
+function apkSize() {
+  apkCheck ??= fetch(APK_PATH, { method: 'HEAD', cache: 'no-store' })
+    .then(r => (r.ok ? Number(r.headers.get('content-length')) || 0 : null))
+    .catch(() => null);
+  return apkCheck;
+}
+
+/**
+ * "Get the Android app": downloads the APK straight from this site in one tap
+ * (no redirect, no store page). If no APK is published yet it falls back to
+ * installing the web app, and on an installed app it says so.
+ */
+export function GetAndroidApp({ compact = false }: { compact?: boolean }) {
+  const [size, setSize] = useState<number | null | undefined>(undefined);
+  const [, force] = useState(0);
+  const [installed, setInstalled] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void apkSize().then(s => { if (live) setSize(s); });
+    const update = () => force(n => n + 1);
+    listeners.add(update);
+    const timer = window.setTimeout(() => setInstalled(standalone()), 0);
+    return () => { live = false; listeners.delete(update); window.clearTimeout(timer); };
+  }, []);
+  if (installed || size === undefined) return null;
+  if (size !== null) {
+    const mb = size ? ` (${(size / 1_048_576).toFixed(1)} MB)` : '';
+    return (
+      <a className={`btn btn-brand ${compact ? 'btn-sm' : ''}`} href={APK_PATH} download="JIIT-Toppers.apk" type="application/vnd.android.package-archive">
+        <Download size={16} aria-hidden="true" /> Download Android app{mb}
+      </a>
+    );
+  }
+  return compact ? (deferred ? <InstallApp /> : null) : <InstallApp />;
+}

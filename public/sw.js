@@ -35,7 +35,8 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') || url.searchParams.has('_rsc') || request.headers.get('RSC')) return;
+  // Downloads (the Android APK) go straight to the network and are never cached.
+  if (url.pathname.startsWith('/downloads/') || url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') || url.searchParams.has('_rsc') || request.headers.get('RSC')) return;
 
   if (isStatic(url)) {
     event.respondWith(

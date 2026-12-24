@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { PerformanceSetting } from '@/components/settings/performance-setting';
 import { DisplayModesSetting } from '@/components/settings/display-modes-setting';
-import { InstallApp } from '@/components/shell/app-install';
+import { GetAndroidApp } from '@/components/shell/app-install';
 import { IdleSetting } from '@/components/settings/idle-setting';
 import { LocalAiSettings } from '@/components/settings/local-ai-settings';
 import { SyncStatus } from '@/components/settings/sync-status';
@@ -57,7 +57,7 @@ export default async function SettingsPage() {
         <ThemeSelector />
         <PerformanceSetting />
           <DisplayModesSetting />
-        <div className="stack stack-xs"><span className="strong small">Use it as an app</span><p className="small muted" style={{ margin: 0 }}>Install it on your phone or laptop: it opens like an app and keeps working offline.</p><InstallApp /></div>
+        <div className="stack stack-xs"><span className="strong small">Use it as an app</span><p className="small muted" style={{ margin: 0 }}>Install it on your phone or laptop: it opens like an app and keeps working offline.</p><GetAndroidApp /></div>
       </Section>
 
       <Section id="ai" icon={<Cpu size={18} aria-hidden="true" />} title="Topper's free AI" description="An AI tutor that runs on your own device, free and private.">

@@ -1,0 +1,21 @@
+{
+  "packageId": "in.jiittoppers.app",
+  "host": "REPLACE_WITH_PRODUCTION_HOST",
+  "name": "JIIT Toppers",
+  "launcherName": "JIIT Toppers",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#0f1828",
+  "navigationColor": "#0f1828",
+  "backgroundColor": "#0f1828",
+  "enableNotifications": true,
+  "startUrl": "/?source=app",
+  "iconUrl": "https://REPLACE_WITH_PRODUCTION_HOST/pwa/icon-512",
+  "maskableIconUrl": "https://REPLACE_WITH_PRODUCTION_HOST/pwa/maskable-512",
+  "webManifestUrl": "https://REPLACE_WITH_PRODUCTION_HOST/manifest.webmanifest",
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "signingKey": { "path": "./jiit-toppers.keystore", "alias": "jiit-toppers" },
+  "fallbackType": "customtabs",
+  "minSdkVersion": 21
+}

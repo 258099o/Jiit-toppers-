@@ -7,3 +7,11 @@ prisma/*.db
 coverage
 .DS_Store
 .data
+
+# Android signing key and build output (never commit)
+android/*.keystore
+android/*.jks
+android/app/
+android/build/
+android/*.aab
+android/app-release-*.apk

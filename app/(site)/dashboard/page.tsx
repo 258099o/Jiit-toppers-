@@ -17,7 +17,10 @@ import {
 import { CustomizeDashboard, type WidgetMeta } from '@/components/dashboard/customize-dashboard';
 import { LocalExamsWidget, LocalTasksWidget } from '@/components/dashboard/local-widgets';
 import { ViewerGate } from '@/components/shell/viewer-gate';
-import { NextClassCard } from '@/components/timetable/next-class-card';
+import { TodayBoard } from '@/components/today/today-board';
+import { GetAndroidApp } from '@/components/shell/app-install';
+import { loadMessMenus } from '@/lib/server/mess';
+import { weekStartOf } from '@/lib/mess/mess.mjs';
 import { DailyBrief } from '@/components/automation/daily-brief';
 import { WeeklySummaryCard } from '@/components/automation/weekly-summary-card';
 import { ClassroomPanel } from '@/components/classroom/classroom-panel';
@@ -69,7 +72,7 @@ async function safe<T>(query: () => Promise<T>, fallback: T): Promise<T> {
 }
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ classroom?: string }> }) {
-  const [viewer, { classroom }] = await Promise.all([getViewer(), searchParams]);
+  const [viewer, { classroom }, menus] = await Promise.all([getViewer(), searchParams, loadMessMenus(weekStartOf())]);
   const user = viewer.user;
 
   const [preference, summary, applications, myThreads, unread, announcements] = user
@@ -217,20 +220,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="container stack stack-lg">
-      <header className="page-head">
-        <div className="page-head-inner">
-          <div className="page-head-text">
-            <span className="eyebrow">Dashboard</span>
-            <h1>{greeting()}{firstName ? <>, <span className="serif grad-text">{firstName}</span></> : ''}.</h1>
-            <p className="lead">
-              {user
-                ? `${[user.branch?.code, user.currentSemester ? `Semester ${user.currentSemester}` : null].filter(Boolean).join(' · ')}${user.branch || user.currentSemester ? '. ' : ''}Everything that needs you today.`
-                : 'Your exam countdowns and study tasks are shown from this device. Sign in to add grades, applications and community activity.'}
-            </p>
-            {user && <div className="page-head-actions"><CustomizeDashboard widgets={WIDGETS} active={layout} /></div>}
-          </div>
+      <div className="tb-hello">
+        <p className="tb-hello-text"><span className="muted">{greeting()},</span> <strong>{firstName ?? 'there'}</strong></p>
+        <div className="row" style={{ gap: 8 }}>
+          <GetAndroidApp compact />
+          {user && <CustomizeDashboard widgets={WIDGETS} active={layout} />}
         </div>
-      </header>
+      </div>
+
+      <TodayBoard menus={menus} />
 
       <DailyBrief />
       <WeeklySummaryCard />
@@ -245,8 +243,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </div>
         </div>
       )}
-
-      <NextClassCard />
 
       {user && classroomConfig() && <ClassroomPanel notice={classroom} compact />}
 
