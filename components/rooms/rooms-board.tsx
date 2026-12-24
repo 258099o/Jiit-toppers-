@@ -43,7 +43,7 @@ function useCampusRooms(campus: Campus): Load {
   return result && result.campus === campus ? result.load : { state: 'loading' };
 }
 
-type Cabin = { teacherKey: string; teacherName: string; cabin: string; checkedAt: string | null };
+type Cabin = { teacherKey: string; teacherName: string; cabin: string; checkedAt: string | null; addedBy: string | null };
 
 /** Approved teacher cabins on a campus, keyed by teacher. Empty while loading or when unavailable. */
 function useCabins(campus: Campus) {
@@ -62,13 +62,14 @@ function useCabins(campus: Campus) {
 function CabinSuggest({ campus, teacher, current }: { campus: Campus; teacher: string; current: string | null }) {
   const [open, setOpen] = useState(false);
   const [cabin, setCabin] = useState('');
+  const [credit, setCredit] = useState(true);
   const [state, setState] = useState<{ kind: 'idle' | 'saving' | 'sent' } | { kind: 'error'; message: string; signIn: boolean }>({ kind: 'idle' });
   if (state.kind === 'sent') return <span className="list-item-meta" role="status">Thanks. A moderator will check it before it shows here.</span>;
   if (!open) return <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>{current ? 'Suggest a change' : 'Add cabin'}</button>;
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setState({ kind: 'saving' });
-    const res = await request('/api/rooms/cabins', { method: 'POST', body: { campus, teacher, cabin } });
+    const res = await request('/api/rooms/cabins', { method: 'POST', body: { campus, teacher, cabin, credit } });
     if (res.ok) { setState({ kind: 'sent' }); return; }
     const signIn = res.status === 401;
     setState({ kind: 'error', signIn, message: signIn ? 'Sign in to add a cabin.' : messageFor(res) });
@@ -78,6 +79,7 @@ function CabinSuggest({ campus, teacher, current }: { campus: Campus; teacher: s
       <label className="field"><span className="small">Cabin of {teacher}</span>
         <input className="input" value={cabin} onChange={e => setCabin(e.target.value)} placeholder="e.g. FF-12, ABB" maxLength={60} required autoFocus />
       </label>
+      <label className="check small"><input type="checkbox" checked={credit} onChange={e => setCredit(e.target.checked)} /> Show my name as the one who added it</label>
       <div className="row" style={{ gap: 6 }}>
         <button type="submit" className="btn btn-brand btn-sm" disabled={state.kind === 'saving' || cabin.trim().length < 2}>{state.kind === 'saving' ? 'Sending…' : 'Send for review'}</button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setOpen(false); setState({ kind: 'idle' }); }}>Cancel</button>
@@ -298,7 +300,7 @@ export function TeacherFinder() {
                     <span className="list-item-title">{t.name}</span>
                     <span className="list-item-meta">{status}</span>
                     {today.length > 0 && <span className="list-item-meta">Today: {today.map(s => `${clock(s.start)} ${s.room}`).join(' · ')}</span>}
-                    {cabin && <span className="list-item-meta cabin-line"><MapPin size={13} aria-hidden="true" /> Cabin: {cabin.cabin}</span>}
+                    {cabin && <span className="list-item-meta cabin-line"><MapPin size={13} aria-hidden="true" /> Cabin: {cabin.cabin}{cabin.addedBy && <span className="muted"> · added by {cabin.addedBy}</span>}</span>}
                     <CabinSuggest campus={campus} teacher={t.name} current={cabin?.cabin ?? null} />
                   </div>
                   {current ? <span className="badge badge-accent">{current.room}</span> : null}

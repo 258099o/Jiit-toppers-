@@ -827,6 +827,8 @@ model TeacherCabin {
   teacherKey    String         @db.VarChar(80)
   teacherName   String         @db.VarChar(80)
   cabin         String         @db.VarChar(80)
+  /// Whether the student agreed to be credited by name once it is approved.
+  showCredit    Boolean        @default(true)
   submittedById String
   status        ResourceStatus @default(PENDING)
   reviewedById  String?

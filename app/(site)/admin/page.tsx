@@ -40,12 +40,12 @@ async function loadQueues() {
       where: { status: 'PENDING' },
       orderBy: { createdAt: 'asc' },
       take: 50,
-      select: { id: true, campus: true, teacherKey: true, teacherName: true, cabin: true, createdAt: true },
+      select: { id: true, campus: true, teacherKey: true, teacherName: true, cabin: true, createdAt: true, showCredit: true, submitter: { select: { name: true } } },
     }),
     prisma.teacherCabin.findMany({ where: { status: 'APPROVED' }, select: { campus: true, teacherKey: true, cabin: true } }),
   ]);
   const shown = new Map(liveCabins.map(c => [`${c.campus}|${c.teacherKey}`, c.cabin]));
-  const cabinRows: CabinRow[] = cabins.map(c => ({ id: c.id, campus: c.campus, teacherName: c.teacherName, cabin: c.cabin, current: shown.get(`${c.campus}|${c.teacherKey}`) ?? null, createdAt: c.createdAt.toISOString() }));
+  const cabinRows: CabinRow[] = cabins.map(c => ({ id: c.id, campus: c.campus, teacherName: c.teacherName, cabin: c.cabin, current: shown.get(`${c.campus}|${c.teacherKey}`) ?? null, createdAt: c.createdAt.toISOString(), submitterName: c.submitter.name, showCredit: c.showCredit }));
   const reportRows: ReportRow[] = reports.flatMap((report): ReportRow[] => {
     const base = { id: report.id, reason: report.reason, createdAt: report.createdAt.toISOString(), reporterName: report.reporter.name };
     if (report.reply) return [{ ...base, target: { type: 'REPLY' as const, id: report.reply.id, threadId: report.reply.discussionId, excerpt: excerpt(report.reply.body), isHidden: report.reply.isHidden } }];

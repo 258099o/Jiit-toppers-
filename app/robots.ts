@@ -1,8 +1,11 @@
 import type { MetadataRoute } from 'next';
+import { SITE_URL } from '@/lib/site/seo';
 
+/** Crawl the public pages; keep personal pages, moderation and the API out of search results. */
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: '*', allow: '/' },
-    // Add a canonical production host here once the domain is confirmed.
+    rules: { userAgent: '*', allow: '/', disallow: ['/api/', '/admin', '/account', '/settings', '/notifications', '/dashboard', '/sign-in'] },
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL,
   };
 }

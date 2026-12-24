@@ -9,9 +9,9 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const campusSchema = z.enum(CAMPUSES as unknown as [string, ...string[]]);
-const postSchema = z.object({ campus: campusSchema, teacher: z.string().max(80), cabin: z.string().max(80) }).strict();
+const postSchema = z.object({ campus: campusSchema, teacher: z.string().max(80), cabin: z.string().max(80), credit: z.boolean().optional() }).strict();
 
-/** Approved cabins on a campus: teacher and cabin only, never who suggested them. */
+/** Approved cabins on a campus, credited to the student who added them when they agreed to it. */
 export async function GET(request: NextRequest) {
   if (!allow('cabins-get', request, 60, 60_000)) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const campus = campusSchema.safeParse(request.nextUrl.searchParams.get('campus') ?? '62');
@@ -20,13 +20,15 @@ export async function GET(request: NextRequest) {
     const rows = await prisma.teacherCabin.findMany({
       where: { campus: campus.data, status: 'APPROVED' },
       orderBy: { reviewedAt: 'desc' },
-      select: { teacherKey: true, teacherName: true, cabin: true, reviewedAt: true },
+      select: { teacherKey: true, teacherName: true, cabin: true, reviewedAt: true, showCredit: true, submitter: { select: { name: true } } },
       take: 2_000,
     });
     // The most recently approved cabin wins for each teacher.
-    const byTeacher = new Map<string, { teacherKey: string; teacherName: string; cabin: string; checkedAt: string | null }>();
+    const byTeacher = new Map<string, { teacherKey: string; teacherName: string; cabin: string; checkedAt: string | null; addedBy: string | null }>();
     for (const row of rows) {
-      if (!byTeacher.has(row.teacherKey)) byTeacher.set(row.teacherKey, { teacherKey: row.teacherKey, teacherName: row.teacherName, cabin: row.cabin, checkedAt: row.reviewedAt?.toISOString() ?? null });
+      if (byTeacher.has(row.teacherKey)) continue;
+      const addedBy = row.showCredit ? row.submitter?.name?.trim() || 'a JIIT student' : null;
+      byTeacher.set(row.teacherKey, { teacherKey: row.teacherKey, teacherName: row.teacherName, cabin: row.cabin, checkedAt: row.reviewedAt?.toISOString() ?? null, addedBy });
     }
     return jsonNoStore({ cabins: [...byTeacher.values()] });
   } catch {
@@ -49,11 +51,12 @@ export async function POST(request: NextRequest) {
   try {
     const pending = await prisma.teacherCabin.count({ where: { submittedById: auth.user.id, status: 'PENDING' } });
     if (pending >= 20) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+    const showCredit = parsed.data.credit ?? true;
     // One suggestion per student per teacher: suggesting again replaces it and sends it back for review.
     await prisma.teacherCabin.upsert({
       where: { submittedById_campus_teacherKey: { submittedById: auth.user.id, campus: parsed.data.campus, teacherKey: key } },
-      create: { submittedById: auth.user.id, campus: parsed.data.campus, teacherKey: key, teacherName, cabin },
-      update: { teacherName, cabin, status: 'PENDING', reviewedAt: null, reviewedById: null },
+      create: { submittedById: auth.user.id, campus: parsed.data.campus, teacherKey: key, teacherName, cabin, showCredit },
+      update: { teacherName, cabin, showCredit, status: 'PENDING', reviewedAt: null, reviewedById: null },
     });
     return jsonNoStore({ submitted: true }, 201);
   } catch {

@@ -2,7 +2,7 @@
 export const OWNER = {
   name: 'Kaustubh Dua',
   role: 'Electronics & Computer Science student at JIIT Noida',
-  email: 'kaustubhdua1991@gmail.com',
+  email: 'jiittoppers@gmail.com',
   github: 'https://github.com/kaustubhdua',
   linkedin: 'https://www.linkedin.com/in/kaustubh-dua-2b5a76416',
   portfolio: 'https://kaustubhdua.vercel.app/',

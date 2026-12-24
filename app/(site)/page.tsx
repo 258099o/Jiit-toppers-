@@ -7,11 +7,13 @@ import { loadMessMenus } from '@/lib/server/mess';
 import { weekStartOf } from '@/lib/mess/mess.mjs';
 import { getViewer } from '@/lib/auth/viewer';
 import { primaryNav } from '@/lib/site/nav';
+import { siteJsonLd } from '@/lib/site/seo';
 
 export const metadata: Metadata = {
-  title: 'JIIT Toppers: attendance, timetable, mess, exams and notes',
+  title: { absolute: 'JIIT Toppers: attendance, timetable, mess menu and exams for JIIT Noida' },
   description:
-    'A student-built workspace for JIIT Noida: live attendance, timetable, mess menu, exam dates, notes and placements in one place.',
+    'JIIT Toppers is a free student-built app for JIIT Noida: live attendance, timetable, mess menu, exam dates, notes, free rooms and placements in one place, on the web and Android.',
+  alternates: { canonical: '/' },
 };
 
 /** The launcher: what most students open every day, in the order they open it. */
@@ -29,6 +31,8 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
+      {/* Static structured data built from constants, with "<" escaped. */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: siteJsonLd() }} />
       <LegacyHashRedirect />
       {account === 'idle' && (
         <div className="container" style={{ paddingTop: 16 }}>

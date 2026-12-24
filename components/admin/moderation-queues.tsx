@@ -15,7 +15,7 @@ export type ReportRow = {
 };
 export type ExperienceRow = { id: string; title: string; content: string; company: string; role: string | null; year: number | null; createdAt: string; authorName: string | null };
 
-export type CabinRow = { id: string; campus: string; teacherName: string; cabin: string; current: string | null; createdAt: string };
+export type CabinRow = { id: string; campus: string; teacherName: string; cabin: string; current: string | null; createdAt: string; submitterName: string | null; showCredit: boolean };
 
 export function ReportQueue({ reports }: { reports: ReportRow[] }) {
   const router = useRouter();
@@ -121,7 +121,7 @@ export function CabinQueue({ cabins }: { cabins: CabinRow[] }) {
           <div className="row" style={{ gap: 8 }}>
             <strong>{item.teacherName}</strong>
             <span className="badge">Sector {item.campus}</span>
-            <span className="tiny muted">{timeAgo(item.createdAt)}</span>
+            <span className="tiny muted">by {item.submitterName ?? 'a student'}{item.showCredit ? '' : ' (asked not to be named)'} · {timeAgo(item.createdAt)}</span>
           </div>
           <p style={{ margin: 0 }}>Cabin: <strong>{item.cabin}</strong>{item.current && <span className="small muted"> (now shown: {item.current})</span>}</p>
           <p className="tiny muted">Publish only a real room or block. Reject phone numbers, jokes and anything personal.</p>
