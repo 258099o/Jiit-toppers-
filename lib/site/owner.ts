@@ -21,3 +21,11 @@ export const PROJECT_LINKS = [
   { key: 'instagram', label: 'Instagram', value: '@jiittoppers', href: 'https://www.instagram.com/jiittoppers' },
   { key: 'linkedin', label: 'LinkedIn', value: 'JIIT Toppers', href: 'https://www.linkedin.com/company/jiit-toppers' },
 ] as const;
+
+/** People who help run JIIT Toppers, shown on /contact. */
+export const TEAM = [
+  { name: 'Abhinav Gautam', role: 'Manager', icon: 'instagram', label: 'Instagram', href: 'https://www.instagram.com/abh1navgautam' },
+  { name: 'Kharanshu Jaimini', role: 'Study material', icon: 'linkedin', label: 'LinkedIn', href: 'https://www.linkedin.com/in/kharanshu-jaimini-b8b995441' },
+  { name: 'Dev Garg', role: 'Developer', icon: 'linkedin', label: 'LinkedIn', href: 'https://www.linkedin.com/in/dev-garg-a3b185351' },
+  { name: 'Harshil Gupta', role: 'Developer', icon: 'linkedin', label: 'LinkedIn', href: 'https://www.linkedin.com/in/harshilgupta1' },
+] as const;

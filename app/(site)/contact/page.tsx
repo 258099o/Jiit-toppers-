@@ -3,12 +3,12 @@ import Link from 'next/link';
 import { Bug, Lightbulb, MessageCircle } from 'lucide-react';
 import { PageHeader } from '@/components/ui/display';
 import { OwnerIcon } from '@/components/shell/owner-icon';
-import { OWNER, OWNER_LINKS, PROJECT_LINKS } from '@/lib/site/owner';
+import { OWNER, OWNER_LINKS, PROJECT_LINKS, TEAM } from '@/lib/site/owner';
 import { CopyEmail } from './copy-email';
 
 export const metadata: Metadata = {
   title: 'Contact',
-  description: 'Contact Kaustubh Dua, who builds JIIT Toppers: email, GitHub, LinkedIn and portfolio. Follow JIIT Toppers on GitHub, Instagram and LinkedIn.',
+  description: 'Contact Kaustubh Dua, who builds JIIT Toppers, and meet the team. Follow JIIT Toppers on GitHub, Instagram and LinkedIn.',
 };
 
 const subject = (text: string) => `mailto:${OWNER.email}?subject=${encodeURIComponent(text)}`;
@@ -43,6 +43,23 @@ export default function ContactPage() {
           <a href={`mailto:${OWNER.email}`} className="btn btn-brand btn-sm"><OwnerIcon name="email" size={14} /> Write an email</a>
           <CopyEmail email={OWNER.email} />
         </div>
+      </section>
+
+      <section aria-labelledby="team-title" className="stack stack-sm">
+        <h2 id="team-title" className="h3">The team</h2>
+        <ul className="contact-links">
+          {TEAM.map(person => (
+            <li key={person.name}>
+              <a href={person.href} target="_blank" rel="noopener noreferrer" className="contact-link" aria-label={`${person.name}, ${person.role}, on ${person.label}`}>
+                <span className="icon-tile"><OwnerIcon name={person.icon} size={18} /></span>
+                <span className="stack stack-xs">
+                  <strong>{person.name}</strong>
+                  <span className="small muted">{person.role}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section aria-labelledby="follow-title" className="stack stack-sm">
