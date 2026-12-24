@@ -93,9 +93,13 @@ export function HackathonCard({
           <div className="jt-hack-badges">
             <span className={LEVEL_BADGE_CLASS[item.level]}>{item.level}</span>
             <span className="jt-hack-badge jt-hack-badge-mode">{item.mode}</span>
-            <span className="jt-hack-badge jt-hack-badge-verified" title="Verified by Admin">
+            <span className="jt-hack-badge jt-hack-badge-verified" title="Verified Hackathon">
               <ShieldCheck size={11} style={{ display: 'inline', marginRight: 3, verticalAlign: '-1px' }} />
-              Verified
+              {item.urlCheckStatus === 'VERIFIED_DEVFOLIO'
+                ? 'Devfolio'
+                : item.urlCheckStatus === 'VERIFIED_UNSTOP'
+                  ? 'Unstop'
+                  : 'Verified'}
             </span>
           </div>
 
