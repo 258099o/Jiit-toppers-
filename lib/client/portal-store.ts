@@ -4,9 +4,11 @@ import { useSyncExternalStore } from 'react';
 import type { PortalSession, SubjectAttendance } from '@/lib/portal/protocol.mjs';
 
 /**
- * The JIIT portal session lives only in this browser tab (sessionStorage):
- * closing the tab or pressing Disconnect forgets it. JIIT Toppers' servers
- * never keep a copy.
+ * The JIIT portal session lives only in this browser. By default it is kept
+ * in this tab (sessionStorage); with "stay connected" it is kept on this
+ * device (localStorage) until JIIT's own session expires or the student
+ * presses Disconnect. JIIT Toppers' servers never keep a copy, and the
+ * portal password is never stored anywhere.
  */
 const SESSION_KEY = 'jiit-toppers:portal-session:v1';
 const SNAPSHOT_KEY = 'jiit-toppers:portal-attendance:v1';
@@ -14,9 +16,15 @@ const EVENT = 'jiit-toppers:portal-changed';
 
 export type AttendanceSnapshot = { semesterCode: string; savedAt: string; subjects: SubjectAttendance[] };
 
+const DEVICE_KEY = 'jiit-toppers:portal-on-device:v1';
+
+function onDevice() {
+  try { return window.localStorage.getItem(DEVICE_KEY) === '1'; } catch { return false; }
+}
+
 function read(key: string) {
   try {
-    return window.sessionStorage.getItem(key);
+    return window.sessionStorage.getItem(key) ?? (onDevice() ? window.localStorage.getItem(key) : null);
   } catch {
     return null;
   }
@@ -24,8 +32,14 @@ function read(key: string) {
 
 function write(key: string, value: string | null) {
   try {
-    if (value === null) window.sessionStorage.removeItem(key);
-    else window.sessionStorage.setItem(key, value);
+    if (value === null) {
+      window.sessionStorage.removeItem(key);
+      window.localStorage.removeItem(key);
+    } else if (onDevice()) {
+      window.localStorage.setItem(key, value);
+    } else {
+      window.sessionStorage.setItem(key, value);
+    }
   } catch {
     // Storage blocked (private mode): the session simply won't survive a reload.
   }
@@ -55,13 +69,47 @@ export function isExpired(session: PortalSession | null, now = Date.now()) {
   return session.expiresAt ? new Date(session.expiresAt).getTime() - 30_000 < now : false;
 }
 
-export function savePortalSession(session: PortalSession) {
+/** stayConnected keeps the session on this device until JIIT expires it. */
+export function savePortalSession(session: PortalSession, options: { stayConnected?: boolean } = {}) {
+  try {
+    if (options.stayConnected) window.localStorage.setItem(DEVICE_KEY, '1');
+    else window.localStorage.removeItem(DEVICE_KEY);
+  } catch { /* storage blocked */ }
   write(SESSION_KEY, JSON.stringify(session));
+}
+
+/** After JIIT agreed to extend the session: same token, a later end time. Keeps where it is stored. */
+export function markPortalSessionRenewed(session: PortalSession, hours = 6) {
+  write(SESSION_KEY, JSON.stringify({ ...session, expiresAt: new Date(Date.now() + hours * 3_600_000).toISOString() }));
+}
+
+/** Marks the session as ended so every view offers to reconnect. */
+export function markPortalSessionEnded(session: PortalSession) {
+  write(SESSION_KEY, JSON.stringify({ ...session, expiresAt: new Date(0).toISOString() }));
 }
 
 export function clearPortalSession() {
   write(SNAPSHOT_KEY, null);
   write(SESSION_KEY, null);
+  try { window.localStorage.removeItem(DEVICE_KEY); } catch { /* storage blocked */ }
+}
+
+/** Whether a new session should be kept on this device (default yes). */
+const STAY_PREF_KEY = 'jiit-toppers:portal-stay-connected:v1';
+export function stayConnectedPreference() {
+  try { return window.localStorage.getItem(STAY_PREF_KEY) !== '0'; } catch { return true; }
+}
+export function setStayConnectedPreference(value: boolean) {
+  try { window.localStorage.setItem(STAY_PREF_KEY, value ? '1' : '0'); } catch { /* storage blocked */ }
+}
+
+/** Reads the current session outside React (background sync). */
+export function currentPortalSession(): PortalSession | null {
+  return parse<PortalSession>(read(SESSION_KEY));
+}
+
+export function currentAttendanceSnapshot(): AttendanceSnapshot | null {
+  return parse<AttendanceSnapshot>(read(SNAPSHOT_KEY));
 }
 
 export function saveAttendanceSnapshot(snapshot: AttendanceSnapshot) {
@@ -80,6 +128,6 @@ export function useAttendanceSnapshot(): AttendanceSnapshot | null {
 }
 
 export function contextOf(session: PortalSession) {
-  const { token, instituteId, memberId, clientId, memberType, name, enrollmentNo } = session;
-  return { token, instituteId, memberId, clientId, memberType, name, enrollmentNo };
+  const { token, instituteId, memberId, clientId, memberType, name, enrollmentNo, username, tokenDate } = session;
+  return { token, instituteId, memberId, clientId, memberType, name, enrollmentNo, ...(username ? { username } : {}), ...(tokenDate ? { tokenDate } : {}) };
 }

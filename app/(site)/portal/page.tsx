@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { PortalGate } from '@/components/portal/portal-gate';
 import { PageHeader } from '@/components/ui/display';
+import { getViewer } from '@/lib/auth/viewer';
 
 export const metadata: Metadata = {
   title: 'My JIIT',
@@ -8,14 +9,19 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-export default function PortalPage() {
+export const dynamic = 'force-dynamic';
+
+export default async function PortalPage({ searchParams }: { searchParams: Promise<{ connect?: string }> }) {
+  const [viewer, { connect }] = await Promise.all([getViewer(), searchParams]);
+  const user = viewer.user;
+  const account = user ? { firstName: user.name?.trim().split(/\s+/)[0] ?? null, branch: user.branch?.name ?? null, semester: user.currentSemester ?? null } : null;
   return (
     <div className="container stack stack-lg">
       <PageHeader
         title="My JIIT"
-        lead="Live attendance, datesheet and results from the JIIT portal."
+        lead="Your attendance, results and datesheet in one place."
       />
-      <PortalGate />
+      <PortalGate account={account} openConnect={connect === '1'} />
     </div>
   );
 }

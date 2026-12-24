@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, BookOpenCheck, Calculator, ClipboardList, FileSpreadsheet, LineChart as LineIcon, Target } from 'lucide-react';
+import { AlertTriangle, BookOpenCheck, ClipboardList, FileSpreadsheet, Target } from 'lucide-react';
 import { AcademicCalculators } from '@/components/academic-calculators';
-import { AcademicRecordsManager } from '@/components/academic-records-manager';
-import { ForecastPanel } from '@/components/academics/forecast-panel';
-import { OfficialJiitLinks } from '@/components/official-jiit-links';
+import { AcademicRecordsManager } from '@/components/lazy-panels';
+import { CgpaPredictor } from '@/components/academics/cgpa-predictor';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { BarChart, LineChart } from '@/components/ui/charts';
 import { EmptyState, PageHeader, ProgressRing, Stat } from '@/components/ui/display';
@@ -19,12 +19,18 @@ export const metadata: Metadata = {
 };
 export const dynamic = 'force-dynamic';
 
-const TABS = ['overview', 'records', 'calculators', 'forecast'] as const;
+const TABS = ['forecast', 'records'] as const;
 type Tab = (typeof TABS)[number];
+// The old Overview tab showed the same prediction as the predictor; its saved-records charts now open Records & tools.
+const ALIAS: Record<string, Tab> = { calculators: 'records', overview: 'forecast' };
+const merge = (p: Record<Tab | 'calculators' | 'overview', ReactNode>): Record<Tab, ReactNode> => ({
+  forecast: p.forecast,
+  records: <div className="stack stack-lg">{p.overview}{p.records}<section className="stack" aria-label="Calculators"><h2 className="h4">Calculators</h2>{p.calculators}</section></div>,
+});
 
 export default async function AcademicsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
-  const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : 'overview';
+  const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : ALIAS[tab ?? ''] ?? 'forecast';
   const viewer = await getViewer();
   const summary = viewer.user ? await loadAcademicSummary(viewer.user.id) : null;
   const gate = <ViewerGate viewer={viewer} next="/academics" feature="academic records" />;
@@ -33,8 +39,8 @@ export default async function AcademicsPage({ searchParams }: { searchParams: Pr
     <div className="container stack stack-lg">
       <PageHeader
         title="Academics"
-        lead="Your grades, SGPA and CGPA calculators, and attendance planning."
-        actions={<Link href="/academics?tab=records" className="btn btn-brand"><ClipboardList size={16} aria-hidden="true" /> Manage records</Link>}
+        lead="Your grades, SGPA and CGPA, tracked and predicted from your JIIT record."
+        actions={<Link href="/academics?tab=forecast" className="btn btn-brand"><ClipboardList size={16} aria-hidden="true" /> See my predictions</Link>}
       />
 
       <UrlTabs<Tab>
@@ -42,25 +48,17 @@ export default async function AcademicsPage({ searchParams }: { searchParams: Pr
         label="Academics sections"
         initial={initial}
         options={[
-          { value: 'overview', label: 'Overview', icon: <LineIcon size={15} /> },
-          { value: 'records', label: 'Records', icon: <FileSpreadsheet size={15} /> },
-          { value: 'calculators', label: 'Calculators', icon: <Calculator size={15} /> },
-          { value: 'forecast', label: 'Forecast', icon: <Target size={15} /> },
+          { value: 'forecast', label: 'CGPA predictor', icon: <Target size={15} /> },
+          { value: 'records', label: 'Records & tools', icon: <FileSpreadsheet size={15} /> },
         ]}
-        panels={{
-          overview: viewer.user ? (summary ? <Overview summary={summary} /> : <DatabaseDown />) : gate,
+        panels={merge({
+          overview: viewer.user ? (summary ? <Overview summary={summary} /> : <DatabaseDown />) : null,
           records: viewer.user ? <div className="legacy-ui"><AcademicRecordsManager /></div> : gate,
           calculators: <div className="legacy-ui"><AcademicCalculators /></div>,
-          forecast: (
-            <div className="stack">
-              <ForecastPanel initialCgpa={summary?.cgpa ?? null} initialCredits={summary?.gradedCredits ?? 0} />
-              {!viewer.user && <p className="small muted">Sign in and add your results to pre-fill your current CGPA automatically.</p>}
-            </div>
-          ),
-        }}
+          forecast: <CgpaPredictor fromRecords={(summary?.terms ?? []).flatMap(term => (term.sgpa !== null && term.semesterNumber ? [{ semester: term.semesterNumber, sgpa: term.sgpa, credits: term.gradedCredits }] : []))} />,
+        })}
       />
 
-      <OfficialJiitLinks section="academics" title="Official academic sources" />
     </div>
   );
 }
@@ -75,13 +73,7 @@ function DatabaseDown() {
 }
 
 function Overview({ summary }: { summary: AcademicSummary }) {
-  if (summary.terms.length === 0) {
-    return (
-      <EmptyState icon={BookOpenCheck} title="No academic records yet" description="Add a semester and its subjects, or import a CSV you exported yourself. Your SGPA, CGPA and attendance trends will appear here.">
-        <Link href="/academics?tab=records" className="btn btn-brand">Add your first semester</Link>
-      </EmptyState>
-    );
-  }
+  if (summary.terms.length === 0) return null;
 
   const latest = summary.latestTerm;
   const trend = summary.terms.map(term => ({ label: `S${term.semesterNumber}`, value: term.sgpa }));
@@ -109,7 +101,7 @@ function Overview({ summary }: { summary: AcademicSummary }) {
           <AlertTriangle size={18} aria-hidden="true" />
           <div>
             <strong>Below target in {summary.atRisk.map(subject => subject.code).join(', ')}</strong>
-            <p className="small">Use the attendance planner to see how many classes you need. <Link href="/academics?tab=calculators">Open calculators</Link></p>
+            <p className="small">Use the attendance planner to see how many classes you need. <Link href="/academics?tab=records">Open calculators</Link></p>
           </div>
         </div>
       )}

@@ -5,6 +5,8 @@ import { ViewerGate } from '@/components/shell/viewer-gate';
 import { Avatar, PageHeader, formatDate } from '@/components/ui/display';
 import { getViewer } from '@/lib/auth/viewer';
 import { ProfileForm } from './profile-form';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
+import { isCollegeEmail, parseDomains } from '@/lib/auth/college-email.mjs';
 
 export const metadata: Metadata = { title: 'Your profile', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -23,7 +25,7 @@ export default async function AccountPage() {
           <section className="card row" style={{ flexWrap: 'nowrap', gap: 16 }}>
             <Avatar name={user.name ?? viewer.email} size="lg" />
             <div className="stack stack-sm" style={{ minWidth: 0 }}>
-              <strong className="truncate">{user.name ?? 'Add your name'}</strong>
+              <strong className="row" style={{ gap: 8, minWidth: 0 }}><span className="truncate">{user.name ?? 'Add your name'}</span>{isCollegeEmail(viewer.email, parseDomains(process.env.NEXT_PUBLIC_COLLEGE_EMAIL_DOMAINS)) && <VerifiedBadge />}</strong>
               <span className="small muted truncate">{viewer.email} · private</span>
               <span className="tiny muted">{user.role === 'ADMIN' ? 'Admin' : user.role === 'MODERATOR' ? 'Moderator' : 'Student'} · member since {formatDate(user.createdAt, { month: 'long', year: 'numeric' })}</span>
             </div>

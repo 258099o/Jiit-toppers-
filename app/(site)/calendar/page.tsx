@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/ui/display';
 import { dateRange, KIND, monthLabel, weekday } from '@/lib/calendar/format';
 import { festivalOn, istYmd, nextFestival } from '@/lib/calendar/festivals.mjs';
 import { calendarEntries, daysBetween, entriesOn, JIIT_CALENDAR_SOURCE, type CalendarEntry } from '@/lib/calendar/jiit-calendar.mjs';
+import { LongWeekends } from '@/components/calendar/long-weekends';
 
 export const metadata: Metadata = {
   title: 'Academic calendar',
@@ -86,6 +87,8 @@ export default function CalendarPage() {
         </section>
       </div>
 
+      <LongWeekends today={today} />
+
       <nav className="chip-group cal-months" aria-label="Months">
         {[...months.keys()].map(m => (
           <a key={m} className={`chip${m === thisMonth ? ' is-active' : ''}`} href={`#m-${m}`} aria-current={m === thisMonth ? 'date' : undefined}>
@@ -103,13 +106,6 @@ export default function CalendarPage() {
         ))}
       </div>
 
-      <p className="small muted">
-        Source:{' '}
-        <a href={JIIT_CALENDAR_SOURCE.url} target="_blank" rel="noreferrer">
-          {JIIT_CALENDAR_SOURCE.label} (PDF) <ExternalLink size={12} aria-hidden="true" />
-        </a>
-        , last checked {dateRange({ start: JIIT_CALENDAR_SOURCE.checked })} {JIIT_CALENDAR_SOURCE.checked.slice(0, 4)}. Dates can change; notices from the institute always win.
-      </p>
     </div>
   );
 }

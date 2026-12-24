@@ -7,6 +7,7 @@ import { isModerator } from '@/lib/auth/current-user';
 import { clampPage } from '@/lib/server/params';
 import { listDiscussions, parseCategory, popularTags, type CommunitySort } from '@/lib/server/community';
 import { CATEGORY_LABEL } from '@/lib/site/community';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
 
 export const metadata: Metadata = {
   title: 'Community',
@@ -105,6 +106,7 @@ export default async function CommunityPage({ searchParams }: { searchParams: Pr
                     <div className="row tiny muted" style={{ gap: 8 }}>
                       <Avatar name={item.author?.name} size="sm" />
                       <span>{item.author?.name ?? 'Former member'}</span>
+                      {item.author?.college && <VerifiedBadge compact />}
                       <span aria-hidden="true">·</span>
                       <span>active {timeAgo(item.lastActivityAt)}</span>
                       <span aria-hidden="true">·</span>

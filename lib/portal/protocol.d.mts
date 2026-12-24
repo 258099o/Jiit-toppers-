@@ -2,6 +2,7 @@ export declare const PORTAL_API: string;
 export type PortalSession = {
   token: string; expiresAt: string | null; instituteId: string; instituteLabel: string;
   memberId: string; clientId: string; memberType: string; name: string; enrollmentNo: string;
+  username?: string; tokenDate?: string;
 };
 export type PortalSemester = { id: string; code: string };
 export type AttendanceComponent = { key: string; label: string; held: number | null; attended: number | null; percentage: number | null };
@@ -40,3 +41,7 @@ export declare function normalizeGradeCard(response: unknown): { subjects: Grade
 export declare function normalizeFaculties(response: unknown): { totalCredits: number | null; subjects: SubjectFaculty[] };
 export declare function normalizeFeeSummary(response: unknown): FeeSummary;
 export declare function normalizeHostel(response: unknown): HostelDetail | null;
+
+export type ExamMarkRow = { code: string; subject: string; exam: string; obtained: number | null; full: number | null };
+export declare function normalizeMarksSemesters(response: unknown): PortalSemester[];
+export declare function normalizeExamMarks(response: unknown): { rows: ExamMarkRow[] };

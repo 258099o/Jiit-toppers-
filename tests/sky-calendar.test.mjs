@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { daylightFor, JIIT_NOIDA, phaseFor, solarElevation, weatherFromCode } from '../lib/world/sky.mjs';
+import { daylightFor, JIIT_NOIDA, moonPosition, phaseFor, solarElevation, weatherFromCode } from '../lib/world/sky.mjs';
 import { calendarEntries, daysBetween, entriesOn, upcomingEntries } from '../lib/calendar/jiit-calendar.mjs';
-import { festivalOn, istYmd, nextFestival } from '../lib/calendar/festivals.mjs';
+import { festivalOn, festivalWish, istYmd, nextFestival } from '../lib/calendar/festivals.mjs';
 import vm from 'node:vm';
 import { themeInitScript } from '../lib/site/theme-init.mjs';
 
@@ -93,4 +93,26 @@ test('time of day at JIIT', async () => {
   assert.equal(at('2026-12-22T08:30:00Z'), 'afternoon'); // 2 pm
   assert.equal(at('2026-12-22T12:00:00Z'), 'evening'); // 5:30 pm
   assert.equal(at('2026-12-22T16:30:00Z'), 'night'); // 10 pm
+});
+
+test('festival greetings name the student when known', () => {
+  const christmas = festivalOn('2026-12-25');
+  assert.equal(festivalWish(christmas, 'Kaustubh').title, 'Merry Christmas, Kaustubh!');
+  assert.equal(festivalWish(christmas).title, 'Merry Christmas!');
+  assert.match(festivalWish(festivalOn('2026-11-06')).body, /Diyas/);
+});
+
+test('the moon has its real phase over JIIT', () => {
+  const { lat, lon } = JIIT_NOIDA;
+  // Full moon 2026-12-24 01:28 UTC; new moon 2026-12-09 00:52 UTC.
+  const full = moonPosition(Date.parse('2026-12-24T01:28:00Z'), lat, lon);
+  assert.ok(full.illumination > 0.97, `full ${full.illumination}`);
+  const fresh = moonPosition(Date.parse('2026-12-09T00:52:00Z'), lat, lon);
+  assert.ok(fresh.illumination < 0.03, `new ${fresh.illumination}`);
+  assert.equal(moonPosition(Date.parse('2026-12-16T00:00:00Z'), lat, lon).waxing, true);
+  // A full moon sets at dawn (6:58 am in India here), stands high at midnight and is down at noon.
+  assert.ok(full.elevation > -2 && full.elevation < 12, `dawn elevation ${full.elevation}`);
+  const midnight = moonPosition(Date.parse('2026-12-23T18:30:00Z'), lat, lon).elevation;
+  assert.ok(midnight > 60, `midnight elevation ${midnight}`);
+  assert.ok(moonPosition(Date.parse('2026-12-24T07:00:00Z'), lat, lon).elevation < 0);
 });

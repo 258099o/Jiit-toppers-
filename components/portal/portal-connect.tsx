@@ -1,139 +1,82 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Eye, EyeOff, LockKeyhole, RefreshCw, ShieldCheck } from 'lucide-react';
-import { Button } from '@/components/ui/interactive';
-import { request } from '@/lib/client/request';
-import { savePortalSession } from '@/lib/client/portal-store';
-import type { PortalSession } from '@/lib/portal/protocol.mjs';
+import { useEffect, useRef, useState } from 'react';
+import { Bookmark, Copy, ExternalLink, ShieldCheck } from 'lucide-react';
+import { useToast } from '@/components/ui/toast';
+import { setStayConnectedPreference, stayConnectedPreference } from '@/lib/client/portal-store';
+import { PORTAL_HOME_URL, bookmarkletFor } from '@/lib/portal/handoff.mjs';
 
-type Captcha = { hidden: string; image: string };
-
-const ERRORS: Record<string, string> = {
-  RATE_LIMITED: 'Too many attempts from this network. Wait ten minutes and try again.',
-  PORTAL_UNREACHABLE: 'The JIIT portal is not responding right now. Try again in a little while.',
-  PORTAL_UNAVAILABLE: 'The JIIT portal is temporarily down. Try again later.',
-  PORTAL_BAD_RESPONSE: 'The JIIT portal sent an unexpected reply. Try again.',
-  ORIGIN_NOT_ALLOWED: 'This request was blocked for your security. Reload the page and try again.',
-  NETWORK_ERROR: 'You appear to be offline.',
-};
-
-function imageSrc(base64: string) {
-  return `data:${base64.startsWith('/9j') ? 'image/jpeg' : 'image/png'};base64,${base64}`;
-}
-
-/** Sign in to the JIIT student portal with the student's own credentials and the portal's own captcha. */
-const REMEMBER_KEY = 'jiit-toppers:portal-enrollment:v1';
-
+/**
+ * Connecting My JIIT. The JIIT student portal signs students in with Google
+ * only, and that sign-in belongs to JIIT's own site. So the student signs in
+ * there as usual, then taps the "Send to JIIT Toppers" bookmark, which opens
+ * My JIIT with the session they just started. No password or captcha passes
+ * through this site.
+ */
 export function PortalConnect() {
-  const [enrollment, setEnrollment] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [answer, setAnswer] = useState('');
-  const [captcha, setCaptcha] = useState<Captcha | null>(null);
-  const [captchaError, setCaptchaError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [remember, setRemember] = useState(false);
-
-  const loadCaptcha = useCallback(async () => {
-    setCaptchaError('');
-    setAnswer('');
-    const result = await request<Captcha>('/api/portal/captcha');
-    if (result.ok) setCaptcha(result.data);
-    else { setCaptcha(null); setCaptchaError(ERRORS[result.error] ?? 'Could not load the captcha from the JIIT portal.'); }
-  }, []);
+  const toast = useToast();
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  const [code, setCode] = useState('');
+  const [stayConnected, setStayConnected] = useState(true);
 
   useEffect(() => {
-    void Promise.resolve().then(loadCaptcha);
-  }, [loadCaptcha]);
-
-  // Only the enrollment number is ever remembered, and only on this device.
-  useEffect(() => {
-    void Promise.resolve().then(() => {
-      try {
-        const saved = window.localStorage.getItem(REMEMBER_KEY);
-        if (saved) { setEnrollment(saved); setRemember(true); }
-      } catch { /* storage blocked */ }
-    });
+    const bookmarklet = bookmarkletFor(window.location.origin);
+    // React refuses javascript: links in JSX, so the bookmark link is set directly.
+    linkRef.current?.setAttribute('href', bookmarklet);
+    void Promise.resolve().then(() => { setCode(bookmarklet); setStayConnected(stayConnectedPreference()); });
   }, []);
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!captcha) return;
-    setBusy(true);
-    setError('');
-    const result = await request<{ session: PortalSession }>('/api/portal/login', {
-      method: 'POST',
-      body: { enrollment: enrollment.trim(), password, captcha: answer.trim(), hidden: captcha.hidden },
-    });
-    setBusy(false);
-    if (result.ok) {
-      setPassword('');
-      try {
-        if (remember) window.localStorage.setItem(REMEMBER_KEY, enrollment.trim());
-        else window.localStorage.removeItem(REMEMBER_KEY);
-      } catch { /* storage blocked */ }
-      savePortalSession(result.data.session);
-      return;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast.success('Bookmark code copied', 'Add a bookmark, then paste this as its address (URL).');
+    } catch {
+      toast.error('Could not copy', 'Select the code below and copy it yourself.');
     }
-    const portalMessage = result.message;
-    setError(result.issues?.[0]?.message ?? (result.error === 'PORTAL_REJECTED' ? `JIIT portal: ${portalMessage ?? 'sign-in was rejected. Check your details and the captcha.'}` : ERRORS[result.error] ?? 'Could not connect. Try again.'));
-    setPassword('');
-    void loadCaptcha();
   };
 
   return (
     <div className="portal-connect">
-      <form className="card stack portal-connect-form" onSubmit={submit} noValidate aria-labelledby="portal-connect-title">
-        <div className="row" style={{ gap: 12, flexWrap: 'nowrap' }}>
-          <span className="icon-tile" aria-hidden="true"><LockKeyhole size={20} /></span>
-          <div>
-            <h2 id="portal-connect-title" className="h4">Connect your JIIT portal</h2>
-            <p className="small muted">Use the same enrollment number and password you use on the official student portal.</p>
-          </div>
+      <section className="card stack portal-connect-form" aria-labelledby="portal-connect-title">
+        <div>
+          <h2 id="portal-connect-title" className="h4">Connect with your JIIT Google sign-in</h2>
+          <p className="small muted">JIIT’s portal now signs you in with your college Google account. Sign in there as you normally do, then send that session here in one tap.</p>
         </div>
-        <label className="field">
-          <span>Enrollment number</span>
-          <input className="input" inputMode="text" autoComplete="username" required maxLength={32} value={enrollment} onChange={e => setEnrollment(e.target.value)} placeholder="e.g. 9923103xxx" />
-        </label>
-        <label className="field">
-          <span>Portal password</span>
-          <div className="input-affix">
-            <input className="input" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required maxLength={128} value={password} onChange={e => setPassword(e.target.value)} />
-            <button type="button" className="btn btn-ghost btn-sm btn-icon" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
-              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-            </button>
-          </div>
-        </label>
-        <div className="field">
-          <span id="captcha-label">Captcha from the portal</span>
-          <div className="portal-captcha">
-            <div className="portal-captcha-image" aria-live="polite">
-              {captcha
-                // A one-time data: URI captcha; next/image cannot optimise it.
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={imageSrc(captcha.image)} alt="Captcha characters to type" width={210} height={44} />
-                : <span className="small muted">{captchaError || 'Loading captcha…'}</span>}
+        <ol className="portal-handoff-steps">
+          <li>
+            <strong>Add the “Send to JIIT Toppers” bookmark</strong> (once per device).
+            <span className="small muted">On a computer, drag this button to your bookmarks bar. On a phone, copy the code, add any bookmark, and paste the code as its address.</span>
+            <div className="row" style={{ gap: 8 }}>
+              <a ref={linkRef} className="btn btn-sm btn-brand portal-bookmarklet" draggable onClick={event => { event.preventDefault(); toast.info('Drag it, don’t click it', 'Drag this button to your bookmarks bar, or use Copy code.'); }}>
+                <Bookmark size={14} aria-hidden="true" /> Send to JIIT Toppers
+              </a>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={copy} disabled={!code}><Copy size={14} aria-hidden="true" /> Copy code</button>
             </div>
-            <button type="button" className="btn btn-secondary btn-sm btn-icon" onClick={() => void loadCaptcha()} aria-label="Load a new captcha"><RefreshCw size={15} /></button>
-          </div>
-          <input className="input" aria-labelledby="captcha-label" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={12} value={answer} onChange={e => setAnswer(e.target.value)} placeholder="Type the characters above" />
-        </div>
-        <label className="check"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> <span>Remember my enrollment number on this device (never the password)</span></label>
-        {error && <p className="field-error" role="alert">{error}</p>}
-        <Button variant="brand" size="lg" type="submit" loading={busy} disabled={!captcha || !enrollment.trim() || !password || !answer.trim()}>Connect securely</Button>
-      </form>
+          </li>
+          <li>
+            <strong>Open the JIIT portal and sign in with Google.</strong>
+            <a className="btn btn-sm" href={PORTAL_HOME_URL} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} aria-hidden="true" /> Open JIIT portal</a>
+          </li>
+          <li>
+            <strong>On the portal, tap the bookmark.</strong>
+            <span className="small muted">My JIIT opens with your attendance, results and datesheet.</span>
+          </li>
+        </ol>
+        <label className="check">
+          <input type="checkbox" checked={stayConnected} onChange={e => { setStayConnected(e.target.checked); setStayConnectedPreference(e.target.checked); }} />
+          <span>Stay connected on this device and sync automatically until JIIT ends the session</span>
+        </label>
+      </section>
 
-      <aside className="portal-trust stack" aria-label="How your password is handled">
+      <aside className="portal-trust stack" aria-label="How this works">
         <h3 className="h5 row"><ShieldCheck size={18} aria-hidden="true" /> How this works</h3>
         <ol className="portal-steps">
-          <li><strong>You sign in to JIIT, not to us.</strong> Your details go over HTTPS to the official student portal through a relay on this site, because the portal blocks direct requests from other websites.</li>
-          <li><strong>Your password is never stored.</strong> It is used once to start a portal session and then discarded. It is not logged or saved anywhere.</li>
-          <li><strong>Your data stays in this tab.</strong> Attendance, exams and grades are kept in this browser tab only and disappear when you close it or press Disconnect.</li>
-          <li><strong>Read-only.</strong> This connection can only read attendance, exam schedules and grades. It cannot change anything on the portal.</li>
+          <li><strong>You sign in to JIIT, not to us.</strong> Google sign-in happens on JIIT’s own portal. This site never sees your Google account or any password.</li>
+          <li><strong>The bookmark only copies your session.</strong> It reads the session the portal just gave you and opens My JIIT with it in the link’s #part, which browsers never send to servers.</li>
+          <li><strong>Your data stays in this browser.</strong> Requests to the portal pass through this site because the portal blocks other websites, but nothing is stored on our servers. Disconnect forgets the session at once.</li>
+          <li><strong>Read-only.</strong> My JIIT can only read attendance, exam schedules and results. It cannot change anything on the portal.</li>
         </ol>
-        <p className="tiny muted">JIIT Toppers is an independent student project and is not affiliated with JIIT. If you would rather not connect, every calculator on this site also works with numbers you type in.</p>
+        <p className="tiny muted">JIIT Toppers is an independent student project and is not affiliated with JIIT. Every calculator on this site also works with numbers you type in.</p>
       </aside>
     </div>
   );

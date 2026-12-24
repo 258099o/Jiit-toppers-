@@ -10,6 +10,7 @@ import { getViewer } from '@/lib/auth/viewer';
 import { getDiscussion } from '@/lib/server/community';
 import { isId } from '@/lib/server/params';
 import { CATEGORY_LABEL } from '@/lib/site/community';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,6 +62,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
           <Avatar name={discussion.author?.name} size="sm" />
           {discussion.author ? <Link href={`/community/u/${discussion.author.id}`}>{discussion.author.name ?? 'JIIT student'}</Link> : <span>Former member</span>}
           {discussion.author && <RoleBadge role={discussion.author.role} />}
+          {discussion.author?.college && <VerifiedBadge compact />}
           <span aria-hidden="true">·</span>
           <time dateTime={discussion.createdAt.toISOString()} title={formatDate(discussion.createdAt)}>{timeAgo(discussion.createdAt)}</time>
           {discussion.updatedAt.getTime() - discussion.createdAt.getTime() > 60_000 && <span>(edited)</span>}
@@ -84,6 +86,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
                     <Avatar name={reply.author?.name} size="sm" />
                     {reply.author ? <Link href={`/community/u/${reply.author.id}`}>{reply.author.name ?? 'JIIT student'}</Link> : <span>Former member</span>}
                     {reply.author && <RoleBadge role={reply.author.role} />}
+                    {reply.author?.college && <VerifiedBadge compact />}
                     <span aria-hidden="true">·</span>
                     <time dateTime={reply.createdAt.toISOString()}>{timeAgo(reply.createdAt)}</time>
                     {isAccepted && <span className="badge badge-success"><CheckCircle2 size={12} aria-hidden="true" /> Accepted answer</span>}

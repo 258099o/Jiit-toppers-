@@ -163,6 +163,8 @@ model User {
   submittedHackathons  Hackathon[]           @relation("HackathonSubmitter")
   reviewedHackathons   Hackathon[]           @relation("HackathonReviewer")
   messMenus            MessMenu[]            @relation("MessMenuAuthor")
+  syncItems            UserSyncItem[]
+  roomShare            RoomShare?
 
   @@index([campusId, branchId, admissionYear])
   @@index([role])
@@ -786,4 +788,33 @@ model MessMenu {
   @@index([status, weekStart])
   @@index([campusId])
   @@index([createdById])
+}
+
+/// A student's own tool data (timetable, exam planner, tasks...) kept with
+/// their account so it follows them across devices. One row per tool key;
+/// last write wins by updatedAt. Readable only by its owner.
+model UserSyncItem {
+  userId    String
+  key       String   @db.VarChar(80)
+  value     String
+  updatedAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
+}
+
+/// Rooms and times from a student's timetable, shared by choice to power the
+/// free-room finder. Only room, weekday and time are stored (no subject,
+/// teacher or name); only counts by room are ever shown. Deleted when the
+/// student stops sharing, or with their account.
+model RoomShare {
+  userId    String   @id
+  campus    String   @db.VarChar(8)
+  slots     Json
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([campus])
 }

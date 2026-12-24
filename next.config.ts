@@ -1,5 +1,20 @@
 import type { NextConfig } from 'next';
 
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client",
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com https://accounts.google.com/gsi/ https://*.neon.tech",
+  "frame-src https://accounts.google.com/gsi/",
+  "worker-src 'self' blob:",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self' https://accounts.google.com",
+].join('; ');
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   async headers() {
@@ -10,8 +25,19 @@ const nextConfig: NextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          // Topper's voice conversation needs the microphone on this site only.
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
+          // Report-only for now: it logs what a strict policy would block without breaking sign-in or the on-device AI download.
+          { key: 'Content-Security-Policy-Report-Only', value: CSP },
           { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+        ],
+      },
+      {
+        // The service worker must always be fresh so updates reach installed apps.
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Service-Worker-Allowed', value: '/' },
         ],
       },
     ];

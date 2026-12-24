@@ -10,6 +10,7 @@ import {
   purgeCompletedRecords,
   toPublicHackathonView,
 } from '../lib/hackathon-moderation.mjs';
+import { SAMPLE_HACKATHONS } from './fixtures/sample-hackathons.mjs';
 import {
   isCompletedHackathon,
   validateHackathonSubmission,
@@ -147,7 +148,7 @@ test('both student and automated system requests always start as PENDING until A
 });
 
 test('automatically deletes completed hackathons once eventEndDate has passed', () => {
-  const seeds = buildSeedStoreRecords(refNow);
+  const seeds = buildSeedStoreRecords(refNow, SAMPLE_HACKATHONS);
   const completedRecord = {
     ...seeds[0],
     id: 'completed-hack',

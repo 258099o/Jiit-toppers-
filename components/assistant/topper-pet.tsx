@@ -1,13 +1,24 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
 import Link from 'next/link';
-import { Footprints, Mic, MicOff, Send, X } from 'lucide-react';
+import { Cpu, Footprints, Mic, MicOff, Send, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { RichText, speakable } from './rich-text';
 import { useVoiceChat } from './use-voice-chat';
 import { ASK_TOPPER_EVENT } from '@/lib/site/events';
 import { dispatchAiPetEvent, sendAiPetMessage, type AiPetChatTurn } from '@/lib/ai-pet-bridge';
+import { myDataFor } from '@/lib/client/assistant-context';
+import { useRouter } from 'next/navigation';
+import { parseAction } from '@/lib/assistant/actions.mjs';
+import { briefNow, runTopperAction } from '@/lib/client/automation';
+import { rememberTarget } from '@/lib/client/attendance-history';
+import { istYmd } from '@/lib/calendar/festivals.mjs';
+import { dashboardNav, primaryNav } from '@/lib/site/nav';
+import { LOCAL_AI_SIZE, askLocalAi, detectLocalAi, enableLocalAi, getLocalAi, getLocalAiServer, subscribeLocalAi, stopLocalAi, cancelLocalAi } from '@/lib/client/local-ai';
 import './topper-pet.css';
+
+/** A chat turn; `offer` shows the button that turns on the free on-device AI. */
+type Turn = AiPetChatTurn & { offer?: boolean; rated?: 'up' | 'down' };
 
 /**
  * Topper: the JIIT Toppers study owl. It lives in the corner, idles, blinks,
@@ -16,7 +27,7 @@ import './topper-pet.css';
  * assistant. With reduced motion, Topper stays still.
  */
 
-type Mood = 'idle' | 'walk' | 'dance' | 'wave' | 'sleep' | 'think' | 'cheer' | 'look';
+export type Mood = 'idle' | 'walk' | 'dance' | 'wave' | 'sleep' | 'think' | 'cheer' | 'look';
 type Prefs = { hidden: boolean; still: boolean };
 
 const PREFS_KEY = 'jiit-toppers:pet:v1';
@@ -25,22 +36,21 @@ const WALK_SPEED = 46; // px per second
 const SLEEP_AFTER_MS = 60_000;
 
 const PROMPTS: Record<string, string[]> = {
-  portal: ['How is attendance calculated?', 'Is my password stored?', 'Add exams to my planner'],
-  academics: ['How do I calculate SGPA?', 'What SGPA do I need for 8 CGPA?', 'Import grades from CSV'],
-  exams: ['When is T1?', 'When are end-sem exams?', 'Plan revision for T2'],
+  portal: ['Which subject is my attendance worst in?', 'How many classes can I miss?', 'Set attendance target to 80'],
+  academics: ['What grades will I get this semester?', 'What SGPA am I heading for?', 'What SGPA do I need for 8 CGPA?'],
+  exams: ['Plan my revision', 'When is my next exam?', 'Add task solve T2 past papers by friday'],
   resources: ['Find notes for a subject', 'How do I share notes?', 'Where are past papers?'],
   placements: ['Track my applications', 'Prep plan for placements', 'Share an interview experience'],
-  default: ['Explain Fourier series simply', 'Solve: integral of x·eˣ dx', 'When is the next holiday?', "What's in the mess today?"],
+  default: ["What's on today?", 'Plan my revision', 'Explain Fourier series simply', "What's in the mess today?"],
   mess: ["What's in the mess today?", 'When is dinner?', 'Weather at JIIT now?'],
   timetable: ['When is T1?', 'When do classes start?', 'Next holiday?'],
-  dashboard: ['Make me a T2 study plan', 'Explain recursion with an example', 'When are end-sem exams?'],
+  dashboard: ["What's on today?", 'Plan my revision', 'What SGPA am I heading for?'],
 };
 
 const TIPS: Record<string, string> = {
   portal: 'Connect once to see how many classes you can miss.',
-  academics: 'Try the CGPA planner. I do the maths.',
+  academics: 'Your grades are predicted for you. Ask me what SGPA you are heading for.',
   exams: 'Add your datesheet and I will count down with you.',
-  home: 'Psst. Click me if you get stuck!',
   dashboard: 'You can rearrange this dashboard.',
 };
 
@@ -59,7 +69,7 @@ function reducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function OwlFigure({ mood }: { mood: Mood }) {
+export function OwlFigure({ mood }: { mood: Mood }) {
   const uid = useId().replace(/:/g, '');
   return (
     <svg className="topper-svg" viewBox="0 0 80 86" width="72" height="77" aria-hidden="true" focusable="false">
@@ -111,7 +121,7 @@ function OwlFigure({ mood }: { mood: Mood }) {
   );
 }
 
-export function TopperPet({ currentSection, endpoint }: { currentSection: string; endpoint?: string }) {
+export function TopperPet({ currentSection, endpoint, firstName = null }: { currentSection: string; endpoint?: string; firstName?: string | null }) {
   const [prefs, setPrefs] = useState<Prefs>({ hidden: false, still: false });
   const [open, setOpen] = useState(false);
   const [mood, setMood] = useState<Mood>('idle');
@@ -122,10 +132,13 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [connected, setConnected] = useState(false);
-  const [messages, setMessages] = useState<AiPetChatTurn[]>([
-    { role: 'assistant', text: "Hoo! I'm Topper. Ask me any study doubt or problem to solve, code to explain, or anything about JIIT: dates, mess, attendance, notes, placements. Tap the mic to talk." },
+  const localAi = useSyncExternalStore(subscribeLocalAi, getLocalAi, getLocalAiServer);
+  const [messages, setMessages] = useState<Turn[]>([
+    { role: 'assistant', text: `Hoo${firstName ? `, ${firstName}` : ''}! I'm Topper. Ask me any study doubt or problem to solve, code to explain, or anything about JIIT: dates, mess, attendance, notes, placements. Tap the mic to talk.` },
   ]);
 
+  const router = useRouter();
+  const briefed = useRef(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -264,29 +277,91 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
       later(() => setMood('idle'), 1200);
     }
     setOpen(next);
+    if (next && !briefed.current) {
+      briefed.current = true;
+      const items = briefNow();
+      if (items.length) {
+        setMessages(previous => [...previous, { role: 'assistant', text: `Here’s your day:\n${items.map(item => `- ${item.text}`).join('\n')}`, links: items.slice(0, 3).map(item => ({ label: item.id === 'attendance' ? 'Attendance' : item.id === 'exam' || item.id === 'plan' || item.id === 'tasks' || item.id === 'today' ? 'Study plan' : item.id === 'class' ? 'Timetable' : item.id === 'classroom' ? 'Classroom' : 'Open', href: item.href })).filter((link, i, all) => all.findIndex(other => other.href === link.href) === i) }]);
+      }
+    }
+    if (next) void detectLocalAi();
     dispatchAiPetEvent(next ? 'open' : 'close', { section: currentSection });
   };
 
   const submit = async (raw: string, voice = false): Promise<string | null> => {
     const prompt = raw.trim();
     if (!prompt || sending) return null;
-    const history = [...messages, { role: 'user' as const, text: prompt }];
+    const history: Turn[] = [...messages, { role: 'user' as const, text: prompt }];
     setMessages(history);
     setInput('');
+    // Things Topper can just do, on this device.
+    const action = parseAction(prompt, istYmd(), [...primaryNav, dashboardNav]);
+    if (action) {
+      const done = runTopperAction(action, value => { rememberTarget(value); return Boolean(window.localStorage.getItem('jiit-toppers:attendance-history:v1')); });
+      setMessages(previous => [...previous, { role: 'assistant', text: done.reply, links: done.links }]);
+      setMood('cheer');
+      later(() => setMood('idle'), 1100);
+      if (done.navigate) router.push(done.navigate);
+      return speakable(done.reply);
+    }
+    if (/^(what'?s|what is) (on )?(today|my day)\??$|^(brief|today|my day)\??$/i.test(prompt)) {
+      const items = briefNow();
+      const reply = items.length ? items.map(item => `- ${item.text}`).join('\n') : 'Nothing needs you today. Connect My JIIT and add your timetable, and I’ll tell you your next class, exams and attendance each day.';
+      setMessages(previous => [...previous, { role: 'assistant', text: reply }]);
+      return speakable(reply);
+    }
     setSending(true);
     setMood('think');
     try {
-      const result = await sendAiPetMessage({ prompt, history: history.slice(-12).map(({ role, text }) => ({ role, text })), section: currentSection, customEndpoint: endpoint ?? '/api/assistant', voice });
+      const past = history.slice(-12).map(({ role, text }) => ({ role, text }));
+      const result = await sendAiPetMessage({ prompt, history: past, section: currentSection, customEndpoint: endpoint ?? '/api/assistant', voice, myData: myDataFor(prompt) });
       setConnected(result.mode === 'assistant_llm' || result.mode === 'connected_endpoint' || result.mode === 'connected_handler');
-      setMessages(previous => [...previous, { role: 'assistant', text: result.reply, links: result.links }]);
+      let reply = result.reply;
+      // No hosted model: answer on this device when it can (free, private).
+      if (result.mode === 'assistant_local' && result.context) {
+        const ai = getLocalAi().status === 'unknown' ? await detectLocalAi() : getLocalAi();
+        if (ai.status === 'loading') await enableLocalAi();
+        if (getLocalAi().status === 'ready') {
+          setMessages(previous => [...previous, { role: 'assistant', text: '', links: result.links }]);
+          setSending(false);
+          const local = await askLocalAi(result.context, past.slice(0, -1), prompt, text => {
+            setMessages(previous => {
+              const next = previous.slice();
+              next[next.length - 1] = { role: 'assistant', text, links: result.links };
+              return next;
+            });
+          }, voice);
+          if (local) {
+            setMood('cheer');
+            later(() => setMood('idle'), 1100);
+            return speakable(local);
+          }
+          setMessages(previous => previous.slice(0, -1));
+        } else if (result.needsModel && (ai.status === 'off' || ai.status === 'error')) {
+          reply = `I can solve this with a free AI that runs on your own device. Turn it on once: it downloads ${LOCAL_AI_SIZE} (use Wi-Fi), then works for free, even offline. Your questions stay on your device.`;
+          setMessages(previous => [...previous, { role: 'assistant', text: reply, links: result.links, offer: true }]);
+          setMood('idle');
+          return speakable(reply);
+        }
+      }
+      setMessages(previous => [...previous, { role: 'assistant', text: reply, links: result.links }]);
       setMood('cheer');
       later(() => setMood('idle'), 1100);
-      return speakable(result.reply);
+      return speakable(reply);
     } catch {
       return null;
     } finally {
       setSending(false);
     }
+  };
+
+  /** Turns on the free model, then answers the question that asked for it. */
+  const turnOnLocalAi = async () => {
+    const ok = await enableLocalAi();
+    if (!ok) return;
+    const lastQuestion = [...messages].reverse().find(turn => turn.role === 'user')?.text;
+    setMessages(previous => previous.map(turn => (turn.offer ? { ...turn, offer: false } : turn)));
+    if (lastQuestion) void submit(lastQuestion);
   };
 
   const voiceChat = useVoiceChat(text => submit(text, true));
@@ -340,7 +415,7 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
           <header className="topper-chat-head">
             <div>
               <strong id="topper-title">Topper</strong>
-              <span className="topper-status"><i aria-hidden="true" data-on={connected || undefined} />{connected ? 'AI tutor on' : 'JIIT calendar, weather and this site'}</span>
+              <span className="topper-status"><i aria-hidden="true" data-on={connected || localAi.status === 'ready' || undefined} />{connected ? 'AI tutor on' : localAi.status === 'ready' ? 'Free AI on this device' : localAi.status === 'loading' ? `Loading free AI… ${localAi.progress}%` : 'JIIT calendar, weather and this site'}</span>
             </div>
             <div className="topper-head-actions">
               <button type="button" className="topper-icon-btn" aria-pressed={!prefs.still} title={prefs.still ? 'Let Topper walk around' : 'Keep Topper in place'} aria-label={prefs.still ? 'Let Topper walk around' : 'Keep Topper in place'} onClick={() => savePrefs({ ...prefs, still: !prefs.still })}>
@@ -349,13 +424,42 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
               <button type="button" className="topper-icon-btn" onClick={() => { setOpen(false); savePrefs({ ...prefs, hidden: true }); }} aria-label="Hide Topper" title="Hide Topper">
                 <span aria-hidden="true" style={{ fontSize: 13, fontWeight: 800 }}>–</span>
               </button>
-              <button type="button" className="topper-icon-btn" onClick={() => { voiceChat.stop(); setOpen(false); }} aria-label="Close assistant"><X size={16} /></button>
+              <button type="button" className="topper-icon-btn" onClick={() => { voiceChat.stop(); stopLocalAi(); setOpen(false); }} aria-label="Close assistant"><X size={16} /></button>
             </div>
           </header>
           <div ref={listRef} className="topper-messages" aria-live="polite">
             {messages.map((message, index) => (
               <div key={`${message.role}-${index}`} className={`topper-msg is-${message.role}`}>
                 {message.role === 'assistant' ? <RichText text={message.text} /> : <p>{message.text}</p>}
+                {message.role === 'assistant' && index > 0 && message.text && !message.offer && (
+                  <div className="topper-rate" role="group" aria-label="Was this answer helpful?">
+                    {message.rated ? <small>{message.rated === 'up' ? 'Thanks!' : 'Thanks. This helps fix answers that missed.'}</small> : (['up', 'down'] as const).map(rating => (
+                      <button key={rating} type="button" className="topper-icon-btn" aria-label={rating === 'up' ? 'Helpful' : 'Not helpful'} title={rating === 'up' ? 'Helpful' : 'Not helpful'} onClick={() => {
+                        setMessages(previous => previous.map((turn, i) => (i === index ? { ...turn, rated: rating } : turn)));
+                        const question = [...messages.slice(0, index)].reverse().find(turn => turn.role === 'user')?.text ?? '';
+                        void fetch('/api/assistant/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating, source: connected ? 'server' : localAi.status === 'ready' ? 'device' : 'facts', question: question.slice(0, 300) }) }).catch(() => undefined);
+                      }}>{rating === 'up' ? <ThumbsUp size={13} /> : <ThumbsDown size={13} />}</button>
+                    ))}
+                  </div>
+                )}
+                {message.offer && (
+                  <div className="topper-offer">
+                    {localAi.status === 'loading' ? (
+                      <div className="topper-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={localAi.progress} aria-label="Downloading the free AI">
+                        <span style={{ width: `${localAi.progress}%` }} />
+                        <small>{localAi.progress}% · {localAi.note.slice(0, 60)}</small>
+                      </div>
+                    ) : null}
+                    {localAi.status === 'loading' ? (
+                      <button type="button" onClick={() => void cancelLocalAi()}>Cancel download</button>
+                    ) : localAi.status === 'unsupported' ? (
+                      <small>{localAi.note}</small>
+                    ) : (
+                      <button type="button" onClick={() => void turnOnLocalAi()}><Cpu size={14} aria-hidden="true" /> Turn on free AI ({LOCAL_AI_SIZE})</button>
+                    )}
+                    {localAi.status === 'error' && <small>Couldn&apos;t start: {localAi.note}</small>}
+                  </div>
+                )}
                 {message.links && message.links.length > 0 && (
                   <ul className="topper-links">
                     {message.links.map(link => <li key={link.href + link.label}><Link href={link.href} onClick={() => setOpen(false)}>{link.label}</Link></li>)}
@@ -388,7 +492,8 @@ export function TopperPet({ currentSection, endpoint }: { currentSection: string
         </section>
       )}
 
-      <div className="topper-stage" style={{ transform: `translateX(${x}px)`, transitionDuration: `${walkMs}ms` }}>
+      {/* On the home page Topper already stands in the middle of the page, so the corner one stays out of the way until the chat opens. */}
+      <div className={`topper-stage${currentSection === 'home' && !open ? ' is-home' : ''}`} style={{ transform: `translateX(${x}px)`, transitionDuration: `${walkMs}ms` }}>
         {bubble && !open && <span className="topper-bubble" aria-hidden="true">{bubble}</span>}
         <button
           type="button"

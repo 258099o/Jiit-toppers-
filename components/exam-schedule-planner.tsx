@@ -1,5 +1,6 @@
 'use client';
 
+import { SavedWhere } from '@/components/shell/saved-where';
 import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { CalendarDays, Download, Plus, Trash2 } from 'lucide-react';
 import { buildExamCalendar } from '@/lib/academic/exam-calendar.mjs';
@@ -160,7 +161,7 @@ export function ExamSchedulePlanner() {
   }
 
   async function deleteEvent(id: string) {
-    const answer = await confirm({ title: 'Delete this exam?', description: 'It is removed from this browser only.', confirmLabel: 'Delete', tone: 'danger' });
+    const answer = await confirm({ title: 'Delete this exam?', description: 'It is removed from your exam calendar.', confirmLabel: 'Delete', tone: 'danger' });
     if (!answer.confirmed) return;
     commitEvents(events.filter(event => event.id !== id));
   }
@@ -196,7 +197,7 @@ export function ExamSchedulePlanner() {
       <div><span className="jt-kicker">PERSONAL EXAM CALENDAR</span><h2 id="jt-exam-planner-title">Keep exam dates in view.</h2></div>
       <p>{upcomingCount} upcoming exam{upcomingCount === 1 ? '' : 's'}</p>
     </div>
-    <p className="jt-planner-notice">Add dates from a source you trust. This calendar is saved in this browser only and is not synced to JIIT Toppers or verified against the official portal. Source links are optional and are shown with each event.</p>
+      <SavedWhere what="Your exam calendar" />
     {error && <p className="jt-record-error" role="alert">{error}</p>}
     {storageWarning && <p className="jt-storage-warning" role="alert">Browser storage is unavailable. Changes remain in this tab for now and will be lost if it closes.</p>}
     <form className="jt-exam-form" onSubmit={addEvent}>
@@ -206,23 +207,21 @@ export function ExamSchedulePlanner() {
       <label>Start time<input type="time" value={startTime} onChange={e => setStartTime(e.target.value)} required /></label>
       <label>End time (optional)<input type="time" value={endTime} onChange={e => setEndTime(e.target.value)} /></label>
       <label>Room / venue (optional)<input value={venue} onChange={e => setVenue(e.target.value)} maxLength={120} placeholder="e.g. Block A, Room 12" /></label>
-      <label className="jt-exam-source">Source URL (optional)<input type="url" value={sourceUrl} onChange={e => setSourceUrl(e.target.value)} maxLength={500} placeholder="https://…" /></label>
       <button className="jt-primary" type="submit" disabled={title.trim().length < 2 || !date}><Plus size={16} aria-hidden="true"/>Add exam</button>
     </form>
     <div className="jt-exam-toolbar">
       <div className="jt-task-toolbar" role="group" aria-label="Filter exam events">
-        {(['upcoming', 'all', 'past'] as const).map(value => <button key={value} type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value === 'upcoming' ? 'Upcoming' : value === 'past' ? 'Past' : 'All exams'}</button>)}
+        {(['upcoming', 'all', 'past'] as const).map(value => <button key={value} type="button" className={filter === value ? 'chip is-active' : 'chip'} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value === 'upcoming' ? 'Upcoming' : value === 'past' ? 'Past' : 'All exams'}</button>)}
       </div>
       <button className="jt-account-button" type="button" onClick={exportCalendar} disabled={events.length === 0}><Download size={15} aria-hidden="true"/>Export calendar (.ics)</button>
     </div>
     {visibleEvents.length === 0
-      ? <div className="jt-task-empty"><CalendarDays size={22} aria-hidden="true"/><strong>{filter === 'past' ? 'No past exams saved.' : filter === 'upcoming' ? 'No upcoming exams saved.' : 'No exams added yet.'}</strong><span>Add a date above or export your calendar when ready.</span></div>
+      ? <div className="jt-task-empty"><CalendarDays size={22} aria-hidden="true"/><strong>{filter === 'past' ? 'No past exams saved.' : filter === 'upcoming' ? 'No upcoming exams saved.' : 'No exams added yet.'}</strong><span>{' '}Connect My JIIT and your datesheet fills this in, or add a date above.</span></div>
       : <ul className="jt-exam-list">{visibleEvents.map(event => <li key={event.id}>
         <div className="jt-exam-date"><strong>{new Date(event.startsAt).toLocaleDateString('en-IN', { day: '2-digit' })}</strong><span>{new Date(event.startsAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</span></div>
         <div className="jt-exam-copy">
           <strong>{event.title}</strong>
           <span>{event.subjectCode && `${event.subjectCode} · `}{new Date(event.startsAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}{event.endsAt ? `–${new Date(event.endsAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''}{event.venue && ` · ${event.venue}`}</span>
-          {event.sourceUrl && <a href={event.sourceUrl} target="_blank" rel="noreferrer">Open source</a>}
         </div>
         <button className="jt-task-delete" type="button" onClick={() => deleteEvent(event.id)} aria-label={`Delete ${event.title}`}><Trash2 size={16} aria-hidden="true"/></button>
       </li>)}</ul>}

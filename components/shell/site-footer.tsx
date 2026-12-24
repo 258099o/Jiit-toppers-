@@ -1,5 +1,8 @@
 import Link from 'next/link';
 import { primaryNav } from '@/lib/site/nav';
+import { OWNER, OWNER_LINKS } from '@/lib/site/owner';
+import { OwnerIcon } from './owner-icon';
+import { FeedbackLinks } from './feedback-links';
 
 export function SiteFooter() {
   const year = new Date().getFullYear();
@@ -13,27 +16,39 @@ export function SiteFooter() {
               A student-built academic workspace for JIIT Noida (Sector 62 &amp; Sector 128). Not an official university portal.
               Official information is always linked to its JIIT source.
             </p>
+            <p className="small" style={{ margin: 0 }}>Built by <Link href="/contact">{OWNER.name}</Link></p>
+            <div className="footer-social">
+              {OWNER_LINKS.map(link => (
+                <a key={link.key} href={link.href} aria-label={`${link.label}: ${link.value}`} title={link.label} {...(link.key === 'email' ? {} : { target: '_blank', rel: 'noopener noreferrer' })}>
+                  <OwnerIcon name={link.key} size={17} />
+                </a>
+              ))}
+            </div>
           </div>
           <div>
-            <h4>Workspace</h4>
+            <h2 className="footer-title">Workspace</h2>
             <ul className="footer-links">
               <li><Link href="/dashboard">Dashboard</Link></li>
               {primaryNav.slice(0, 4).map(item => <li key={item.href}><Link href={item.href}>{item.label}</Link></li>)}
             </ul>
           </div>
           <div>
-            <h4>Campus life</h4>
+            <h2 className="footer-title">Campus life</h2>
             <ul className="footer-links">
               {primaryNav.slice(4).map(item => <li key={item.href}><Link href={item.href}>{item.label}</Link></li>)}
               <li><Link href="/settings">Settings</Link></li>
+              <li><Link href="/contact">Contact</Link></li>
+              <li><Link href="/privacy">Privacy</Link></li>
+              <li><Link href="/changelog">What&apos;s new</Link></li>
+              <li><Link href="/status">Status</Link></li>
             </ul>
           </div>
           <div>
-            <h4>Sources</h4>
+            <h2 className="footer-title">More</h2>
             <ul className="footer-links">
-              <li><a href="https://www.jiit.ac.in/" target="_blank" rel="noopener noreferrer">Official JIIT website ↗</a></li>
-              <li><a href="https://www.jiit.ac.in/latest-announcements" target="_blank" rel="noopener noreferrer">JIIT announcements ↗</a></li>
-              <li><a href="https://github.com/kaustubhdua/Jiit-toppers-" target="_blank" rel="noopener noreferrer">GitHub repository ↗</a></li>
+              <li><a href={OWNER.repo} target="_blank" rel="noopener noreferrer">GitHub repository ↗</a></li>
+              <FeedbackLinks />
+              <li><a href={OWNER.portfolio} target="_blank" rel="noopener noreferrer">Builder&apos;s portfolio ↗</a></li>
             </ul>
           </div>
         </div>

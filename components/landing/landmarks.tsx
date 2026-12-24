@@ -240,7 +240,7 @@ export const LANDMARKS: Record<LandmarkKey, { label: string; place: string; href
   hackathons: {
     label: 'Hackathons',
     place: 'The arena',
-    href: '/hackathons',
+    href: '/campus?tab=hackathons',
     art: (
       <g>
         <ellipse cx="0" cy="-8" rx="52" ry="12" className="fp-stone-2" />

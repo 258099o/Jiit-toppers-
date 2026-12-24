@@ -304,3 +304,16 @@
   .topper-button *, .topper-chat, .topper-bubble { animation: none !important; }
   .topper-pupils { transition: none; }
 }
+
+/* Free on-device AI offer */
+.topper-offer { display: grid; gap: 6px; margin-top: 8px; }
+.topper-offer button { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--honey-500); background: var(--honey-500); color: #1b2f5b; font: inherit; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+.topper-offer small { opacity: 0.85; font-size: 0.78rem; }
+.topper-progress { position: relative; height: 22px; border-radius: 999px; background: color-mix(in oklab, currentColor 12%, transparent); overflow: hidden; }
+.topper-progress span { position: absolute; inset: 0 auto 0 0; background: var(--honey-500); transition: width 0.3s ease; }
+.topper-progress small { position: relative; display: block; padding: 3px 10px; font-weight: 600; }
+
+.topper-rate { display: flex; align-items: center; gap: 4px; margin-top: 4px; opacity: 0.75; }
+.topper-rate:hover, .topper-rate:focus-within { opacity: 1; }
+.topper-rate small { font-size: 0.72rem; }
+.topper-stage.is-home { display: none; }

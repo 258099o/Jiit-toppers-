@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { festivalOn, istYmd } from '@/lib/calendar/festivals.mjs';
-import { JIIT_NOIDA, solarAzimuth, solarElevation, type Weather } from '@/lib/world/sky.mjs';
+import { JIIT_NOIDA, moonPosition, phaseFor, solarAzimuth, solarElevation, type Weather } from '@/lib/world/sky.mjs';
 import { stationFor } from '@/lib/world/stations';
 import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs } from '@/lib/world/world-prefs';
 import type { FortWorld, SkyState } from './fort-world';
@@ -22,9 +22,19 @@ function skyNow(liveWeather: Weather | null): SkyState {
     mode,
     elevation: solarElevation(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon),
     azimuth: solarAzimuth(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon),
+    moon: moonPosition(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon),
     weather: prefs.weather === 'live' ? (liveWeather ?? 'clear') : prefs.weather,
     festival,
   };
+}
+
+/**
+ * Tells the page how dark the sky behind it is (day, twilight or night), so
+ * the light theme can lay a stronger veil over a night sky and keep text readable.
+ */
+function markSky(sky: SkyState) {
+  const phase = sky.mode === 'day' ? 'day' : sky.mode === 'night' ? 'night' : phaseFor(sky.elevation);
+  if (document.documentElement.dataset.sky !== phase) document.documentElement.dataset.sky = phase;
 }
 
 /**
@@ -49,14 +59,15 @@ export function WorldBackground() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (connection?.saveData) return;
+    if (connection?.saveData || document.documentElement.classList.contains('lite')) return;
     const probe = document.createElement('canvas');
     if (!probe.getContext('webgl2') && !probe.getContext('webgl')) return;
 
     let cancelled = false;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let liveWeather: Weather | null = null;
-    const refresh = () => worldRef.current?.setSky(skyNow(liveWeather));
+    const refresh = () => { const sky = skyNow(liveWeather); markSky(sky); worldRef.current?.setSky(sky); };
+    markSky(skyNow(liveWeather));
     const loadWeather = () => {
       if (readWorldPrefs().weather !== 'live' || document.hidden) return;
       void fetchCampusWeather().then(data => {
@@ -65,7 +76,8 @@ export function WorldBackground() {
         refresh();
       });
     };
-    const lowPower = (navigator.hardwareConcurrency ?? 8) <= 4 || window.matchMedia('(max-width: 720px)').matches;
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
+    const lowPower = (navigator.hardwareConcurrency ?? 8) <= 4 || memory <= 4 || window.matchMedia('(max-width: 720px)').matches;
 
     const start = async () => {
       const { createFortWorld } = await import('./fort-world');

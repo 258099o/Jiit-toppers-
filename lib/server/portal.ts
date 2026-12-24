@@ -2,17 +2,17 @@ import 'server-only';
 
 import {
   PORTAL_API, localName, normalizeAttendance, normalizeAttendanceMeta, normalizeExamEvents, normalizeExamSchedule,
-  normalizeExamSemesters, normalizeFaculties, normalizeFeeSummary, normalizeGradeCard, normalizeHostel, normalizeRegistrations,
-  normalizeSession, normalizeSgpa, portalErrorMessage, sealPayload, type PortalSession,
+  normalizeExamMarks, normalizeExamSemesters, normalizeFaculties, normalizeMarksSemesters, normalizeFeeSummary, normalizeGradeCard, normalizeHostel, normalizeRegistrations,
+  normalizeSgpa, portalErrorMessage, type PortalSession,
 } from '@/lib/portal/protocol.mjs';
 
 /**
  * Stateless relay to the JIIT student portal.
  *
  * Browsers cannot call the portal directly from another origin, so these
- * requests go through our server. Nothing is stored: the password is used
- * once to obtain the portal's own token and then dropped, and the token lives
- * only in the student's browser tab. Request bodies are never logged.
+ * requests go through our server. Nothing is stored: the student signs in on
+ * JIIT's own portal (Google), brings that session over themselves, and the
+ * token lives only in their browser. Request bodies are never logged.
  */
 
 export type PortalFailure = { ok: false; code: 'PORTAL_REJECTED' | 'SESSION_EXPIRED' | 'PORTAL_UNAVAILABLE' | 'PORTAL_UNREACHABLE' | 'PORTAL_BAD_RESPONSE'; message: string | null };
@@ -39,11 +39,19 @@ async function call(path: string, options: { method?: 'GET' | 'POST'; body?: Bod
     return { ok: false, code: 'PORTAL_UNREACHABLE', message: null };
   }
   if (response.status === 401) return { ok: false, code: 'SESSION_EXPIRED', message: null };
-  if (response.status === 513 || response.status >= 500) return { ok: false, code: 'PORTAL_UNAVAILABLE', message: null };
+  if (response.status === 513 || response.status >= 500) {
+    // Keep the portal's own explanation when it sends one (never request data).
+    let message: string | null = null;
+    try { message = portalErrorMessage(await response.json()); } catch { /* not JSON */ }
+    return { ok: false, code: 'PORTAL_UNAVAILABLE', message };
+  }
 
   let json: Record<string, unknown>;
   try {
-    json = (await response.json()) as Record<string, unknown>;
+    const raw = await response.text();
+    // The portal answers "nothing here yet" with an empty 200.
+    if (response.ok && !raw.trim()) return { ok: true, data: {} };
+    json = JSON.parse(raw) as Record<string, unknown>;
   } catch {
     return { ok: false, code: 'PORTAL_BAD_RESPONSE', message: null };
   }
@@ -54,37 +62,37 @@ async function call(path: string, options: { method?: 'GET' | 'POST'; body?: Bod
   return { ok: true, data: (json.response ?? {}) as Record<string, unknown> };
 }
 
-const sealed = async (value: unknown): Promise<Body> => ({ kind: 'json', value: await sealPayload(value) });
+// Since JIIT moved to Google sign-in, the portal takes plain JSON bodies
+// (checked against a live session); the old encrypted bodies now fail.
+const sealed = async (value: unknown): Promise<Body> => ({ kind: 'json', value });
 
-export async function fetchCaptcha(): Promise<PortalResult<{ hidden: string; image: string }>> {
-  const result = await call('/token/getcaptcha', { method: 'GET' });
-  if (!result.ok) return result;
-  const captcha = result.data.captcha as { hidden?: unknown; image?: unknown } | undefined;
-  if (typeof captcha?.hidden !== 'string' || typeof captcha.image !== 'string' || captcha.image.length > 200_000) {
-    return { ok: false, code: 'PORTAL_BAD_RESPONSE', message: null };
+export type PortalContext = Pick<PortalSession, 'token' | 'instituteId' | 'memberId' | 'clientId' | 'memberType' | 'name' | 'enrollmentNo' | 'username' | 'tokenDate'>;
+
+/**
+ * Asks the portal to extend this session, which is what JIIT's own pages do
+ * when a request comes back 401. The token stays the same. JIIT may refuse
+ * (then the student signs in again).
+ */
+export async function renewSession(ctx: PortalContext): Promise<PortalResult<{ renewed: boolean }>> {
+  if (!ctx.username || !ctx.tokenDate) return { ok: true, data: { renewed: false } };
+  try {
+    const response = await fetch(`${PORTAL_API}/token/refreshTokenRequest`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', LocalName: await localName(), Authorization: `Bearer ${ctx.token}` },
+      body: JSON.stringify({ username: ctx.username, tokendate: ctx.tokenDate }),
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) return { ok: true, data: { renewed: false } };
+    // The answer is in response.msg (what JIIT's own portal reads). The outer
+    // status.responseStatus says "Success" for nearly every reply, so it can't be trusted here.
+    const json = (await response.json().catch(() => null)) as { msg?: unknown; response?: { msg?: unknown } } | null;
+    return { ok: true, data: { renewed: (json?.response?.msg ?? json?.msg) === 'Success' } };
+  } catch {
+    return { ok: false, code: 'PORTAL_UNREACHABLE', message: null };
   }
-  return { ok: true, data: { hidden: captcha.hidden, image: captcha.image } };
 }
-
-/** Student sign-in with the portal's own two-step flow and captcha. */
-export async function portalLogin(input: { enrollment: string; password: string; captcha: string; hidden: string }): Promise<PortalResult<PortalSession>> {
-  const pre = await call('/token/pretoken-check', {
-    body: { kind: 'raw', value: await sealPayload({ username: input.enrollment, usertype: 'S', captcha: { captcha: input.captcha, hidden: input.hidden } }) },
-  });
-  if (!pre.ok) return pre;
-
-  const second: Record<string, unknown> = { ...pre.data };
-  delete second.rejectedData;
-  second.Modulename = 'STUDENTMODULE';
-  second.passwordotpvalue = input.password;
-  const token = await call('/token/generatewebtoken', { body: { kind: 'raw', value: await sealPayload(second) } });
-  if (!token.ok) return token;
-
-  const session = normalizeSession(token.data.regdata);
-  return session ? { ok: true, data: session } : { ok: false, code: 'PORTAL_BAD_RESPONSE', message: null };
-}
-
-export type PortalContext = Pick<PortalSession, 'token' | 'instituteId' | 'memberId' | 'clientId' | 'memberType' | 'name' | 'enrollmentNo'>;
 
 export async function attendanceMeta(ctx: PortalContext) {
   const result = await call('/StudentClassAttendance/getstudentInforegistrationforattendence', {
@@ -97,7 +105,8 @@ export async function attendanceMeta(ctx: PortalContext) {
 export async function attendance(ctx: PortalContext, semester: { id: string; code: string }, styNumber: string) {
   const result = await call('/StudentClassAttendance/getstudentattendancedetail', {
     token: ctx.token,
-    body: await sealed({ clientid: ctx.clientId, instituteid: ctx.instituteId, registrationcode: semester.code, registrationid: semester.id, stynumber: styNumber }),
+    // Same fields the official portal sends since its Google sign-in update.
+    body: await sealed({ instituteid: ctx.instituteId, stynumber: styNumber, registrationid: semester.id, registrationcode: semester.code }),
   });
   return result.ok ? { ok: true as const, data: normalizeAttendance(result.data) } : result;
 }
@@ -112,10 +121,17 @@ export async function examSemesters(ctx: PortalContext) {
 
 export async function examEvents(ctx: PortalContext, registrationId: string) {
   // The portal spells this field "registationid".
-  const result = await call('/studentcommonsontroller/getstudentexamevents', {
+  let result = await call('/studentcommonsontroller/getstudentexamevents', {
     token: ctx.token,
     body: await sealed({ instituteid: ctx.instituteId, registationid: registrationId }),
   });
+  // Some portal builds take the corrected spelling instead.
+  if (!result.ok && result.code !== 'SESSION_EXPIRED') {
+    result = await call('/studentcommonsontroller/getstudentexamevents', {
+      token: ctx.token,
+      body: await sealed({ instituteid: ctx.instituteId, registrationid: registrationId }),
+    });
+  }
   return result.ok ? { ok: true as const, data: normalizeExamEvents(result.data) } : result;
 }
 
@@ -128,15 +144,21 @@ export async function examSchedule(ctx: PortalContext, registrationId: string, e
 }
 
 export async function semesterGrades(ctx: PortalContext) {
+  // The results page first asks the portal for the student's own record; its
+  // studentid is not always the sign-in user id.
+  const info = await call('/studentsgpacgpa/loadData', { token: ctx.token, body: await sealed({ instituteid: ctx.instituteId }) });
+  const student = info.ok && Array.isArray(info.data.studentInfo) ? (info.data.studentInfo[0] as Record<string, unknown> | undefined) : undefined;
+  const studentId = String(student?.studentid ?? ctx.memberId);
   const master = await call('/studentsgpacgpa/checkIfstudentmasterexist', {
     token: ctx.token,
-    body: await sealed({ instituteid: ctx.instituteId, studentid: ctx.memberId, name: ctx.name, enrollmentno: ctx.enrollmentNo }),
+    body: await sealed({ instituteid: ctx.instituteId, studentid: studentId, name: String(student?.name ?? ctx.name), enrollmentno: String(student?.enrollmentno ?? ctx.enrollmentNo) }),
   });
-  if (!master.ok) return master;
-  const styNumber = (master.data.studentlov as { currentsemester?: unknown } | undefined)?.currentsemester;
+  // The master check only confirms the record; carry on without it if it fails.
+  if (!master.ok && master.code === 'SESSION_EXPIRED') return master;
+  const styNumber = ((master.ok ? master.data.studentlov : undefined) as { currentsemester?: unknown } | undefined)?.currentsemester;
   const result = await call('/studentsgpacgpa/getallsemesterdata', {
     token: ctx.token,
-    body: await sealed({ instituteid: ctx.instituteId, studentid: ctx.memberId, stynumber: styNumber ?? '' }),
+    body: await sealed({ instituteid: ctx.instituteId, studentid: studentId, stynumber: styNumber ?? student?.stynumber ?? '' }),
   });
   return result.ok ? { ok: true as const, data: normalizeSgpa(result.data) } : result;
 }
@@ -191,4 +213,44 @@ export async function hostelDetail(ctx: PortalContext) {
   // Day scholars get an error from the portal; treat that as "no hostel".
   if (!result.ok && result.code === 'PORTAL_REJECTED') return { ok: true as const, data: null };
   return result.ok ? { ok: true as const, data: normalizeHostel(result.data) } : result;
+}
+
+export async function marksSemesters(ctx: PortalContext) {
+  const result = await call('/studentcommonsontroller/getsemestercode-exammarks', { token: ctx.token, body: await sealed({ instituteid: ctx.instituteId }) });
+  return result.ok ? { ok: true as const, data: normalizeMarksSemesters(result.data) } : result;
+}
+
+export async function examMarks(ctx: PortalContext, registrationId: string) {
+  // The official page sends companyid from session storage, which is empty for students.
+  const result = await call('/studentsexamview/getstudent-exammarks', {
+    token: ctx.token,
+    body: await sealed({ instituteid: ctx.instituteId, registrationid: registrationId }),
+  });
+  return result.ok ? { ok: true as const, data: normalizeExamMarks(result.data) } : result;
+}
+
+/**
+ * JIIT's own "Subject Marks (Event Wise)" PDF for one semester, fetched with
+ * the student's session and handed straight back to them. Nothing is kept.
+ */
+export async function marksPdf(ctx: PortalContext, registrationId: string, registrationCode: string): Promise<PortalResult<ArrayBuffer>> {
+  const path = `/studentsexamview/printstudent-exammarks/${encodeURIComponent(ctx.instituteId)}/${encodeURIComponent(registrationId)}/${encodeURIComponent(registrationCode)}`;
+  let response: Response;
+  try {
+    response = await fetch(`${PORTAL_API}${path}`, {
+      headers: { LocalName: await localName(), Authorization: `Bearer ${ctx.token}` },
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    return { ok: false, code: 'PORTAL_UNREACHABLE', message: null };
+  }
+  if (response.status === 401 || response.status === 403) return { ok: false, code: 'SESSION_EXPIRED', message: null };
+  if (!response.ok) return { ok: false, code: 'PORTAL_UNAVAILABLE', message: null };
+  const bytes = await response.arrayBuffer();
+  // A real PDF starts with "%PDF"; anything else (an error page) is not passed on.
+  const head = new Uint8Array(bytes.slice(0, 4));
+  if (bytes.byteLength > 8_000_000 || String.fromCharCode(...head) !== '%PDF') return { ok: false, code: 'PORTAL_BAD_RESPONSE', message: null };
+  return { ok: true, data: bytes };
 }

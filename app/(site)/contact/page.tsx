@@ -1,0 +1,69 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { Bug, Lightbulb, MessageCircle } from 'lucide-react';
+import { PageHeader } from '@/components/ui/display';
+import { OwnerIcon } from '@/components/shell/owner-icon';
+import { OWNER, OWNER_LINKS } from '@/lib/site/owner';
+import { CopyEmail } from './copy-email';
+
+export const metadata: Metadata = {
+  title: 'Contact',
+  description: 'Contact Kaustubh Dua, who builds JIIT Toppers: email, GitHub, LinkedIn and portfolio.',
+};
+
+const subject = (text: string) => `mailto:${OWNER.email}?subject=${encodeURIComponent(text)}`;
+
+export default function ContactPage() {
+  return (
+    <div className="container container-narrow stack stack-lg reading-page">
+      <PageHeader title="Contact" lead="Found a bug, want a feature, or want to help build JIIT Toppers? Write to me." />
+
+      <section className="card contact-card" aria-labelledby="owner-name">
+        <div className="contact-id">
+          <span className="contact-mark" aria-hidden="true">KD</span>
+          <div>
+            <h2 id="owner-name" className="h3" style={{ margin: 0 }}>{OWNER.name}</h2>
+            <p className="small muted" style={{ margin: 0 }}>{OWNER.role}. Builds and runs JIIT Toppers.</p>
+          </div>
+        </div>
+        <ul className="contact-links">
+          {OWNER_LINKS.map(link => (
+            <li key={link.key}>
+              <a href={link.href} {...(link.key === 'email' ? {} : { target: '_blank', rel: 'noopener noreferrer' })} className="contact-link">
+                <span className="icon-tile"><OwnerIcon name={link.key} size={18} /></span>
+                <span className="stack stack-xs">
+                  <strong>{link.label}</strong>
+                  <span className="small muted">{link.value}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <div className="row" style={{ gap: 8 }}>
+          <a href={`mailto:${OWNER.email}`} className="btn btn-brand btn-sm"><OwnerIcon name="email" size={14} /> Write an email</a>
+          <CopyEmail email={OWNER.email} />
+        </div>
+      </section>
+
+      <section aria-labelledby="quick-title" className="stack stack-sm">
+        <h2 id="quick-title" className="h3">Quick notes</h2>
+        <div className="grid grid-3">
+          <a className="card contact-quick" href={subject('JIIT Toppers: bug report')}>
+            <Bug size={18} aria-hidden="true" /><strong>Report a bug</strong><span className="small muted">Say which page and what you expected.</span>
+          </a>
+          <a className="card contact-quick" href={subject('JIIT Toppers: feature idea')}>
+            <Lightbulb size={18} aria-hidden="true" /><strong>Suggest a feature</strong><span className="small muted">What would make your day easier?</span>
+          </a>
+          <a className="card contact-quick" href={`${OWNER.repo}/issues`} target="_blank" rel="noopener noreferrer">
+            <MessageCircle size={18} aria-hidden="true" /><strong>Open a GitHub issue</strong><span className="small muted">Public, for code and contributors.</span>
+          </a>
+        </div>
+      </section>
+
+      <p className="small muted">
+        For a wrong date, menu or note on the site, the fastest fix is the report button next to it. Official matters go to JIIT, not here:{' '}
+        <a href="https://www.jiit.ac.in/" target="_blank" rel="noopener noreferrer">jiit.ac.in</a>. Questions about your data: <Link href="/settings#data">Data &amp; privacy</Link>.
+      </p>
+    </div>
+  );
+}

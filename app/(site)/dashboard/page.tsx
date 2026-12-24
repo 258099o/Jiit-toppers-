@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AcademicSnapshot, AttendanceRisk } from '@/components/dashboard/live-snapshot';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
@@ -16,8 +17,14 @@ import {
 import { CustomizeDashboard, type WidgetMeta } from '@/components/dashboard/customize-dashboard';
 import { LocalExamsWidget, LocalTasksWidget } from '@/components/dashboard/local-widgets';
 import { ViewerGate } from '@/components/shell/viewer-gate';
-import { NextClassCard } from '@/components/timetable/next-class-card';
+import { TodayBoard } from '@/components/today/today-board';
+import { GetAndroidApp } from '@/components/shell/app-install';
+import { loadMessMenus } from '@/lib/server/mess';
+import { weekStartOf } from '@/lib/mess/mess.mjs';
+import { DailyBrief } from '@/components/automation/daily-brief';
+import { WeeklySummaryCard } from '@/components/automation/weekly-summary-card';
 import { ClassroomPanel } from '@/components/classroom/classroom-panel';
+import { classroomConfig } from '@/lib/server/classroom';
 import { ProgressRing, Stat, formatDate, timeAgo } from '@/components/ui/display';
 import { Reveal } from '@/components/ui/motion';
 import { getViewer } from '@/lib/auth/viewer';
@@ -65,7 +72,7 @@ async function safe<T>(query: () => Promise<T>, fallback: T): Promise<T> {
 }
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ classroom?: string }> }) {
-  const [viewer, { classroom }] = await Promise.all([getViewer(), searchParams]);
+  const [viewer, { classroom }, menus] = await Promise.all([getViewer(), searchParams, loadMessMenus(weekStartOf())]);
   const user = viewer.user;
 
   const [preference, summary, applications, myThreads, unread, announcements] = user
@@ -94,22 +101,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       span: 'w-6',
       node: (
         <Widget title="Academic snapshot" icon={<GraduationCap size={18} />} href="/academics" cta="Open academics">
-          {!user ? <SignedOutHint /> : !summary ? <p className="muted small">Records are temporarily unavailable.</p> : summary.terms.length === 0 ? (
+          <AcademicSnapshot fallback={!user ? <SignedOutHint /> : !summary ? <p className="muted small">Records are temporarily unavailable.</p> : summary.terms.length === 0 ? (
             <div className="stack stack-sm"><p className="muted small">Add your first semester to see your CGPA and trend.</p><Link className="btn btn-soft btn-sm" style={{ justifySelf: 'start' }} href="/academics?tab=records">Add a semester</Link></div>
           ) : (
             <div className="grid grid-2">
-              <Stat label="CGPA (estimate)" value={summary.cgpa?.toFixed(2) ?? '—'} hint={`${summary.gradedCredits} credits`} />
+              <Stat label="CGPA" value={summary.cgpa?.toFixed(2) ?? '—'} hint={`${summary.gradedCredits} credits`} />
               <Stat label={`SGPA · ${summary.latestTerm?.label}`} value={summary.latestTerm?.sgpa?.toFixed(2) ?? '—'} hint={<Link href="/academics?tab=forecast">Forecast next SGPA →</Link>} />
             </div>
-          )}
+          )} />
         </Widget>
       ),
     },
     attendance: {
       span: 'w-6',
       node: (
-        <Widget title="Attendance risk" icon={<AlertTriangle size={18} />} href="/academics?tab=calculators" cta="Plan attendance">
-          {!user ? <SignedOutHint /> : !summary?.latestTerm ? <p className="muted small">Save attendance snapshots to track your 75% target.</p> : (
+        <Widget title="Attendance risk" icon={<AlertTriangle size={18} />} href="/timetable#leave" cta="Plan a day off">
+          <AttendanceRisk fallback={!user ? <SignedOutHint /> : !summary?.latestTerm ? <p className="muted small">Save attendance snapshots to track your 75% target.</p> : (
             <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
               <ProgressRing value={summary.latestTerm.attendancePercent ?? 0} size={76} stroke={8} label="Overall attendance">
                 <strong>{summary.latestTerm.attendancePercent !== null ? `${Math.round(summary.latestTerm.attendancePercent)}%` : '—'}</strong>
@@ -125,7 +132,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 </ul>
               ) : <p className="small" style={{ flex: 1 }}><strong className="text-success">All subjects on track.</strong> <span className="muted">Every subject with a snapshot meets its target.</span></p>}
             </div>
-          )}
+          )} />
         </Widget>
       ),
     },
@@ -135,7 +142,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     },
     tasks: {
       span: 'w-6',
-      node: <Widget title="Study tasks" icon={<ListTodo size={18} />} href="/exams?tab=planner" cta="Open study plan"><LocalTasksWidget /></Widget>,
+      node: <Widget title="Study tasks" icon={<ListTodo size={18} />} href="/exams?tab=study" cta="Open study plan"><LocalTasksWidget /></Widget>,
     },
     applications: {
       span: 'w-6',
@@ -213,20 +220,18 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="container stack stack-lg">
-      <header className="page-head">
-        <div className="page-head-inner">
-          <div className="page-head-text">
-            <span className="eyebrow">Dashboard</span>
-            <h1>{greeting()}{firstName ? <>, <span className="serif grad-text">{firstName}</span></> : ''}.</h1>
-            <p className="lead">
-              {user
-                ? `${[user.branch?.code, user.currentSemester ? `Semester ${user.currentSemester}` : null].filter(Boolean).join(' · ')}${user.branch || user.currentSemester ? '. ' : ''}Everything that needs you today.`
-                : 'Your exam countdowns and study tasks are shown from this device. Sign in to add grades, applications and community activity.'}
-            </p>
-            {user && <div className="page-head-actions"><CustomizeDashboard widgets={WIDGETS} active={layout} /></div>}
-          </div>
+      <div className="tb-hello">
+        <p className="tb-hello-text"><span className="muted">{greeting()},</span> <strong>{firstName ?? 'there'}</strong></p>
+        <div className="row" style={{ gap: 8 }}>
+          <GetAndroidApp compact />
+          {user && <CustomizeDashboard widgets={WIDGETS} active={layout} />}
         </div>
-      </header>
+      </div>
+
+      <TodayBoard menus={menus} />
+
+      <DailyBrief />
+      <WeeklySummaryCard />
 
       {!user && <ViewerGate viewer={viewer} next="/dashboard" feature="dashboard widgets" />}
 
@@ -239,9 +244,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
       )}
 
-      <NextClassCard />
-
-      {user && <ClassroomPanel notice={classroom} />}
+      {user && classroomConfig() && <ClassroomPanel notice={classroom} compact />}
 
       <div className="dash-grid">
         {layout.map((id, index) => (

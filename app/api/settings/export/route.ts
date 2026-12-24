@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const userId = auth.user.id;
 
   try {
-    const [preferences, terms, imports, applications, resumes, discussions, replies, experiences, resources, notifications] = await Promise.all([
+    const [preferences, terms, imports, applications, resumes, discussions, replies, experiences, resources, notifications, synced, roomShare] = await Promise.all([
       prisma.userPreference.findUnique({ where: { userId } }),
       prisma.academicTerm.findMany({
         where: { userId },
@@ -30,6 +30,8 @@ export async function GET(request: NextRequest) {
       prisma.placementExperience.findMany({ where: { authorId: userId }, orderBy: { createdAt: 'asc' }, include: { company: { select: { name: true } } } }),
       prisma.resource.findMany({ where: { uploaderId: userId }, orderBy: { createdAt: 'asc' } }),
       prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } }),
+      prisma.userSyncItem.findMany({ where: { userId }, orderBy: { key: 'asc' } }),
+      prisma.roomShare.findUnique({ where: { userId } }),
     ]);
 
     const body = json({
@@ -42,6 +44,10 @@ export async function GET(request: NextRequest) {
       community: { discussions, replies },
       resources,
       notifications,
+      // Timetable, planners and trackers as saved by the site's tools (JSON text).
+      // Rooms, times and teachers shared for the free-room finder (null when not sharing).
+      roomShare,
+      syncedTools: synced.filter(item => item.value !== '\u0000').map(item => ({ key: item.key, value: item.value, updatedAt: item.updatedAt })),
     });
     const stamp = new Date().toISOString().slice(0, 10);
     return new NextResponse(body, {

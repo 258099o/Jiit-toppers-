@@ -335,8 +335,6 @@ export function AcademicRecordsManager() {
             <button className="jt-primary" type="submit" disabled={busy}>Save attendance</button>
             {attendance && <button className="jt-danger" type="button" onClick={() => deleteAttendance(subject, attendance)} disabled={busy}>Delete latest snapshot</button>}
           </form>
-          {grade && <small>Grade source: {grade.sourceLabel ?? grade.source}. Last updated {new Date(grade.observedAt).toLocaleString('en-IN')}.</small>}
-          {attendance && <small>Attendance source: {attendance.sourceLabel ?? attendance.source}. Last updated {new Date(attendance.observedAt).toLocaleString('en-IN')}.</small>}
         </article>;
       })}
     </div>}

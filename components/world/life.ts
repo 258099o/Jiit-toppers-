@@ -8,8 +8,8 @@ import { prng } from './textures';
  * is built once and switched on or off by the sky state.
  */
 
-/** A house block. base: an upper storey standing on another house's roof. upper: has one. */
-export type HouseSpot = { x: number; z: number; w: number; d: number; h: number; rot: number; base?: number; upper?: boolean };
+/** A house block. base: an upper storey standing on another house's roof. upper: has one. roofed: a pitched roof (no terrace). */
+export type HouseSpot = { x: number; z: number; w: number; d: number; h: number; rot: number; base?: number; upper?: boolean; tint?: THREE.Color; roofed?: boolean };
 
 export type Ctx = {
   world: THREE.Group;
@@ -20,9 +20,11 @@ export type Ctx = {
   houses: HouseSpot[];
 };
 
-const CLOTHES = ['#d9772b', '#b8322a', '#d6577e', '#e8a31d', '#efe9dd', '#33437a', '#3f7a4a', '#2f8c8a', '#7a2633', '#f2c94c', '#c2185b'];
-const SKIN = ['#8d5a3b', '#a06a45', '#b47c55', '#6f452c', '#c48a62', '#9b6240'];
-const TURBAN = ['#e07a1f', '#c62828', '#f4b41a', '#d81b60', '#f5f0e6'];
+// Homespun wool and linen: undyed, earth-dyed and a few richer colours.
+const CLOTHES = ['#5b4a3a', '#6e5a43', '#4a5560', '#7a2a2a', '#3f4a36', '#8a7a5a', '#594e6b', '#a39b86', '#2f3640', '#734c2f', '#5c3a2e'];
+const SKIN = ['#e0b896', '#c99a74', '#b07d58', '#8d5a3b', '#d6a985', '#a06a45'];
+// Hoods and hair.
+const TURBAN = ['#3b2a1f', '#2a221c', '#5a4632', '#6d665c', '#1d1a17', '#4a3b2c'];
 
 function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, items: Array<{ m: THREE.Matrix4; c?: THREE.Color }>, shadow = true) {
   const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, items.length));
@@ -73,14 +75,17 @@ export function buildVillagers(ctx: Ctx) {
   const group = new THREE.Group();
   const rand = prng(41);
   const tmp = new THREE.Object3D();
-  const bodies: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
-  const heads: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
-  const turbans: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
+  // Townsfolk stand in bands that go home one after another as the night
+  // draws on (see setHour); the watch (band 0) stays at its post all night.
+  const BANDS = 6;
+  type Tinted = Array<{ m: THREE.Matrix4; c: THREE.Color }>;
+  const lists = Array.from({ length: BANDS + 1 }, () => ({ bodies: [] as Tinted, heads: [] as Tinted, turbans: [] as Tinted }));
   const spears: Array<{ m: THREE.Matrix4 }> = [];
 
   const person = (x: number, y: number, z: number, opts: { guard?: boolean; scale?: number } = {}) => {
+    const { bodies, heads, turbans } = lists[opts.guard ? 0 : 1 + Math.floor(rand() * BANDS)];
     const s = (opts.scale ?? 1) * (0.9 + rand() * 0.2);
-    const cloth = opts.guard ? '#7a2633' : CLOTHES[Math.floor(rand() * CLOTHES.length)];
+    const cloth = opts.guard ? '#4a4d52' : CLOTHES[Math.floor(rand() * CLOTHES.length)];
     tmp.position.set(x, y + 0.62 * s, z);
     tmp.rotation.set(0, rand() * Math.PI * 2, 0);
     tmp.scale.set(s, s, s);
@@ -93,7 +98,7 @@ export function buildVillagers(ctx: Ctx) {
       tmp.position.set(x, y + 1.5 * s, z);
       tmp.scale.set(s * 1.15, s * 0.7, s * 1.15);
       tmp.updateMatrix();
-      turbans.push({ m: tmp.matrix.clone(), c: new THREE.Color(opts.guard ? '#e07a1f' : TURBAN[Math.floor(rand() * TURBAN.length)]) });
+      turbans.push({ m: tmp.matrix.clone(), c: new THREE.Color(opts.guard ? '#8d949c' : TURBAN[Math.floor(rand() * TURBAN.length)]) });
     }
     if (opts.guard) {
       tmp.position.set(x + 0.35, y + 1.2 * s, z);
@@ -157,14 +162,22 @@ export function buildVillagers(ctx: Ctx) {
     person(x, 0.05, z);
     street += 1;
   }
-  const roofPeople = ctx.houses.filter(h => !h.upper && rand() < (ctx.lowPower ? 0.03 : 0.06));
+  const roofPeople = ctx.houses.filter(h => !h.upper && !h.roofed && rand() < (ctx.lowPower ? 0.05 : 0.1));
   for (const h of roofPeople) person(h.x + (rand() - 0.5) * (h.w - 1.2), h.h, h.z + (rand() - 0.5) * (h.d - 1.2));
 
   const skinMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.75 });
   const clothMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 });
-  group.add(instanced(new THREE.CylinderGeometry(0.2, 0.34, 1.24, 8), clothMat, bodies));
-  group.add(instanced(new THREE.SphereGeometry(0.17, 10, 8), skinMat, heads));
-  group.add(instanced(new THREE.SphereGeometry(0.19, 10, 6), clothMat, turbans));
+  const bodyGeo = new THREE.CylinderGeometry(0.2, 0.34, 1.24, 8);
+  const headGeo = new THREE.SphereGeometry(0.17, 10, 8);
+  const hoodGeo = new THREE.SphereGeometry(0.19, 10, 6);
+  const bands = lists.map(({ bodies, heads, turbans }) => {
+    const band = new THREE.Group();
+    if (bodies.length) band.add(instanced(bodyGeo, clothMat, bodies));
+    if (heads.length) band.add(instanced(headGeo, skinMat, heads));
+    if (turbans.length) band.add(instanced(hoodGeo, clothMat, turbans));
+    group.add(band);
+    return band;
+  });
   group.add(instanced(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 5), new THREE.MeshStandardMaterial({ color: '#4b3220', roughness: 0.8 }), spears));
 
   // A few cows on the road and camels by the bazaar.
@@ -202,7 +215,13 @@ export function buildVillagers(ctx: Ctx) {
   animal(-44, 44, -0.6, true);
 
   ctx.world.add(group);
-  return group;
+  return {
+    group,
+    /** Share of townsfolk (0 to 1) out of doors: the rest have gone home to sleep. */
+    setActivity(share: number) {
+      bands.forEach((band, k) => { band.visible = k === 0 || (k - 0.5) / BANDS < share; });
+    },
+  };
 }
 
 // ------------------------------------------------------------------ city windows and house details
@@ -217,7 +236,7 @@ export function buildCityDetails(ctx: Ctx) {
   const dark: THREE.Matrix4[] = [];
   const doors: THREE.Matrix4[] = [];
   const ledges: THREE.Matrix4[] = [];
-  const parapets: THREE.Matrix4[] = [];
+  const parapetsTinted: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
   const maxPanes = ctx.lowPower ? 1800 : 4200;
   const up = new THREE.Vector3(0, 1, 0);
   const place = (h: HouseSpot, face: number, u: number, y: number, out: number, sx: number, sy: number, sz: number, list: THREE.Matrix4[]) => {
@@ -229,28 +248,51 @@ export function buildCityDetails(ctx: Ctx) {
     tmp.updateMatrix();
     list.push(tmp.matrix.clone());
   };
-  for (const h of ctx.houses) {
-    // Parapet: a thin lime-washed rim round the flat roof.
-    tmp.position.set(h.x, h.h + 0.2, h.z);
+  const frames: THREE.Matrix4[] = [];
+  const hoods: THREE.Matrix4[] = [];
+  const plinths: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
+  const bands: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
+  // Weathered stone dressings round doors, windows and eaves.
+  const white = new THREE.Color('#a7a196');
+  const ring = (h: HouseSpot, y: number, grow: number, height: number, c: THREE.Color, list: Array<{ m: THREE.Matrix4; c: THREE.Color }>) => {
+    tmp.position.set(h.x, y, h.z);
     tmp.rotation.set(0, h.rot, 0);
-    tmp.scale.set(h.w + 0.25, 0.4, h.d + 0.25);
+    tmp.scale.set(h.w + grow, height, h.d + grow);
     tmp.updateMatrix();
-    parapets.push(tmp.matrix.clone());
+    list.push({ m: tmp.matrix.clone(), c });
+  };
+  for (const h of ctx.houses) {
+    const base = h.base ?? 0;
+    // Lime-wash weathers paler at the top edges, where the sun and rain hit hardest.
+    const lime = (h.tint ?? white).clone().lerp(white, 0.35);
+    // Parapet: four thin walls round a flat roof, so the roof reads as a terrace, not a slab.
+    for (const face of h.roofed ? [] : [0, 1, 2, 3]) {
+      const along = face % 2 === 0 ? h.w : h.d;
+      const m = [] as THREE.Matrix4[];
+      place(h, face, 0, h.h + 0.32, -0.1, along + (face % 2 === 0 ? 0.04 : -0.36), 0.64, 0.2, m);
+      parapetsTinted.push({ m: m[0], c: lime });
+    }
+    // A moulded cornice under the parapet and a ledge at every floor.
+    ring(h, h.h - 0.08, 0.3, 0.18, lime, bands);
+    for (let y = base + 4; y < h.h - 1; y += 4) ring(h, y, 0.22, 0.14, lime, bands);
+    // A stone plinth where the house meets the street.
+    if (!base) ring(h, 0.3, 0.26, 0.6, new THREE.Color('#b29270').offsetHSL(0, 0, (rand() - 0.5) * 0.06), plinths);
     // A door with a stone sunshade (chhajja) above it on one face.
     const doorFace = Math.floor(rand() * 4);
     const doorAlong = doorFace % 2 === 0 ? h.w : h.d;
     const du = (rand() - 0.5) * Math.max(0, doorAlong - 2);
-    const base = h.base ?? 0;
     if (!base) {
-      place(h, doorFace, du, 1.05, 0.03, 1.1, 2.1, 0.08, doors);
-      place(h, doorFace, du, 2.35, 0.25, 1.7, 0.14, 0.55, ledges);
+      place(h, doorFace, du, 1.15, 0.05, 1.45, 2.5, 0.1, frames);
+      place(h, doorFace, du, 1.05, 0.1, 1.1, 2.1, 0.08, doors);
+      place(h, doorFace, du, 2.5, 0.28, 1.8, 0.14, 0.6, ledges);
     }
     if (lit.length + dark.length >= maxPanes) continue;
-    const floors = Math.max(1, Math.round((h.h - (h.base ?? 0)) / 4));
+    const floors = Math.max(1, Math.round((h.h - base) / 4));
     for (const face of [0, 1, 2, 3]) {
       if (rand() < 0.3) continue;
       const along = face % 2 === 0 ? h.w : h.d;
       const per = Math.max(1, Math.floor(along / 2.2));
+      const hooded = !ctx.lowPower && rand() < 0.55;
       for (let f = 0; f < floors; f += 1) {
         for (let k = 0; k < per; k += 1) {
           if (rand() < 0.3) continue;
@@ -258,25 +300,35 @@ export function buildCityDetails(ctx: Ctx) {
           const y = base ? base + 1.6 + f * 4 : 1.7 + f * 4 + (f === 0 ? 0.6 : 0);
           if (y > h.h - 0.8) continue;
           if (!base && f === 0 && face === doorFace && Math.abs(u - du) < 1.4) continue;
+          // A lime frame round each window, the glass set in front of it.
+          place(h, face, u, y - 0.04, 0.04, 1.0, 1.45, 0.08, frames);
+          if (hooded) place(h, face, u, y + 0.82, 0.2, 1.15, 0.08, 0.4, hoods);
           // Not every room has its lamp on.
-          place(h, face, u, y, 0.03, 0.75, 1.15, 1, rand() < 0.6 ? lit : dark);
+          place(h, face, u, y, 0.085, 0.75, 1.15, 1, rand() < 0.6 ? lit : dark);
         }
       }
     }
   }
   const pane = new THREE.PlaneGeometry(1, 1);
-  const litMat = new THREE.MeshStandardMaterial({ color: '#1c1712', roughness: 0.5, emissive: '#ffbf66', emissiveIntensity: 0 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: '#1b1814', roughness: 0.55 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#1b1814', roughness: 0.35, metalness: 0.1 });
   const group = new THREE.Group();
-  group.add(instanced(pane, litMat, lit.map(m => ({ m })), false));
+  // Lit rooms in bands: as the night goes on, band after band puts its lamp out.
+  const BANDS = 6;
+  const lampMats = Array.from({ length: BANDS }, () => new THREE.MeshStandardMaterial({ color: '#1c1712', roughness: 0.5, emissive: '#ffbf66', emissiveIntensity: 0 }));
+  const banded: THREE.Matrix4[][] = lampMats.map(() => []);
+  for (const m of lit) banded[Math.floor(rand() * BANDS)].push(m);
+  banded.forEach((list, k) => { if (list.length) group.add(instanced(pane, lampMats[k], list.map(m => ({ m })), false)); });
   group.add(instanced(pane, darkMat, dark.map(m => ({ m })), false));
   const box = new THREE.BoxGeometry(1, 1, 1);
+  // Not pure white: old lime and dressed stone are a little grey and warm, which keeps the terraces from glaring.
+  const lime = new THREE.MeshStandardMaterial({ color: '#d6cfc2', roughness: 0.94 });
   group.add(instanced(box, new THREE.MeshStandardMaterial({ color: '#5a3b24', roughness: 0.8 }), doors.map(m => ({ m })), false));
-  group.add(instanced(box, new THREE.MeshStandardMaterial({ color: '#e9dfcc', roughness: 0.9 }), [...ledges, ...parapets].map(m => ({ m }))));
+  group.add(instanced(box, new THREE.MeshStandardMaterial({ color: '#8c877e', roughness: 0.9 }), [...ledges, ...hoods, ...frames].map(m => ({ m }))));
+  group.add(instanced(box, lime, [...parapetsTinted, ...bands, ...plinths]));
 
   // Washing lines on some roofs: saris and shirts drying in the sun.
   const lineCloths = ['#d6577e', '#e8a31d', '#33437a', '#efe9dd', '#3f7a4a', '#b8322a', '#2f8c8a'];
-  const lines = ctx.houses.filter(() => rand() < (ctx.lowPower ? 0.05 : 0.1));
+  const lines = ctx.houses.filter(h => !h.roofed && !h.upper && rand() < (ctx.lowPower ? 0.15 : 0.3));
   for (const h of lines) {
     const half = Math.min(h.w, h.d) / 2 - 0.4;
     const a = new THREE.Vector3(-half, h.h + 1.5, -half * 0.6).applyAxisAngle(up, h.rot).add(new THREE.Vector3(h.x, 0, h.z));
@@ -284,7 +336,13 @@ export function buildCityDetails(ctx: Ctx) {
     laundry(group, a, b, lineCloths, rand);
   }
   ctx.world.add(group);
-  return { group, litMaterial: litMat };
+  return {
+    group,
+    /** Lamp brightness after dark, and the share of rooms (0 to 1) still awake. */
+    setLamps(intensity: number, share: number) {
+      lampMats.forEach((mat, k) => { mat.emissiveIntensity = (k + 0.5) / BANDS < share ? intensity : 0; });
+    },
+  };
 }
 
 /** Rectangles of cloth hung on a sagging line. */
@@ -428,7 +486,7 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
   } satisfies Record<FestivalLook, THREE.Group>;
   const night: THREE.Group[] = [];
   const lights: THREE.PointLight[] = [];
-  const roofHouses = ctx.houses.filter(() => rand() < (ctx.lowPower ? 0.25 : 0.45));
+  const roofHouses = ctx.houses.filter(h => !h.roofed && !h.upper && rand() < (ctx.lowPower ? 0.6 : 0.9));
   const roofEdges = (h: HouseSpot, perSide: number) => {
     const out: THREE.Vector3[] = [];
     for (const face of [0, 1, 2, 3]) {

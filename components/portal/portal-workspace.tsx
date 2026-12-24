@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { CalendarCheck, CalendarPlus, CheckCircle2, GraduationCap, LogOut, RefreshCw, TriangleAlert } from 'lucide-react';
 import { LineChart } from '@/components/ui/charts';
 import { EmptyState, ProgressRing, SkeletonCard, formatDate } from '@/components/ui/display';
@@ -9,27 +9,55 @@ import { Tabs, TabPanel } from '@/components/ui/tabs';
 import { useToast } from '@/components/ui/toast';
 import { calculateAttendance, calculateSkippableClasses } from '@/lib/academic-calculations.mjs';
 import { clearPortalSession, saveAttendanceSnapshot } from '@/lib/client/portal-store';
+import { saveJiitRecord } from '@/lib/client/jiit-record';
+import { rememberAttendance, rememberTarget, useAttendanceHistory } from '@/lib/client/attendance-history';
+import { recentChange, subjectKey, subjectSeries } from '@/lib/attendance/history.mjs';
+import { forecastAttendance } from '@/lib/attendance/forecast.mjs';
+import { Sparkline } from '@/components/attendance/sparkline';
 import dynamic from 'next/dynamic';
 
 // Tabs other than attendance are split out and fetched when opened.
 const SubjectsPanel = dynamic(() => import('./portal-extra-panels').then(mod => mod.SubjectsPanel), { loading: () => <SkeletonCard /> });
 const FeesPanel = dynamic(() => import('./portal-extra-panels').then(mod => mod.FeesPanel), { loading: () => <SkeletonCard /> });
+const MarksPanel = dynamic(() => import('./portal-extra-panels').then(mod => mod.MarksPanel), { loading: () => <SkeletonCard /> });
 const HostelPanel = dynamic(() => import('./portal-extra-panels').then(mod => mod.HostelPanel), { loading: () => <SkeletonCard /> });
 import { usePortalCall } from './use-portal-call';
-import type { ExamEvent, ExamSlot, PortalSemester, PortalSession, SemesterGrade, SubjectAttendance } from '@/lib/portal/protocol.mjs';
+import { autofillProfile, describeFilled } from '@/lib/client/autofill';
+import { plannerWithPortalResults, semesterFromPortal } from '@/lib/profile/autofill.mjs';
+import { useRouter } from 'next/navigation';
 
-type Tab = 'attendance' | 'exams' | 'results' | 'subjects' | 'fees' | 'hostel';
+const CGPA_PLANNER_KEY = 'jiit-toppers:cgpa-planner:v1';
+import type { ExamEvent, ExamSlot, PortalSemester, PortalSession, SemesterGrade, SubjectAttendance } from '@/lib/portal/protocol.mjs';
+import { addSlotsToPlanner } from '@/lib/client/exam-planner';
+
+type Tab = 'attendance' | 'exams' | 'results' | 'more';
 type Load<T> = { state: 'idle' } | { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: T };
 
 const TARGETS = [65, 70, 75, 80, 85];
 
+type SortOrder = 'low' | 'high' | 'name';
+const SORT_ORDERS: Array<[SortOrder, string]> = [['low', 'Lowest first'], ['high', 'Highest first'], ['name', 'A to Z']];
+
 function AttendancePanel({ session, onExpired }: { session: PortalSession; onExpired: () => void }) {
   const call = usePortalCall(session);
+  const router = useRouter();
+  const toast = useToast();
+  // Not a dependency of the loading effect: it only reports what was filled.
+  const fillSemester = useEffectEvent((current: number) => {
+    void autofillProfile({ currentSemester: current }).then(filled => {
+      if (!filled.length) return;
+      toast.success('Profile filled in', describeFilled(filled));
+      router.refresh();
+    });
+  });
   const [semesters, setSemesters] = useState<PortalSemester[]>([]);
   const [styNumber, setStyNumber] = useState('');
   const [semesterId, setSemesterId] = useState('');
-  const [target, setTarget] = useState(75);
+  const history = useAttendanceHistory();
+  const [target, setTargetState] = useState(() => history?.target ?? 75);
+  const setTarget = (value: number) => { setTargetState(value); rememberTarget(value); };
   const [load, setLoad] = useState<Load<SubjectAttendance[]>>({ state: 'idle' });
+  const [order, setOrder] = useState<SortOrder>('low');
 
   const fetchSemester = useCallback(async (semester: PortalSemester, sty: string) => {
     setLoad({ state: 'loading' });
@@ -37,6 +65,8 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
     if (!result.ok) { if (result.expired) onExpired(); setLoad({ state: 'error', message: result.message }); return; }
     setLoad({ state: 'ready', data: result.data });
     saveAttendanceSnapshot({ semesterCode: semester.code, savedAt: new Date().toISOString(), subjects: result.data });
+    saveJiitRecord({ attendance: { semesterCode: semester.code, styNumber: sty, savedAt: new Date().toISOString(), subjects: result.data } });
+    rememberAttendance(semester.code, result.data);
   }, [call, onExpired]);
 
   useEffect(() => {
@@ -48,6 +78,8 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
       if (!meta.ok) { if (meta.expired) onExpired(); setLoad({ state: 'error', message: meta.message }); return; }
       setSemesters(meta.data.semesters);
       setStyNumber(meta.data.styNumber);
+      const current = semesterFromPortal(meta.data.styNumber);
+      if (current) fillSemester(current);
       const first = meta.data.semesters[0];
       if (!first) { setLoad({ state: 'ready', data: [] }); return; }
       setSemesterId(first.id);
@@ -65,6 +97,15 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
     return held ? (attended / held) * 100 : withPct.length ? withPct.reduce((sum, subject) => sum + (subject.percentage ?? 0), 0) / withPct.length : null;
   }, [subjects, withPct]);
   const below = withPct.filter(subject => (subject.percentage ?? 0) < target).length;
+  // Lowest first puts the subjects closest to the cut-off at the top.
+  const sorted = useMemo(() => {
+    const list = [...subjects];
+    const pct = (subject: SubjectAttendance) => subject.percentage ?? Number.POSITIVE_INFINITY;
+    if (order === 'low') list.sort((a, b) => pct(a) - pct(b));
+    else if (order === 'high') list.sort((a, b) => (b.percentage ?? -1) - (a.percentage ?? -1));
+    else list.sort((a, b) => a.name.localeCompare(b.name));
+    return list;
+  }, [subjects, order]);
 
   return (
     <div className="stack">
@@ -99,8 +140,13 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
                 <p className="small muted">Numbers come straight from the JIIT portal. Skip and catch-up counts assume every remaining class is held and are an estimate, not a university rule.</p>
               </div>
             </div>
+            <div className="seg" role="radiogroup" aria-label="Sort subjects">
+              {SORT_ORDERS.map(([value, label]) => (
+                <button key={value} type="button" role="radio" aria-checked={order === value} className={`seg-item${order === value ? ' is-active' : ''}`} onClick={() => setOrder(value)}>{label}</button>
+              ))}
+            </div>
             <ul className="portal-subjects">
-              {subjects.map(subject => {
+              {sorted.map(subject => {
                 const pct = subject.percentage;
                 const counts = subject.held !== null && subject.attended !== null;
                 const skip = counts ? calculateSkippableClasses({ held: subject.held!, attended: subject.attended!, target }) : null;
@@ -123,6 +169,23 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
                       {counts ? <span>{subject.attended}/{subject.held} classes</span> : <span className="muted">Class counts not provided</span>}
                       {subject.components.map(component => <span key={component.key} className="chip-static">{component.label[0]} {component.percentage === null ? '—' : `${component.percentage.toFixed(0)}%`}</span>)}
                     </div>
+                    {(() => {
+                      const series = subjectSeries(history, subjectKey(subject));
+                      if (series.length < 2) return null;
+                      const change = recentChange(series, 7);
+                      const forecast = forecastAttendance(series, { today: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }), target });
+                      return (
+                        <div className="portal-trend">
+                          <Sparkline points={series.map(point => point.pct)} target={target} label={`${subject.name} attendance over the last ${series.length} visits`} />
+                          {change !== null && <span className={`tiny ${change < 0 ? 'text-danger' : 'muted'}`}>{change > 0 ? '+' : ''}{change} points this week</span>}
+                          {forecast && forecast.classesLeft > 0 && (
+                            <span className={`tiny ${forecast.onTrack ? 'muted' : 'text-danger'}`}>
+                              Heading for {forecast.projected}% by semester end{!forecast.onTrack && forecast.needOfLeft?.possible ? `; attend ${forecast.needOfLeft.attend} of the next ${forecast.needOfLeft.outOf}` : ''}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                     <p className={`portal-advice${ok ? '' : ' is-low'}`}>
                       {!counts ? 'Advice needs class counts from the portal.'
                         : ok ? (skip === 0 ? `On the line. Don't miss the next class.` : `You can miss ${skip} more ${skip === 1 ? 'class' : 'classes'} and stay at ${target}%.`)
@@ -138,40 +201,7 @@ function AttendancePanel({ session, onExpired }: { session: PortalSession; onExp
   );
 }
 
-const PLANNER_KEY = 'jiit-toppers:exam-events:v1';
-
-function to24h(time: string | null) {
-  if (!time) return null;
-  const match = time.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
-  if (!match) return null;
-  let hour = Number(match[1]);
-  const meridiem = match[3]?.toUpperCase();
-  if (meridiem === 'PM' && hour < 12) hour += 12;
-  if (meridiem === 'AM' && hour === 12) hour = 0;
-  return `${String(hour).padStart(2, '0')}:${match[2]}`;
-}
-
-function addToPlanner(slots: ExamSlot[], eventName: string) {
-  let existing: { title: string; startsAt: string }[] = [];
-  try { existing = JSON.parse(window.localStorage.getItem(PLANNER_KEY) ?? '[]'); } catch { existing = []; }
-  if (!Array.isArray(existing)) existing = [];
-  let added = 0;
-  const next = [...existing];
-  for (const slot of slots) {
-    if (!slot.date) continue;
-    const start = new Date(`${slot.date}T${to24h(slot.start) ?? '09:00'}`);
-    const endTime = to24h(slot.end);
-    const end = endTime ? new Date(`${slot.date}T${endTime}`) : null;
-    const title = `${slot.name} · ${eventName}`.slice(0, 120);
-    if (Number.isNaN(start.getTime()) || next.some(item => item.title === title && item.startsAt === start.toISOString())) continue;
-    next.push({ id: window.crypto.randomUUID(), title, subjectCode: slot.code.slice(0, 24), startsAt: start.toISOString(), endsAt: end && end > start ? end.toISOString() : null, venue: [slot.room, slot.seat && `Seat ${slot.seat}`].filter(Boolean).join(' · ').slice(0, 120), sourceUrl: '', createdAt: new Date().toISOString() } as never);
-    added += 1;
-  }
-  const sorted = next.sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 100);
-  window.localStorage.setItem(PLANNER_KEY, JSON.stringify(sorted));
-  window.dispatchEvent(new Event('jiit-toppers:exam-events-changed'));
-  return added;
-}
+const addToPlanner = (slots: ExamSlot[], eventName: string) => addSlotsToPlanner(slots, eventName);
 
 function ExamsPanel({ session, onExpired }: { session: PortalSession; onExpired: () => void }) {
   const call = usePortalCall(session);
@@ -269,6 +299,12 @@ function ResultsPanel({ session, onExpired }: { session: PortalSession; onExpire
       if (cancelled) return;
       if (!result.ok) { if (result.expired) onExpired(); setLoad({ state: 'error', message: result.message }); return; }
       setLoad({ state: 'ready', data: result.data });
+      saveJiitRecord({ results: { savedAt: new Date().toISOString(), semesters: result.data } });
+      // Fill the CGPA planner with these results unless the student already typed some.
+      try {
+        const next = plannerWithPortalResults(window.localStorage.getItem(CGPA_PLANNER_KEY), result.data);
+        if (next) window.localStorage.setItem(CGPA_PLANNER_KEY, next);
+      } catch { /* storage blocked */ }
     })();
     return () => { cancelled = true; };
   }, [call, onExpired]);
@@ -293,7 +329,7 @@ function ResultsPanel({ session, onExpired }: { session: PortalSession; onExpire
           <tbody>{load.data.map(row => <tr key={row.semester}><th scope="row">Semester {row.semester}</th><td className="num">{row.sgpa?.toFixed(2) ?? '—'}</td><td className="num">{row.cgpa?.toFixed(2) ?? '—'}</td><td className="num">{row.credits ?? '—'}</td></tr>)}</tbody>
         </table>
       </div>
-      <p className="tiny muted">Use these in the <a href="/academics?tab=calculators">CGPA planner</a> to work out the SGPA you need next.</p>
+      <p className="tiny muted">Your <a href="/academics?tab=forecast">grade predictor</a> uses these results to predict this semester.</p>
     </div>
   );
 }
@@ -328,19 +364,15 @@ export function PortalWorkspace({ session }: { session: PortalSession }) {
       )}
       <Tabs<Tab> label="Portal data" idPrefix="portal" value={tab} onChange={setTab} options={[
         { value: 'attendance', label: 'Attendance' },
-        { value: 'exams', label: 'Datesheet' },
-        { value: 'results', label: 'Results' },
-        { value: 'subjects', label: 'Subjects' },
-        { value: 'fees', label: 'Fees' },
-        { value: 'hostel', label: 'Hostel' },
+        { value: 'exams', label: 'Exams & marks' },
+        { value: 'results', label: 'Results & subjects' },
+        { value: 'more', label: 'Fees & hostel' },
       ]} />
       <TabPanel key={`${tab}-${refreshKey}`} idPrefix="portal" value={tab}>
         {tab === 'attendance' ? <AttendancePanel session={session} onExpired={onExpired} />
-          : tab === 'exams' ? <ExamsPanel session={session} onExpired={onExpired} />
-          : tab === 'subjects' ? <SubjectsPanel session={session} onExpired={onExpired} />
-          : tab === 'fees' ? <FeesPanel session={session} onExpired={onExpired} />
-          : tab === 'hostel' ? <HostelPanel session={session} onExpired={onExpired} />
-          : <ResultsPanel session={session} onExpired={onExpired} />}
+          : tab === 'exams' ? <div className="stack stack-lg"><ExamsPanel session={session} onExpired={onExpired} /><section className="stack" aria-label="Marks"><h3 className="h4">Marks</h3><MarksPanel session={session} onExpired={onExpired} /></section></div>
+          : tab === 'more' ? <div className="stack stack-lg"><section className="stack" aria-label="Fees"><h3 className="h4">Fees</h3><FeesPanel session={session} onExpired={onExpired} /></section><section className="stack" aria-label="Hostel"><h3 className="h4">Hostel</h3><HostelPanel session={session} onExpired={onExpired} /></section></div>
+          : <div className="stack stack-lg"><ResultsPanel session={session} onExpired={onExpired} /><section className="stack" aria-label="Subjects"><h3 className="h4">Subjects and teachers</h3><SubjectsPanel session={session} onExpired={onExpired} /></section></div>}
       </TabPanel>
     </div>
   );

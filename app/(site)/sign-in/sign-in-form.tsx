@@ -1,12 +1,11 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { GraduationCap, KeyRound, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/interactive';
 import { isCollegeEmail } from '@/lib/auth/college-email.mjs';
 import { neonAuthClient } from '@/lib/auth/neon-client';
-import { createClient } from '@/lib/supabase/client';
 
 /**
  * Passwordless email sign-in. One email carries both a sign-in link and a
@@ -14,13 +13,40 @@ import { createClient } from '@/lib/supabase/client';
  * still works: type the code here. Responses stay generic so they never
  * reveal whether an account exists.
  */
-export function SignInForm({ next, domains, collegeOnly, provider }: { next: string; domains: string[]; collegeOnly: boolean; provider: 'neon' | 'supabase' }) {
+const PENDING_KEY = 'jt-signin-pending';
+const RESEND_AFTER_S = 60;
+
+/** The address a code was sent to in this tab, so a reload goes back to the code step instead of sending another email. */
+function readPending(): { email: string; at: number } | null {
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(PENDING_KEY) ?? 'null');
+    return value && typeof value.email === 'string' && Date.now() - value.at < 10 * 60_000 ? value : null;
+  } catch { return null; }
+}
+
+export function SignInForm({ next, domains, collegeOnly }: { next: string; domains: string[]; collegeOnly: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [message, setMessage] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [sentAt, setSentAt] = useState(0);
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const pending = readPending();
+    if (!pending) return;
+    const restore = window.setTimeout(() => { setEmail(pending.email); setSent(true); setSentAt(pending.at); }, 0);
+    return () => window.clearTimeout(restore);
+  }, []);
+  useEffect(() => {
+    if (!sent) return;
+    const tick = () => setNow(Date.now());
+    const first = window.setTimeout(tick, 0);
+    const timer = window.setInterval(tick, 1000);
+    return () => { window.clearTimeout(first); window.clearInterval(timer); };
+  }, [sent]);
+  const waitS = Math.max(0, Math.ceil((sentAt + RESEND_AFTER_S * 1000 - now) / 1000));
   const cleanEmail = email.trim().toLowerCase();
   const college = isCollegeEmail(cleanEmail, domains);
   const domainHint = domains.map(d => `@…${d}`).join(' or ');
@@ -38,17 +64,15 @@ export function SignInForm({ next, domains, collegeOnly, provider }: { next: str
     setBusy(true);
     setMessage('');
     try {
-      let error: { status?: number } | null = null;
-      if (provider === 'neon') {
-        // Neon Auth emails a 6-digit code; the account is created on first sign-in.
-        ({ error } = await neonAuthClient().emailOtp.sendVerificationOtp({ email: cleanEmail, type: 'sign-in' }));
-      } else {
-        const callback = new URL('/auth/callback', window.location.origin);
-        callback.searchParams.set('next', next);
-        ({ error } = await createClient().auth.signInWithOtp({ email: cleanEmail, options: { emailRedirectTo: callback.toString(), shouldCreateUser: true } }));
+      // Neon Auth emails a 6-digit code; the account is created on first sign-in.
+      // The request goes through our own /api/auth relay, so it works on every network.
+      const { error } = await neonAuthClient().emailOtp.sendVerificationOtp({ email: cleanEmail, type: 'sign-in' });
+      if (error) setMessage(error.status === 429 ? 'Sign-in emails are busy right now. Use Continue with Google above, which needs no email, or try again in a few minutes.' : 'We could not send a sign-in email. Use Continue with Google above, or try again later.');
+      else {
+        const at = Date.now();
+        setSent(true); setCode(''); setSentAt(at);
+        try { window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ email: cleanEmail, at })); } catch { /* storage blocked */ }
       }
-      if (error) setMessage(error.status === 429 ? 'Too many sign-in emails were requested. Please wait a few minutes.' : 'We could not send a sign-in email. Check the address and try again later.');
-      else { setSent(true); setCode(''); }
     } catch {
       setMessage('Sign-in is temporarily unavailable. Please try again later.');
     } finally {
@@ -63,10 +87,9 @@ export function SignInForm({ next, domains, collegeOnly, provider }: { next: str
     setBusy(true);
     setMessage('');
     try {
-      const { error } = provider === 'neon'
-        ? await neonAuthClient().signIn.emailOtp({ email: cleanEmail, otp: token })
-        : await createClient().auth.verifyOtp({ email: cleanEmail, token, type: 'email' });
+      const { error } = await neonAuthClient().signIn.emailOtp({ email: cleanEmail, otp: token });
       if (error) { setMessage('That code is wrong or has expired. Request a new email if needed.'); return; }
+      try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* storage blocked */ }
       router.replace(next);
       router.refresh();
     } catch {
@@ -80,7 +103,7 @@ export function SignInForm({ next, domains, collegeOnly, provider }: { next: str
     return (
       <div className="stack">
         <div className="row" role="status"><span className="icon-tile"><MailCheck size={20} aria-hidden="true" /></span><strong>Check {college ? 'your college inbox' : 'your inbox'}</strong></div>
-        <p className="small muted">If {cleanEmail} can sign in, an email is on its way. {provider === 'neon' ? 'Type the 6-digit code from it below.' : 'Open the link on this device, or type the code from it below.'} Check spam if it doesn&apos;t arrive.</p>
+        <p className="small muted">If {cleanEmail} can sign in, an email is on its way. Type the 6-digit code from it below. Check spam if it doesn&apos;t arrive.</p>
         <form className="stack stack-sm" onSubmit={verify} noValidate>
           <label className="field">
             <span><KeyRound size={14} aria-hidden="true" /> Code from the email</span>
@@ -89,8 +112,8 @@ export function SignInForm({ next, domains, collegeOnly, provider }: { next: str
           <Button variant="brand" type="submit" loading={busy} disabled={code.replace(/\s/g, '').length < 6}>Sign in with code</Button>
         </form>
         <div className="row" style={{ gap: 8 }}>
-          <Button variant="ghost" size="sm" onClick={() => void send()} disabled={busy}>Send again</Button>
-          <Button variant="ghost" size="sm" onClick={() => { setSent(false); setMessage(''); }}>Use a different email</Button>
+          <Button variant="ghost" size="sm" onClick={() => void send()} disabled={busy || waitS > 0}>{waitS > 0 ? `Send again in ${waitS}s` : 'Send again'}</Button>
+          <Button variant="ghost" size="sm" onClick={() => { setSent(false); setMessage(''); try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* storage blocked */ } }}>Use a different email</Button>
         </div>
         <p className="field-error" role="alert" aria-live="polite">{message}</p>
       </div>
@@ -108,7 +131,7 @@ export function SignInForm({ next, domains, collegeOnly, provider }: { next: str
             : collegeOnly ? `Only college addresses (${domainHint}) can sign in.` : `Your college email (${domainHint}) gets a JIIT verified badge.`}
         </span>
       </label>
-      <Button variant="brand" size="lg" type="submit" loading={busy} disabled={!email.trim()}>{provider === 'neon' ? 'Email me a sign-in code' : 'Email me a sign-in link and code'}</Button>
+      <Button variant="brand" size="lg" type="submit" loading={busy} disabled={!email.trim()}>Email me a sign-in code</Button>
       <p className="field-error" role="alert" aria-live="polite">{message}</p>
     </form>
   );

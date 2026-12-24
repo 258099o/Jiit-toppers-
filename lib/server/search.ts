@@ -42,7 +42,7 @@ export async function searchContent(q: string, signedIn: boolean): Promise<Searc
     const hits: SearchHit[] = [
       ...notes.map(n => ({ id: `note-${n.id}`, kind: 'note' as const, title: n.title, hint: [n.subject?.code, n.subject?.name, n.type.toLowerCase().replace(/_/g, ' ')].filter(Boolean).join(' · '), href: `/vault?q=${encodeURIComponent(n.title)}` })),
       ...threads.map(t => ({ id: `thread-${t.id}`, kind: 'discussion' as const, title: t.title, hint: `Community ${t.category.toLowerCase()}`, href: `/community/${t.id}` })),
-      ...hackathons.map(h => ({ id: `hack-${h.id}`, kind: 'hackathon' as const, title: h.title, hint: `Hackathon · starts ${h.eventStartDate}`, href: `/hackathons?q=${encodeURIComponent(h.title)}` })),
+      ...hackathons.map(h => ({ id: `hack-${h.id}`, kind: 'hackathon' as const, title: h.title, hint: `Hackathon · starts ${h.eventStartDate}`, href: `/campus?tab=hackathons&q=${encodeURIComponent(h.title)}` })),
       ...clubs.map(c => ({ id: `club-${c.id}`, kind: 'club' as const, title: c.name, hint: `Club · ${clip(c.category, 40)}`, href: '/campus?tab=clubs' })),
       ...events.map(e => ({ id: `event-${e.id}`, kind: 'event' as const, title: e.title, hint: e.startsAt ? `Event · ${e.startsAt.toISOString().slice(0, 10)}` : 'Campus event', href: '/campus?tab=events' })),
       ...news.map(a => ({ id: `news-${a.id}`, kind: 'announcement' as const, title: a.title, hint: 'Announcement', href: '/campus' })),

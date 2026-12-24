@@ -5,7 +5,7 @@ A student-first academic workspace for JIIT students. The current application fo
 ## Implemented in the repository
 
 - Next.js App Router application with responsive workspace navigation.
-- Supabase SSR cookie-session authentication foundation, email OTP/PKCE callback and verified-email checks.
+- Neon Auth sign-in (email code and Google) with first-party session cookies and college-email verification.
 - Personal academic terms, subjects, grade records and attendance snapshots.
 - Attendance, SGPA/CGPA and forecast calculations.
 - Reviewable CSV import workflow, import history, JSON export and record deletion.
@@ -17,8 +17,8 @@ A student-first academic workspace for JIIT students. The current application fo
 ## Tech stack
 
 - Next.js 16, React 19 and TypeScript
-- Supabase Auth SSR
-- Prisma and PostgreSQL
+- Neon Postgres and Neon Auth (managed Better Auth)
+- Prisma
 - Zod validation
 - Node.js test runner
 
@@ -33,9 +33,9 @@ cp .env.example .env.local
 
 Fill in the local environment variables in `.env.local`:
 
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- `DATABASE_URL`
+- `DATABASE_URL` (Neon Postgres)
+- `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET` (Neon Auth)
+- `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (optional, recommended; see `docs/AUTH_SETUP.md`)
 
 Then:
 
@@ -46,7 +46,7 @@ npm run dev
 
 Open http://localhost:3000.
 
-Never commit `.env.local`, database credentials, Supabase secret/service-role keys or production secrets. Do not expose database credentials through a `NEXT_PUBLIC_*` variable.
+Never commit `.env.local`, database credentials, the Neon Auth cookie secret or production secrets. Do not expose database credentials through a `NEXT_PUBLIC_*` variable.
 
 ## Quality checks
 
@@ -64,10 +64,10 @@ npm run build
 
 The release audit currently records these open gates:
 
-1. Restore or select an approved, healthy Supabase project. Do not pause, delete or upgrade another project without explicit owner approval.
+1. Add the production address to Neon Auth trusted domains, and switch Google to the project's own OAuth keys (`docs/AUTH_SETUP.md`).
 2. Inspect live migration history and schema, back up the database, and reconcile drift before applying migrations.
 3. Configure exact Auth redirect URLs and encrypted deployment secrets.
-4. Verify OTP/PKCE, session refresh, sign-out, expired links and provider outage behavior.
+4. Verify email codes, Google sign-in, session refresh, sign-out, expired links and provider outage behavior.
 5. Run two-account tests proving that one student cannot read, alter, export or delete another student's data.
 6. Verify production database connectivity, deploy the intended commit and run production smoke tests.
 

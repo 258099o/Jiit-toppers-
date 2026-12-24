@@ -6,3 +6,4 @@ export declare const FESTIVAL_LOOKS: readonly FestivalLook[];
 export declare function festivalOn(ymd: string): Festival | null;
 export declare function istYmd(ms?: number): string;
 export declare function nextFestival(ymd: string): { festival: Festival; date: string } | null;
+export declare function festivalWish(festival: Pick<Festival, 'name' | 'look' | 'greeting'>, firstName?: string | null): { title: string; body: string };

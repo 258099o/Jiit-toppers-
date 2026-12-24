@@ -85,7 +85,7 @@ export type HackathonAdminResult =
   | { ok: false; status: 401 | 403; code: 'ADMIN_AUTH_REQUIRED' | 'ADMIN_ONLY' };
 
 export async function requireHackathonAdmin(): Promise<HackathonAdminResult> {
-  // 1. Check Supabase + Prisma User.role === 'ADMIN'
+  // 1. Check the Neon Auth session + Prisma User.role === 'ADMIN'
   const appUser = await requireAppUser();
   if (appUser.ok) {
     if (appUser.user.role === 'ADMIN') {

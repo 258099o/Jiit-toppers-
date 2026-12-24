@@ -11,6 +11,8 @@ import { ASK_TOPPER_EVENT } from '@/lib/site/events';
 import { dashboardNav, primaryNav, quickActions } from '@/lib/site/nav';
 import type { SearchHit } from '@/lib/server/search';
 import { NavIcon } from './nav-icon';
+import { toggleMode } from '@/lib/client/display-modes';
+import { SHORTCUT_EVENT } from './keyboard-shortcuts';
 
 type Entry = { id: string; label: string; hint: string; href: string; keywords: string; kind: 'page' | 'action' | 'calendar' | 'content' | 'ask'; icon?: (typeof primaryNav)[number]['icon'] };
 
@@ -38,7 +40,7 @@ function score(entry: Entry, query: string) {
   return (entry.label.toLowerCase().startsWith(terms[0] ?? '') ? 2 : 0) + (entry.kind === 'page' ? 1 : 0);
 }
 
-/** ⌘K / Ctrl+K command palette for jumping between sections and common actions. */
+/** Search palette for jumping between sections and common actions. */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
   const [query, setQuery] = useState('');
@@ -106,6 +108,15 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       window.dispatchEvent(new CustomEvent(ASK_TOPPER_EVENT, { detail: { prompt: query.trim() } }));
       return;
     }
+    // Display modes and the shortcut list are commands, not pages.
+    if (entry.href.startsWith('jt:')) {
+      const command = entry.href.slice(3);
+      if (command === 'shortcuts') window.dispatchEvent(new Event(SHORTCUT_EVENT));
+      else if (command === 'calm' || command === 'reading') toggleMode(command);
+      return;
+    }
+    // Official JIIT pages open in a new tab so the student keeps their place here.
+    if (/^https?:\/\//.test(entry.href)) { window.open(entry.href, '_blank', 'noopener,noreferrer'); return; }
     router.push(entry.href);
   };
 

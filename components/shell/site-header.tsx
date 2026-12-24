@@ -1,20 +1,21 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, ChevronDown, LayoutDashboard, LogIn, LogOut, Menu as MenuIcon, Search, Settings, Shield, ShieldCheck, UserRound, X } from 'lucide-react';
+import { Bell, LayoutDashboard, LogIn, LogOut, Menu as MenuIcon, Search, Settings, Shield, ShieldCheck, UserRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ShellViewer } from '@/lib/auth/viewer';
-import { dashboardNav, primaryNav } from '@/lib/site/nav';
+import { dashboardNav, primaryNav, navGroups } from '@/lib/site/nav';
 import { Menu } from '@/components/ui/interactive';
 import { initials } from '@/components/ui/display';
 import dynamic from 'next/dynamic';
+import { NavGroups } from '@/components/shell/nav-groups';
 import { NavIcon } from './nav-icon';
 import { ThemeToggle } from './theme';
 
 // The command palette is opened by few visitors, so its code loads on intent
-// (hovering or focusing Search, or pressing Ctrl K) instead of with every page.
+// (hovering or focusing Search) instead of with every page.
 const loadPalette = () => import('./command-palette').then(mod => mod.CommandPalette);
 const CommandPalette = dynamic(loadPalette);
 
@@ -79,10 +80,7 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setPaletteOpen(open => !open);
-      } else if (event.key === '/' && !typing) {
+      if (event.key === '/' && !typing && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();
         setPaletteOpen(true);
       }
@@ -115,30 +113,12 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
             <span className="brand-name">JIIT Toppers<small>Student workspace</small></span>
           </Link>
 
-          <nav className="nav-desktop" aria-label="Main">
-            {primaryNav.filter(item => !item.headerHidden && !item.headerMore).map(item => {
-              const active = isActive(pathname, item.href);
-              return (
-                <Link key={item.href} href={item.href} className="nav-link" aria-current={active ? 'page' : undefined}>
-                  {active && <motion.span layoutId="nav-indicator" className="nav-indicator" transition={{ type: 'spring', stiffness: 380, damping: 34 }} />}
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-            <Menu label="More sections" align="left" trigger={<span className={`nav-more${primaryNav.some(item => item.headerMore && isActive(pathname, item.href)) ? ' is-active' : ''}`}>More <ChevronDown size={14} aria-hidden="true" /></span>}>
-              {primaryNav.filter(item => item.headerMore).map(item => (
-                <Link key={item.href} role="menuitem" className="menu-item" href={item.href} aria-current={isActive(pathname, item.href) ? 'page' : undefined}>
-                  <NavIcon name={item.icon} size={16} /> {item.label}
-                </Link>
-              ))}
-            </Menu>
-          </nav>
+          <NavGroups pathname={pathname} />
 
           <div className="header-actions">
-            <button type="button" className="search-trigger" onClick={() => setPaletteOpen(true)} onPointerEnter={() => void loadPalette()} onFocus={() => void loadPalette()} aria-label="Search pages and actions (Ctrl+K)">
+            <button type="button" className="search-trigger" onClick={() => setPaletteOpen(true)} onPointerEnter={() => void loadPalette()} onFocus={() => void loadPalette()} aria-label="Search pages and actions" title="Search">
               <Search size={16} aria-hidden="true" />
               <span className="search-label">Search</span>
-              <span className="kbd">Ctrl K</span>
             </button>
             <ThemeToggle />
             {signedIn ? (
@@ -204,13 +184,18 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
                 </button>
               </div>
               <nav className="drawer-nav" aria-label="Mobile">
-                {[dashboardNav, ...primaryNav].map((item, index) => (
-                  <motion.div key={item.href} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * index + 0.05 }}>
-                    <Link href={item.href} className="drawer-link" aria-current={isActive(pathname, item.href) ? 'page' : undefined}>
-                      <span className="drawer-link-icon"><NavIcon name={item.icon} size={18} /></span>
-                      <span>{item.label}<small>{item.description}</small></span>
-                    </Link>
-                  </motion.div>
+                {[{ id: 'today', label: 'Today', items: [dashboardNav] }, ...navGroups].map((group, g) => (
+                  <div key={group.id} className="drawer-group">
+                    <p className="drawer-group-label">{group.label}</p>
+                    {group.items.map((item, index) => (
+                      <motion.div key={item.href} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.03 * (g * 3 + index) + 0.05 }}>
+                        <Link href={item.href} className="drawer-link" aria-current={isActive(pathname, item.href) ? 'page' : undefined}>
+                          <span className="drawer-link-icon"><NavIcon name={item.icon} size={18} /></span>
+                          <span>{item.label}<small>{item.description}</small></span>
+                        </Link>
+                      </motion.div>
+                    ))}
+                  </div>
                 ))}
               </nav>
               <div className="drawer-foot">

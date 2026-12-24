@@ -1,0 +1,138 @@
+/**
+ * What changed for students, newest first. Each entry matches a shipped
+ * change in the repository; keep it in plain words, not commit messages.
+ */
+export type ChangelogEntry = { date: string; title: string; items: string[] };
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    date: '2026-12-24',
+    title: 'Free rooms, find a teacher, a leave planner, Quiz me and your week',
+    items: [
+      'Free rooms: empty classrooms right now or at any time, how long each stays free, and rooms free through your own free periods, near your next class. It fills in as students choose to share the rooms in their timetable (rooms, times and teacher names only, never names or subjects).',
+      'Find a teacher: where a teacher is teaching now and next, from the same shared timetables.',
+      'Plan a leave on the Timetable page: pick the dates and see each subject after the classes you would miss, how many classes in a row win it back, and the best times to go home, worked out around Sundays, holidays and breaks.',
+      'Quiz me on Exams: questions from your notes, from the tutorials and assignments your teachers post on Google Classroom, or from a past paper you paste, plus a mode that walks you through the real questions with a hint from Topper. Your next exam’s class is picked for you, and anything you miss becomes flashcards.',
+      'Your week on the dashboard: attendance and how it moved, study tasks done, the week ahead and what to do next, sent as a notification on Sunday evening when reminders are on.',
+      'Get set up on the dashboard: the few steps that make everything else work by itself, ticked off as you do them, with a progress bar. It goes away once you are done.',
+    ],
+  },
+  {
+    date: '2026-12-23',
+    title: 'Easier to read everywhere, reminders, and a more lived-in town',
+    items: [
+      'Text is easier to read in light and dark mode at every time of day: page titles, the home page and long pages now sit on a calm backing over the moving sky, and faint text, past calendar events and disabled buttons are darker.',
+      'Reminders: turn them on from “Today, worked out for you” and get a notification 10 minutes before each class, the evening before and an hour before each exam, and at 7 pm for study tasks still due today.',
+      'Your datesheet now fills the exam planner by itself when My JIIT syncs, so countdowns, the exam-day checklist and reminders need no copying.',
+      'The exam and study-task filters are now clear chips.',
+      'The town below the castle looks more lived in: limewashed houses in cream, ochre and faded terracotta among the stone ones, warmer castle stone and cliffs, and street lamps that light the road and squares after dark.',
+    ],
+  },
+  {
+    date: '2026-12-23',
+    title: 'Your day worked out for you, a Topper that does things, and a new nav bar',
+    items: [
+      'The dashboard and My JIIT open with today worked out: your class right now, the next exam, which subject’s attendance needs you, overdue tasks and Classroom work due soon.',
+      'One tap builds a revision plan from your datesheet, with more sessions for weaker subjects and a final review the day before each paper.',
+      'Topper now does things, not just answers: “plan my revision”, “add task solve T2 papers by friday”, “set attendance target to 80” or “open timetable”. It also tells you your day when you open it.',
+      'Topper knows where each subject’s attendance is heading by the end of the semester.',
+      'The nav bar is now four clear sections (Today, My JIIT, Study, Campus); each opens a panel that says what every page is for, and the phone menu uses the same groups.',
+      'Academics shows your synced JIIT grades and predictions straight away, instead of asking you to type a semester.',
+    ],
+  },
+  {
+    date: '2026-12-23',
+    title: 'Grades that predict themselves, fewer tabs, a cleaner nav bar',
+    items: [
+      'The CGPA predictor needs no typing: it learns from your past grade cards and predicts every subject’s grade, your SGPA, your CGPA after this semester and where you’ll graduate. Each mark JIIT publishes moves it.',
+      'My JIIT now projects each subject’s attendance to the end of the semester from your own recent pace, and tells you how many of the remaining classes you need.',
+      'Topper can answer “what grade will I get?” and “what SGPA am I heading for?” from your own predictions.',
+      'Fewer tabs everywhere: related sections now sit together (Exams 3, Careers 3, Vault 3, Campus 3, My JIIT 4). Old links still open the right place.',
+      'Hackathons moved into Campus, next to events and clubs.',
+    ],
+  },
+  {
+    date: '2026-12-23',
+    title: 'Classroom deadlines, a stone castle and a real night sky',
+    items: [
+      'A Classroom page lists assignments due across all your classes, adds them to your study plan and exports the due dates to your calendar.',
+      'My JIIT shows your marks straight from JIIT’s marks sheet, ready to open or download.',
+      'Sort attendance by lowest percentage first to see which subjects are closest to the cut-off.',
+      'The fort is now a grey-stone castle above a town of stone houses under slate and tile roofs, with pine woods and snow-capped mountains behind.',
+      'Townsfolk keep India time: the streets fill in the morning, empty out by about 11 pm, and lamps go out house by house as people go to bed. The watch stays on the walls all night.',
+      'The moon rises and sets where it really does over JIIT Noida, in tonight’s real phase, and moonlight dims towards new moon.',
+      'On festival days a greeting card wishes you by name while the castle is decorated.',
+      'Knights patrol the road and the wall guards carry shields, and torches after dark.',
+    ],
+  },
+  {
+    date: '2026-12-23',
+    title: 'Skip a day safely, share timetables, save notes',
+    items: [
+      '“Can I skip a day?” on the timetable shows what missing a day’s classes does to each subject’s attendance.',
+      'Share your timetable with your section as a link; classmates open it and import.',
+      'Save notes and papers in the Study Vault and filter to just the saved ones.',
+      'Set your branch and semester from the home page in two clicks.',
+    ],
+  },
+  {
+    date: '2026-12-23',
+    title: 'Exam day, quick reviews and a status page',
+    items: [
+      'An exam-day checklist appears two days before each exam in your planner, with a link to its papers and notes.',
+      'Flashcards have a short “today’s three” round.',
+      'Rate Topper’s answers with a thumbs up or down.',
+      'A status page shows whether sign-in, saved data, the JIIT portal, Topper and weather are working.',
+      'Send feedback or report a problem from any page.',
+    ],
+  },
+  {
+    date: '2026-12-22',
+    title: 'Install the app, attendance warnings, focus timer and flashcards',
+    items: [
+      'Install JIIT Toppers on your phone or laptop; pages you have opened work offline.',
+      'Attendance trends per subject, and warnings on the home page before a subject drops below your target.',
+      'A focus timer that logs study time per subject, and flashcards with spaced repetition.',
+      'Long weekends and bridge days on the calendar.',
+      'A privacy page that explains what is stored and how to delete it.',
+    ],
+  },
+  {
+    date: '2026-12-22',
+    title: 'Sign-out after inactivity, lite mode and a CGPA predictor',
+    items: [
+      'You are signed out after a period without activity; choose how long in Settings.',
+      'Lite mode for older phones and slow connections.',
+      'Google Classroom shows what is left to do.',
+      'A CGPA predictor that shows the grades you need for a target.',
+    ],
+  },
+  {
+    date: '2026-12-22',
+    title: 'Your data on every device, and a free AI',
+    items: [
+      'Your timetable, planners and settings follow your account across devices.',
+      'A free AI that runs on your own device, with no account needed.',
+      'A contact page.',
+    ],
+  },
+  {
+    date: '2026-12-22',
+    title: 'Personal pages, Classroom and voice',
+    items: [
+      'Pages open on your own semester and branch after sign-in.',
+      'Connect Google Classroom to see coursework and announcements.',
+      'Talk to Topper out loud.',
+    ],
+  },
+  {
+    date: '2026-12-22',
+    title: 'Timetable, mess menu and the fort',
+    items: [
+      'Timetable and mess menu.',
+      'Sign in with your college Google account.',
+      'A 3D fort you explore while moving through the site, with live JIIT weather and day and night.',
+      'Search across the site, and a semester-wise Study Vault.',
+    ],
+  },
+];

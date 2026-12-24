@@ -1,25 +1,33 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { BarChart3, BookOpen, BriefcaseBusiness, ExternalLink, FileText, Megaphone, MessageSquareQuote } from 'lucide-react';
-import { ApplicationBoard } from '@/components/careers/application-board';
+import type { ReactNode } from 'react';
+import { BarChart3, BriefcaseBusiness, ExternalLink, Megaphone, MessageSquareQuote } from 'lucide-react';
+import { ApplicationBoard, PlacementsAnalytics } from '@/components/lazy-panels';
 import { ExperienceForm } from '@/components/careers/experience-form';
 import { ResumeManager } from '@/components/careers/resume-manager';
-import { OfficialJiitLinks } from '@/components/official-jiit-links';
-import { PlacementsAnalytics } from '@/components/placements-analytics';
 import { ViewerGate } from '@/components/shell/viewer-gate';
-import { EmptyState, PageHeader, SourceLine, TrustBadge, formatDate } from '@/components/ui/display';
+import { EmptyState, PageHeader, formatDate } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
 import { getViewer } from '@/lib/auth/viewer';
 import { loadApprovedExperiences, loadOpportunities } from '@/lib/server/careers';
 
 export const metadata: Metadata = {
   title: 'Careers',
-  description: 'Sourced JIIT placement statistics, a private application tracker, resume versions, moderated interview experiences and verified opportunities.',
+  description: 'JIIT placement statistics, a private application tracker, resume versions, interview experiences and open opportunities.',
 };
 export const dynamic = 'force-dynamic';
 
-const TABS = ['placements', 'applications', 'resumes', 'experiences', 'opportunities', 'prep'] as const;
+const TABS = ['placements', 'applications', 'opportunities'] as const;
 type Tab = (typeof TABS)[number];
+/** Older links to tabs that were merged. */
+const ALIAS: Record<string, Tab> = { experiences: 'placements', resumes: 'applications', prep: 'opportunities' };
+type Parts = Record<Tab | 'resumes' | 'experiences' | 'prep', ReactNode>;
+/** Related sections share a tab. */
+const merge = (p: Parts): Record<Tab, ReactNode> => ({
+  placements: <div className="stack stack-lg">{p.placements}<section className="stack" aria-label="Interview experiences"><h2 className="h4 section-plaque">Interview experiences</h2>{p.experiences}</section></div>,
+  applications: <div className="stack stack-lg">{p.applications}<section className="stack" aria-label="Resumes"><h2 className="h4">Resumes</h2>{p.resumes}</section></div>,
+  opportunities: <div className="stack stack-lg">{p.opportunities}<section className="stack" aria-label="Preparation"><h2 className="h4">Prepare</h2>{p.prep}</section></div>,
+});
 
 const OUTCOME: Record<string, string> = { SELECTED: 'Selected', NOT_SELECTED: 'Not selected', IN_PROCESS: 'In process', DID_NOT_PROCEED: 'Did not proceed' };
 
@@ -34,7 +42,7 @@ const PREP = [
 
 export default async function CareersPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string }> }) {
   const { tab, q } = await searchParams;
-  const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : 'placements';
+  const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : ALIAS[tab ?? ''] ?? 'placements';
   const query = q?.trim().slice(0, 80) || undefined;
   const viewer = await getViewer();
   const signedIn = Boolean(viewer.user);
@@ -45,7 +53,7 @@ export default async function CareersPage({ searchParams }: { searchParams: Prom
     <div className="container stack stack-lg">
       <PageHeader
         title="Careers"
-        lead="Placement stats with their sources, and your private job applications."
+        lead="Placement stats, your applications and open opportunities."
         actions={<Link href="/careers?tab=applications" className="btn btn-brand"><BriefcaseBusiness size={16} aria-hidden="true" /> Track applications</Link>}
       />
 
@@ -54,14 +62,11 @@ export default async function CareersPage({ searchParams }: { searchParams: Prom
         label="Careers sections"
         initial={initial}
         options={[
-          { value: 'placements', label: 'Placement stats', icon: <BarChart3 size={15} /> },
-          { value: 'applications', label: 'Applications', icon: <BriefcaseBusiness size={15} /> },
-          { value: 'resumes', label: 'Resumes', icon: <FileText size={15} /> },
-          { value: 'experiences', label: 'Experiences', icon: <MessageSquareQuote size={15} /> },
+          { value: 'placements', label: 'Placements', icon: <BarChart3 size={15} /> },
+          { value: 'applications', label: 'My applications', icon: <BriefcaseBusiness size={15} /> },
           { value: 'opportunities', label: 'Opportunities', icon: <Megaphone size={15} /> },
-          { value: 'prep', label: 'Prep', icon: <BookOpen size={15} /> },
         ]}
-        panels={{
+        panels={merge({
           placements: <PlacementsAnalytics />,
           applications: signedIn ? <ApplicationBoard /> : gate('/careers?tab=applications', 'applications'),
           resumes: signedIn ? <ResumeManager /> : gate('/careers?tab=resumes', 'resume versions'),
@@ -69,7 +74,7 @@ export default async function CareersPage({ searchParams }: { searchParams: Prom
             <div className="grid grid-2" style={{ alignItems: 'start' }}>
               <div className="stack">
                 <form className="row" role="search" action="/careers">
-                  <input type="hidden" name="tab" value="experiences" />
+                  <input type="hidden" name="tab" value="placements" />
                   <label className="sr-only" htmlFor="experience-search">Search experiences</label>
                   <input id="experience-search" className="input" name="q" defaultValue={query} placeholder="Search by company, role or headline" style={{ flex: 1 }} />
                   <button className="btn btn-secondary" type="submit">Search</button>
@@ -86,7 +91,6 @@ export default async function CareersPage({ searchParams }: { searchParams: Prom
                         {item.role && <span className="badge">{item.role}</span>}
                         {item.year && <span className="badge">{item.year}</span>}
                         {item.outcome && <span className={`badge ${item.outcome === 'SELECTED' ? 'badge-success' : ''}`}>{OUTCOME[item.outcome] ?? item.outcome}</span>}
-                        <TrustBadge trust="COMMUNITY" />
                       </div>
                       <h3>{item.title}</h3>
                       <details>
@@ -111,14 +115,12 @@ export default async function CareersPage({ searchParams }: { searchParams: Prom
                 <article key={item.id} className="card stack stack-sm">
                   <div className="row" style={{ gap: 8 }}>
                     <span className="badge badge-accent">{item.kind === 'INTERNSHIP' ? 'Internship' : item.kind === 'FULL_TIME' ? 'Full-time' : 'Announcement'}</span>
-                    <TrustBadge trust={item.trust} />
                     {item.deadline && <span className="badge badge-warm">Apply by {formatDate(item.deadline, { day: 'numeric', month: 'short' })}</span>}
                   </div>
                   <h3>{item.title}</h3>
                   <p className="small muted">{[item.company, item.location].filter(Boolean).join(' · ')}</p>
                   {item.description && <p className="small" style={{ whiteSpace: 'pre-line' }}>{item.description}</p>}
                   {item.eligibility && <p className="small"><strong>Eligibility:</strong> {item.eligibility}</p>}
-                  <SourceLine label={item.sourceLabel} href={item.sourceUrl} checkedAt={item.sourceCheckedAt} />
                   {item.applyUrl && <a className="btn btn-soft btn-sm" style={{ justifySelf: 'start' }} href={item.applyUrl} target="_blank" rel="noopener noreferrer">Apply <ExternalLink size={14} aria-hidden="true" /></a>}
                 </article>
               ))}
@@ -134,10 +136,9 @@ export default async function CareersPage({ searchParams }: { searchParams: Prom
               ))}
             </div>
           ),
-        }}
+        })}
       />
 
-      <OfficialJiitLinks section="placements" title="Official placement sources" />
     </div>
   );
 }

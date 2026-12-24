@@ -1,4 +1,4 @@
-import { BadgeCheck, BriefcaseBusiness, Building2, CalendarClock, CalendarDays, Clock3, GraduationCap, LayoutDashboard, Library, UtensilsCrossed, MessagesSquare, Trophy, type LucideProps } from 'lucide-react';
+import { BadgeCheck, BriefcaseBusiness, DoorOpen, Building2, CalendarClock, CalendarDays, Clock3, GraduationCap, LayoutDashboard, Library, UtensilsCrossed, MessagesSquare, NotebookPen, Trophy, type LucideProps } from 'lucide-react';
 import type { NavItem } from '@/lib/site/nav';
 
 const icons = {
@@ -14,6 +14,8 @@ const icons = {
   campus: Building2,
   community: MessagesSquare,
   hackathons: Trophy,
+  classroom: NotebookPen,
+  rooms: DoorOpen,
 } as const;
 
 export function NavIcon({ name, ...props }: { name: NavItem['icon'] } & LucideProps) {

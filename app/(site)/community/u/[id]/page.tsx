@@ -6,6 +6,7 @@ import { Avatar, EmptyState, Stat, formatDate, timeAgo } from '@/components/ui/d
 import { getPublicProfile } from '@/lib/server/community';
 import { isId } from '@/lib/server/params';
 import { CATEGORY_LABEL } from '@/lib/site/community';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Student profile', robots: { index: false } };
@@ -24,6 +25,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
         <Avatar name={profile.name} size="lg" />
         <div className="stack stack-sm">
           <h1 className="h3">{profile.name ?? 'JIIT student'}</h1>
+          {profile.college && <VerifiedBadge />}
           <p className="small muted">
             {profile.role === 'ADMIN' ? 'Admin · ' : profile.role === 'MODERATOR' ? 'Moderator · ' : ''}
             {profile.admissionYear ? `Batch of ${profile.admissionYear} · ` : ''}joined {formatDate(profile.createdAt, { month: 'long', year: 'numeric' })}
