@@ -1,4 +1,4 @@
-import { BadgeCheck, BriefcaseBusiness, DoorOpen, Building2, CalendarClock, CalendarDays, Clock3, GraduationCap, LayoutDashboard, Library, UtensilsCrossed, MessagesSquare, NotebookPen, Trophy, type LucideProps } from 'lucide-react';
+import { BadgeCheck, BarChart3, BriefcaseBusiness, DoorOpen, Building2, CalendarClock, CalendarDays, Clock3, GraduationCap, LayoutDashboard, Library, UtensilsCrossed, MessagesSquare, NotebookPen, Trophy, type LucideProps } from 'lucide-react';
 import type { NavItem } from '@/lib/site/nav';
 
 const icons = {
@@ -10,6 +10,7 @@ const icons = {
   academics: GraduationCap,
   vault: Library,
   exams: CalendarClock,
+  placements: BarChart3,
   careers: BriefcaseBusiness,
   campus: Building2,
   community: MessagesSquare,

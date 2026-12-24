@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { BarChart3, BriefcaseBusiness, ExternalLink, Megaphone, MessageSquareQuote } from 'lucide-react';
+import { BarChart3, BriefcaseBusiness, ExternalLink, Megaphone } from 'lucide-react';
 import { ApplicationBoard, PlacementsAnalytics } from '@/components/lazy-panels';
-import { ExperienceForm } from '@/components/careers/experience-form';
+import { InterviewExperiencesSection } from '@/components/careers/interview-experiences';
 import { ResumeManager } from '@/components/careers/resume-manager';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { EmptyState, PageHeader, formatDate } from '@/components/ui/display';
@@ -28,8 +28,6 @@ const merge = (p: Parts): Record<Tab, ReactNode> => ({
   applications: <div className="stack stack-lg">{p.applications}<section className="stack" aria-label="Resumes"><h2 className="h4">Resumes</h2>{p.resumes}</section></div>,
   opportunities: <div className="stack stack-lg">{p.opportunities}<section className="stack" aria-label="Preparation"><h2 className="h4">Prepare</h2>{p.prep}</section></div>,
 });
-
-const OUTCOME: Record<string, string> = { SELECTED: 'Selected', NOT_SELECTED: 'Not selected', IN_PROCESS: 'In process', DID_NOT_PROCEED: 'Did not proceed' };
 
 const PREP = [
   { title: 'LeetCode', href: 'https://leetcode.com/problemset/', note: 'Practice DSA problems, with company-tagged lists.' },
@@ -71,39 +69,14 @@ export default async function CareersPage({ searchParams }: { searchParams: Prom
           applications: signedIn ? <ApplicationBoard /> : gate('/careers?tab=applications', 'applications'),
           resumes: signedIn ? <ResumeManager /> : gate('/careers?tab=resumes', 'resume versions'),
           experiences: (
-            <div className="grid grid-2" style={{ alignItems: 'start' }}>
-              <div className="stack">
-                <form className="row" role="search" action="/careers">
-                  <input type="hidden" name="tab" value="placements" />
-                  <label className="sr-only" htmlFor="experience-search">Search experiences</label>
-                  <input id="experience-search" className="input" name="q" defaultValue={query} placeholder="Search by company, role or headline" style={{ flex: 1 }} />
-                  <button className="btn btn-secondary" type="submit">Search</button>
-                </form>
-                {!experiences ? (
-                  <EmptyState icon={MessageSquareQuote} title="Experiences are unavailable" description="The database is not reachable on this deployment." />
-                ) : experiences.length === 0 ? (
-                  <EmptyState icon={MessageSquareQuote} title={query ? `No experiences match “${query}”` : 'No experiences published yet'} description="Shared experiences appear here once a moderator approves them." />
-                ) : (
-                  experiences.map(item => (
-                    <article key={item.id} className="card stack stack-sm">
-                      <div className="row" style={{ gap: 8 }}>
-                        <strong>{item.company.name}</strong>
-                        {item.role && <span className="badge">{item.role}</span>}
-                        {item.year && <span className="badge">{item.year}</span>}
-                        {item.outcome && <span className={`badge ${item.outcome === 'SELECTED' ? 'badge-success' : ''}`}>{OUTCOME[item.outcome] ?? item.outcome}</span>}
-                      </div>
-                      <h3>{item.title}</h3>
-                      <details>
-                        <summary className="small">Read experience</summary>
-                        <p className="small" style={{ whiteSpace: 'pre-line', marginTop: 8 }}>{item.content}</p>
-                      </details>
-                      <p className="tiny muted">Shared by {item.author ? <Link href={`/community/u/${item.author.id}`}>{item.author.name ?? 'a JIIT student'}</Link> : 'a former member'} · {formatDate(item.createdAt)}</p>
-                    </article>
-                  ))
-                )}
-              </div>
-              {signedIn ? <ExperienceForm /> : gate('/careers?tab=experiences', 'experience submissions')}
-            </div>
+            <InterviewExperiencesSection
+              experiences={experiences}
+              query={query}
+              viewer={viewer}
+              searchAction="/careers"
+              searchTab="placements"
+              gateNext="/careers?tab=experiences"
+            />
           ),
           opportunities: !opportunities ? (
             <EmptyState icon={Megaphone} title="Opportunities are unavailable" description="The database is not reachable on this deployment. Check the official T&P links below." />

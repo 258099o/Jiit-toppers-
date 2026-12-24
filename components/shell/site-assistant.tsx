@@ -13,6 +13,7 @@ const sectionByPrefix: [string, string][] = [
   ['/academics', 'academics'],
   ['/vault', 'resources'],
   ['/exams', 'exams'],
+  ['/placements', 'placements'],
   ['/careers', 'placements'],
   ['/campus', 'campus'],
   ['/community', 'community'],

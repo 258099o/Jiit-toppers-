@@ -8,16 +8,21 @@ import {
   dedupeHackathons,
   deleteHackathonRecord,
   findDuplicateHackathon,
+  isDuplicateHackathon,
   purgeCompletedRecords,
   toPublicHackathonView,
   type HackathonSourceKind,
   type StoredHackathonRecord,
 } from './hackathon-moderation';
+import { discoverUpcomingHackathons, type DiscoveredHackathonCandidate } from './hackathon-discovery';
 import { getTodayIsoDate, type ValidatedHackathonPayload } from './hackathon-validation';
 import { LEGACY_SAMPLE_HACKATHON_IDS } from './hackathons.mjs';
 
 const DATA_DIR = path.join(process.cwd(), '.data');
 const STORE_FILE = path.join(DATA_DIR, 'hackathons-store.json');
+const SYNC_TTL_MS = 6 * 60 * 60 * 1000;
+const MANUAL_SYNC_COOLDOWN_MS = 30_000;
+let lastAutoSyncAt = 0;
 
 function isDatabaseConfigured(): boolean {
   return Boolean(process.env.DATABASE_URL?.trim());
@@ -138,8 +143,159 @@ async function ensurePrismaSeededAndPurged(now = new Date()): Promise<number> {
   return deleted.count;
 }
 
+function toCuratedStoreRecord(candidate: DiscoveredHackathonCandidate, now: Date): StoredHackathonRecord {
+  const stamp = now.toISOString();
+  return {
+    id: candidate.id,
+    title: candidate.title,
+    organizer: candidate.organizer,
+    level: candidate.level,
+    mode: candidate.mode,
+    scope: candidate.scope,
+    city: candidate.city,
+    state: candidate.state,
+    venue: candidate.venue,
+    registrationDeadline: candidate.registrationDeadline,
+    eventStartDate: candidate.eventStartDate,
+    eventEndDate: candidate.eventEndDate,
+    teamMin: candidate.teamMin,
+    teamMax: candidate.teamMax,
+    prizePool: candidate.prizePool,
+    tracks: [...candidate.tracks],
+    url: candidate.url,
+    description: candidate.description,
+    status: 'EXPLORING',
+    pinned: false,
+    teamCurrentCount: 1,
+    lookingForRoles: [],
+    notes: candidate.notes,
+    isCustom: false,
+    moderationStatus: 'APPROVED',
+    sourceKind: 'CURATED',
+    urlCheckStatus: candidate.urlCheckStatus,
+    submittedByName: '',
+    submittedByEmail: null,
+    reviewedAt: stamp,
+    rejectionReason: null,
+    createdAt: stamp,
+    updatedAt: stamp,
+  };
+}
+
+export async function syncAutoDiscoveredHackathons(options: { force?: boolean } = {}) {
+  const now = new Date();
+  const elapsed = now.getTime() - lastAutoSyncAt;
+
+  if (!options.force && elapsed < SYNC_TTL_MS && lastAutoSyncAt > 0) {
+    return { addedCount: 0, skippedCount: 0, purgedCount: 0, liveSuccess: false, sources: { devfolio: 0, unstop: 0, snapshot: 0 }, throttled: true };
+  }
+  if (options.force && elapsed < MANUAL_SYNC_COOLDOWN_MS && lastAutoSyncAt > 0) {
+    return { addedCount: 0, skippedCount: 0, purgedCount: 0, liveSuccess: false, sources: { devfolio: 0, unstop: 0, snapshot: 0 }, throttled: true };
+  }
+
+  lastAutoSyncAt = now.getTime();
+  const discovered = await discoverUpcomingHackathons(now);
+  let addedCount = 0;
+  let skippedCount = 0;
+  let purgedCount = 0;
+
+  if (isDatabaseConfigured()) {
+    const { prisma } = await import('@/lib/prisma');
+    purgedCount = await ensurePrismaSeededAndPurged(now);
+    const existingRows = await prisma.hackathon.findMany({ where: hideLegacySamples });
+    const existingRecords = existingRows.map(mapPrismaRow);
+
+    const toCreate: DiscoveredHackathonCandidate[] = [];
+    for (const candidate of discovered.items) {
+      const dup = existingRecords.some(
+        (existing) => existing.id === candidate.id || isDuplicateHackathon(existing, candidate),
+      ) || toCreate.some(
+        (queued) => queued.id === candidate.id || isDuplicateHackathon(queued, candidate),
+      );
+      if (dup) {
+        skippedCount += 1;
+      } else {
+        toCreate.push(candidate);
+      }
+    }
+
+    if (toCreate.length > 0) {
+      await prisma.hackathon.createMany({
+        data: toCreate.map((c) => ({
+          id: c.id,
+          title: c.title,
+          organizer: c.organizer,
+          level: c.level,
+          mode: c.mode,
+          scope: c.scope,
+          city: c.city,
+          state: c.state,
+          venue: c.venue,
+          registrationDeadline: c.registrationDeadline,
+          eventStartDate: c.eventStartDate,
+          eventEndDate: c.eventEndDate,
+          teamMin: c.teamMin,
+          teamMax: c.teamMax,
+          prizePool: c.prizePool,
+          tracks: c.tracks,
+          url: c.url,
+          description: c.description,
+          notes: c.notes,
+          moderationStatus: 'APPROVED',
+          sourceKind: 'CURATED',
+          urlCheckStatus: c.urlCheckStatus,
+          submittedByName: '',
+          reviewedAt: now,
+        })),
+        skipDuplicates: true,
+      });
+      addedCount = toCreate.length;
+    }
+
+    return {
+      addedCount,
+      skippedCount,
+      purgedCount,
+      liveSuccess: discovered.liveSuccess,
+      sources: discovered.sources,
+      throttled: false,
+    };
+  }
+
+  const records = await readFileRecords(now);
+  const newRecords: StoredHackathonRecord[] = [];
+  for (const candidate of discovered.items) {
+    const dup = records.some(
+      (existing) => existing.id === candidate.id || isDuplicateHackathon(existing, candidate),
+    ) || newRecords.some(
+      (queued) => queued.id === candidate.id || isDuplicateHackathon(queued, candidate),
+    );
+    if (dup) {
+      skippedCount += 1;
+    } else {
+      newRecords.push(toCuratedStoreRecord(candidate, now));
+    }
+  }
+
+  if (newRecords.length > 0) {
+    await writeFileRecords([...records, ...newRecords]);
+    addedCount = newRecords.length;
+  }
+
+  return {
+    addedCount,
+    skippedCount,
+    purgedCount,
+    liveSuccess: discovered.liveSuccess,
+    sources: discovered.sources,
+    throttled: false,
+  };
+}
+
 export async function listHackathonsForDashboard(isAdmin: boolean) {
   const now = new Date();
+  await syncAutoDiscoveredHackathons({ force: false }).catch(() => undefined);
+
   if (isDatabaseConfigured()) {
     const { prisma } = await import('@/lib/prisma');
     const purgedCount = await ensurePrismaSeededAndPurged(now);

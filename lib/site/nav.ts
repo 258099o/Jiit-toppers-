@@ -2,7 +2,7 @@ export type NavItem = {
   href: string;
   label: string;
   description: string;
-  icon: 'dashboard' | 'portal' | 'timetable' | 'mess' | 'calendar' | 'academics' | 'vault' | 'exams' | 'careers' | 'campus' | 'community' | 'hackathons' | 'classroom' | 'rooms';
+  icon: 'dashboard' | 'portal' | 'timetable' | 'mess' | 'calendar' | 'academics' | 'vault' | 'exams' | 'placements' | 'careers' | 'campus' | 'community' | 'hackathons' | 'classroom' | 'rooms';
   keywords: string;
   /** Hidden from the desktop header bar (still in the drawer, footer and search). */
   headerHidden?: boolean;
@@ -21,8 +21,10 @@ export const primaryNav: NavItem[] = [
   { href: '/classroom', label: 'Classroom', description: 'Assignments due & class announcements', icon: 'classroom', keywords: 'google classroom assignment homework due deadline submit turn in announcement teacher coursework', headerMore: true },
   { href: '/rooms', label: 'Free rooms', description: 'Empty classrooms now & where a teacher is', icon: 'rooms', keywords: 'free room empty classroom study space lab vacant find teacher faculty professor where is cabin', headerMore: true },
   { href: '/exams', label: 'Exams', description: 'Schedules, countdowns & revision', icon: 'exams', keywords: 'exam schedule t1 t2 t3 end sem revision calendar ics study planner tasks' },
-  { href: '/careers', label: 'Careers', description: 'Placements, applications & prep', icon: 'careers', keywords: 'placement internship job application resume interview prep company', headerMore: true },
-  { href: '/campus', label: 'Campus', description: 'Announcements, events, clubs & hackathons', icon: 'campus', keywords: 'announcement event club calendar sector 62 128 campus links utilities hackathon sih coding competition', headerMore: true },
+  { href: '/hackathons', label: 'Hackathons', description: 'Verified coding events & team finder', icon: 'hackathons', keywords: 'hackathon sih coding competition team deadline icpc ncr', headerMore: true },
+  { href: '/placements', label: 'Placements', description: 'Batch stats, package tiers & experiences', icon: 'placements', keywords: 'placement package ctc average median company offer nirf batch', headerMore: true },
+  { href: '/careers', label: 'Careers', description: 'Applications, resumes & prep', icon: 'careers', keywords: 'placement internship job application resume interview prep company', headerMore: true },
+  { href: '/campus', label: 'Campus', description: 'Announcements, events, clubs & placements', icon: 'campus', keywords: 'announcement event club calendar sector 62 128 campus links placement sih', headerMore: true },
   { href: '/community', label: 'Community', description: 'Questions, discussions & projects', icon: 'community', keywords: 'discussion question answer forum project collaboration team', headerMore: true },
 ];
 
@@ -66,10 +68,10 @@ export const legacyHashRoutes: Record<string, string> = {
   academics: '/academics',
   resources: '/vault',
   exams: '/exams',
-  placements: '/careers',
+  placements: '/placements',
   campus: '/campus',
   community: '/community',
-  hackathons: '/campus?tab=hackathons',
+  hackathons: '/hackathons',
 };
 
 /** How the header groups the sections: a few labelled menus instead of a long row. */
@@ -77,6 +79,6 @@ export type NavGroup = { id: string; label: string; hint: string; items: NavItem
 const pick = (...hrefs: string[]) => hrefs.flatMap(href => primaryNav.filter(item => item.href === href));
 export const navGroups: NavGroup[] = [
   { id: 'jiit', label: 'My JIIT', hint: 'Your college day', items: pick('/portal', '/timetable', '/classroom') },
-  { id: 'study', label: 'Study', hint: 'Grades, exams and notes', items: pick('/academics', '/exams', '/vault', '/rooms') },
-  { id: 'campus', label: 'Campus', hint: 'Food, dates, people and careers', items: pick('/mess', '/calendar', '/campus', '/careers', '/community') },
+  { id: 'study', label: 'Study', hint: 'Grades, exams, notes & hackathons', items: pick('/academics', '/exams', '/vault', '/rooms', '/hackathons') },
+  { id: 'campus', label: 'Campus', hint: 'Food, dates, placements & careers', items: pick('/mess', '/calendar', '/campus', '/placements', '/careers', '/community') },
 ];
