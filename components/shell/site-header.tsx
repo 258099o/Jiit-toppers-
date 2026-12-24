@@ -202,6 +202,13 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
                     ))}
                   </div>
                 ))}
+                <div className="drawer-group">
+                  <p className="drawer-group-label">Help</p>
+                  <Link href="/contact" className="drawer-link" aria-current={isActive(pathname, '/contact') ? 'page' : undefined}>
+                    <span className="drawer-link-icon"><LifeBuoy size={18} aria-hidden="true" /></span>
+                    <span>Contact<small>Report a problem, send feedback or ask for help</small></span>
+                  </Link>
+                </div>
               </nav>
               <div className="drawer-foot">
                 {signedIn ? (
