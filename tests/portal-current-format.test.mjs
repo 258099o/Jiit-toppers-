@@ -18,3 +18,17 @@ test('fee summary still reads the older feesummarydata rows', () => {
   const result = normalizeFeeSummary({ feesummarydata: [{ semestercode: '2025ODDSEM', feeamount: 10, receiveamount: 10, dueamount: 0 }] });
   assert.equal(result.rows[0].semester, '2025ODDSEM');
 });
+
+import { countClasses, subjectComponentIds } from '../lib/portal/protocol.mjs';
+
+test('class counts come from the per-class attendance record', () => {
+  const counts = countClasses({ studentAttdsummarylist: [{ present: 'Present' }, { present: 'Absent' }, { present: 'Present' }, { present: '' }] });
+  assert.deepEqual(counts, { held: 3, attended: 2 });
+  assert.equal(countClasses({ studentAttdsummarylist: [] }), null);
+  assert.equal(countClasses({}), null);
+});
+
+test('component ids are read in lecture, tutorial, practical order', () => {
+  assert.deepEqual(subjectComponentIds({ Lsubjectcomponentid: 'a', Tsubjectcomponentid: 'b' }), ['a', 'b']);
+  assert.deepEqual(subjectComponentIds({}), []);
+});
