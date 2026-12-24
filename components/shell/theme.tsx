@@ -64,11 +64,21 @@ export function useThemePreference(): [ThemePreference, (next: ThemePreference) 
 const THEME_LABEL: Record<ThemePreference, string> = { auto: 'Sunrise and sunset', light: 'Light', dark: 'Dark', system: 'Device' };
 const THEME_ICON: Record<ThemePreference, typeof Sun> = { auto: SunMoon, light: Sun, dark: Moon, system: Monitor };
 
+function isResolvedDark(preference: ThemePreference): boolean {
+  if (preference === 'dark') return true;
+  if (preference === 'light') return false;
+  if (preference === 'system') {
+    return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  return isNightAtJiit();
+}
+
 export function ThemeToggle() {
   const [preference, setPreference] = useThemePreference();
-  const next = THEME_PREFERENCES[(THEME_PREFERENCES.indexOf(preference) + 1) % THEME_PREFERENCES.length];
-  const label = `Theme: ${THEME_LABEL[preference]}. Switch to ${THEME_LABEL[next]}.`;
-  const Icon = THEME_ICON[preference];
+  const isDark = isResolvedDark(preference);
+  const next: ThemePreference = isDark ? 'light' : 'dark';
+  const label = `Theme: ${isDark ? 'Dark' : 'Light'}. Switch to ${isDark ? 'Light' : 'Dark'}.`;
+  const Icon = isDark ? Moon : Sun;
   return (
     <button type="button" className="icon-btn" onClick={() => setPreference(next)} aria-label={label} title={label}>
       <Icon size={17} />

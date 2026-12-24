@@ -90,9 +90,10 @@ export function WorldBackground() {
         worldRef.current = null;
       }
     };
-    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 300));
+    const idleDelay = lowPower ? 1400 : 350;
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, idleDelay));
     const cancelIdle = window.cancelIdleCallback ?? window.clearTimeout;
-    const handle = idle(() => { void start(); }, { timeout: 2500 });
+    const handle = idle(() => { void start(); }, { timeout: lowPower ? 3600 : 2500 });
 
     const themeObserver = new MutationObserver(refresh);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
