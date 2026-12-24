@@ -974,9 +974,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
                     size={14}
                     style={{ display: 'inline', marginRight: 6, verticalAlign: '-2px' }}
                   />
-                  Admin sign-in requires either an account with the <code>ADMIN</code> role in
-                  PostgreSQL or <code>HACKATHON_ADMIN_KEY</code> (min 16 chars) configured in{' '}
-                  <code>.env.local</code>.
+                  Admin sign-in needs an admin account or the site&apos;s admin key.
                 </p>
                 <div className="jt-hack-modal-actions">
                   <button

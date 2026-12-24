@@ -46,7 +46,6 @@ export function SiteFooter() {
           <div>
             <h2 className="footer-title">More</h2>
             <ul className="footer-links">
-              <li><a href={OWNER.repo} target="_blank" rel="noopener noreferrer">GitHub repository ↗</a></li>
               <FeedbackLinks />
               <li><a href={OWNER.portfolio} target="_blank" rel="noopener noreferrer">Builder&apos;s portfolio ↗</a></li>
             </ul>

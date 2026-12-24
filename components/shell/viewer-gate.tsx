@@ -13,7 +13,7 @@ export function ViewerGate({ viewer, next, feature }: { viewer: Viewer; next: st
         <Settings2 size={18} aria-hidden="true" />
         <div>
           <strong>Sign-in is not configured on this deployment.</strong>
-          <p className="small">Personal {feature} need Neon sign-in and the database. Set <code>DATABASE_URL</code>, <code>NEON_AUTH_BASE_URL</code> and <code>NEON_AUTH_COOKIE_SECRET</code> (see docs/AUTH_SETUP.md). Tools that run in your browser still work.</p>
+          <p className="small">Personal {feature} are unavailable on this deployment because sign-in is not set up. Tools that run in your browser still work.</p>
         </div>
       </div>
     );

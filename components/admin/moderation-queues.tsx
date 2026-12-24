@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, EyeOff, Flag, MessageSquareQuote, X } from 'lucide-react';
+import { Check, EyeOff, Flag, MapPin, MessageSquareQuote, X } from 'lucide-react';
 import { useConfirm } from '@/components/ui/confirm';
 import { EmptyState, timeAgo } from '@/components/ui/display';
 import { Button } from '@/components/ui/interactive';
@@ -14,6 +14,8 @@ export type ReportRow = {
   target: { type: 'DISCUSSION' | 'REPLY'; id: string; threadId: string; excerpt: string; isHidden: boolean };
 };
 export type ExperienceRow = { id: string; title: string; content: string; company: string; role: string | null; year: number | null; createdAt: string; authorName: string | null };
+
+export type CabinRow = { id: string; campus: string; teacherName: string; cabin: string; current: string | null; createdAt: string };
 
 export function ReportQueue({ reports }: { reports: ReportRow[] }) {
   const router = useRouter();
@@ -91,6 +93,38 @@ export function ExperienceQueue({ experiences }: { experiences: ExperienceRow[] 
           <h3 className="h5">{item.title}</h3>
           <details><summary className="small">Read full text</summary><p className="small thread-body" style={{ marginTop: 8 }}>{item.content}</p></details>
           <p className="tiny muted">Check for personal details, confidential test content and plausibility before publishing.</p>
+          <div className="row" style={{ gap: 6 }}>
+            <Button variant="brand" size="sm" onClick={() => void review(item, 'APPROVE')}><Check size={14} aria-hidden="true" /> Publish</Button>
+            <Button variant="secondary" size="sm" onClick={() => void review(item, 'REJECT')}><X size={14} aria-hidden="true" /> Reject</Button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Suggested teacher cabins. Nothing shows to students until approved here. */
+export function CabinQueue({ cabins }: { cabins: CabinRow[] }) {
+  const router = useRouter();
+  const toast = useToast();
+  const review = async (item: CabinRow, action: 'APPROVE' | 'REJECT') => {
+    const result = await request(`/api/rooms/cabins/${item.id}`, { method: 'PATCH', body: { action } });
+    if (!result.ok) { toast.error(messageFor(result)); return; }
+    toast.success(action === 'APPROVE' ? 'Cabin published' : 'Cabin rejected');
+    router.refresh();
+  };
+  if (cabins.length === 0) return <EmptyState icon={MapPin} title="No cabins waiting" description="Cabins students suggest in Find a teacher appear here for review." />;
+  return (
+    <ul className="stack stack-sm" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      {cabins.map(item => (
+        <li key={item.id} className="card stack stack-sm">
+          <div className="row" style={{ gap: 8 }}>
+            <strong>{item.teacherName}</strong>
+            <span className="badge">Sector {item.campus}</span>
+            <span className="tiny muted">{timeAgo(item.createdAt)}</span>
+          </div>
+          <p style={{ margin: 0 }}>Cabin: <strong>{item.cabin}</strong>{item.current && <span className="small muted"> (now shown: {item.current})</span>}</p>
+          <p className="tiny muted">Publish only a real room or block. Reject phone numbers, jokes and anything personal.</p>
           <div className="row" style={{ gap: 6 }}>
             <Button variant="brand" size="sm" onClick={() => void review(item, 'APPROVE')}><Check size={14} aria-hidden="true" /> Publish</Button>
             <Button variant="secondary" size="sm" onClick={() => void review(item, 'REJECT')}><X size={14} aria-hidden="true" /> Reject</Button>

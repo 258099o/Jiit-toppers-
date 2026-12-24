@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, DoorOpen, Share2, UserRound } from 'lucide-react';
+import { CalendarClock, DoorOpen, MapPin, Share2, UserRound } from 'lucide-react';
 import { EmptyState } from '@/components/ui/display';
 import { useTimetable, useNow, format12 } from '@/components/timetable/use-timetable';
 import { useLocalStorageState } from '@/lib/use-local-storage';
+import { messageFor, request } from '@/lib/client/request';
 import { DAYS, isoDay } from '@/lib/timetable/timetable.mjs';
-import { blockOf, DAY_END, DAY_START, freeFor, freePeriods, roomsAt, roomsForPeriod, roomsFromTimetable, searchTeachers, teacherAt, type Campus, type RoomUse, type Teacher } from '@/lib/rooms/free-rooms.mjs';
+import { blockOf, DAY_END, DAY_START, freeFor, freePeriods, roomsAt, roomsForPeriod, roomsFromTimetable, searchTeachers, teacherAt, teacherKey, type Campus, type RoomUse, type Teacher } from '@/lib/rooms/free-rooms.mjs';
 
 const CAMPUS_KEY = 'jiit-toppers:rooms-campus:v1';
 /** The campus a student shares their rooms for, or '' when not sharing. */
@@ -40,6 +41,50 @@ function useCampusRooms(campus: Campus): Load {
     return () => { live = false; };
   }, [campus]);
   return result && result.campus === campus ? result.load : { state: 'loading' };
+}
+
+type Cabin = { teacherKey: string; teacherName: string; cabin: string; checkedAt: string | null };
+
+/** Approved teacher cabins on a campus, keyed by teacher. Empty while loading or when unavailable. */
+function useCabins(campus: Campus) {
+  const [result, setResult] = useState<{ campus: Campus; cabins: Map<string, Cabin> } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void request<{ cabins: Cabin[] }>(`/api/rooms/cabins?campus=${campus}`).then(res => {
+      if (live) setResult({ campus, cabins: new Map(res.ok ? res.data.cabins.map(c => [c.teacherKey, c]) : []) });
+    });
+    return () => { live = false; };
+  }, [campus]);
+  return result && result.campus === campus ? result.cabins : new Map<string, Cabin>();
+}
+
+/** Lets a student suggest where a teacher's cabin is. A moderator checks it before anyone sees it. */
+function CabinSuggest({ campus, teacher, current }: { campus: Campus; teacher: string; current: string | null }) {
+  const [open, setOpen] = useState(false);
+  const [cabin, setCabin] = useState('');
+  const [state, setState] = useState<{ kind: 'idle' | 'saving' | 'sent' } | { kind: 'error'; message: string; signIn: boolean }>({ kind: 'idle' });
+  if (state.kind === 'sent') return <span className="list-item-meta" role="status">Thanks. A moderator will check it before it shows here.</span>;
+  if (!open) return <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>{current ? 'Suggest a change' : 'Add cabin'}</button>;
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setState({ kind: 'saving' });
+    const res = await request('/api/rooms/cabins', { method: 'POST', body: { campus, teacher, cabin } });
+    if (res.ok) { setState({ kind: 'sent' }); return; }
+    const signIn = res.status === 401;
+    setState({ kind: 'error', signIn, message: signIn ? 'Sign in to add a cabin.' : messageFor(res) });
+  };
+  return (
+    <form className="stack stack-xs cabin-form" onSubmit={e => void submit(e)}>
+      <label className="field"><span className="small">Cabin of {teacher}</span>
+        <input className="input" value={cabin} onChange={e => setCabin(e.target.value)} placeholder="e.g. FF-12, ABB" maxLength={60} required autoFocus />
+      </label>
+      <div className="row" style={{ gap: 6 }}>
+        <button type="submit" className="btn btn-brand btn-sm" disabled={state.kind === 'saving' || cabin.trim().length < 2}>{state.kind === 'saving' ? 'Sending…' : 'Send for review'}</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setOpen(false); setState({ kind: 'idle' }); }}>Cancel</button>
+      </div>
+      {state.kind === 'error' && <p className="small text-danger" role="alert" style={{ margin: 0 }}>{state.message}{state.signIn && <> <Link href="/sign-in?next=/rooms">Sign in</Link></>}</p>}
+    </form>
+  );
 }
 
 function CampusPicker({ campus, setCampus }: { campus: Campus; setCampus: (c: Campus) => void }) {
@@ -218,6 +263,7 @@ export function TeacherFinder() {
   const day = now ? isoDay(now) : 1;
   const minute = now ? now.getHours() * 60 + now.getMinutes() : DAY_START;
   const matches = load.state === 'ready' ? searchTeachers(load.data.teachers, query).slice(0, 8) : [];
+  const cabins = useCabins(campus);
 
   return (
     <div className="stack">
@@ -227,7 +273,7 @@ export function TeacherFinder() {
         <label className="field"><span className="sr-only">Teacher&apos;s name</span>
           <input className="input" type="search" placeholder="Type a teacher's name" value={query} onChange={e => setQuery(e.target.value)} autoComplete="off" />
         </label>
-        {load.state === 'ready' && <p className="small text-muted" style={{ margin: 0 }}>{load.data.teachers.length} teacher{load.data.teachers.length === 1 ? '' : 's'} known from shared timetables. Office hours and leave are not shown.</p>}
+        {load.state === 'ready' && <p className="small text-muted" style={{ margin: 0 }}>{load.data.teachers.length} teacher{load.data.teachers.length === 1 ? '' : 's'} known from shared timetables. Cabins are added by students and checked by a moderator. Office hours and leave are not shown.</p>}
       </section>
 
       {load.state === 'loading' && <div className="skeleton" style={{ height: 160 }} aria-hidden="true" />}
@@ -245,12 +291,15 @@ export function TeacherFinder() {
                 : current ? `Teaching in ${current.room} until ${clock(current.end)}`
                   : next ? `No class now · next at ${clock(next.start)} in ${next.room}`
                     : today.length ? 'No more classes today' : 'No classes today';
+              const cabin = cabins.get(teacherKey(t.name) ?? '') ?? null;
               return (
                 <li key={t.name} className="list-item">
                   <div className="list-item-body">
                     <span className="list-item-title">{t.name}</span>
                     <span className="list-item-meta">{status}</span>
                     {today.length > 0 && <span className="list-item-meta">Today: {today.map(s => `${clock(s.start)} ${s.room}`).join(' · ')}</span>}
+                    {cabin && <span className="list-item-meta cabin-line"><MapPin size={13} aria-hidden="true" /> Cabin: {cabin.cabin}</span>}
+                    <CabinSuggest campus={campus} teacher={t.name} current={cabin?.cabin ?? null} />
                   </div>
                   {current ? <span className="badge badge-accent">{current.room}</span> : null}
                 </li>

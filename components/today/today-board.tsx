@@ -71,7 +71,7 @@ export function TodayBoard({ menus }: { menus: Menus }) {
   const now = useNow();
   const record = useJiitRecord();
   const [slots] = useTimetable();
-  const [campus] = useLocalStorageState<'62' | '128'>(CAMPUS_KEY, '62', isCampus);
+  const [campus, setCampus] = useLocalStorageState<'62' | '128'>(CAMPUS_KEY, '62', isCampus);
   const clock = now ? istClock(now.getTime()) : null;
   const today = clock?.iso ?? 1;
   const [picked, setPicked] = useState<number | null>(null);
@@ -85,7 +85,7 @@ export function TodayBoard({ menus }: { menus: Menus }) {
     <section className="tb" aria-labelledby="tb-title">
       <header className="tb-head">
         <div className="tb-head-copy">
-          <p className="tb-date"><span className="tb-date-chip">{dateLabel}</span><span className="muted">Sector {campus}</span></p>
+          <p className="tb-date"><span className="tb-date-chip">{dateLabel}</span><span className="tb-campus" role="group" aria-label="Campus">{(['62', '128'] as const).map(c => <button key={c} type="button" aria-pressed={campus === c} onClick={() => setCampus(c)}>Sector {c}</button>)}</span></p>
           <h1 id="tb-title" className="tb-title">{title}</h1>
         </div>
         <div className="tb-days" role="group" aria-label="Show the schedule for">

@@ -54,8 +54,8 @@ export default function ContactPage() {
           <a className="card contact-quick" href={subject('JIIT Toppers: feature idea')}>
             <Lightbulb size={18} aria-hidden="true" /><strong>Suggest a feature</strong><span className="small muted">What would make your day easier?</span>
           </a>
-          <a className="card contact-quick" href={`${OWNER.repo}/issues`} target="_blank" rel="noopener noreferrer">
-            <MessageCircle size={18} aria-hidden="true" /><strong>Open a GitHub issue</strong><span className="small muted">Public, for code and contributors.</span>
+          <a className="card contact-quick" href={subject('JIIT Toppers: wrong information')}>
+            <MessageCircle size={18} aria-hidden="true" /><strong>Report wrong information</strong><span className="small muted">A date, room, menu or note that is out of date.</span>
           </a>
         </div>
       </section>

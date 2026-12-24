@@ -28,7 +28,7 @@ export default async function ClassroomPage({ searchParams }: { searchParams: Pr
           <Settings2 size={18} aria-hidden="true" />
           <div>
             <strong>Google Classroom isn’t switched on for this site yet.</strong>
-            <p className="small">The site owner needs a Google OAuth client with the Classroom API enabled. Set <code>GOOGLE_CLASSROOM_CLIENT_ID</code>, <code>GOOGLE_CLASSROOM_CLIENT_SECRET</code> and <code>CLASSROOM_TOKEN_SECRET</code> (see docs/CLASSROOM_SETUP.md). Until then, open your classes on classroom.google.com.</p>
+            <p className="small">Classroom is not connected on this deployment yet. Until then, open your classes on classroom.google.com.</p>
           </div>
         </div>
       )}

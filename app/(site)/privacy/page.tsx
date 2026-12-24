@@ -86,7 +86,7 @@ export default function PrivacyPage() {
           {section.body}
         </section>
       ))}
-      <p className="small muted">Questions? <Link href="/contact">Contact {OWNER.name}</Link>. The code is open on <a href={OWNER.repo} target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
+      <p className="small muted">Questions? <Link href="/contact">Contact {OWNER.name}</Link>.</p>
     </div>
   );
 }

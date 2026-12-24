@@ -165,6 +165,7 @@ model User {
   messMenus            MessMenu[]            @relation("MessMenuAuthor")
   syncItems            UserSyncItem[]
   roomShare            RoomShare?
+  teacherCabins        TeacherCabin[]        @relation("TeacherCabinSubmitter")
 
   @@index([campusId, branchId, admissionYear])
   @@index([role])
@@ -817,4 +818,25 @@ model RoomShare {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([campus])
+}
+
+/// A teacher's cabin, suggested by a student and shown only once a moderator approves it.
+model TeacherCabin {
+  id            String         @id @default(cuid())
+  campus        String         @db.VarChar(8)
+  teacherKey    String         @db.VarChar(80)
+  teacherName   String         @db.VarChar(80)
+  cabin         String         @db.VarChar(80)
+  submittedById String
+  status        ResourceStatus @default(PENDING)
+  reviewedById  String?
+  reviewedAt    DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  submitter User @relation("TeacherCabinSubmitter", fields: [submittedById], references: [id], onDelete: Cascade)
+
+  @@unique([submittedById, campus, teacherKey])
+  @@index([campus, status, teacherKey])
+  @@index([status, createdAt])
 }
