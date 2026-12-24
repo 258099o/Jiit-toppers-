@@ -16,6 +16,7 @@ import {
   MapPin,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -112,6 +113,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
   const [adminKeyInput, setAdminKeyInput] = useState('');
   const [adminLoginError, setAdminLoginError] = useState('');
   const [notice, setNotice] = useState('');
+  const [syncing, setSyncing] = useState(false);
 
   const showNotice = useCallback((text: string) => {
     setNotice(text);
@@ -345,6 +347,48 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
     await fetchHackathons();
   }
 
+  async function handleSyncFeeds() {
+    setSyncing(true);
+    try {
+      const res = await request<{
+        addedCount: number;
+        skippedCount: number;
+        liveSuccess: boolean;
+        throttled?: boolean;
+        sources?: { devfolio: number; unstop: number; snapshot: number };
+        hackathons: HackathonItem[];
+        isAdmin: boolean;
+        pendingRequests: StoredHackathonRecord[];
+      }>('/api/hackathons/sync', { method: 'POST' });
+
+      if (!res.ok) {
+        showNotice(res.message ?? messageFor(res));
+        return;
+      }
+
+      setServerItems(res.data.hackathons ?? []);
+      if (res.data.isAdmin) {
+        setPendingRequests(res.data.pendingRequests ?? []);
+      }
+
+      if (res.data.throttled) {
+        showNotice('Feed already synced seconds ago. Showing latest classified hackathons.');
+      } else if (res.data.addedCount > 0) {
+        showNotice(
+          `Auto-added & classified ${res.data.addedCount} new hackathon(s)${res.data.liveSuccess ? ' from live Devfolio & Unstop feeds' : ' from verified feed'}.`,
+        );
+      } else {
+        showNotice(
+          res.data.liveSuccess
+            ? `Synced Devfolio (${res.data.sources?.devfolio ?? 0}) & Unstop (${res.data.sources?.unstop ?? 0}) — all upcoming events are already up to date.`
+            : 'Checked feed — all upcoming hackathons are already up to date.',
+        );
+      }
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   function handleExportJson() {
     downloadBlob(
       'jiit-hackathons.json',
@@ -387,12 +431,23 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
         <div className="jt-hack-hero-top">
           <div>
             <p className="jt-hack-subtitle">
-              Hackathons students send in, each checked by an admin against its official page before it
-              appears here. Spotted one? Use Request Hackathon. Finished events are removed after their end date.
+              Major upcoming hackathons auto-synced and classified from Devfolio &amp; Unstop, plus
+              student submissions reviewed by Admin. Finished events are automatically removed after
+              their end date.
             </p>
           </div>
 
           <div className="jt-hack-hero-actions">
+            <button
+              type="button"
+              onClick={() => void handleSyncFeeds()}
+              disabled={syncing}
+              className="jt-hack-btn-glass"
+              title="Fetch latest upcoming Devfolio & Unstop hackathons and auto-classify them"
+            >
+              <RefreshCw size={15} className={syncing ? 'spin' : undefined} />
+              {syncing ? 'Syncing…' : 'Sync Major Feeds'}
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -532,7 +587,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
           </div>
 
           {pendingRequests.length === 0 ? (
-            <p style={{ margin: 0, fontSize: 13, color: '#c3c9e2' }}>
+            <p className="small muted" style={{ margin: 0 }}>
               No pending hackathon requests right now.
             </p>
           ) : (
@@ -879,9 +934,9 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
       )}
 
       <footer className="jt-hack-footnote">
-        Only Admin-verified hackathons appear on this dashboard. Student submissions and automated
-        feed discoveries are sent as pending requests for Admin verification. Completed hackathons
-        are automatically deleted after their end date.
+        Major upcoming hackathons are auto-discovered and classified from Devfolio &amp; Unstop.
+        Student-submitted links still go to Admin verification before publishing, and completed
+        hackathons are automatically deleted after their end date.
       </footer>
 
       {modalMode && (
