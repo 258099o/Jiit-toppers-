@@ -11,7 +11,10 @@ coverage
 # Android signing key and build output (never commit)
 android/*.keystore
 android/*.jks
-android/app/
+android/.gradle/
 android/build/
+android/app/build/
+android/local.properties
+android/dist/
 android/*.aab
 android/app-release-*.apk

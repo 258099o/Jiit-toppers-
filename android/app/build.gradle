@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The live site this app opens full screen (a Trusted Web Activity).
+def twaHost = (project.findProperty('twaHost') ?: '').toString().trim()
+if (!twaHost || twaHost.startsWith('REPLACE_')) {
+    throw new GradleException('Set the site host: gradle assembleRelease -PtwaHost=your.site.host')
+}
+def siteUrl = "https://${twaHost}"
+
+android {
+    namespace 'in.jiittoppers.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'in.jiittoppers.app'
+        minSdk 21
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+        manifestPlaceholders = [hostName: twaHost, defaultUrl: "${siteUrl}/?source=app"]
+        // Tells Android this app and the site belong together (the site answers at /.well-known/assetlinks.json).
+        resValue 'string', 'asset_statements',
+            "[{\\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"${siteUrl}\\\"}}]"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
