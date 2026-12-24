@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import Link from 'next/link';
 import { CheckCircle2, ChevronLeft, ChevronRight, MessageCircle, MessagesSquare, PenSquare, Search } from 'lucide-react';
 import { Avatar, EmptyState, PageHeader, timeAgo } from '@/components/ui/display';
@@ -10,8 +11,11 @@ import { CATEGORY_LABEL } from '@/lib/site/community';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 
 export const metadata: Metadata = {
-  title: 'Community',
-  description: 'Ask questions, share projects and resources, and help other JIIT students. Moderated, with accepted answers.',
+  ...pageMetadata({
+    path: '/community',
+    title: 'JIIT Student Community: questions and answers',
+    description: 'Ask questions, share projects and resources, and find teammates with other JIIT Noida students. Moderated, with accepted answers.',
+  }),
 };
 export const dynamic = 'force-dynamic';
 

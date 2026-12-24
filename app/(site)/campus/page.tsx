@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import type { ReactNode } from 'react';
 import { CalendarDays, ExternalLink, Globe, Megaphone, Trophy, Users } from 'lucide-react';
 import { HackathonDashboard } from '@/components/lazy-panels';
@@ -7,8 +8,11 @@ import { UrlTabs } from '@/components/ui/url-tabs';
 import { loadCampus } from '@/lib/server/campus';
 
 export const metadata: Metadata = {
-  title: 'Campus',
-  description: 'Announcements, upcoming events, student clubs and hackathons at JIIT Noida.',
+  ...pageMetadata({
+    path: '/campus',
+    title: 'JIIT Noida Events, Clubs and Hackathons',
+    description: 'What is happening at JIIT Noida: campus announcements, upcoming events, student clubs and hackathons in one place.',
+  }),
 };
 export const dynamic = 'force-dynamic';
 

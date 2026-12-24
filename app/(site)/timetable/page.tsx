@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import { SavedWhere } from '@/components/shell/saved-where';
 import { CalendarDays, Clock3, Pencil } from 'lucide-react';
 import { EditView, TodayView, WeekView } from '@/components/timetable/timetable-views';
@@ -7,8 +8,11 @@ import { LeavePlanner, RestPlanner, SharedTimetableImport } from '@/components/l
 import { UrlTabs } from '@/components/ui/url-tabs';
 
 export const metadata: Metadata = {
-  title: 'Timetable',
-  description: 'Your weekly JIIT class timetable: what is on now, what is next and where, with CSV import and a calendar file to export.',
+  ...pageMetadata({
+    path: '/timetable',
+    title: 'JIIT Timetable: today’s classes, rooms and teachers',
+    description: 'Your JIIT Noida class timetable for Sector 62 and 128: what is on now, what is next and in which room, with CSV import and a calendar export.',
+  }),
 };
 
 const TABS = ['today', 'week'] as const;

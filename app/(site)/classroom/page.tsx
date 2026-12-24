@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import { Settings2 } from 'lucide-react';
 import { ClassroomPanel } from '@/components/classroom/classroom-panel';
 import { ViewerGate } from '@/components/shell/viewer-gate';
@@ -7,8 +8,11 @@ import { getViewer } from '@/lib/auth/viewer';
 import { classroomConfig } from '@/lib/server/classroom';
 
 export const metadata: Metadata = {
-  title: 'Classroom',
-  description: 'Your Google Classroom assignments still to turn in, and your classes’ latest announcements.',
+  ...pageMetadata({
+    path: '/classroom',
+    title: 'Google Classroom Assignments for JIIT Students',
+    description: 'See the Google Classroom assignments you still have to turn in and your classes’ latest announcements, next to your JIIT timetable.',
+  }),
 };
 export const dynamic = 'force-dynamic';
 

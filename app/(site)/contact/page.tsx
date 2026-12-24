@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import Link from 'next/link';
 import { Bug, Lightbulb, MessageCircle } from 'lucide-react';
 import { PageHeader } from '@/components/ui/display';
@@ -8,8 +9,11 @@ import { OWNER, OWNER_LINKS, PROJECT_LINKS, TEAM } from '@/lib/site/owner';
 import { CopyEmail } from './copy-email';
 
 export const metadata: Metadata = {
-  title: 'Contact',
-  description: 'Contact Kaustubh Dua, who builds JIIT Toppers, and meet the team. Follow JIIT Toppers on GitHub, Instagram and LinkedIn.',
+  ...pageMetadata({
+    path: '/contact',
+    title: 'Contact JIIT Toppers',
+    description: 'Contact Kaustubh Dua, who builds JIIT Toppers, and meet the team. Follow JIIT Toppers on GitHub, Instagram and LinkedIn.',
+  }),
 };
 
 const subject = (text: string) => `mailto:${OWNER.email}?subject=${encodeURIComponent(text)}`;

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import { MessBoard } from '@/components/mess/mess-board';
 import { PageHeader } from '@/components/ui/display';
 import { getViewer } from '@/lib/auth/viewer';
@@ -6,8 +7,11 @@ import { weekStartOf } from '@/lib/mess/mess.mjs';
 import { loadMessMenus } from '@/lib/server/mess';
 
 export const metadata: Metadata = {
-  title: 'Mess menu',
-  description: 'What your JIIT hostel mess is serving today and this week.',
+  ...pageMetadata({
+    path: '/mess',
+    title: 'JIIT Mess Menu: today and this week',
+    description: 'What the JIIT Noida hostel mess is serving today: breakfast, lunch, snacks and dinner, plus the full weekly menu.',
+  }),
 };
 export const dynamic = 'force-dynamic';
 

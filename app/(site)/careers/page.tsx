@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BarChart3, BriefcaseBusiness, ExternalLink, Megaphone, MessageSquareQuote } from 'lucide-react';
@@ -12,8 +13,11 @@ import { getViewer } from '@/lib/auth/viewer';
 import { loadApprovedExperiences, loadOpportunities } from '@/lib/server/careers';
 
 export const metadata: Metadata = {
-  title: 'Careers',
-  description: 'JIIT placement statistics, a private application tracker, resume versions, interview experiences and open opportunities.',
+  ...pageMetadata({
+    path: '/careers',
+    title: 'JIIT Placements, Internships and Interview Experiences',
+    description: 'JIIT Noida placement information, a private application tracker, resume versions, interview experiences from students and open opportunities.',
+  }),
 };
 export const dynamic = 'force-dynamic';
 
