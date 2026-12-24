@@ -99,7 +99,12 @@ export async function attendanceMeta(ctx: PortalContext) {
     token: ctx.token,
     body: { kind: 'json', value: { clientid: ctx.clientId, instituteid: ctx.instituteId, membertype: ctx.memberType } },
   });
-  return result.ok ? { ok: true as const, data: normalizeAttendanceMeta(result.data) } : result;
+  if (!result.ok) return result;
+  // JIIT answers an expired or invalid session with an empty 200 instead of a
+  // 401, which would look like "no data". Every enrolled student has at least
+  // one attendance registration, so an empty reply here means the session ended.
+  if (Object.keys(result.data).length === 0) return { ok: false as const, code: 'SESSION_EXPIRED' as const, message: null };
+  return { ok: true as const, data: normalizeAttendanceMeta(result.data) };
 }
 
 export async function attendance(ctx: PortalContext, semester: { id: string; code: string }, styNumber: string) {
