@@ -1,4 +1,4 @@
-import { OWNER } from './owner';
+import { OWNER, PROJECT_LINKS } from './owner';
 
 /** The public address of the site, used for canonical links, the sitemap and structured data. */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://jiit-toppers.vercel.app').replace(/\/+$/, '');
@@ -44,7 +44,8 @@ export function siteJsonLd() {
       url: SITE_URL,
       email: OWNER.email,
       logo: `${SITE_URL}/pwa/icon-512`,
-      founder: { '@type': 'Person', name: OWNER.name },
+      sameAs: PROJECT_LINKS.map(link => link.href),
+      founder: { '@type': 'Person', name: OWNER.name, sameAs: [OWNER.linkedin, OWNER.github] },
     },
     {
       '@type': 'SoftwareApplication',

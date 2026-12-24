@@ -14,3 +14,10 @@ export const OWNER_LINKS = [
   { key: 'linkedin', label: 'LinkedIn', value: 'Kaustubh Dua', href: OWNER.linkedin },
   { key: 'portfolio', label: 'Portfolio', value: 'kaustubhdua.vercel.app', href: OWNER.portfolio },
 ] as const;
+
+/** The project's own accounts, separate from the builder's personal ones. */
+export const PROJECT_LINKS = [
+  { key: 'github', label: 'GitHub', value: 'github.com/Jiit-toppers', href: 'https://github.com/Jiit-toppers' },
+  { key: 'instagram', label: 'Instagram', value: '@jiittoppers', href: 'https://www.instagram.com/jiittoppers' },
+  { key: 'linkedin', label: 'LinkedIn', value: 'JIIT Toppers', href: 'https://www.linkedin.com/company/jiit-toppers' },
+] as const;

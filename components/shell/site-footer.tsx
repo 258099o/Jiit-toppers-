@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { primaryNav } from '@/lib/site/nav';
-import { OWNER, OWNER_LINKS } from '@/lib/site/owner';
+import { OWNER, OWNER_LINKS, PROJECT_LINKS } from '@/lib/site/owner';
 import { OwnerIcon } from './owner-icon';
 import { FeedbackLinks } from './feedback-links';
 
@@ -47,6 +47,9 @@ export function SiteFooter() {
             <h2 className="footer-title">More</h2>
             <ul className="footer-links">
               <FeedbackLinks />
+              {PROJECT_LINKS.map(link => (
+                <li key={link.key}><a href={link.href} target="_blank" rel="noopener noreferrer">JIIT Toppers on {link.label} ↗</a></li>
+              ))}
               <li><a href={OWNER.portfolio} target="_blank" rel="noopener noreferrer">Builder&apos;s portfolio ↗</a></li>
             </ul>
           </div>
