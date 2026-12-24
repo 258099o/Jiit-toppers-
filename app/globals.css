@@ -2888,6 +2888,20 @@ body { background-attachment: fixed; }
 .contact-card { display: grid; gap: 16px; }
 .contact-id { display: flex; align-items: center; gap: 14px; }
 .contact-mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--honey-500); color: #1b2f5b; font-weight: 800; font-size: 1.1rem; flex-shrink: 0; }
+.owner-avatar { flex-shrink: 0; display: block; }
+.owner-avatar .oa-figure { animation: oa-breathe 4.5s ease-in-out infinite; }
+.owner-avatar .oa-head { transform-box: fill-box; transform-origin: 50% 100%; transition: transform 300ms ease; }
+.owner-avatar .oa-eyes { transform-box: fill-box; transform-origin: center; animation: oa-blink 5.2s infinite; }
+.owner-avatar .oa-glint { animation: oa-glint 6s ease-in-out infinite; }
+.contact-card:hover .owner-avatar .oa-head { transform: rotate(-4deg); }
+@keyframes oa-breathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes oa-blink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes oa-glint { 0%, 70% { transform: translateX(0); } 90%, 100% { transform: translateX(62px); } }
+@media (prefers-reduced-motion: reduce) {
+  .owner-avatar .oa-figure, .owner-avatar .oa-eyes, .owner-avatar .oa-glint { animation: none; }
+  .owner-avatar .oa-head { transition: none; }
+  .contact-card:hover .owner-avatar .oa-head { transform: none; }
+}
 .contact-links { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
 .contact-link { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border); text-decoration: none; color: inherit; min-width: 0; }
 .contact-link .small { overflow-wrap: anywhere; }

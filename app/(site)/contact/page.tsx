@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Bug, Lightbulb, MessageCircle } from 'lucide-react';
 import { PageHeader } from '@/components/ui/display';
+import { OwnerAvatar } from '@/components/shell/owner-avatar';
 import { OwnerIcon } from '@/components/shell/owner-icon';
 import { OWNER, OWNER_LINKS, PROJECT_LINKS, TEAM } from '@/lib/site/owner';
 import { CopyEmail } from './copy-email';
@@ -20,7 +21,7 @@ export default function ContactPage() {
 
       <section className="card contact-card" aria-labelledby="owner-name">
         <div className="contact-id">
-          <span className="contact-mark" aria-hidden="true">KD</span>
+          <OwnerAvatar size={88} label={`Illustrated portrait of ${OWNER.name}`} />
           <div>
             <h2 id="owner-name" className="h3" style={{ margin: 0 }}>{OWNER.name}</h2>
             <p className="small muted" style={{ margin: 0 }}>{OWNER.role}. Builds and runs JIIT Toppers.</p>
