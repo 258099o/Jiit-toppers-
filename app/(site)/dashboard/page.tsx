@@ -156,7 +156,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           ) : (
             <div className="stack stack-sm">
               <div className="grid grid-3">
-                <Stat label="Active" value={open.length} />
+                <Stat label="Active" value={open} />
                 <Stat label="Interviews" value={interviews} />
                 <Stat label="Offers" value={offers} />
               </div>

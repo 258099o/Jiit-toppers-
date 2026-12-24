@@ -60,8 +60,6 @@ export function WorldBackground() {
     if (!canvas) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (connection?.saveData || document.documentElement.classList.contains('lite')) return;
-    const probe = document.createElement('canvas');
-    if (!probe.getContext('webgl2') && !probe.getContext('webgl')) return;
 
     let cancelled = false;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -83,7 +81,7 @@ export function WorldBackground() {
       const { createFortWorld } = await import('./fort-world');
       if (cancelled) return;
       try {
-        worldRef.current = createFortWorld({ canvas, sky: skyNow(liveWeather), still: motion.matches, station: stationRef.current, lowPower, life: readWorldPrefs().life === 'on' });
+        worldRef.current = createFortWorld({ canvas, sky: skyNow(liveWeather), still: motion.matches || lowPower, station: stationRef.current, lowPower, life: readWorldPrefs().life === 'on' });
         setReady(true);
         loadWeather();
       } catch {
@@ -97,7 +95,7 @@ export function WorldBackground() {
 
     const themeObserver = new MutationObserver(refresh);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    const onMotion = () => worldRef.current?.setStill(motion.matches);
+    const onMotion = () => worldRef.current?.setStill(motion.matches || lowPower);
     motion.addEventListener('change', onMotion);
     const unsubscribe = subscribeWorldPrefs(() => {
       worldRef.current?.setLife(readWorldPrefs().life === 'on');

@@ -3934,3 +3934,18 @@ html:not([data-theme='dark'])[data-sky='night'] .page-head .eyebrow { text-shado
   .site-header .brand-name { font-size: 0.72rem; }
   .tb-head, .tb-card { padding: 12px; }
 }
+
+/* Compact mobile dashboard; retain accessible touch targets. */
+@media (max-width: 720px) {
+  .tb-hello { padding-top: 0; gap: 6px; }
+  .tb-hello .btn { min-height: 44px; padding: 6px 10px; font-size: .8rem; }
+  .tb-empty { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; }
+  .tb-empty > h2, .tb-empty > p { grid-column: 1; }
+  .tb-empty > a { grid-column: 2; grid-row: 1 / 3; min-height: 44px; padding: 6px 9px; font-size: .78rem; }
+  .tb-empty > p { font-size: .85rem; }
+  .tb-split, .tb { gap: 10px; }
+  .tb-ring { width: 88px; height: 88px; }
+  .topper-anchor:not([data-open]) .topper-bubble { display: none; }
+  .topper-anchor:not([data-open]) .topper-svg { width: 48px; height: auto; }
+}
+.lite .tb-live { animation: none; }
