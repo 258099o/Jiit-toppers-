@@ -508,6 +508,17 @@ button:disabled { cursor: not-allowed; }
   .brand-name small { display: none; }
 }
 
+@media (max-width: 400px) {
+  .site-header-inner { gap: 8px; }
+  .brand { gap: 7px; min-width: 0; }
+  .brand-name { font-size: 0.9rem; white-space: nowrap; }
+  .header-actions { gap: 5px; }
+  .header-actions .header-get-app,
+  .header-support { display: none; }
+  .header-actions .icon-btn { width: 36px; height: 36px; }
+  .search-trigger { width: 36px; height: 36px; }
+}
+
 /* Mobile drawer */
 .drawer-backdrop {
   position: fixed;

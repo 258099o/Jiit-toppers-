@@ -55,13 +55,6 @@ function greeting() {
   return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 }
 
-function soonestDeadline<T extends { deadline: Date | null }>(items: T[]): T | undefined {
-  const now = Date.now();
-  return items
-    .filter(item => item.deadline && item.deadline.getTime() >= now)
-    .sort((a, b) => (a.deadline as Date).getTime() - (b.deadline as Date).getTime())[0];
-}
-
 async function safe<T>(query: () => Promise<T>, fallback: T): Promise<T> {
   if (!isDatabaseConfigured()) return fallback;
   try {
@@ -75,26 +68,36 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const [viewer, { classroom }, menus] = await Promise.all([getViewer(), searchParams, loadMessMenus(weekStartOf())]);
   const user = viewer.user;
 
-  const [preference, summary, applications, myThreads, unread, announcements] = user
+  const [preference, summary, applicationStatusCounts, nextDeadline, myThreads, unread, announcements] = user
     ? await Promise.all([
       safe(() => prisma.userPreference.findUnique({ where: { userId: user.id }, select: { dashboardWidgets: true } }), null),
       loadAcademicSummary(user.id),
-      safe(() => prisma.jobApplication.findMany({ where: { userId: user.id }, select: { id: true, company: true, role: true, status: true, deadline: true }, orderBy: { updatedAt: 'desc' }, take: 200 }), []),
+      safe(() => prisma.jobApplication.groupBy({ by: ['status'], where: { userId: user.id }, _count: { _all: true } }), []),
+      safe(() => prisma.jobApplication.findFirst({
+        where: {
+          userId: user.id,
+          deadline: { gte: new Date() },
+          status: { notIn: ['REJECTED', 'WITHDRAWN', 'OFFER'] },
+        },
+        orderBy: { deadline: 'asc' },
+        select: { company: true, role: true, deadline: true },
+      }), null),
       safe(() => prisma.discussion.findMany({ where: { authorId: user.id }, orderBy: { lastActivityAt: 'desc' }, take: 3, select: { id: true, title: true, lastActivityAt: true, _count: { select: { replies: true } }, acceptedReplyId: true } }), []),
       safe(() => prisma.notification.count({ where: { userId: user.id, readAt: null } }), 0),
       safe(() => prisma.announcement.findMany({ where: { status: 'PUBLISHED' }, orderBy: { publishedAt: 'desc' }, take: 3, select: { id: true, title: true, publishedAt: true, trust: true } }), []),
     ])
-    : [null, null, [], [], 0, await safe(() => prisma.announcement.findMany({ where: { status: 'PUBLISHED' }, orderBy: { publishedAt: 'desc' }, take: 3, select: { id: true, title: true, publishedAt: true, trust: true } }), [])];
+    : [null, null, [], null, [], 0, await safe(() => prisma.announcement.findMany({ where: { status: 'PUBLISHED' }, orderBy: { publishedAt: 'desc' }, take: 3, select: { id: true, title: true, publishedAt: true, trust: true } }), [])];
 
   const saved = (preference?.dashboardWidgets ?? []).filter((id): id is WidgetId => (DASHBOARD_WIDGETS as readonly string[]).includes(id));
   const SIGNED_OUT_LAYOUT: WidgetId[] = ['exams', 'tasks', 'announcements', 'quick-links'];
   const layout = !user ? SIGNED_OUT_LAYOUT : saved.length ? saved : DEFAULT_LAYOUT;
   const firstName = user?.name?.split(' ')[0];
 
-  const open = applications.filter(app => !['REJECTED', 'WITHDRAWN', 'OFFER'].includes(app.status));
-  const offers = applications.filter(app => app.status === 'OFFER').length;
-  const interviews = applications.filter(app => app.status === 'INTERVIEW' || app.status === 'ONLINE_ASSESSMENT').length;
-  const nextDeadline = soonestDeadline(open);
+  const countForStatus = (status: string) => applicationStatusCounts.find(item => item.status === status)?._count._all ?? 0;
+  const totalApplications = applicationStatusCounts.reduce((total, item) => total + item._count._all, 0);
+  const open = totalApplications - countForStatus('REJECTED') - countForStatus('WITHDRAWN') - countForStatus('OFFER');
+  const offers = countForStatus('OFFER');
+  const interviews = countForStatus('INTERVIEW') + countForStatus('ONLINE_ASSESSMENT');
 
   const widgets: Record<WidgetId, { span: string; node: ReactNode }> = {
     academics: {
@@ -148,7 +151,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       span: 'w-6',
       node: (
         <Widget title="Applications" icon={<BriefcaseBusiness size={18} />} href="/careers?tab=applications" cta="Open tracker">
-          {!user ? <SignedOutHint /> : applications.length === 0 ? (
+          {!user ? <SignedOutHint /> : totalApplications === 0 ? (
             <div className="stack stack-sm"><p className="muted small">Track internships and jobs from wishlist to offer.</p><Link className="btn btn-soft btn-sm" style={{ justifySelf: 'start' }} href="/careers?tab=applications">Add an application</Link></div>
           ) : (
             <div className="stack stack-sm">
