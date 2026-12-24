@@ -23,6 +23,8 @@ export declare function splitSubject(raw: unknown): { name: string; code: string
 export declare function normalizeSession(regdata: unknown): PortalSession | null;
 export declare function normalizeAttendanceMeta(response: unknown): { styNumber: string; semesters: PortalSemester[] };
 export declare function normalizeAttendance(response: unknown): SubjectAttendance[];
+export declare function subjectComponentIds(row: unknown): string[];
+export declare function countClasses(response: unknown): { held: number; attended: number } | null;
 export declare function normalizeExamSemesters(response: unknown): PortalSemester[];
 export declare function normalizeExamEvents(response: unknown): ExamEvent[];
 export declare function parsePortalDate(value: unknown): string | null;

@@ -1,7 +1,7 @@
 import 'server-only';
 
 import {
-  PORTAL_API, localName, normalizeAttendance, normalizeAttendanceMeta, normalizeExamEvents, normalizeExamSchedule,
+  PORTAL_API, countClasses, localName, normalizeAttendance, subjectComponentIds, normalizeAttendanceMeta, normalizeExamEvents, normalizeExamSchedule,
   normalizeExamMarks, normalizeExamSemesters, normalizeFaculties, normalizeMarksSemesters, normalizeFeeSummary, normalizeGradeCard, normalizeHostel, normalizeRegistrations,
   normalizeSgpa, portalErrorMessage, type PortalSession,
 } from '@/lib/portal/protocol.mjs';
@@ -99,7 +99,12 @@ export async function attendanceMeta(ctx: PortalContext) {
     token: ctx.token,
     body: { kind: 'json', value: { clientid: ctx.clientId, instituteid: ctx.instituteId, membertype: ctx.memberType } },
   });
-  return result.ok ? { ok: true as const, data: normalizeAttendanceMeta(result.data) } : result;
+  if (!result.ok) return result;
+  // JIIT answers an expired or invalid session with an empty 200 instead of a
+  // 401, which would look like "no data". Every enrolled student has at least
+  // one attendance registration, so an empty reply here means the session ended.
+  if (Object.keys(result.data).length === 0) return { ok: false as const, code: 'SESSION_EXPIRED' as const, message: null };
+  return { ok: true as const, data: normalizeAttendanceMeta(result.data) };
 }
 
 export async function attendance(ctx: PortalContext, semester: { id: string; code: string }, styNumber: string) {
@@ -108,7 +113,34 @@ export async function attendance(ctx: PortalContext, semester: { id: string; cod
     // Same fields the official portal sends since its Google sign-in update.
     body: await sealed({ instituteid: ctx.instituteId, stynumber: styNumber, registrationid: semester.id, registrationcode: semester.code }),
   });
-  return result.ok ? { ok: true as const, data: normalizeAttendance(result.data) } : result;
+  if (!result.ok) return result;
+  const subjects = normalizeAttendance(result.data);
+  // JIIT's list now carries only percentages. Its own "details" view lists
+  // every class, so the counts come from there.
+  const rows = Array.isArray(result.data.studentattendancelist) ? (result.data.studentattendancelist as Record<string, unknown>[]) : [];
+  const missing = subjects.flatMap((subject, index) => (subject.held === null && rows[index] ? [index] : []));
+  // Two at a time: JIIT drops some of these when more arrive together.
+  for (let start = 0; start < missing.length; start += 2) {
+    await Promise.all(missing.slice(start, start + 2).map(async index => {
+      const counts = (await subjectClassCounts(ctx, semester, rows[index])) ?? (await subjectClassCounts(ctx, semester, rows[index]));
+      if (counts) Object.assign(subjects[index], counts);
+    }));
+  }
+  return { ok: true as const, data: subjects };
+}
+
+/** Held and attended classes for one subject, from JIIT's class-by-class record. */
+async function subjectClassCounts(ctx: PortalContext, semester: { id: string; code: string }, row: Record<string, unknown>) {
+  const ids = subjectComponentIds(row);
+  if (!ids.length || typeof row.subjectid !== 'string') return null;
+  const result = await call('/StudentClassAttendance/getstudentsubjectpersentage', {
+    token: ctx.token,
+    body: await sealed({
+      instituteid: ctx.instituteId, subjectid: row.subjectid, registrationid: semester.id,
+      cmpidkey: ids.map(id => ({ subjectcomponentid: id })), subjectcode: row.individualsubjectcode, registrationcode: semester.code,
+    }),
+  });
+  return result.ok ? countClasses(result.data) : null;
 }
 
 export async function examSemesters(ctx: PortalContext) {

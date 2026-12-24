@@ -21,3 +21,9 @@ test('timetable, planners and trackers are synced and cleared on sign-out', () =
   }
   assert.ok(SYNC_MAX_VALUE >= 100_000);
 });
+
+test('campus, room sharing, seen results and a running focus timer follow the account', () => {
+  for (const key of ['jiit-toppers:rooms-campus:v1', 'jiit-toppers:rooms-share:v1', 'jiit-toppers:seen-results:v1', 'jt-focus-running']) {
+    assert.ok(SYNC_ITEMS.find(entry => entry.key === key), key);
+  }
+});

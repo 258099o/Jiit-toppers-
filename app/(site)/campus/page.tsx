@@ -1,24 +1,43 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { pageMetadata } from '@/lib/site/seo';
 import type { ReactNode } from 'react';
-import { CalendarDays, ExternalLink, Globe, Megaphone, Trophy, Users } from 'lucide-react';
-import { HackathonDashboard } from '@/components/lazy-panels';
+import { BarChart3, CalendarDays, ExternalLink, Globe, Megaphone, Users } from 'lucide-react';
+import { InterviewExperiencesSection } from '@/components/careers/interview-experiences';
+import { PlacementsAnalytics } from '@/components/lazy-panels';
 import { EmptyState, PageHeader, formatDate } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
+import { getViewer } from '@/lib/auth/viewer';
 import { loadCampus } from '@/lib/server/campus';
+import { loadApprovedExperiences } from '@/lib/server/careers';
 
 export const metadata: Metadata = {
-  title: 'Campus',
-  description: 'Announcements, upcoming events, student clubs and hackathons at JIIT Noida.',
+  ...pageMetadata({
+    path: '/campus',
+    title: 'JIIT Noida Events, Clubs and Placements',
+    description: 'What is happening at JIIT Noida: campus announcements, upcoming events, student clubs and placement updates in one place.',
+  }),
 };
 export const dynamic = 'force-dynamic';
 
-const TABS = ['updates', 'clubs', 'hackathons'] as const;
+const TABS = ['updates', 'clubs', 'placements'] as const;
 type Tab = (typeof TABS)[number];
-const ALIAS: Record<string, Tab> = { announcements: 'updates', events: 'updates' };
+const ALIAS: Record<string, Tab> = { announcements: 'updates', events: 'updates', careers: 'placements' };
 const merge = (p: Record<Exclude<Tab, 'updates'> | 'announcements' | 'events', ReactNode>): Record<Tab, ReactNode> => ({
-  updates: <div className="stack stack-lg"><section className="stack" aria-label="Events"><h2 className="h4 section-plaque">Events</h2>{p.events}</section><section className="stack" aria-label="Announcements"><h2 className="h4 section-plaque">Announcements</h2>{p.announcements}</section></div>,
+  updates: (
+    <div className="stack stack-lg">
+      <section className="stack" aria-label="Events">
+        <h2 className="h4 section-plaque">Events</h2>
+        {p.events}
+      </section>
+      <section className="stack" aria-label="Announcements">
+        <h2 className="h4 section-plaque">Announcements</h2>
+        {p.announcements}
+      </section>
+    </div>
+  ),
   clubs: p.clubs,
-  hackathons: p.hackathons,
+  placements: p.placements,
 });
 
 const when = (start: Date | null, end: Date | null) => {
@@ -29,8 +48,13 @@ const when = (start: Date | null, end: Date | null) => {
 
 export default async function CampusPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string }> }) {
   const { tab, q } = await searchParams;
+  if (tab === 'hackathons') {
+    redirect(`/hackathons${typeof q === 'string' && q ? `?q=${encodeURIComponent(q.slice(0, 80))}` : ''}`);
+  }
+
+  const query = q?.trim().slice(0, 80) || undefined;
   const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : ALIAS[tab ?? ''] ?? 'updates';
-  const data = await loadCampus();
+  const [data, viewer, experiences] = await Promise.all([loadCampus(), getViewer(), loadApprovedExperiences(query)]);
   const unavailable = <EmptyState icon={Megaphone} title="Campus updates are unavailable" description="The database is not reachable on this deployment. The official JIIT links below always work." />;
 
   const clubGroups = new Map<string, NonNullable<typeof data>['clubs']>();
@@ -40,7 +64,7 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
     <div className="container stack stack-lg">
       <PageHeader
         title="Campus"
-        lead="What’s happening on campus: events, news, clubs and hackathons."
+        lead="What’s happening on campus: events, news, clubs and placements."
       />
 
       <UrlTabs<Tab>
@@ -50,10 +74,25 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
         options={[
           { value: 'updates', label: 'Events & news', icon: <CalendarDays size={15} /> },
           { value: 'clubs', label: 'Clubs', icon: <Users size={15} /> },
-          { value: 'hackathons', label: 'Hackathons', icon: <Trophy size={15} /> },
+          { value: 'placements', label: 'Placements', icon: <BarChart3 size={15} /> },
         ]}
         panels={merge({
-          hackathons: <HackathonDashboard externalQuery={typeof q === 'string' ? q.slice(0, 80) : ''} />,
+          placements: (
+            <div className="stack stack-lg">
+              <PlacementsAnalytics />
+              <section className="stack" aria-label="Interview experiences">
+                <h2 className="h4 section-plaque">Interview experiences</h2>
+                <InterviewExperiencesSection
+                  experiences={experiences}
+                  query={query}
+                  viewer={viewer}
+                  searchAction="/campus"
+                  searchTab="placements"
+                  gateNext="/campus?tab=placements"
+                />
+              </section>
+            </div>
+          ),
           announcements: !data ? unavailable : data.announcements.length === 0 ? (
             <EmptyState icon={Megaphone} title="No announcements published yet" description="Moderators publish notices here with a link to the original source." />
           ) : (

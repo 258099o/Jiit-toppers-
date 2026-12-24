@@ -4,6 +4,6 @@ export const size = { width: 180, height: 180 };
 export const contentType = 'image/png';
 
 export default function AppleIcon() {
-  // iOS rounds the corners itself.
-  return appIcon(180, { rounded: false });
+  // iOS cannot show transparency, so the crest sits on navy.
+  return appIcon(180, { backdrop: true });
 }

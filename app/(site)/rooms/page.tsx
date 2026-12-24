@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import { DoorOpen, UserRound } from 'lucide-react';
 import { PageHeader } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
@@ -6,8 +7,11 @@ import { FreeRoomsView, ShareRoomsCard, TeacherFinder } from '@/components/rooms
 import { getViewer } from '@/lib/auth/viewer';
 
 export const metadata: Metadata = {
-  title: 'Free rooms',
-  description: 'Empty JIIT classrooms to study in right now, and where a teacher is teaching, from timetables students share.',
+  ...pageMetadata({
+    path: '/rooms',
+    title: 'JIIT Free Rooms: empty classrooms right now',
+    description: 'Find empty classrooms at JIIT Noida to study in right now, and where a teacher is teaching, from timetables students share.',
+  }),
 };
 export const dynamic = 'force-dynamic';
 

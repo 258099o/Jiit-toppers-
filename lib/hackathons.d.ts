@@ -34,6 +34,7 @@ export interface HackathonItem {
   notes: string;
   isCustom: boolean;
   sourceKind?: 'CURATED' | 'STUDENT_REQUEST' | 'SYSTEM_REQUEST';
+  urlCheckStatus?: string;
   submittedByName?: string;
 }
 

@@ -13,7 +13,7 @@ export function IntroScreen() {
   useEffect(() => {
     const skip = () => setGone(true);
     window.addEventListener('keydown', skip, { once: true });
-    const done = window.setTimeout(skip, 2200);
+    const done = window.setTimeout(skip, 850);
     return () => { window.removeEventListener('keydown', skip); window.clearTimeout(done); };
   }, []);
   if (gone) return null;

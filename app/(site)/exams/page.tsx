@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import { CalendarClock, CalendarDays, Download, Sparkles, Timer } from 'lucide-react';
 import { Countdown } from '@/components/exams/countdown';
 import { RevisionPlanner } from '@/components/exams/revision-planner';
@@ -12,8 +13,11 @@ import { getViewer } from '@/lib/auth/viewer';
 import { loadPublishedExams } from '@/lib/server/exams';
 
 export const metadata: Metadata = {
-  title: 'Exams',
-  description: 'Published JIIT exam dates with countdowns, your own exam planner, a spaced revision planner and study tasks.',
+  ...pageMetadata({
+    path: '/exams',
+    title: 'JIIT Exam Dates, Datesheet Countdown and Revision Planner',
+    description: 'Published JIIT Noida exam dates with countdowns to tests and end-semester exams, your own exam planner and a spaced revision planner.',
+  }),
 };
 export const dynamic = 'force-dynamic';
 

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, BookOpenCheck, ClipboardList, FileSpreadsheet, Target } from 'lucide-react';
@@ -14,8 +15,11 @@ import { getViewer } from '@/lib/auth/viewer';
 import { loadAcademicSummary } from '@/lib/server/academics';
 
 export const metadata: Metadata = {
-  title: 'Academics',
-  description: 'Track grades and attendance, see SGPA and CGPA trends, and forecast the SGPA you need.',
+  ...pageMetadata({
+    path: '/academics',
+    title: 'JIIT SGPA and CGPA Calculator and Tracker',
+    description: 'Track your JIIT Noida grades and attendance, see SGPA and CGPA trends, and work out the SGPA you need next semester.',
+  }),
 };
 export const dynamic = 'force-dynamic';
 
