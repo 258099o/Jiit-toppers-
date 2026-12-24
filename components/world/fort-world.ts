@@ -64,8 +64,8 @@ const LOOK = {
 };
 
 export function createFortWorld({ canvas, sky: initialSky, still, station, lowPower, life = true }: Options): FortWorld {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower && window.devicePixelRatio < 2, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, lowPower ? 1 : 1.5));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower && window.devicePixelRatio < 2, powerPreference: lowPower ? 'low-power' : 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, lowPower ? 0.85 : 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = !lowPower;

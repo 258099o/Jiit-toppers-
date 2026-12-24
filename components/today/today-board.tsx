@@ -141,10 +141,11 @@ function DueSoon({ now }: { now: Date }) {
   const [work, setWork] = useState<Work[] | null>(null);
   useEffect(() => {
     let live = true;
-    fetch('/api/classroom').then(r => (r.ok ? r.json() : null)).then((body: { status?: string; work?: Work[] } | null) => {
+    const controller = new AbortController();
+    fetch('/api/classroom', { signal: controller.signal }).then(r => (r.ok ? r.json() : null)).then((body: { status?: string; work?: Work[] } | null) => {
       if (live) setWork(body?.status === 'ok' && Array.isArray(body.work) ? body.work : []);
     }).catch(() => { if (live) setWork([]); });
-    return () => { live = false; };
+    return () => { live = false; controller.abort(); };
   }, []);
   const t = now.getTime();
   const due = (work ?? [])
@@ -178,7 +179,7 @@ function AttendanceCard({ record }: { record: JiitRecord | null }) {
   const subjects = record?.attendance?.subjects ?? [];
   if (!subjects.length) {
     return (
-      <div className="tb-card tb-att">
+      <div className="tb-card tb-att tb-empty">
         <h2 className="tb-card-title">Subject attendance</h2>
         <p className="small muted" style={{ margin: 0 }}>Your attendance shows up here after My JIIT syncs.</p>
         <Link href="/portal" className="btn btn-soft btn-sm" style={{ justifySelf: 'start' }}>Open My JIIT</Link>
@@ -236,7 +237,7 @@ function MessCard({ menus, now }: { menus: Menus; now: Date }) {
   const shown = meal ?? auto;
   if (!first || !at) {
     return (
-      <div className="tb-card tb-mess">
+      <div className="tb-card tb-mess tb-empty">
         <h2 className="tb-card-title"><UtensilsCrossed size={17} aria-hidden="true" /> Mess menu</h2>
         <p className="small muted" style={{ margin: 0 }}>This week’s menu isn’t up yet.</p>
         <Link href="/mess" className="btn btn-soft btn-sm" style={{ justifySelf: 'start' }}>Open mess</Link>
