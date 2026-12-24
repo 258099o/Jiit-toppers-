@@ -1,15 +1,14 @@
 import { OWNER } from './owner';
 
 /**
- * A new GitHub issue, pre-filled with the page it came from. The student
- * reviews and posts it from their own GitHub account; nothing is sent until
- * they do. Only the page path is included, never personal data.
+ * An email to the builder, pre-filled with the page it came from. The student
+ * reviews and sends it from their own mail app; nothing is sent until they do.
+ * Only the page path is included, never personal data.
  */
 export function feedbackUrl(path: string, kind: 'bug' | 'idea' = 'bug') {
-  const title = kind === 'bug' ? 'Problem on ' + path : 'Idea: ';
+  const subject = kind === 'bug' ? 'JIIT Toppers: problem on ' + path : 'JIIT Toppers: idea';
   const body = kind === 'bug'
     ? `Page: ${path}\n\nWhat happened:\n\nWhat I expected:\n\nPhone or computer, and browser:\n`
     : `Page: ${path}\n\nWhat would help:\n`;
-  const params = new URLSearchParams({ title, body, labels: kind === 'bug' ? 'bug' : 'enhancement' });
-  return `${OWNER.repo}/issues/new?${params.toString()}`;
+  return `mailto:${OWNER.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }

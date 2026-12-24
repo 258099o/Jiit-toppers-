@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ShieldAlert } from 'lucide-react';
 import { ContentManager, type ContentRow } from '@/components/admin/content-manager';
-import { ExperienceQueue, ReportQueue, type ExperienceRow, type ReportRow } from '@/components/admin/moderation-queues';
+import { CabinQueue, ExperienceQueue, ReportQueue, type CabinRow, type ExperienceRow, type ReportRow } from '@/components/admin/moderation-queues';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { PageHeader } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
@@ -13,12 +13,12 @@ import { CONTENT_KINDS, type ContentKind } from '@/lib/site/admin-fields';
 export const metadata: Metadata = { title: 'Moderation', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
-type Tab = 'reports' | 'experiences' | ContentKind;
+type Tab = 'reports' | 'experiences' | 'cabins' | ContentKind;
 const iso = (value: Date | null | undefined) => (value ? value.toISOString() : null);
 const excerpt = (text: string) => (text.length > 400 ? `${text.slice(0, 400)}…` : text);
 
 async function loadQueues() {
-  const [reports, experiences] = await Promise.all([
+  const [reports, experiences, cabins, liveCabins] = await Promise.all([
     prisma.discussionReport.findMany({
       where: { resolvedAt: null },
       orderBy: { createdAt: 'asc' },
@@ -36,7 +36,16 @@ async function loadQueues() {
       take: 50,
       select: { id: true, title: true, content: true, role: true, year: true, createdAt: true, company: { select: { name: true } }, author: { select: { name: true } } },
     }),
+    prisma.teacherCabin.findMany({
+      where: { status: 'PENDING' },
+      orderBy: { createdAt: 'asc' },
+      take: 50,
+      select: { id: true, campus: true, teacherKey: true, teacherName: true, cabin: true, createdAt: true },
+    }),
+    prisma.teacherCabin.findMany({ where: { status: 'APPROVED' }, select: { campus: true, teacherKey: true, cabin: true } }),
   ]);
+  const shown = new Map(liveCabins.map(c => [`${c.campus}|${c.teacherKey}`, c.cabin]));
+  const cabinRows: CabinRow[] = cabins.map(c => ({ id: c.id, campus: c.campus, teacherName: c.teacherName, cabin: c.cabin, current: shown.get(`${c.campus}|${c.teacherKey}`) ?? null, createdAt: c.createdAt.toISOString() }));
   const reportRows: ReportRow[] = reports.flatMap((report): ReportRow[] => {
     const base = { id: report.id, reason: report.reason, createdAt: report.createdAt.toISOString(), reporterName: report.reporter.name };
     if (report.reply) return [{ ...base, target: { type: 'REPLY' as const, id: report.reply.id, threadId: report.reply.discussionId, excerpt: excerpt(report.reply.body), isHidden: report.reply.isHidden } }];
@@ -44,7 +53,7 @@ async function loadQueues() {
     return [];
   });
   const experienceRows: ExperienceRow[] = experiences.map(item => ({ id: item.id, title: item.title, content: item.content, role: item.role, year: item.year, createdAt: item.createdAt.toISOString(), company: item.company.name, authorName: item.author?.name ?? null }));
-  return { reportRows, experienceRows };
+  return { reportRows, experienceRows, cabinRows };
 }
 
 /** Rows are serialised to plain strings so they can cross into the client editor. */
@@ -78,7 +87,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </div>
     );
   }
-  if (!isDatabaseConfigured()) return <div className="container stack stack-lg">{header}<div className="notice notice-warning" role="status"><div><strong>Database not configured.</strong><p className="small">Set <code>DATABASE_URL</code> to use moderation tools.</p></div></div></div>;
+  if (!isDatabaseConfigured()) return <div className="container stack stack-lg">{header}<div className="notice notice-warning" role="status"><div><strong>Database not configured.</strong><p className="small">Moderation is unavailable on this deployment.</p></div></div></div>;
 
   let queues: Awaited<ReturnType<typeof loadQueues>>;
   let content: Record<ContentKind, ContentRow[]> | null = null;
@@ -92,11 +101,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const options: { value: Tab; label: string; count?: number }[] = [
     { value: 'reports', label: 'Reports', count: queues.reportRows.length || undefined },
     { value: 'experiences', label: 'Experiences', count: queues.experienceRows.length || undefined },
+    { value: 'cabins', label: 'Cabins', count: queues.cabinRows.length || undefined },
     ...(content ? (Object.keys(CONTENT_KINDS) as ContentKind[]).map(kind => ({ value: kind, label: CONTENT_KINDS[kind].label as string })) : []),
   ];
   const panels = {
     reports: <ReportQueue reports={queues.reportRows} />,
     experiences: <ExperienceQueue experiences={queues.experienceRows} />,
+    cabins: <CabinQueue cabins={queues.cabinRows} />,
     ...(content ? Object.fromEntries((Object.keys(CONTENT_KINDS) as ContentKind[]).map(kind => [kind, <ContentManager key={kind} kind={kind} rows={content[kind]} />])) : {}),
   } as Record<Tab, React.ReactNode>;
   const initial = (options.some(option => option.value === tab) ? tab : 'reports') as Tab;

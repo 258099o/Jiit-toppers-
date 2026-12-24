@@ -6,7 +6,6 @@ export const OWNER = {
   github: 'https://github.com/kaustubhdua',
   linkedin: 'https://www.linkedin.com/in/kaustubh-dua-2b5a76416',
   portfolio: 'https://kaustubhdua.vercel.app/',
-  repo: 'https://github.com/kaustubhdua/Jiit-toppers-',
 } as const;
 
 export const OWNER_LINKS = [

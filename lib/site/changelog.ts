@@ -7,6 +7,16 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-24',
+    title: 'The Android app, teacher cabins and a campus switch',
+    items: [
+      'Get the Android app from the dashboard or Settings: one tap downloads it straight from the site. It opens full screen and shows reminders as the app’s own notifications.',
+      'Teacher cabins in Find a teacher: add where a teacher sits, and once a moderator checks it, everyone sees it next to where they are teaching.',
+      'Switch between Sector 62 and Sector 128 at the top of your dashboard.',
+      'A help button in the top bar takes you straight to reporting a problem.',
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'Free rooms, find a teacher, a leave planner, Quiz me and your week',
     items: [
       'Free rooms: empty classrooms right now or at any time, how long each stays free, and rooms free through your own free periods, near your next class. It fills in as students choose to share the rooms in their timetable (rooms, times and teacher names only, never names or subjects).',

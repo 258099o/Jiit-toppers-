@@ -3703,3 +3703,15 @@ html:not([data-theme='dark'])[data-sky='night'] .page-head .eyebrow { text-shado
 }
 @media (prefers-reduced-motion: reduce) { .tb-live { animation: none; } .tb-ring-fill { transition: none; } }
 .tb-skip { font-weight: 600; color: var(--muted); }
+
+/* Teacher cabins in the teacher finder */
+.cabin-line { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); }
+.cabin-form { margin-top: 6px; max-width: 360px; }
+.cabin-form .field { gap: 4px; }
+.list-item-body .btn-ghost { align-self: flex-start; margin-left: -13px; }
+
+/* Campus switch in the dashboard header */
+.tb-campus { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--bg-tint); border: 1px solid var(--border); }
+.tb-campus button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; cursor: pointer; }
+.tb-campus button[aria-pressed='true'] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 0.08)); font-weight: 600; }
+.tb-campus button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }

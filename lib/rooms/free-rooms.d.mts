@@ -28,3 +28,4 @@ export declare function searchTeachers(teachers: Teacher[], query: string): Teac
 export type FreePeriod = { start: number; end: number; before: string; after: string; near: string | null };
 export declare function freePeriods(slots: Array<{ day: number; start: string; end: string; room?: string; subject?: string }>, day: number, minMinutes?: number): FreePeriod[];
 export declare function roomsForPeriod(rooms: RoomUse[], day: number, period: FreePeriod, limit?: number): Array<Extract<RoomNow, { free: true }> & { sameBlock: boolean }>;
+export declare function cleanCabin(value: unknown): string | null;

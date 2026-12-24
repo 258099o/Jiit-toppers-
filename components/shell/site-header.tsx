@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, LayoutDashboard, LogIn, LogOut, Menu as MenuIcon, Search, Settings, Shield, ShieldCheck, UserRound, X } from 'lucide-react';
+import { Bell, LayoutDashboard, LifeBuoy, LogIn, LogOut, Menu as MenuIcon, Search, Settings, Shield, ShieldCheck, UserRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -120,6 +120,9 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
               <Search size={16} aria-hidden="true" />
               <span className="search-label">Search</span>
             </button>
+            <Link href="/contact" className="icon-btn header-support" aria-label="Report a problem or get help" title="Report a problem">
+              <LifeBuoy size={17} aria-hidden="true" />
+            </Link>
             <ThemeToggle />
             {signedIn ? (
               <>

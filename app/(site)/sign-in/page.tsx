@@ -53,7 +53,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         </div>
         {callbackFailed && <div className="notice notice-danger" role="alert"><AlertTriangle size={16} aria-hidden="true" /><div><strong>That link didn&apos;t work.</strong><p className="small">It may have expired or already been used. Request a new one below.</p></div></div>}
         {!auth.configured ? (
-          <div className="notice notice-warning" role="status"><Settings2 size={16} aria-hidden="true" /><div><strong>Sign-in is not configured on this deployment.</strong><p className="small">Set <code>NEON_AUTH_BASE_URL</code> and <code>NEON_AUTH_COOKIE_SECRET</code>. No email has been sent.</p></div></div>
+          <div className="notice notice-warning" role="status"><Settings2 size={16} aria-hidden="true" /><div><strong>Sign-in is not configured on this deployment.</strong><p className="small">Sign-in is unavailable here right now. No email has been sent.</p></div></div>
         ) : !auth.reachable ? (
           <div className="notice notice-warning" role="status"><AlertTriangle size={16} aria-hidden="true" /><div><strong>Sign-in is temporarily unavailable.</strong><p className="small">The sign-in service could not be reached from here. Your account is safe; try again in a minute. Meanwhile the <Link href="/calendar">calendar</Link>, <Link href="/mess">mess menu</Link> and <Link href="/campus?tab=hackathons">hackathons</Link> work without signing in.</p><a className="btn btn-secondary btn-sm" style={{ marginTop: 8 }} href={`/sign-in?next=${encodeURIComponent(next)}`}><RotateCw size={14} aria-hidden="true" /> Try again</a></div></div>
         ) : auth.email ? (
