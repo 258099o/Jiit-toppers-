@@ -6,7 +6,6 @@ import { pageMetadata } from '@/lib/site/seo';
 export const metadata: Metadata = {
   ...pageMetadata({
     path: '/hackathons',
-=
   }),
 };
 export const dynamic = 'force-dynamic';
