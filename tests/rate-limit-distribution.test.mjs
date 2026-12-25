@@ -24,8 +24,8 @@ test('API mutation routes must authenticate/rate-limit through the shared guard 
   const routes = routeFiles(join(process.cwd(), 'app', 'api'));
   const offenders = routes.filter(path => {
     const source = readFileSync(path, 'utf8');
-    const hasMutation = /export\\s+async\\s+function\\s+(POST|PUT|PATCH|DELETE)\\b/.test(source);
-    const hasSharedProtection = /\\bguard\\s*\\(|\\ballowAsync\\s*\\(/.test(source);
+    const hasMutation = /export\s+async\s+function\s+(POST|PUT|PATCH|DELETE)\b/.test(source);
+    const hasSharedProtection = /\bguard\s*\(|\ballowAsync\s*\(/.test(source);
     return hasMutation && !hasSharedProtection;
   });
   assert.deepEqual(offenders, [], 'Every API mutation route must use the shared auth guard or distributed limiter');
