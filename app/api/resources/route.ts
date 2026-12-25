@@ -33,14 +33,15 @@ export async function GET(request: NextRequest) {
   const { page, limit, skip } = parseResourcesPagination(request.nextUrl.searchParams);
 
   try {
-    const submissions = await prisma.resourceSubmission.findMany({
+    // Fetch one extra row to expose hasMore without an expensive COUNT(*) query.
+    const fetchedSubmissions = await prisma.resourceSubmission.findMany({
       where: canModerate ? {} : { OR: [
         { resources: { some: { status: ResourceStatus.APPROVED } } },
         { uploaderId: appUser.user.id },
       ] },
       orderBy: { createdAt: 'desc' },
       skip,
-      take: limit,
+      take: limit + 1,
       include: {
         uploader: { select: { name: true } },
         resources: {
@@ -57,6 +58,9 @@ export async function GET(request: NextRequest) {
         },
       },
     });
+
+    const hasMore = fetchedSubmissions.length > limit;
+    const submissions = hasMore ? fetchedSubmissions.slice(0, limit) : fetchedSubmissions;
 
     const pendingReports = canModerate
       ? await prisma.resourceReport.count({ where: { resolvedAt: null } })
@@ -83,7 +87,7 @@ export async function GET(request: NextRequest) {
       you: t.uploaderId === appUser.user.id,
     }));
 
-    return json({ submissions, isAdmin: canModerate, pendingReports, contributors, myApproved: mine, pagination: { page, limit } });
+    return json({ submissions, isAdmin: canModerate, pendingReports, contributors, myApproved: mine, pagination: { page, limit, hasMore } });
   } catch {
     return json({ error: 'RESOURCES_UNAVAILABLE' }, 503);
   }

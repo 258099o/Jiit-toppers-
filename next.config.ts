@@ -17,9 +17,12 @@ const CSP = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Enable Next.js response compression; Vercel's edge negotiates Brotli where supported.
+  compress: true,
 
   images: {
     formats: ['image/avif', 'image/webp'],
+    minimumCacheTTL: 60,
   },
   async headers() {
     return [
