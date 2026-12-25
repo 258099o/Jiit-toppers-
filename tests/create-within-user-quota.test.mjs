@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWithinUserQuota } from '../lib/academic/create-within-user-quota.mjs';
 
-function makeTx(existing) {
+function makeTx() {
   const calls = [];
   return {
     calls,
@@ -16,7 +16,7 @@ function makeTx(existing) {
 }
 
 test('serializes a quota check before creating the record', async () => {
-  const { tx, calls } = makeTx(2);
+  const { tx, calls } = makeTx();
   const result = await createWithinUserQuota(tx, {
     lockKey: 'quota:user-1',
     count: async () => { calls.push({ kind: 'count' }); return 2; },
@@ -29,7 +29,7 @@ test('serializes a quota check before creating the record', async () => {
 });
 
 test('does not create when the serialized quota is exhausted', async () => {
-  const { tx, calls } = makeTx(3);
+  const { tx, calls } = makeTx();
   const result = await createWithinUserQuota(tx, {
     lockKey: 'quota:user-1',
     count: async () => { calls.push({ kind: 'count' }); return 3; },
