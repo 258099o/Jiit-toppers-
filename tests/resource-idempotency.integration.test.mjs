@@ -74,6 +74,39 @@ test('resource submission idempotency is unique per account under concurrent ins
   }
 });
 
+test('every Prisma application model table has row-level security enabled', {
+  skip: process.env.RUN_DB_INTEGRATION !== '1',
+}, async () => {
+  const prisma = new PrismaClient();
+  const modelTables = [
+    'User', 'AcademicTerm', 'StudentSubject', 'AcademicImport', 'GradeRecord',
+    'AttendanceSnapshot', 'Campus', 'Branch', 'Curriculum', 'Subject',
+    'CurriculumSubject', 'Resource', 'ResourceSubmission', 'ResourceReport',
+    'Exam', 'Company', 'PlacementExperience', 'Announcement', 'CampusEvent',
+    'Club', 'Opportunity', 'Discussion', 'DiscussionReply', 'DiscussionReport',
+    'Notification', 'UserPreference', 'JobApplication', 'ResumeVersion',
+    'AuditEvent', 'Hackathon', 'MessMenu', 'UserSyncItem', 'RoomShare',
+    'TeacherCabin',
+  ];
+
+  try {
+    const rows = await prisma.$queryRaw`
+      SELECT c.relname AS table_name, c.relrowsecurity AS enabled
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public'
+        AND c.relkind = 'r'
+        AND c.relname IN (${Prisma.join(modelTables)})
+    `;
+    const state = new Map(rows.map(row => [row.table_name, row.enabled]));
+    assert.equal(state.size, modelTables.length, 'all Prisma model tables must exist in the migrated schema');
+    const missing = modelTables.filter(table => state.get(table) !== true);
+    assert.deepEqual(missing, [], 'every application model table must have RLS enabled');
+  } finally {
+    await prisma.$disconnect();
+  }
+});
+
 test('per-account PostgreSQL advisory lock serializes concurrent quota checks', {
   skip: process.env.RUN_DB_INTEGRATION !== '1',
 }, async () => {
