@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { useClassroomData } from '@/components/classroom/classroom-provider';
 import { ArrowRight, Award, CalendarDays, Clock, MapPin, Sparkles, User, UtensilsCrossed, X } from 'lucide-react';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { useJiitRecord, type JiitRecord } from '@/lib/client/jiit-record';
@@ -12,7 +13,6 @@ import { entriesOn } from '@/lib/calendar/jiit-calendar.mjs';
 import { istClock } from '@/lib/home/agenda.mjs';
 
 type Menus = Array<{ mess: string; menu: MessMenuBody }> | null;
-type Work = { id: string; course: string; title: string; due: string | null; link: string; state: 'done' | 'missing' | 'open' };
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -138,17 +138,10 @@ function NewResults({ record }: { record: JiitRecord | null }) {
 }
 
 function DueSoon({ now }: { now: Date }) {
-  const [work, setWork] = useState<Work[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    const controller = new AbortController();
-    fetch('/api/classroom', { signal: controller.signal }).then(r => (r.ok ? r.json() : null)).then((body: { status?: string; work?: Work[] } | null) => {
-      if (live) setWork(body?.status === 'ok' && Array.isArray(body.work) ? body.work : []);
-    }).catch(() => { if (live) setWork([]); });
-    return () => { live = false; controller.abort(); };
-  }, []);
+  const { data } = useClassroomData();
+  const work = data.status === 'ok' ? data.work : [];
   const t = now.getTime();
-  const due = (work ?? [])
+  const due = work
     .filter(w => w.state !== 'done' && w.due && (w.state === 'missing' || Date.parse(w.due) - t < 7 * 86_400_000))
     .sort((a, b) => Date.parse(a.due!) - Date.parse(b.due!))
     .slice(0, 4);

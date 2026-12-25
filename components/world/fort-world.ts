@@ -317,9 +317,11 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   const envSky = new Sky();
   envSky.scale.setScalar(50);
   for (const key of Object.keys(skyU)) {
+    // r188 replaces turbidity with mieCoefficient (already set above).
+    if (key === 'turbidity' || key === 'noiseMap') continue;
     const value = skyU[key].value;
-    if (value && typeof value === 'object' && 'clone' in value && key !== 'noiseMap') envSky.material.uniforms[key].value = (value as THREE.Vector3).clone();
-    else if (key !== 'noiseMap') envSky.material.uniforms[key].value = value;
+    if (value && typeof value === 'object' && 'clone' in value) envSky.material.uniforms[key].value = (value as THREE.Vector3).clone();
+    else envSky.material.uniforms[key].value = value;
   }
   envSky.material.uniforms.showSunDisc.value = 0;
   dayEnvScene.add(envSky);
@@ -1156,7 +1158,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   resize();
 
   // ---------------------------------------------------------------- drawing on demand
-  const clock = new THREE.Clock();
+  const clock = new THREE.Timer();
+  clock.connect(document);
   let running = false;
   // The first frame after load jumps straight to the right spot instead of flying there.
   let snap = true;
@@ -1181,6 +1184,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   }
 
   function tick() {
+    clock.update();
     const dt = Math.min(clock.getDelta(), 0.1);
     readScroll();
     target(wantPos, wantLook);
@@ -1190,7 +1194,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       camLook.copy(wantLook);
       flight = null;
     } else if (flight) {
-      const k = Math.min(1, (clock.elapsedTime - flight.start) / flight.duration);
+      const k = Math.min(1, (clock.getElapsed() - flight.start) / flight.duration);
       const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
       const mid = flight.from.clone().add(wantPos).multiplyScalar(0.5);
       mid.y += flight.from.distanceTo(wantPos) * 0.28;
@@ -1207,7 +1211,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     const settled = !flight && camPos.distanceToSquared(wantPos) < 1e-4 && camLook.distanceToSquared(wantLook) < 1e-4;
     if (alive()) {
       // Townsfolk keep walking: a gentle frame rate once the camera has settled.
-      const now = clock.elapsedTime;
+      const now = clock.getElapsed();
       if (settled && now - lastFrame < 1 / lifeFps) return;
       lastFrame = now;
       mobs.update(now);
@@ -1225,7 +1229,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   function wake() {
     if (running || document.hidden) return;
     running = true;
-    clock.getDelta();
+    clock.reset();
     renderer.setAnimationLoop(tick);
   }
 
@@ -1255,7 +1259,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       if (key === currentStation) return;
       currentStation = key;
       readScroll();
-      if (!isStill) flight = { from: camPos.clone(), fromLook: camLook.clone(), start: clock.elapsedTime, duration: 1.8 };
+      if (!isStill) flight = { from: camPos.clone(), fromLook: camLook.clone(), start: clock.getElapsed(), duration: 1.8 };
       wake();
     },
     setSky(state) {
@@ -1272,6 +1276,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     },
     dispose() {
       renderer.setAnimationLoop(null);
+      clock.dispose();
       observer.disconnect();
       layoutObserver.disconnect();
       window.removeEventListener('scroll', onScroll);
