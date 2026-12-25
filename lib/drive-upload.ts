@@ -9,7 +9,8 @@ const allowed: Record<string, string> = {
 };
 
 export function resourceMime(name: string) {
-  return allowed[name.split('.').pop()?.toLowerCase() ?? ''] ?? null;
+  const extension = name.includes('.') ? name.split('.').pop()?.toLowerCase() ?? '' : '';
+  return Object.prototype.hasOwnProperty.call(allowed, extension) ? allowed[extension] : null;
 }
 
 async function token() {
