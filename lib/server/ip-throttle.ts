@@ -4,8 +4,9 @@ import type { NextRequest } from 'next/server';
 import { incrWindow } from '@/lib/server/cache';
 
 /**
- * Rate limiter backed by Upstash Redis when configured (`UPSTASH_REDIS_REST_URL` +
- * `UPSTASH_REDIS_REST_TOKEN`), falling back cleanly to per-instance memory buckets.
+ * Uses Upstash Redis when configured (`UPSTASH_REDIS_REST_URL` +
+ * `UPSTASH_REDIS_REST_TOKEN`). Per-instance memory is used only when Redis is not
+ * configured; configured Redis failures are handled fail-closed by allowAsync.
  */
 const buckets = globalThis.__jtRateBuckets ?? new Map<string, number[]>();
 
