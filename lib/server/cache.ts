@@ -27,7 +27,6 @@ export function getCacheDriver(): 'redis' | 'memory' {
   return redisConfig() ? 'redis' : 'memory';
 }
 
-/** Reports whether the configured shared cache is reachable without leaking credentials. */
 export async function getCacheHealth(): Promise<'connected' | 'unavailable' | 'memory'> {
   if (!redisConfig()) return 'memory';
   const response = await redisCommand<string>(['PING']);
@@ -40,10 +39,7 @@ async function redisCommand<T = unknown>(command: (string | number)[]): Promise<
   try {
     const res = await fetch(cfg.url, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${cfg.token}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(command),
       cache: 'no-store',
       signal: AbortSignal.timeout(1500),
@@ -57,16 +53,31 @@ async function redisCommand<T = unknown>(command: (string | number)[]): Promise<
   }
 }
 
+async function redisSetIfAbsent(key: string, value: unknown, ttlSeconds: number): Promise<boolean> {
+  const cfg = redisConfig();
+  if (!cfg) throw new Error('Redis is not configured');
+  const response = await fetch(cfg.url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(['SET', key, JSON.stringify(value), 'EX', ttlSeconds, 'NX']),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(1500),
+  });
+  if (!response.ok) throw new Error('Distributed cache unavailable');
+  const payload = (await response.json()) as { result?: string | null; error?: string };
+  if (payload.error) throw new Error('Distributed cache command failed');
+  if (payload.result === 'OK') return true;
+  if (payload.result === null) return false;
+  throw new Error('Unexpected Redis SET NX response');
+}
+
 async function redisPipeline<T = unknown[]>(commands: (string | number)[][]): Promise<T | null> {
   const cfg = redisConfig();
   if (!cfg) return null;
   try {
     const res = await fetch(`${cfg.url}/pipeline`, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${cfg.token}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(commands),
       cache: 'no-store',
       signal: AbortSignal.timeout(1500),
@@ -80,8 +91,8 @@ async function redisPipeline<T = unknown[]>(commands: (string | number)[][]): Pr
 
 function pruneMemoryCache(now = Date.now()) {
   if (memCache.size <= 2_000) return;
-  for (const [k, entry] of memCache.entries()) {
-    if (entry.expiresAt <= now) memCache.delete(k);
+  for (const [key, entry] of memCache.entries()) {
+    if (entry.expiresAt <= now) memCache.delete(key);
   }
 }
 
@@ -91,11 +102,7 @@ export async function cacheGetJson<T>(key: string): Promise<T | null> {
   if (redisConfig()) {
     const raw = await redisCommand<string | null>(['GET', key]);
     if (typeof raw === 'string') {
-      try {
-        return JSON.parse(raw) as T;
-      } catch {
-        return null;
-      }
+      try { return JSON.parse(raw) as T; } catch { return null; }
     }
   }
   const hit = memCache.get(key);
@@ -113,17 +120,50 @@ export async function cacheSetJson(key: string, value: unknown, ttlSeconds: numb
   const now = Date.now();
   pruneMemoryCache(now);
   memCache.set(key, { value, expiresAt: now + safeTtl * 1000 });
-  if (redisConfig()) {
-    await redisCommand(['SET', key, JSON.stringify(value), 'EX', safeTtl]);
+  if (redisConfig()) await redisCommand(['SET', key, JSON.stringify(value), 'EX', safeTtl]);
+}
+
+/** Stores a required distributed value; unlike best-effort cache writes, Redis errors are surfaced. */
+export async function cacheSetJsonStrict(key: string, value: unknown, ttlSeconds: number): Promise<void> {
+  const safeTtl = Math.max(1, Math.floor(ttlSeconds));
+  const cfg = redisConfig();
+  if (cfg) {
+    const response = await fetch(cfg.url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(['SET', key, JSON.stringify(value), 'EX', safeTtl]),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(1500),
+    });
+    if (!response.ok) throw new Error('Distributed cache unavailable');
+    const payload = (await response.json()) as { result?: string; error?: string };
+    if (payload.error || payload.result !== 'OK') throw new Error('Distributed cache write failed');
+    return;
   }
+  const now = Date.now();
+  pruneMemoryCache(now);
+  memCache.set(key, { value, expiresAt: now + safeTtl * 1000 });
+}
+
+/**
+ * Atomically claims a cache key. Redis uses SET NX across instances; the memory
+ * implementation is synchronous within one isolate and is only a single-instance fallback.
+ */
+export async function cacheSetJsonIfAbsent(key: string, value: unknown, ttlSeconds: number): Promise<boolean> {
+  const safeTtl = Math.max(1, Math.floor(ttlSeconds));
+  if (redisConfig()) return redisSetIfAbsent(key, value, safeTtl);
+  const now = Date.now();
+  const existing = memCache.get(key);
+  if (existing && existing.expiresAt > now) return false;
+  pruneMemoryCache(now);
+  memCache.set(key, { value, expiresAt: now + safeTtl * 1000 });
+  return true;
 }
 
 /** Deletes a key from Redis and local memory fallback. */
 export async function cacheDelete(key: string): Promise<void> {
   memCache.delete(key);
-  if (redisConfig()) {
-    await redisCommand(['DEL', key]);
-  }
+  if (redisConfig()) await redisCommand(['DEL', key]);
 }
 
 /** Increments a distributed fixed-window counter; returns current count within window. */
@@ -136,21 +176,18 @@ export async function incrWindow(key: string, windowMs: number): Promise<number>
     ]);
     const count = fixedWindowCount(results);
     if (count !== null) return count;
-    // A configured distributed limiter must never silently degrade to per-instance limits.
     throw new Error('Distributed rate limiter unavailable');
   }
 
   const now = Date.now();
   if (memCounters.size > 5_000) {
-    for (const [k, v] of memCounters.entries()) {
-      if (v.expiresAt <= now) memCounters.delete(k);
-    }
+    for (const [key, value] of memCounters.entries()) if (value.expiresAt <= now) memCounters.delete(key);
   }
-  const cur = memCounters.get(key);
-  if (!cur || cur.expiresAt <= now) {
+  const current = memCounters.get(key);
+  if (!current || current.expiresAt <= now) {
     memCounters.set(key, { count: 1, expiresAt: now + safeMs });
     return 1;
   }
-  cur.count += 1;
-  return cur.count;
+  current.count += 1;
+  return current.count;
 }

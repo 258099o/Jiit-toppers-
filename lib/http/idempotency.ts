@@ -1,20 +1,28 @@
 import 'server-only';
 
 import { NextResponse, type NextRequest } from 'next/server';
-import { cacheDelete, cacheGetJson, cacheSetJson } from '@/lib/server/cache';
+import { cacheDelete, cacheGetJson, cacheSetJsonIfAbsent, cacheSetJsonStrict } from '@/lib/server/cache';
 import { isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
+import { fingerprintRequestBody } from './idempotency-fingerprint.mjs';
 
 const REPLAY_TTL_SECONDS = 600;
 const LOCK_TTL_SECONDS = 30;
 
 type StoredIdempotency =
-  | { state: 'PENDING' }
-  | { state: 'DONE'; status: number; body: unknown };
+  | { state: 'PENDING'; requestHash: string }
+  | { state: 'DONE'; requestHash: string; status: number; body: unknown };
+
+function response(body: unknown, status: number, headers: Record<string, string> = {}) {
+  return NextResponse.json(body, {
+    status,
+    headers: { 'Cache-Control': 'private, no-store, max-age=0', ...headers },
+  });
+}
 
 /**
- * Wraps a mutating route handler with optional `Idempotency-Key` replay protection.
- * When `Idempotency-Key` header is provided, concurrent duplicate requests receive `409`
- * and completed retries replay the exact stored response for 10 minutes.
+ * Wraps a mutating route handler with atomic Idempotency-Key claim/replay.
+ * Reusing a key with a different body is rejected; concurrent identical requests
+ * cannot both enter the handler when shared Redis is configured.
  */
 export async function withIdempotency(
   request: NextRequest,
@@ -24,51 +32,61 @@ export async function withIdempotency(
   const rawKey = request.headers.get('idempotency-key')?.trim();
   if (!rawKey) return handler();
 
-  if (!isValidIdempotencyKey(rawKey, 128)) {
-    return NextResponse.json(
-      { error: 'INVALID_IDEMPOTENCY_KEY' },
-      { status: 400, headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
-    );
+  if (!isValidIdempotencyKey(rawKey, 128)) return response({ error: 'INVALID_IDEMPOTENCY_KEY' }, 400);
+
+  let requestHash: string;
+  try {
+    requestHash = fingerprintRequestBody(await request.clone().arrayBuffer());
+  } catch {
+    return response({ error: 'INVALID_REQUEST_BODY' }, 400);
   }
 
   const cacheKey = `idemp:${actorKey}:${request.method}:${request.nextUrl.pathname}:${rawKey}`;
-  const existing = await cacheGetJson<StoredIdempotency>(cacheKey);
-  if (existing) {
-    if (existing.state === 'PENDING') {
-      return NextResponse.json(
-        { error: 'IDEMPOTENCY_IN_PROGRESS' },
-        { status: 409, headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
-      );
-    }
-    return NextResponse.json(existing.body, {
-      status: existing.status,
-      headers: {
-        'Cache-Control': 'private, no-store, max-age=0',
-        'X-Idempotent-Replay': 'true',
-      },
-    });
-  }
-
-  await cacheSetJson(cacheKey, { state: 'PENDING' } satisfies StoredIdempotency, LOCK_TTL_SECONDS);
   try {
-    const response = await handler();
-    if (response.status < 500) {
-      const body = await response.clone().json().catch(() => null);
-      if (body !== null) {
-        await cacheSetJson(
-          cacheKey,
-          { state: 'DONE', status: response.status, body } satisfies StoredIdempotency,
-          REPLAY_TTL_SECONDS,
-        );
+    const existing = await cacheGetJson<StoredIdempotency>(cacheKey);
+    if (existing) {
+      if (existing.requestHash !== requestHash) return response({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
+      if (existing.state === 'PENDING') return response({ error: 'IDEMPOTENCY_IN_PROGRESS' }, 409);
+      return response(existing.body, existing.status, { 'X-Idempotent-Replay': 'true' });
+    }
+
+    const claimed = await cacheSetJsonIfAbsent(
+      cacheKey,
+      { state: 'PENDING', requestHash } satisfies StoredIdempotency,
+      LOCK_TTL_SECONDS,
+    );
+    if (!claimed) {
+      const raced = await cacheGetJson<StoredIdempotency>(cacheKey);
+      if (raced?.requestHash !== requestHash) return response({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
+      if (raced?.state === 'DONE') {
+        return response(raced.body, raced.status, { 'X-Idempotent-Replay': 'true' });
+      }
+      return response({ error: 'IDEMPOTENCY_IN_PROGRESS' }, 409);
+    }
+
+    try {
+      const result = await handler();
+      if (result.status < 500) {
+        const body = await result.clone().json().catch(() => null);
+        if (body !== null) {
+          await cacheSetJsonStrict(
+            cacheKey,
+            { state: 'DONE', requestHash, status: result.status, body } satisfies StoredIdempotency,
+            REPLAY_TTL_SECONDS,
+          );
+        } else {
+          await cacheDelete(cacheKey);
+        }
       } else {
         await cacheDelete(cacheKey);
       }
-    } else {
+      return result;
+    } catch (error) {
       await cacheDelete(cacheKey);
+      throw error;
     }
-    return response;
-  } catch (error) {
-    await cacheDelete(cacheKey);
-    throw error;
+  } catch {
+    // Never execute a mutation if the configured idempotency store cannot guarantee a claim.
+    return response({ error: 'IDEMPOTENCY_STORE_UNAVAILABLE' }, 503);
   }
 }
