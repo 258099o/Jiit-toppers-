@@ -1,6 +1,7 @@
 import { OWNER, PROJECT_LINKS } from './owner';
 import { OG_IMAGE, SITE_URL } from './seo-manifest.mjs';
 
+export { OG_IMAGE, PUBLIC_PAGES, SITE_URL, buildLlmsFullTxt, buildLlmsTxt } from './seo-manifest.mjs';
 
 /** Structured data for search engines: the site, who runs it, and the Android app. */
 export function siteJsonLd() {
@@ -70,4 +71,3 @@ export function pageMetadata({ path, title, description }: { path: string; title
     },
   };
 }
-export { OG_IMAGE, PUBLIC_PAGES, SITE_URL, buildLlmsFullTxt, buildLlmsTxt } from './seo-manifest.mjs';
