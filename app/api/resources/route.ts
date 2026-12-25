@@ -6,6 +6,7 @@ import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { prisma } from '@/lib/prisma';
 import { allowAsync } from '@/lib/server/ip-throttle';
 import { hashResourceSubmission, isGoogleDriveUrl, isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
+import { parseResourcesPagination } from '@/lib/resources/pagination.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,10 +31,7 @@ export async function GET(request: NextRequest) {
   if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
   const canModerate = isModerator(appUser.user);
 
-  const pageParam = Number(request.nextUrl.searchParams.get('page'));
-  const limitParam = Number(request.nextUrl.searchParams.get('limit'));
-  const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
-  const limit = Number.isInteger(limitParam) && limitParam > 0 ? Math.min(limitParam, 200) : 200;
+  const { page, limit, skip } = parseResourcesPagination(request.nextUrl.searchParams);
 
   try {
     const submissions = await prisma.resourceSubmission.findMany({
@@ -42,7 +40,7 @@ export async function GET(request: NextRequest) {
         { uploaderId: appUser.user.id },
       ] },
       orderBy: { createdAt: 'desc' },
-      skip: (page - 1) * limit,
+      skip,
       take: limit,
       include: {
         uploader: { select: { name: true } },
