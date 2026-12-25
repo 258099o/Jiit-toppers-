@@ -11,23 +11,29 @@ permissions:
 
 jobs:
   db-backup:
-    if: github.event_name != 'deployment_status' && secrets.DATABASE_URL != ''
+    if: github.event_name != 'deployment_status'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: Install postgresql-client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
-      - name: Run compressed pg_dump backup
+      - name: Run compressed pg_dump backup (when DATABASE_URL secret is configured)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BACKUP_DIR: backups
-        run: bash scripts/backup-db.sh
-      - name: Upload encrypted artifact (retained 14 days)
+        run: |
+          if [[ -z "${DATABASE_URL:-}" ]]; then
+            echo "DATABASE_URL repository secret not set; skipping automated pg_dump backup."
+            exit 0
+          fi
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          bash scripts/backup-db.sh
+      - name: Upload compressed backup artifact (retained 14 days)
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: pg-backup-${{ github.run_id }}
           path: backups/*.dump
+          if-no-files-found: ignore
           retention-days: 14
 
   post-deploy-health-check:
@@ -50,11 +56,15 @@ jobs:
           done
           echo "::error::Production health check failed after deploy."
           exit 1
-      - name: Auto-rollback Vercel on failed health check
-        if: failure() && secrets.VERCEL_TOKEN != ''
+      - name: Auto-rollback Vercel on failed health check (when VERCEL_TOKEN secret is set)
+        if: failure()
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
+          if [[ -z "${VERCEL_TOKEN:-}" ]]; then
+            echo "VERCEL_TOKEN secret not set; skipping auto-rollback."
+            exit 1
+          fi
           npx vercel rollback --yes --token="$VERCEL_TOKEN"
