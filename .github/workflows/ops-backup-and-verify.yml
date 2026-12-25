@@ -69,6 +69,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v7
       - name: Verify production /api/health endpoint
         env:
           TARGET_URL: ${{ github.event.deployment_status.target_url }}
@@ -84,6 +85,18 @@ jobs:
           done
           echo "::error::Production health check failed after deploy."
           exit 1
+      - name: Link Vercel project for rollback
+        if: failure() && env.VERCEL_TOKEN != ''
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [[ -z "${VERCEL_ORG_ID:-}" || -z "${VERCEL_PROJECT_ID:-}" ]]; then
+            echo "::error::Set VERCEL_ORG_ID and VERCEL_PROJECT_ID to enable rollback."
+            exit 1
+          fi
+          npx vercel link --yes --project "$VERCEL_PROJECT_ID" --scope "$VERCEL_ORG_ID" --token="$VERCEL_TOKEN"
       - name: Auto-rollback Vercel on failed health check (when VERCEL_TOKEN secret is set)
         if: failure()
         env:
