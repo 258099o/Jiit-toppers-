@@ -1,5 +1,6 @@
 import { type NextRequest } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
+import { withIdempotency } from '@/lib/http/idempotency';
 import { prisma } from '@/lib/prisma';
 import { applicationSelect } from '@/lib/server/selects';
 import { applicationCreateSchema } from '@/lib/validation/platform.mjs';
@@ -21,14 +22,20 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const auth = await guard(request, { mutate: true });
   if (!auth.ok) return auth.response;
-  const parsed = await parseBody(request, applicationCreateSchema, 16_000, 'INVALID_APPLICATION');
-  if (!parsed.ok) return parsed.response;
-  try {
-    const count = await prisma.jobApplication.count({ where: { userId: auth.user.id } });
-    if (count >= 300) return jsonNoStore({ error: 'LIMIT_REACHED' }, 409);
-    const application = await prisma.jobApplication.create({ data: { ...parsed.data, userId: auth.user.id }, select: applicationSelect });
-    return jsonNoStore({ application }, 201);
-  } catch {
-    return databaseUnavailable();
-  }
+  return withIdempotency(request, auth.user.id, async () => {
+    const parsed = await parseBody(request, applicationCreateSchema, 16_000, 'INVALID_APPLICATION');
+    if (!parsed.ok) return parsed.response;
+    try {
+      const application = await prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`application-quota:${auth.user.id}`}))`;
+        const count = await tx.jobApplication.count({ where: { userId: auth.user.id } });
+        if (count >= 300) return null;
+        return tx.jobApplication.create({ data: { ...parsed.data, userId: auth.user.id }, select: applicationSelect });
+      });
+      if (!application) return jsonNoStore({ error: 'LIMIT_REACHED' }, 409);
+      return jsonNoStore({ application }, 201);
+    } catch {
+      return databaseUnavailable();
+    }
+  });
 }
