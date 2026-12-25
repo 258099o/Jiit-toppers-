@@ -42,7 +42,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
   const [viewer, { account }, menus] = await Promise.all([getViewer(), searchParams, loadMessMenus(weekStartOf())]);
   const signedIn = viewer.state === 'signed-in';
   const user = signedIn ? viewer.user : null;
-  const firstName = user?.name?.trim().split(/\\s+/)[0] ?? null;
+  const firstName = user?.name?.trim().split(/\s+/)[0] ?? null;
   const semester = user?.currentSemester && user.currentSemester <= 8 ? user.currentSemester : null;
   const hour = Number(new Intl.DateTimeFormat('en-IN', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date()));
   const greeting = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
