@@ -9,7 +9,7 @@ Configure these repository Actions secrets:
 - `DATABASE_DIRECT_URL` — preferred Neon direct (non-pooled) PostgreSQL connection string with backup/read privileges. The workflow falls back to `DATABASE_URL` only if this is absent.
 - `DATABASE_URL` — optional fallback. Prefer the direct connection URL because transaction poolers are not suitable for every `pg_dump` workflow.
 
-The workflow runs a compressed custom-format `pg_dump`, checks the archive with `pg_restore --list`, restores it into a disposable PostgreSQL 16 database, and uploads the dump plus SHA-256 checksum as a private Actions artifact with 14-day retention.
+The workflow runs a compressed custom-format `pg_dump`, checks the archive with `pg_restore --list`, restores it into a disposable PostgreSQL 17 database, and uploads the dump plus SHA-256 checksum as a private Actions artifact with 14-day retention.
 
 A successful restore check verifies that the archive can be replayed into a clean PostgreSQL instance. It does not replace Neon point-in-time recovery, off-site retention, or a periodic application-level recovery drill. Keep Neon PITR enabled and choose a retention period appropriate to the data and account plan.
 
