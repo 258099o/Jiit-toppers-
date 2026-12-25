@@ -13,7 +13,21 @@ jobs:
   db-backup:
     if: github.event_name != 'deployment_status'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: backup_verify
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v7
       - name: Run compressed pg_dump backup (when DATABASE_URL secret is configured)
@@ -27,6 +41,18 @@ jobs:
           fi
           sudo apt-get update && sudo apt-get install -y postgresql-client
           bash scripts/backup-db.sh
+      - name: Restore backup into disposable PostgreSQL and verify schema/data
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          BACKUP_FILE="$(find backups -maxdepth 1 -name 'jiit-toppers-*.dump' -type f -print -quit)"
+          test -n "$BACKUP_FILE"
+          createdb jiit_restore_verify
+          pg_restore --exit-on-error --no-owner --no-privileges --dbname=jiit_restore_verify "$BACKUP_FILE"
+          psql --dbname=jiit_restore_verify --set ON_ERROR_STOP=1 --command "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';"
       - name: Upload compressed backup artifact (retained 14 days)
         if: success()
         uses: actions/upload-artifact@v4
