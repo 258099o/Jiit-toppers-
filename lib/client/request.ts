@@ -64,7 +64,7 @@ export async function request<T = unknown>(url: string, init: RequestOptions = {
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
       credentials: 'same-origin',
       cache: 'no-store',
-      signal: init.signal ?? controller.signal,
+      signal: init.signal ? AbortSignal.any([controller.signal, init.signal]) : controller.signal,
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
