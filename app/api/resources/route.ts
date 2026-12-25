@@ -5,7 +5,7 @@ import { isModerator, requireAppUser } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { prisma } from '@/lib/prisma';
 import { parseResourcesPagination } from '@/lib/resources/pagination.mjs';
-import { hashResourceSubmission, isGoogleDriveUrl } from '@/lib/resources/submission.mjs';
+import { hashResourceSubmission, isGoogleDriveUrl, isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
 import { allowAsync } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
@@ -23,10 +23,6 @@ const submissionSchema = z.object({
 
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
-}
-
-function validIdempotencyKey(value: string) {
-  return value.length >= 8 && value.length <= 80 && /^[A-Za-z0-9._:-]+$/.test(value);
 }
 
 export async function GET(request: NextRequest) {
@@ -108,7 +104,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return json({ error: 'INVALID_SUBMISSION', details: parsed.error.flatten() }, 400);
 
   const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
-  if (!validIdempotencyKey(idempotencyKey)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
+  if (!isValidIdempotencyKey(idempotencyKey)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
   const requestHash = hashResourceSubmission(parsed.data);
 
   try {
