@@ -38,6 +38,11 @@ export function allow(scope: string, request: NextRequest, max: number, windowMs
 /** Distributed rate limit using Redis fixed-window INCR/PEXPIRE when available. */
 export async function allowAsync(scope: string, request: NextRequest, max: number, windowMs: number) {
   const key = `rl:${scope}:${clientIp(request)}`;
-  const count = await incrWindow(key, windowMs);
-  return count <= max;
+  try {
+    const count = await incrWindow(key, windowMs);
+    return count <= max;
+  } catch {
+    // Fail closed rather than accepting traffic without a distributed limit.
+    return false;
+  }
 }
