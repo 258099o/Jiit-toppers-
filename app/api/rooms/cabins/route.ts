@@ -2,7 +2,7 @@ import { type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
-import { allow } from '@/lib/server/ip-throttle';
+import { allowAsync } from '@/lib/server/ip-throttle'
 import { CAMPUSES, cleanCabin, cleanTeacher, teacherKey } from '@/lib/rooms/free-rooms.mjs';
 
 export const runtime = 'nodejs';
@@ -13,7 +13,7 @@ const postSchema = z.object({ campus: campusSchema, teacher: z.string().max(80),
 
 /** Approved cabins on a campus, credited to the student who added them when they agreed to it. */
 export async function GET(request: NextRequest) {
-  if (!allow('cabins-get', request, 60, 60_000)) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  if (!(await allowAsync('cabins-get', request, 60, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const campus = campusSchema.safeParse(request.nextUrl.searchParams.get('campus') ?? '62');
   if (!campus.success) return jsonNoStore({ error: 'INVALID_CAMPUS' }, 400);
   try {
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
 
 /** Suggests a teacher's cabin. It stays hidden until a moderator approves it. */
 export async function POST(request: NextRequest) {
-  if (!allow('cabins-post', request, 10, 60_000)) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  if (!(await allowAsync('cabins-post', request, 10, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const auth = await guard(request, { mutate: true });
   if (!auth.ok) return auth.response;
   const parsed = await parseBody(request, postSchema, 2_000, 'INVALID_CABIN');
