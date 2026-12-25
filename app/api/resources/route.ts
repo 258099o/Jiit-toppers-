@@ -55,7 +55,7 @@ export async function GET() {
           ] },
           orderBy: { createdAt: 'asc' },
           select: {
-            id: true, title: true, originalName: true, sourceUrl: true,
+            id: true, title: true, originalName: true, sourceUrl: true, storageKey: isAdmin,
             status: true, duplicateFlag: true, rejectionNote: true, createdAt: true,
             reports: isAdmin ? { where: { resolvedAt: null }, include: { reporter: { select: { name: true } } } } : false,
           },
@@ -85,7 +85,8 @@ export async function GET() {
       you: t.uploaderId === appUser.user.id,
     }));
 
-    return json({ submissions, isAdmin, pendingReports, contributors, myApproved: mine });
+    const safeSubmissions = submissions.map(group => ({ ...group, resources: group.resources.map(({ storageKey, ...resource }) => ({ ...resource, reviewUrl: isAdmin && storageKey ? 'https://drive.google.com/file/d/' + encodeURIComponent(storageKey) + '/view' : null })) }));
+    return json({ submissions: safeSubmissions, isAdmin, pendingReports, contributors, myApproved: mine });
   } catch {
     return json({ error: 'RESOURCES_UNAVAILABLE' }, 503);
   }
