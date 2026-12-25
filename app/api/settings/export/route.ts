@@ -1,7 +1,7 @@
 import { type NextRequest } from 'next/server';
 import { allowAsync } from '@/lib/server/ip-throttle';
 import { NextResponse } from 'next/server';
-import { databaseUnavailable, guard } from '@/lib/http/api';
+import { databaseUnavailable, guard, jsonNoStore } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
 
 export const runtime = 'nodejs';
