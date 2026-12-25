@@ -7,6 +7,11 @@ async function request(path, init = {}) {
 
 const home = await request('/');
 assert.equal(home.status, 200, 'homepage should render successfully');
+assert.equal(home.headers.get('x-content-type-options'), 'nosniff', 'MIME sniffing must be disabled');
+assert.equal(home.headers.get('x-frame-options'), 'DENY', 'the app must deny framing');
+assert.equal(home.headers.get('referrer-policy'), 'strict-origin-when-cross-origin', 'referrer policy must be set');
+assert.match(home.headers.get('content-security-policy-report-only') || '', /default-src 'self'/, 'report-only CSP must be present');
+assert.match(home.headers.get('strict-transport-security') || '', /max-age=31536000/, 'HSTS must be present');
 assert.match(home.headers.get('content-type') || '', /text\/html/i, 'homepage should return HTML');
 const html = await home.text();
 assert.match(html, /JIIT Toppers/i, 'homepage should contain the product title');
@@ -33,7 +38,20 @@ const crossOriginPost = await request('/api/resources', {
 assert.equal(crossOriginPost.status, 403, 'cross-origin resource submissions must be rejected before auth or persistence');
 assert.equal((await crossOriginPost.json()).error, 'ORIGIN_NOT_ALLOWED');
 
+const publicRoutes = [
+  '/portal', '/timetable', '/mess', '/exams', '/vault', '/academics',
+  '/campus', '/placements', '/hackathons', '/rooms', '/contact',
+  '/sign-in', '/status', '/privacy',
+];
+for (const path of publicRoutes) {
+  const response = await request(path);
+  assert.ok(
+    [200, 301, 302, 307, 308].includes(response.status),
+    `public route ${path} should render or redirect, got HTTP ${response.status}`,
+  );
+}
+
 const robots = await request('/robots.txt');
 assert.equal(robots.status, 200, 'robots.txt should be served');
 
-console.log('HTTP smoke checks passed: homepage, database health, unauthenticated API fail-closed, CSRF origin guard, robots.txt.');
+console.log('HTTP smoke checks passed: homepage, security headers, 14 public routes, database health, unauthenticated API fail-closed, CSRF origin guard, robots.txt.');
