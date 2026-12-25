@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
+import { allowAsync } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,7 +12,8 @@ function jsonNoStore(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
 }
 
-export async function GET(_request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+export async function GET(request: NextRequest, {
+  if (!(await allowAsync('grades:get', request, 120, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429); params }: { params: Promise<{ termId: string }> }) {
   const auth = await requireAppUser();
   if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
   const { termId } = await params;
@@ -42,7 +44,8 @@ const gradeSchema = z.object({
   }
 });
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+export async function POST(request: NextRequest, {
+  if (!(await allowAsync('grades:write', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429); params }: { params: Promise<{ termId: string }> }) {
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
@@ -98,7 +101,8 @@ const gradeDeleteSchema = z.object({
   studentSubjectId: z.string().min(1).max(100),
 }).strict();
 
-export async function DELETE(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+export async function DELETE(request: NextRequest, {
+  if (!(await allowAsync('grades:delete', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429); params }: { params: Promise<{ termId: string }> }) {
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
