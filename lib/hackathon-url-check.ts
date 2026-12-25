@@ -1,4 +1,6 @@
 import dns from 'node:dns/promises';
+import https from 'node:https';
+import net from 'node:net';
 import { isPrivateOrReservedIp } from './network/ip-address.mjs';
 import { validateOfficialHackathonUrl } from './hackathon-validation';
 
@@ -7,9 +9,56 @@ export type ServerUrlCheckResult =
   | { ok: true; url: string; checkStatus: string }
   | { ok: false; code: string; error: string };
 
+interface PinnedHeadResponse {
+  status: number;
+  location: string | null;
+}
+
 interface UrlCheckDeps {
   lookup?: (hostname: string) => Promise<{ address: string }[]>;
-  fetchFn?: typeof fetch;
+  requestFn?: (url: string, address: string, timeoutMs: number) => Promise<PinnedHeadResponse>;
+}
+
+function requestPinnedHead(url: string, address: string, timeoutMs: number): Promise<PinnedHeadResponse> {
+  return new Promise((resolve, reject) => {
+    const family = net.isIP(address);
+    if (!family) {
+      reject(new Error('DNS returned an invalid IP address'));
+      return;
+    }
+
+    // Pin the TCP connection to the exact address already checked above.
+    // TLS still uses the original URL hostname for SNI and certificate checks.
+    const pinnedLookup = ((
+      _hostname: string,
+      options: unknown,
+      callback: (...args: unknown[]) => void,
+    ) => {
+      if (options && typeof options === 'object' && 'all' in options && options.all) {
+        callback(null, [{ address, family }]);
+      } else {
+        callback(null, address, family);
+      }
+    }) as unknown as NonNullable<https.RequestOptions['lookup']>;
+
+    const request = https.request(url, {
+      method: 'HEAD',
+      lookup: pinnedLookup,
+      servername: new URL(url).hostname,
+    }, (response) => {
+      const result = {
+        status: response.statusCode ?? 0,
+        location: response.headers.location ?? null,
+      };
+      response.resume();
+      response.once('end', () => resolve(result));
+      response.once('error', reject);
+    });
+
+    request.setTimeout(timeoutMs, () => request.destroy(new Error('URL check timed out')));
+    request.once('error', reject);
+    request.end();
+  });
 }
 
 export async function verifyHackathonUrlServer(
@@ -21,7 +70,7 @@ export async function verifyHackathonUrlServer(
 
   const lookupFn =
     deps.lookup ?? ((hostname: string) => dns.lookup(hostname, { all: true }));
-  const fetchFn = deps.fetchFn ?? fetch;
+  const requestFn = deps.requestFn ?? requestPinnedHead;
 
   let addresses: { address: string }[];
   try {
@@ -59,17 +108,11 @@ export async function verifyHackathonUrlServer(
   }
 
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500);
     try {
-      const response = await fetchFn(staticCheck.url, {
-        method: 'HEAD',
-        redirect: 'manual',
-        signal: controller.signal,
-      });
+      const response = await requestFn(staticCheck.url, addresses[0].address, 3500);
 
       if (response.status >= 300 && response.status < 400) {
-        const loc = response.headers.get('location');
+        const loc = response.location;
         if (loc) {
           const resolvedLoc = new URL(loc, staticCheck.url).toString();
           const locCheck = validateOfficialHackathonUrl(resolvedLoc);
@@ -101,10 +144,7 @@ export async function verifyHackathonUrlServer(
       }
 
       return { ok: true, url: staticCheck.url, checkStatus: `HTTP_${response.status}` };
-    } finally {
-      clearTimeout(timeout);
-    }
-  } catch {
+    } catch {
     return { ok: true, url: staticCheck.url, checkStatus: 'UNVERIFIED_OFFLINE' };
   }
 }
