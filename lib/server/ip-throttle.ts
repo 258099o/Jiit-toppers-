@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { NextRequest } from 'next/server';
 import { incrWindow } from '@/lib/server/cache';
+import { clientIpFromHeaders } from '@/lib/server/client-ip.mjs';
 
 /**
  * Uses Upstash Redis when configured (`UPSTASH_REDIS_REST_URL` +
@@ -17,13 +18,7 @@ declare global {
 if (!globalThis.__jtRateBuckets) globalThis.__jtRateBuckets = buckets;
 
 export function clientIp(request: NextRequest) {
-  const realIp = request.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
-  // When a trusted reverse proxy appends to X-Forwarded-For, the right-most
-  // value is the address it observed; the left-most value can be client-forged.
-  const forwarded = request.headers.get('x-forwarded-for');
-  const chain = forwarded?.split(',').map(value => value.trim()).filter(Boolean) ?? [];
-  return chain.at(-1) ?? 'unknown';
+  return clientIpFromHeaders(request.headers);
 }
 
 export function allow(scope: string, request: NextRequest, max: number, windowMs: number) {
