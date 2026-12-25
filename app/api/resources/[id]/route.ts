@@ -3,6 +3,7 @@ import { ResourceStatus } from '@prisma/client';
 import { z } from 'zod';
 import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
+import { verifyDriveUpload } from '@/lib/drive-upload';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,6 +17,7 @@ const actionSchema = z.object({
   rejectionNote: z.string().trim().max(300).optional(),
   title: z.string().trim().min(1).max(180).optional(),
   reportId: z.string().optional(),
+  sourceUrl: z.string().url().max(2048).optional(),
 }).strict();
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -51,9 +53,20 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         ? ResourceStatus.REJECTED
         : ResourceStatus.REMOVED;
 
+    const existing = await prisma.resource.findUnique({ where: { id } });
+    if (!existing) return json({ error: 'RESOURCE_NOT_FOUND' }, 404);
+    let sourceUrl = existing.sourceUrl;
+    if (status === ResourceStatus.APPROVED && existing.storageKey) {
+      if (!existing.sizeBytes || !existing.mimeType || !await verifyDriveUpload(existing.storageKey, existing.sizeBytes, existing.mimeType)) return json({ error: 'UPLOAD_NOT_VERIFIED' }, 409);
+      if (!parsed.data.sourceUrl) return json({ error: 'APPROVED_DRIVE_LINK_REQUIRED' }, 400);
+      const url = new URL(parsed.data.sourceUrl);
+      if (url.protocol !== 'https:' || !['drive.google.com', 'docs.google.com'].includes(url.hostname) || url.username || url.password || (url.port && url.port !== '443')) return json({ error: 'INVALID_DRIVE_LINK' }, 400);
+      sourceUrl = url.href;
+    }
     const resource = await prisma.resource.update({
       where: { id },
       data: {
+        sourceUrl,
         status,
         reviewerId: appUser.user.id,
         reviewedAt: new Date(),
