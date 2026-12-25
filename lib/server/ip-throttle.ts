@@ -1,14 +1,19 @@
 import 'server-only';
 
 import type { NextRequest } from 'next/server';
+import { incrWindow } from '@/lib/server/cache';
 
 /**
- * Best-effort per-IP throttle for anonymous endpoints. Counters live in this
- * server instance's memory, so limits are per instance; they exist to slow
- * abuse of the portal relay, not as the only line of defence (the portal has
- * its own captcha and lockouts).
+ * Rate limiter backed by Upstash Redis when configured (`UPSTASH_REDIS_REST_URL` +
+ * `UPSTASH_REDIS_REST_TOKEN`), falling back cleanly to per-instance memory buckets.
  */
-const buckets = new Map<string, number[]>();
+const buckets = globalThis.__jtRateBuckets ?? new Map<string, number[]>();
+
+declare global {
+  var __jtRateBuckets: Map<string, number[]> | undefined;
+}
+
+if (!globalThis.__jtRateBuckets) globalThis.__jtRateBuckets = buckets;
 
 export function clientIp(request: NextRequest) {
   return request.headers.get('x-real-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
@@ -28,4 +33,11 @@ export function allow(scope: string, request: NextRequest, max: number, windowMs
     for (const [bucketKey, times] of buckets) if (!times.some(time => now - time < windowMs)) buckets.delete(bucketKey);
   }
   return true;
+}
+
+/** Distributed rate limit using Redis fixed-window INCR/PEXPIRE when available. */
+export async function allowAsync(scope: string, request: NextRequest, max: number, windowMs: number) {
+  const key = `rl:${scope}:${clientIp(request)}`;
+  const count = await incrWindow(key, windowMs);
+  return count <= max;
 }

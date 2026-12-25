@@ -1,8 +1,13 @@
+import { type NextRequest } from 'next/server';
 import { buildExamCalendar } from '@/lib/academic/exam-calendar.mjs';
 import { loadPublishedExams } from '@/lib/server/exams';
+import { allowAsync } from '@/lib/server/ip-throttle';
 
 /** Public .ics feed of published exam dates. Contains no personal data. */
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
+  if (!(await allowAsync('exams:calendar', request, 60, 60_000))) {
+    return Response.json({ error: 'RATE_LIMITED' }, { status: 429 });
+  }
   const semesterParam = Number(new URL(request.url).searchParams.get('semester'));
   const semester = Number.isInteger(semesterParam) && semesterParam >= 1 && semesterParam <= 10 ? semesterParam : undefined;
   const exams = await loadPublishedExams(semester);

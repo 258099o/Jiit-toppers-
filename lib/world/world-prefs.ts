@@ -85,7 +85,7 @@ let pending: { at: number; promise: Promise<CampusWeather | null> } | null = nul
 /** Current weather at JIIT from our /api/weather route, shared across callers for 10 minutes. */
 export function fetchCampusWeather(): Promise<CampusWeather | null> {
   if (pending && Date.now() - pending.at < 10 * 60000) return pending.promise;
-  const promise = fetch('/api/weather')
+  const promise = fetch('/api/weather', { signal: AbortSignal.timeout(8_000) })
     .then(r => (r.ok ? (r.json() as Promise<CampusWeather>) : null))
     .catch(() => null);
   pending = { at: Date.now(), promise };
