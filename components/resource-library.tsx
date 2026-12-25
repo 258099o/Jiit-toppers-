@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
 import { Pagination, usePaged } from '@/components/ui/interactive';
-import { useDebouncedValue } from '@/components/ui/use-debounced-value';
 import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
 import { STUDY_CATALOG } from '@/lib/study/catalog.mjs';
 import { useLocalStorageState } from '@/lib/use-local-storage';
@@ -73,7 +72,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   const [reportingId, setReportingId] = useState('');
   const [reportReason, setReportReason] = useState('');
   const [resourceQuery, setResourceQuery] = useState(initialQuery);
-  const debouncedResourceQuery = useDebouncedValue(resourceQuery, 180);
+  const debouncedResourceQuery = useDebouncedValue(resourceQuery, 200);
   const [semesterFilter, setSemesterFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState(initialCategory);
   const [preview, setPreview] = useState<{ title: string; src: string; href: string } | null>(null);
@@ -98,8 +97,6 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   useEffect(() => {
     void Promise.resolve().then(() => refresh());
   }, [refresh]);
-
-  const debouncedResourceQuery = useDebouncedValue(resourceQuery, 200);
 
   const visibleSubmissions = useMemo(() => {
     const query = debouncedResourceQuery.trim().toLowerCase();
