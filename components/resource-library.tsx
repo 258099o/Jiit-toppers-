@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import Link from 'next/link';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
+import { useToast } from '@/components/ui/toast';
 import { Pagination, usePaged } from '@/components/ui/interactive';
 import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
 import { STUDY_CATALOG } from '@/lib/study/catalog.mjs';
@@ -58,6 +59,7 @@ function isGoogleDriveUrl(value: string) {
 /** view="browse" lists approved resources (and admin queues); view="submit" shows the submission form. */
 export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', initialQuery = '' }: { view?: 'browse' | 'submit'; initialCategory?: string; initialQuery?: string }) {
   const confirm = useConfirm();
+  const toast = useToast();
   const [snapshot, setSnapshot] = useState<Snapshot>({ submissions: [], isAdmin: false, pendingReports: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -88,7 +90,9 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       setSnapshot(data as Snapshot);
       setError('');
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not load resources.');
+      const message = caught instanceof Error ? caught.message : 'Could not load resources.';
+      setError(message);
+      toast.error('Something went wrong', message);
     } finally {
       setLoading(false);
     }
@@ -119,8 +123,14 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   const paged = usePaged(visibleSubmissions, 8, [tab, debouncedResourceQuery, semesterFilter, categoryFilter].join('|'));
 
   function showNotice(message: string) {
+    toast.success(message);
     setNotice(message);
     window.setTimeout(() => setNotice(current => current === message ? '' : current), 4000);
+  }
+
+  function showError(message: string) {
+    setError(message);
+    toast.error('Something went wrong', message);
   }
 
   function updateLink(index: number, field: keyof ResourceLinkInput, value: string) {
@@ -143,7 +153,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     if (!subjectName.trim() || !links.length) return;
     const invalidLink = links.find(link => !link.title.trim() || !isGoogleDriveUrl(link.url.trim()));
     if (invalidLink) {
-      setError('Add a title and a valid HTTPS Google Drive or Google Docs link for every resource.');
+      showError('Add a title and a valid HTTPS Google Drive or Google Docs link for every resource.');
       return;
     }
 
@@ -170,7 +180,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       showNotice('Google Drive links submitted. They will appear after admin approval.');
       await refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Submission failed.');
+      showError(caught instanceof Error ? caught.message : 'Submission failed.');
     } finally {
       setSubmitting(false);
     }
@@ -190,7 +200,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       rejectionNote = answer.reason;
     }
     const response = await request('/api/resources/' + encodeURIComponent(resourceId), { method: 'PATCH', body: { action, rejectionNote } });
-    if (!response.ok) { setError(response.message ?? messageFor(response)); return; }
+    if (!response.ok) { showError(response.message ?? messageFor(response)); return; }
     showNotice(action === 'APPROVE' ? 'Resource approved.' : action === 'REJECT' ? 'Resource rejected.' : 'Resource removed.');
     await refresh();
   }
@@ -200,7 +210,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     const title = answer.reason.trim();
     if (!answer.confirmed || !title || title === resource.title) return;
     const response = await request('/api/resources/' + encodeURIComponent(resource.id), { method: 'PATCH', body: { action: 'UPDATE_TITLE', title } });
-    if (!response.ok) { setError(response.status ? 'Could not update resource title.' : messageFor(response)); return; }
+    if (!response.ok) { showError(response.status ? 'Could not update resource title.' : messageFor(response)); return; }
     showNotice('Resource title updated.');
     await refresh();
   }
@@ -209,14 +219,14 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     const answer = await confirm({ title: 'Delete this resource link?', description: 'This permanently removes it from the vault. This cannot be undone.', confirmLabel: 'Delete', tone: 'danger' });
     if (!answer.confirmed) return;
     const response = await request('/api/resources/' + encodeURIComponent(resource.id), { method: 'DELETE' });
-    if (!response.ok) { setError(response.status ? 'Could not delete resource.' : messageFor(response)); return; }
+    if (!response.ok) { showError(response.status ? 'Could not delete resource.' : messageFor(response)); return; }
     showNotice('Resource deleted.');
     await refresh();
   }
 
   async function reportResource(resourceId: string) {
     const response = await request('/api/resources/' + encodeURIComponent(resourceId) + '/report', { method: 'POST', body: { reason: reportReason } });
-    if (!response.ok) { setError(response.message ?? messageFor(response)); return; }
+    if (!response.ok) { showError(response.message ?? messageFor(response)); return; }
     setReportingId('');
     setReportReason('');
     showNotice('Report sent to admins.');
@@ -225,7 +235,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
 
   async function resolveReport(resourceId: string, reportId: string) {
     const response = await request('/api/resources/' + encodeURIComponent(resourceId), { method: 'PATCH', body: { action: 'RESOLVE_REPORT', reportId } });
-    if (!response.ok) { setError(response.status ? 'Could not resolve report.' : messageFor(response)); return; }
+    if (!response.ok) { showError(response.status ? 'Could not resolve report.' : messageFor(response)); return; }
     showNotice('Report marked as reviewed.');
     await refresh();
   }
