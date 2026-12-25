@@ -37,7 +37,7 @@ type Submission = {
   uploader: { name: string | null };
   resources: ResourceFile[];
 };
-type Snapshot = { submissions: Submission[]; isAdmin: boolean; pendingReports: number };
+type Snapshot = { submissions: Submission[]; isAdmin: boolean; pendingReports: number; pagination?: { page: number; limit: number; hasMore: boolean } };
 
 const CATEGORIES = [
   ['NOTE', 'Notes'], ['PYQ', 'Previous-year papers'], ['ASSIGNMENT', 'Assignments'],
@@ -62,6 +62,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   const toast = useToast();
   const [snapshot, setSnapshot] = useState<Snapshot>({ submissions: [], isAdmin: false, pendingReports: 0 });
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [links, setLinks] = useState<ResourceLinkInput[]>([{ title: '', url: '' }]);
@@ -84,7 +85,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
 
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch('/api/resources', { cache: 'no-store' });
+      const response = await fetch('/api/resources?page=1&limit=200', { cache: 'no-store' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error === 'AUTH_REQUIRED' ? 'Sign in to access the resource library.' : data.error || 'Could not load resources.');
       setSnapshot(data as Snapshot);
@@ -101,6 +102,35 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   useEffect(() => {
     void Promise.resolve().then(() => refresh());
   }, [refresh]);
+
+
+  async function loadMore() {
+    if (!snapshot.pagination?.hasMore || loadingMore) return;
+    const nextPage = snapshot.pagination.page + 1;
+    const limit = snapshot.pagination.limit;
+    setLoadingMore(true);
+    try {
+      const response = await fetch(`/api/resources?page=${nextPage}&limit=${limit}`, { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load more resources.');
+      setSnapshot(current => {
+        const existingIds = new Set(current.submissions.map(group => group.id));
+        return {
+          ...data,
+          submissions: [
+            ...current.submissions,
+            ...(data as Snapshot).submissions.filter(group => !existingIds.has(group.id)),
+          ],
+        } as Snapshot;
+      });
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : 'Could not load more resources.';
+      setError(message);
+      toast.error('Could not load more resources', message);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   const visibleSubmissions = useMemo(() => {
     const query = debouncedResourceQuery.trim().toLowerCase();
@@ -319,6 +349,11 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
         </div>)}</div>
       </article>)}</div>}
     <Pagination page={paged.page} pageCount={paged.pageCount} onChange={paged.setPage} label="Resource pages" />
+    {snapshot.pagination?.hasMore && <div className="jt-resource-load-more">
+      <button type="button" onClick={() => void loadMore()} disabled={loadingMore}>
+        {loadingMore ? 'Loading more…' : 'Load more resources'}
+      </button>
+    </div>}
     </>}
     <Dialog open={Boolean(preview)} onClose={() => setPreview(null)} title={preview?.title ?? 'Preview'} size="lg" footer={preview ? <a className="btn btn-secondary" href={preview.href} target="_blank" rel="noopener noreferrer">Open in Google Drive</a> : null}>
       {preview && <iframe className="drive-frame" src={preview.src} title={'Preview of ' + preview.title} loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups" referrerPolicy="no-referrer" />}
