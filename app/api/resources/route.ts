@@ -3,6 +3,7 @@ import { ResourceStatus, ResourceType } from '@prisma/client';
 import { z } from 'zod';
 import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
+import { withinLimit } from '@/lib/server/rate-limit';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 
 export const runtime = 'nodejs';
@@ -79,8 +80,9 @@ export async function GET() {
       prisma.resource.count({ where: { status: ResourceStatus.APPROVED, uploaderId: appUser.user.id } }),
     ]);
     const names = await prisma.user.findMany({ where: { id: { in: top.map(t => t.uploaderId as string) } }, select: { id: true, name: true } });
+    const nameById = new Map(names.map(user => [user.id, user.name]));
     const contributors = top.map(t => ({
-      name: names.find(n => n.id === t.uploaderId)?.name || 'JIIT student',
+      name: nameById.get(t.uploaderId as string) || 'JIIT student',
       approved: t._count._all,
       you: t.uploaderId === appUser.user.id,
     }));
@@ -102,6 +104,15 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return json({ error: 'INVALID_SUBMISSION', details: parsed.error.flatten() }, 400);
 
   try {
+    // Enforce a per-account limit in the database so it remains consistent
+    // across serverless instances and does not depend on process-local memory.
+    const allowed = await withinLimit(
+      since => prisma.resourceSubmission.count({ where: { uploaderId: appUser.user.id, createdAt: { gte: since } } }),
+      5,
+      15,
+    );
+    if (!allowed) return json({ error: 'RATE_LIMITED', message: 'Please wait before submitting more resource groups.' }, 429);
+
     const submission = await prisma.$transaction(async tx => {
       const group = await tx.resourceSubmission.create({
         data: {
@@ -112,18 +123,18 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      for (const link of parsed.data.links) {
-        await tx.resource.create({
-          data: {
-            title: link.title,
-            type: parsed.data.category,
-            status: ResourceStatus.PENDING,
-            submissionId: group.id,
-            uploaderId: appUser.user.id,
-            sourceUrl: link.url,
-          },
-        });
-      }
+      // One bulk insert replaces up to 30 sequential INSERT round-trips while
+      // keeping the submission and its links in the same transaction.
+      await tx.resource.createMany({
+        data: parsed.data.links.map(link => ({
+          title: link.title,
+          type: parsed.data.category,
+          status: ResourceStatus.PENDING,
+          submissionId: group.id,
+          uploaderId: appUser.user.id,
+          sourceUrl: link.url,
+        })),
+      });
 
       return tx.resourceSubmission.findUnique({
         where: { id: group.id },
