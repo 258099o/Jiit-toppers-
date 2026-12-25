@@ -30,3 +30,19 @@ Preview deployments are not promoted automatically by this workflow. Database mi
 ## Distributed rate limiting
 
 Set both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to enable shared fixed-window counters across serverless instances. When Redis is configured but unavailable, API requests using `allowAsync` fail closed. If Redis is not configured, the application uses a per-instance in-memory fallback; that fallback is not globally consistent and must not be treated as production-grade distributed protection.
+
+## Production schema release gate
+
+A read-only Neon inspection on 2026-12-25 found the production migration ledger currently ends at `20261226000200_teacher_cabin_credit`. The following repository migrations were not recorded as applied at that inspection:
+
+- `20261225000200_complete_rls`
+- `20261225000300_resource_idempotency`
+- `20261226000300_teacher_cabin_rls`
+- `20261227000100_rls_remaining_tables`
+- `20261227000200_resource_idempotency` (compatibility no-op)
+
+The live `ResourceSubmission` table did not yet contain `idempotencyKey` or `requestHash`. Do not promote a build that depends on those columns until the migrations are applied and verified. The live `UserSyncItem`, `RoomShare`, and `TeacherCabin` tables also did not have RLS enabled at that inspection.
+
+The production connection role was `neondb_owner` with `BYPASSRLS = true`; RLS therefore does not constrain queries made through the current Prisma connection. The Neon Data API was disabled and no table privileges were granted to PostgreSQL PUBLIC. Do not add `FORCE ROW LEVEL SECURITY` or switch Prisma to a non-owner role without first designing and testing explicit server-side access policies and request-scoped user context on a disposable branch. Current API authorization and ownership checks remain essential.
+
+Before a production schema release: take and restore-verify a backup, review the pending migration SQL, run `prisma migrate deploy` during an approved maintenance/release window, verify the migration ledger and table flags, then promote the matching application build. This work session did not modify the production database.
