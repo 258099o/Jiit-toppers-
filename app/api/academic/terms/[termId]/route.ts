@@ -10,9 +10,8 @@ function jsonNoStore(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
 }
 
-export async function DELETE(request: NextRequest, { params }
-  if (!(await allowAsync('academic-term:delete', request, 10, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic:[termId]:route.ts:delete', request, 10, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic-term:delete', request, 10, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
