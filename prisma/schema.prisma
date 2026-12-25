@@ -414,16 +414,19 @@ model Resource {
 }
 
 model ResourceSubmission {
-  id          String       @id @default(cuid())
-  uploaderId  String
-  subjectName String
-  semester    Int
-  category    ResourceType
-  createdAt   DateTime     @default(now())
+  id              String       @id @default(cuid())
+  uploaderId      String
+  subjectName     String
+  semester        Int
+  category        ResourceType
+  idempotencyKey  String?      @db.VarChar(80)
+  requestHash     String?      @db.Char(64)
+  createdAt       DateTime     @default(now())
 
   uploader  User       @relation("ResourceSubmissionUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
   resources Resource[]
 
+  @@unique([uploaderId, idempotencyKey])
   @@index([uploaderId, createdAt])
   @@index([semester, subjectName, category])
 }

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { ResourceStatus } from '@prisma/client';
 import { z } from 'zod';
 import { isModerator, requireAppUser } from '@/lib/auth/current-user';
+import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { prisma } from '@/lib/prisma';
 import { allowAsync } from '@/lib/server/ip-throttle';
 
@@ -27,7 +28,14 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   if (!isModerator(appUser.user)) return json({ error: 'MODERATOR_OR_ADMIN_ONLY' }, 403);
 
   const { id } = await context.params;
-  const parsed = actionSchema.safeParse(await request.json().catch(() => null));
+  const bounded = await readJsonBounded(request, 16_000);
+  if (!bounded.ok) {
+    return json(
+      { error: bounded.reason === 'TOO_LARGE' ? 'REQUEST_TOO_LARGE' : 'INVALID_JSON' },
+      bounded.reason === 'TOO_LARGE' ? 413 : 400,
+    );
+  }
+  const parsed = actionSchema.safeParse(bounded.value);
   if (!parsed.success) return json({ error: 'INVALID_ADMIN_ACTION' }, 400);
 
   try {

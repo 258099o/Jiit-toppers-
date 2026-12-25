@@ -2,24 +2,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { ResourceStatus, ResourceType } from '@prisma/client';
 import { z } from 'zod';
 import { isModerator, requireAppUser } from '@/lib/auth/current-user';
-import { withIdempotency } from '@/lib/http/idempotency';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { prisma } from '@/lib/prisma';
-import { allowAsync } from '@/lib/server/ip-throttle';
+
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-function isGoogleDriveUrl(value: string) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:'
-      && ['drive.google.com', 'docs.google.com'].includes(url.hostname.toLowerCase())
-      && !url.username && !url.password && (!url.port || url.port === '443');
-  } catch {
-    return false;
-  }
-}
 
 const submissionSchema = z.object({
   semester: z.number().int().min(1).max(8),
@@ -36,15 +23,12 @@ function json(body: unknown, status = 200) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!(await allowAsync('resources:get', request, 90, 60_000))) return json({ error: 'RATE_LIMITED' }, 429);
+
   const appUser = await requireAppUser();
   if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
   const canModerate = isModerator(appUser.user);
 
-  const pageParam = Number(request.nextUrl.searchParams.get('page'));
-  const limitParam = Number(request.nextUrl.searchParams.get('limit'));
-  const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
-  const limit = Number.isInteger(limitParam) && limitParam > 0 ? Math.min(limitParam, 200) : 200;
+  const { page, limit, skip } = parseResourcesPagination(request.nextUrl.searchParams);
 
   try {
     const submissions = await prisma.resourceSubmission.findMany({
@@ -53,7 +37,7 @@ export async function GET(request: NextRequest) {
         { uploaderId: appUser.user.id },
       ] },
       orderBy: { createdAt: 'desc' },
-      skip: (page - 1) * limit,
+      skip,
       take: limit,
       include: {
         uploader: { select: { name: true } },
@@ -88,14 +72,14 @@ export async function GET(request: NextRequest) {
       prisma.resource.count({ where: { status: ResourceStatus.APPROVED, uploaderId: appUser.user.id } }),
     ]);
     const names = await prisma.user.findMany({ where: { id: { in: top.map(t => t.uploaderId as string) } }, select: { id: true, name: true } });
+    const nameById = new Map(names.map(user => [user.id, user.name]));
     const contributors = top.map(t => ({
-      name: names.find(n => n.id === t.uploaderId)?.name || 'JIIT student',
+      name: nameById.get(t.uploaderId as string) || 'JIIT student',
       approved: t._count._all,
       you: t.uploaderId === appUser.user.id,
     }));
 
-    return json({ submissions, isAdmin: canModerate, pendingReports, contributors, myApproved: mine, pagination: { page, limit } });
-  } catch {
+
     return json({ error: 'RESOURCES_UNAVAILABLE' }, 503);
   }
 }
@@ -106,44 +90,67 @@ export async function POST(request: NextRequest) {
   const appUser = await requireAppUser();
   if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
 
-  return withIdempotency(request, appUser.user.id, async () => {
-    const bounded = await readJsonBounded(request, 128_000);
-    if (!bounded.ok) return json({ error: bounded.reason === 'TOO_LARGE' ? 'REQUEST_TOO_LARGE' : 'INVALID_JSON' }, bounded.reason === 'TOO_LARGE' ? 413 : 400);
-    const parsed = submissionSchema.safeParse(bounded.value);
-    if (!parsed.success) return json({ error: 'INVALID_SUBMISSION', details: parsed.error.flatten() }, 400);
+  const bounded = await readJsonBounded(request, 128_000);
+  if (!bounded.ok) return json({ error: bounded.reason === 'TOO_LARGE' ? 'REQUEST_TOO_LARGE' : 'INVALID_JSON' }, bounded.reason === 'TOO_LARGE' ? 413 : 400);
+  const parsed = submissionSchema.safeParse(bounded.value);
+  if (!parsed.success) return json({ error: 'INVALID_SUBMISSION', details: parsed.error.flatten() }, 400);
+  const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
+  if (!isValidIdempotencyKey(idempotencyKey)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
+  const requestHash = hashResourceSubmission(parsed.data);
 
-    try {
-      const submission = await prisma.$transaction(async tx => {
-        const group = await tx.resourceSubmission.create({
-          data: {
-            uploaderId: appUser.user.id,
-            subjectName: parsed.data.subjectName,
-            semester: parsed.data.semester,
-            category: parsed.data.category,
-          },
-        });
+  const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
+  if (!isValidIdempotencyKey(idempotencyKey, 80)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
+  const requestHash = hashResourceSubmission(parsed.data);
 
-        await tx.resource.createMany({
-          data: parsed.data.links.map(link => ({
-            title: link.title,
-            type: parsed.data.category,
-            status: ResourceStatus.PENDING,
-            submissionId: group.id,
-            uploaderId: appUser.user.id,
-            sourceUrl: link.url,
-          })),
-        });
+  try {
 
-        return tx.resourceSubmission.findUnique({
-          where: { id: group.id },
-          include: { resources: true, uploader: { select: { name: true } } },
-        });
+      const existing = await tx.resourceSubmission.findUnique({
+        where: { uploaderId_idempotencyKey: { uploaderId: appUser.user.id, idempotencyKey } },
+        include: { resources: true, uploader: { select: { name: true } } },
+      });
+      if (existing) {
+
+      }
+
+      const since = new Date(Date.now() - 15 * 60_000);
+      const recent = await tx.resourceSubmission.count({
+        where: { uploaderId: appUser.user.id, createdAt: { gte: since } },
+      });
+      if (recent >= 5) return { kind: 'limited' as const, submission: null };
+
+      const group = await tx.resourceSubmission.create({
+        data: {
+          uploaderId: appUser.user.id,
+          subjectName: parsed.data.subjectName,
+          semester: parsed.data.semester,
+          category: parsed.data.category,
+          idempotencyKey,
+          requestHash,
+        },
       });
 
-      if (!submission) return json({ error: 'RESOURCE_SUBMISSION_FAILED' }, 503);
-      return json({ submission, message: 'Google Drive links submitted for admin review.' }, 201);
-    } catch {
-      return json({ error: 'RESOURCE_SUBMISSION_FAILED' }, 503);
-    }
-  });
+
+      await tx.resource.createMany({
+        data: parsed.data.links.map(link => ({
+          title: link.title,
+          type: parsed.data.category,
+          status: ResourceStatus.PENDING,
+          submissionId: group.id,
+          uploaderId: appUser.user.id,
+          sourceUrl: link.url,
+        })),
+      });
+
+      const submission = await tx.resourceSubmission.findUnique({
+        where: { id: group.id },
+        include: { resources: true, uploader: { select: { name: true } } },
+      });
+      return { kind: 'created' as const, submission };
+    });
+
+    if (result.kind === 'conflict') return json({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
+    if (result.kind === 'limited') return json({ error: 'RATE_LIMITED', message: 'Please wait before submitting more resource groups.' }, 429);
+
+    return json({ error: 'RESOURCE_SUBMISSION_FAILED' }, 503);
+  }
 }
