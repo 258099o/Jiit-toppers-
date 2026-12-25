@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { Prisma, PrismaClient, ResourceType } from '@prisma/client';
 
 test('resource submission idempotency is unique per account under concurrent inserts', {
@@ -78,16 +79,8 @@ test('every Prisma application model table has row-level security enabled', {
   skip: process.env.RUN_DB_INTEGRATION !== '1',
 }, async () => {
   const prisma = new PrismaClient();
-  const modelTables = [
-    'User', 'AcademicTerm', 'StudentSubject', 'AcademicImport', 'GradeRecord',
-    'AttendanceSnapshot', 'Campus', 'Branch', 'Curriculum', 'Subject',
-    'CurriculumSubject', 'Resource', 'ResourceSubmission', 'ResourceReport',
-    'Exam', 'Company', 'PlacementExperience', 'Announcement', 'CampusEvent',
-    'Club', 'Opportunity', 'Discussion', 'DiscussionReply', 'DiscussionReport',
-    'Notification', 'UserPreference', 'JobApplication', 'ResumeVersion',
-    'AuditEvent', 'Hackathon', 'MessMenu', 'UserSyncItem', 'RoomShare',
-    'TeacherCabin',
-  ];
+  const schema = await readFile(new URL('../prisma/schema.prisma', import.meta.url), 'utf8');
+  const modelTables = [...schema.matchAll(/^model\\s+(\\w+)\\s*\\{/gm)].map(match => match[1]);
 
   try {
     const rows = await prisma.$queryRaw`
