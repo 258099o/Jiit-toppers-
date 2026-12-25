@@ -108,13 +108,13 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return json({ error: 'INVALID_SUBMISSION', details: parsed.error.flatten() }, 400);
 
   const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
-  if (!isValidIdempotencyKey(idempotencyKey)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
+  if (!isValidIdempotencyKey(idempotencyKey, 80)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
   const requestHash = hashResourceSubmission(parsed.data);
 
   try {
     const result = await prisma.$transaction(async tx => {
       // Serialize retries and quota checks for this account before reading or writing.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`resource-submission-quota:${appUser.user.id}`}))`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`resource-submission-quota:${appUser.user.id}`}, 0)) IS NOT NULL AS locked`;
 
       const existing = await tx.resourceSubmission.findUnique({
         where: { uploaderId_idempotencyKey: { uploaderId: appUser.user.id, idempotencyKey } },

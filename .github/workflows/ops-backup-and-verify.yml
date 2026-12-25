@@ -66,7 +66,7 @@ jobs:
           echo "Restored $TABLE_COUNT public tables and $USER_COUNT application users successfully."
       - name: Upload compressed backup artifact (retained 14 days)
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pg-backup-${{ github.run_id }}
           path: |
