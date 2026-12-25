@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
   try {
     const result = await prisma.$transaction(async tx => {
       // Serialize retries and quota checks for this account before reading or writing.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`resource-submission-quota:${appUser.user.id}`}))`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`resource-submission-quota:${appUser.user.id}`}))`;
 
       const existing = await tx.resourceSubmission.findUnique({
         where: { uploaderId_idempotencyKey: { uploaderId: appUser.user.id, idempotencyKey } },
