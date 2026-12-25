@@ -4,7 +4,7 @@ export function createDiscussionWithinLimit(
   tx: Prisma.TransactionClient,
   input: {
     authorId: string;
-    data: Prisma.DiscussionCreateInput;
+    data: Prisma.DiscussionUncheckedCreateInput;
     max?: number;
     windowMinutes?: number;
     now?: Date;
