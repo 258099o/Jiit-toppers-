@@ -225,3 +225,39 @@ export async function incrWindow(key: string, windowMs: number): Promise<number>
   current.count += 1;
   return current.count;
 }
+
+/** Atomically replace a pending claim only while its owner token still matches. */
+export async function cacheSetJsonIfTokenStrict(key: string, token: string, value: unknown, ttlSeconds: number): Promise<boolean> {
+  const cfg = redisConfig();
+  if (!cfg) throw new Error('Shared Redis is not configured');
+  const script = "local v=redis.call('GET',KEYS[1]); if not v then return 0 end; local ok,obj=pcall(cjson.decode,v); if not ok or obj.token ~= ARGV[1] then return 0 end; return redis.call('SET',KEYS[1],ARGV[2],'EX',ARGV[3])";
+  const response = await fetch(cfg.url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(['EVAL', script, '1', key, token, JSON.stringify(value), String(Math.max(1, Math.floor(ttlSeconds)))]),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(1500),
+  });
+  if (!response.ok) throw new Error('Distributed cache unavailable');
+  const payload = (await response.json()) as { result?: string | number; error?: string };
+  if (payload.error) throw new Error('Distributed cache command failed');
+  return payload.result === 'OK';
+}
+
+/** Atomically delete a pending claim only while its owner token still matches. */
+export async function cacheDeleteIfTokenStrict(key: string, token: string): Promise<boolean> {
+  const cfg = redisConfig();
+  if (!cfg) throw new Error('Shared Redis is not configured');
+  const script = "local v=redis.call('GET',KEYS[1]); if not v then return 0 end; local ok,obj=pcall(cjson.decode,v); if not ok or obj.token ~= ARGV[1] then return 0 end; return redis.call('DEL',KEYS[1])";
+  const response = await fetch(cfg.url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(['EVAL', script, '1', key, token]),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(1500),
+  });
+  if (!response.ok) throw new Error('Distributed cache unavailable');
+  const payload = (await response.json()) as { result?: number; error?: string };
+  if (payload.error) throw new Error('Distributed cache command failed');
+  return payload.result === 1;
+}

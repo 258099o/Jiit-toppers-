@@ -1,7 +1,8 @@
 import 'server-only';
 
+import { randomUUID } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
-import { cacheDeleteStrict, cacheGetJsonStrict, cacheSetJsonIfAbsent, cacheSetJsonStrict, getCacheDriver } from '@/lib/server/cache';
+import { cacheDeleteIfTokenStrict, cacheGetJsonStrict, cacheSetJsonIfAbsent, cacheSetJsonIfTokenStrict, getCacheDriver } from '@/lib/server/cache';
 import { isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
 import { fingerprintRequestBody } from './idempotency-fingerprint.mjs';
 
@@ -9,7 +10,7 @@ const REPLAY_TTL_SECONDS = 600;
 const LOCK_TTL_SECONDS = 300;
 
 type StoredIdempotency =
-  | { state: 'PENDING'; requestHash: string }
+  | { state: 'PENDING'; requestHash: string; token: string }
   | { state: 'DONE'; requestHash: string; status: number; body: unknown };
 
 function response(body: unknown, status: number, headers: Record<string, string> = {}) {
@@ -43,6 +44,7 @@ export async function withIdempotency(
   }
 
   const cacheKey = `idemp:${actorKey}:${request.method}:${request.nextUrl.pathname}:${rawKey}`;
+  const claimToken = randomUUID();
   let claimed = false;
   try {
     const existing = await cacheGetJsonStrict<StoredIdempotency>(cacheKey);
@@ -54,7 +56,7 @@ export async function withIdempotency(
 
     claimed = await cacheSetJsonIfAbsent(
       cacheKey,
-      { state: 'PENDING', requestHash } satisfies StoredIdempotency,
+      { state: 'PENDING', requestHash, token: claimToken } satisfies StoredIdempotency,
       LOCK_TTL_SECONDS,
     );
   } catch {
@@ -78,24 +80,26 @@ export async function withIdempotency(
   try {
     result = await handler();
   } catch (error) {
-    await cacheDeleteStrict(cacheKey).catch(() => undefined);
+    await cacheDeleteIfTokenStrict(cacheKey, claimToken).catch(() => undefined);
     throw error;
   }
 
   try {
     if (result.status < 500) {
-      const body = await result.clone().json().catch(() => null);
-      if (body !== null) {
-        await cacheSetJsonStrict(
+      const body = await result.clone().json().catch(() => undefined);
+      if (body !== undefined) {
+        const stored = await cacheSetJsonIfTokenStrict(
           cacheKey,
+          claimToken,
           { state: 'DONE', requestHash, status: result.status, body } satisfies StoredIdempotency,
           REPLAY_TTL_SECONDS,
         );
+        if (!stored) return response({ error: 'IDEMPOTENCY_CLAIM_EXPIRED' }, 503);
       } else {
-        await cacheDeleteStrict(cacheKey);
+        await cacheDeleteIfTokenStrict(cacheKey, claimToken);
       }
     } else {
-      await cacheDeleteStrict(cacheKey);
+      await cacheDeleteIfTokenStrict(cacheKey, claimToken);
     }
   } catch {
     // Keep the PENDING claim until its short TTL so retries cannot duplicate a
