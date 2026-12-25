@@ -32,15 +32,33 @@ export async function GET() {
   try {
     const { prisma } = await import('@/lib/prisma');
     await prisma.$queryRaw`SELECT 1`;
+    const schemaRows = await prisma.$queryRaw<Array<{ ready: boolean }>>`
+      SELECT
+        (
+          SELECT COUNT(*) = 2
+          FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = 'ResourceSubmission'
+            AND column_name IN ('idempotencyKey', 'requestHash')
+        )
+        AND EXISTS (
+          SELECT 1
+          FROM pg_indexes
+          WHERE schemaname = current_schema()
+            AND tablename = 'ResourceSubmission'
+            AND indexname = 'ResourceSubmission_uploaderId_idempotencyKey_key'
+        ) AS ready
+    `;
+    const schemaReady = schemaRows[0]?.ready === true;
     const database = 'connected';
-    const status = authConfigured && cacheHealth !== 'unavailable' ? 'ok' : 'degraded';
+    const status = authConfigured && cacheHealth !== 'unavailable' && schemaReady ? 'ok' : 'degraded';
     const statusCode = status === 'ok' ? 200 : 503;
     recordRouteLatency('/api/health', performance.now() - start, statusCode);
 
     return NextResponse.json(
       {
         status,
-        services: { database, auth: authConfigured ? 'configured_unverified' : 'not_configured', cache: cacheHealth },
+        services: { database, schema: schemaReady ? 'ready' : 'migration_required', auth: authConfigured ? 'configured_unverified' : 'not_configured', cache: cacheHealth },
         telemetry: { latency: getLatencyStats(), circuits: getAllCircuitBreakerSnapshots() },
       },
       { status: statusCode, headers: { 'Cache-Control': 'no-store' } },
@@ -50,7 +68,7 @@ export async function GET() {
     return NextResponse.json(
       {
         status: 'degraded',
-        services: { database: 'unavailable', auth: authConfigured ? 'configured_unverified' : 'not_configured', cache: cacheHealth },
+        services: { database: 'unavailable', schema: 'unknown', auth: authConfigured ? 'configured_unverified' : 'not_configured', cache: cacheHealth },
         telemetry: { latency: getLatencyStats(), circuits: getAllCircuitBreakerSnapshots() },
       },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
