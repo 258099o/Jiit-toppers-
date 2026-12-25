@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
+import { createWithinUserQuota } from '@/lib/academic/create-within-user-quota.mjs';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { allowAsync } from '@/lib/server/ip-throttle';
 
@@ -67,9 +68,13 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return jsonNoStore({ error: 'INVALID_TERM' }, 400);
 
   try {
-    const termCount = await prisma.academicTerm.count({ where: { userId: auth.user.id } });
-    if (termCount >= 30) return jsonNoStore({ error: 'TERM_LIMIT_REACHED' }, 429);
-    const term = await prisma.academicTerm.create({ data: { ...parsed.data, userId: auth.user.id } });
+    const term = await prisma.$transaction(tx => createWithinUserQuota(tx, {
+      lockKey: `academic-terms:${auth.user.id}`,
+      count: () => tx.academicTerm.count({ where: { userId: auth.user.id } }),
+      limit: 30,
+      create: () => tx.academicTerm.create({ data: { ...parsed.data, userId: auth.user.id } }),
+    }));
+    if (!term) return jsonNoStore({ error: 'TERM_LIMIT_REACHED' }, 429);
     return jsonNoStore({ term }, 201);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
