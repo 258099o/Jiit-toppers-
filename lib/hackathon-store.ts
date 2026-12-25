@@ -182,6 +182,10 @@ function toCuratedStoreRecord(candidate: DiscoveredHackathonCandidate, now: Date
   };
 }
 
+export function shouldSyncAutoDiscoveredHackathons(now = new Date()): boolean {
+  return lastAutoSyncAt === 0 || now.getTime() - lastAutoSyncAt >= SYNC_TTL_MS;
+}
+
 export async function syncAutoDiscoveredHackathons(options: { force?: boolean } = {}) {
   const now = new Date();
   const elapsed = now.getTime() - lastAutoSyncAt;
@@ -202,7 +206,7 @@ export async function syncAutoDiscoveredHackathons(options: { force?: boolean } 
   if (isDatabaseConfigured()) {
     const { prisma } = await import('@/lib/prisma');
     purgedCount = await ensurePrismaSeededAndPurged(now);
-    const existingRows = await prisma.hackathon.findMany({ where: hideLegacySamples });
+    const existingRows = await prisma.hackathon.findMany({ where: hideLegacySamples, take: 500 });
     const existingRecords = existingRows.map(mapPrismaRow);
 
     const toCreate: DiscoveredHackathonCandidate[] = [];
@@ -294,7 +298,6 @@ export async function syncAutoDiscoveredHackathons(options: { force?: boolean } 
 
 export async function listHackathonsForDashboard(isAdmin: boolean) {
   const now = new Date();
-  await syncAutoDiscoveredHackathons({ force: false }).catch(() => undefined);
 
   if (isDatabaseConfigured()) {
     const { prisma } = await import('@/lib/prisma');
@@ -302,11 +305,13 @@ export async function listHackathonsForDashboard(isAdmin: boolean) {
     const approvedRows = await prisma.hackathon.findMany({
       where: { moderationStatus: 'APPROVED', ...hideLegacySamples },
       orderBy: { registrationDeadline: 'asc' },
+      take: 500,
     });
     const pendingRows = isAdmin
       ? await prisma.hackathon.findMany({
           where: { moderationStatus: 'PENDING' },
           orderBy: { createdAt: 'desc' },
+          take: 200,
         })
       : [];
 
@@ -346,6 +351,7 @@ export async function submitHackathonRequest(
 
     const existingActive = await prisma.hackathon.findMany({
       where: { moderationStatus: { in: ['APPROVED', 'PENDING'] }, ...hideLegacySamples },
+      take: 500,
     });
     const duplicate = findDuplicateHackathon(existingActive.map(mapPrismaRow), payload);
     if (duplicate) {
@@ -449,6 +455,7 @@ export async function reviewOrUpdateHackathon(
     if (input.action === 'APPROVE') {
       const approvedRows = await prisma.hackathon.findMany({
         where: { moderationStatus: 'APPROVED', id: { not: id }, ...hideLegacySamples },
+        take: 500,
       });
       const candidate = input.updates ? { ...mapPrismaRow(existing), ...input.updates } : mapPrismaRow(existing);
       const dup = findDuplicateHackathon(approvedRows.map(mapPrismaRow), candidate, id);

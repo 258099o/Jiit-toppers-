@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/interactive';
 import { useToast } from '@/components/ui/toast';
-import { messageFor, request } from '@/lib/client/request';
+import { fieldErrorsFor, messageFor, request } from '@/lib/client/request';
 import { BRANCHES } from '@/lib/study/branches.mjs';
 
 type Profile = { name: string | null; bio: string | null; admissionYear: number | null; currentSemester: number | null; branchCode: string | null };
@@ -20,11 +20,13 @@ export function ProfileForm({ initial }: { initial: Profile }) {
   const [branch, setBranch] = useState(initial.branchCode ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError('');
+    setFieldErrors({});
     const result = await request('/api/me', {
       method: 'PATCH',
       body: {
@@ -36,7 +38,11 @@ export function ProfileForm({ initial }: { initial: Profile }) {
       },
     });
     setBusy(false);
-    if (!result.ok) { setError(messageFor(result)); return; }
+    if (!result.ok) {
+      setError(messageFor(result));
+      setFieldErrors(fieldErrorsFor(result));
+      return;
+    }
     toast.success('Profile saved');
     router.refresh();
   }
@@ -45,7 +51,7 @@ export function ProfileForm({ initial }: { initial: Profile }) {
   return (
     <form className="stack" onSubmit={submit} noValidate>
       <div className="form-grid two">
-        <label className="field"><span>Display name</span><input className="input" maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder="How other students see you" /></label>
+        <label className="field"><span>Display name</span><input className="input" maxLength={80} value={name} aria-invalid={Boolean(fieldErrors.name) || undefined} onChange={e => setName(e.target.value)} placeholder="How other students see you" />{fieldErrors.name && <span className="field-error" role="alert">{fieldErrors.name}</span>}</label>
         <label className="field">
           <span>Batch (admission year)</span>
           <select className="input" value={year} onChange={e => setYear(e.target.value)}>

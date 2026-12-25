@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getNeonAuth } from '@/lib/auth/neon';
+import { getOrCreateRequestId } from '@/lib/observability/telemetry.mjs';
 import { canonicalRedirect } from '@/lib/site/canonical-host.mjs';
 import { SITE_URL } from '@/lib/site/seo';
 
@@ -27,30 +28,47 @@ let neonMiddleware: ((request: NextRequest) => Promise<Response>) | null = null;
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const requestId = getOrCreateRequestId(request.headers);
+
   if (request.method === 'GET' || request.method === 'HEAD') {
     const target = canonicalRedirect({ host: request.headers.get('host'), env: process.env.VERCEL_ENV, siteUrl: SITE_URL, path: pathname, search });
-    if (target) return NextResponse.redirect(target, 308);
+    if (target) {
+      const redirectRes = NextResponse.redirect(target, 308);
+      redirectRes.headers.set('x-request-id', requestId);
+      return redirectRes;
+    }
   }
-  if (!refreshesSession(pathname)) return NextResponse.next();
+
+  const forwardedHeaders = new Headers(request.headers);
+  forwardedHeaders.set('x-request-id', requestId);
+
+  if (!refreshesSession(pathname)) {
+    const res = NextResponse.next({ request: { headers: forwardedHeaders } });
+    res.headers.set('x-request-id', requestId);
+    return res;
+  }
   const neon = getNeonAuth();
   if (neon) {
     neonMiddleware ??= neon.middleware({ loginUrl: '/sign-in', publicRoutes: NEON_PASS_THROUGH });
-    return neonMiddleware(request);
+    const res = await neonMiddleware(request);
+    try {
+      res.headers.set('x-request-id', requestId);
+    } catch {
+      const headers = new Headers(res.headers);
+      headers.set('x-request-id', requestId);
+      return new NextResponse(res.body, { status: res.status, statusText: res.statusText, headers });
+    }
+    return res;
   }
-  return NextResponse.next();
+  const res = NextResponse.next({ request: { headers: forwardedHeaders } });
+  res.headers.set('x-request-id', requestId);
+  return res;
 }
 
 export const config = {
   matcher: [
-    // Every page (for the main-address redirect); files and assets are skipped.
+    // Every page (for main-address redirect + request IDs) and API route (request tracing; session refresh stays gated by refreshesSession).
     '/((?!api/|_next/static|_next/image|.*\\.[a-z0-9]+$).*)',
-    '/api/me',
-    '/api/academic/:path*',
-    '/api/resources/:path*',
-    '/api/notifications/:path*',
-    '/api/settings/:path*',
-    '/api/community/:path*',
-    '/api/careers/:path*',
-    '/api/admin/:path*',
+    '/api/:path*',
   ],
 };
