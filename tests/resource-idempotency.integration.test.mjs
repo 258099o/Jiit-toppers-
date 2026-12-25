@@ -87,14 +87,14 @@ test('per-account PostgreSQL advisory lock serializes concurrent quota checks', 
 
   try {
     const first = prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0)) IS NOT NULL AS locked`;
       firstHasLock();
       await releaseGate;
     });
 
     await firstReady;
     const second = prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0)) IS NOT NULL AS locked`;
       secondHasLock = true;
     });
 
