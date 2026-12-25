@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 
 const baseUrl = (process.env.SMOKE_BASE_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
-const timeout = AbortSignal.timeout(10_000);
-
 async function request(path, init = {}) {
-  return fetch(new URL(path, baseUrl), { ...init, signal: timeout, redirect: 'manual' });
+  return fetch(new URL(path, baseUrl), { ...init, signal: AbortSignal.timeout(10_000), redirect: 'manual' });
 }
 
 const home = await request('/');
