@@ -73,3 +73,39 @@ test('resource submission idempotency is unique per account under concurrent ins
     await prisma.$disconnect();
   }
 });
+
+test('per-account PostgreSQL advisory lock serializes concurrent quota checks', {
+  skip: process.env.RUN_DB_INTEGRATION !== '1',
+}, async () => {
+  const prisma = new PrismaClient();
+  const lockKey = `resource-submission-quota-test:${randomUUID()}`;
+  let releaseFirst;
+  let firstHasLock;
+  const releaseGate = new Promise(resolve => { releaseFirst = resolve; });
+  const firstReady = new Promise(resolve => { firstHasLock = resolve; });
+  let secondHasLock = false;
+
+  try {
+    const first = prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      firstHasLock();
+      await releaseGate;
+    });
+
+    await firstReady;
+    const second = prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      secondHasLock = true;
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(secondHasLock, false, 'second transaction must wait while the first holds the account lock');
+
+    releaseFirst();
+    await Promise.all([first, second]);
+    assert.equal(secondHasLock, true, 'second transaction should proceed after the first commits');
+  } finally {
+    releaseFirst();
+    await prisma.$disconnect();
+  }
+});
