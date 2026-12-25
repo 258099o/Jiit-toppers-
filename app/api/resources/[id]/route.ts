@@ -31,8 +31,13 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   if (!isModerator(appUser.user)) return json({ error: 'MODERATOR_OR_ADMIN_ONLY' }, 403);
 
   const { id } = await context.params;
-  const bounded = await readJsonBounded(request, 8192);
-  if (!bounded.ok) return json({ error: 'INVALID_ADMIN_ACTION' }, 400);
+  const bounded = await readJsonBounded(request, 16_000);
+  if (!bounded.ok) {
+    return json(
+      { error: bounded.reason === 'TOO_LARGE' ? 'REQUEST_TOO_LARGE' : 'INVALID_JSON' },
+      bounded.reason === 'TOO_LARGE' ? 413 : 400,
+    );
+  }
   const parsed = actionSchema.safeParse(bounded.value);
   if (!parsed.success) return json({ error: 'INVALID_ADMIN_ACTION' }, 400);
 

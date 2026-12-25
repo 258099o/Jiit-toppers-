@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
@@ -70,6 +70,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   const [subjectName, setSubjectName] = useState('');
   const [category, setCategory] = useState(initialCategory === 'ALL' ? 'NOTE' : initialCategory);
   const [submitting, setSubmitting] = useState(false);
+  const submissionKey = useRef<string | null>(null);
   const [tab, setTab] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'REPORTS'>('PENDING');
   const [reportingId, setReportingId] = useState('');
   const [reportReason, setReportReason] = useState('');
@@ -127,14 +128,17 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   }
 
   function updateLink(index: number, field: keyof ResourceLinkInput, value: string) {
+    submissionKey.current = null;
     setLinks(current => current.map((link, linkIndex) => linkIndex === index ? { ...link, [field]: value } : link));
   }
 
   function addLink() {
+    submissionKey.current = null;
     if (links.length < 30) setLinks(current => [...current, { title: '', url: '' }]);
   }
 
   function removeLink(index: number) {
+    submissionKey.current = null;
     setLinks(current => current.length === 1 ? [{ title: '', url: '' }] : current.filter((_, linkIndex) => linkIndex !== index));
   }
 
@@ -175,10 +179,12 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
 
     setSubmitting(true);
     setError('');
+    const idempotencyKey = submissionKey.current ?? (submissionKey.current = crypto.randomUUID());
     try {
       const response = await fetch('/api/resources', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey, 'X-Request-Id': crypto.randomUUID() },
+        signal: AbortSignal.timeout(20_000),
         body: JSON.stringify({
           semester: Number(semester),
           subjectName: subjectName.trim(),
@@ -188,6 +194,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Submission failed.');
+      submissionKey.current = null;
       setLinks([{ title: '', url: '' }]);
       setSubjectName('');
       showNotice('Google Drive links submitted. They will appear after admin approval.');
@@ -273,10 +280,10 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     {view === 'submit' && <form className="jt-card jt-resource-upload" onSubmit={submitLinks}>
       <h3>Submit resources</h3>
       <div className="jt-resource-form-grid">
-        <label>Semester<select value={semester} onChange={event => setSemester(event.target.value)}>{Array.from({ length: 8 }, (_, index) => <option key={index + 1} value={index + 1}>Semester {index + 1}</option>)}</select></label>
-        <label>Subject<input value={subjectName} onChange={event => setSubjectName(event.target.value)} maxLength={100} placeholder="Subject name or code" list="study-subjects" required /></label>
+        <label>Semester<select value={semester} onChange={event => { submissionKey.current = null; setSemester(event.target.value); }}>{Array.from({ length: 8 }, (_, index) => <option key={index + 1} value={index + 1}>Semester {index + 1}</option>)}</select></label>
+        <label>Subject<input value={subjectName} onChange={event => { submissionKey.current = null; setSubjectName(event.target.value); }} maxLength={100} placeholder="Subject name or code" list="study-subjects" required /></label>
         <datalist id="study-subjects">{STUDY_CATALOG.filter(s => String(s.semester) === semester).map(s => <option key={s.code} value={s.name}>{s.code}</option>)}</datalist>
-        <label>Category<select value={category} onChange={event => setCategory(event.target.value)}>{CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label>Category<select value={category} onChange={event => { submissionKey.current = null; setCategory(event.target.value); }}>{CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
 
       <p className="jt-lead">Choose files or paste Google Drive or Google Docs links. Set sharing access to “Anyone with the link – Viewer” so classmates can open approved resources.</p>
