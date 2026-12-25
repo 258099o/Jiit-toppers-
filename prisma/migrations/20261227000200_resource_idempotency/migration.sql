@@ -1,6 +1,3 @@
-ALTER TABLE "ResourceSubmission"
-  ADD COLUMN "idempotencyKey" VARCHAR(80),
-  ADD COLUMN "requestHash" CHAR(64);
-
-CREATE UNIQUE INDEX "ResourceSubmission_uploaderId_idempotencyKey_key"
-  ON "ResourceSubmission"("uploaderId", "idempotencyKey");
+-- Resource idempotency columns and the unique index are created by
+-- 20261225000300_resource_idempotency. Keep this migration as a no-op so
+-- databases that already recorded this migration sequence remain consistent.

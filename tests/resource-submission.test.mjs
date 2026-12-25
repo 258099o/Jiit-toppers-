@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   hashResourceSubmission,
   isGoogleDriveUrl,
+  isPrismaUniqueConstraintError,
   isValidIdempotencyKey,
 } from '../lib/resources/submission.mjs';
 
@@ -27,12 +28,13 @@ test('rejects insecure, lookalike, credentialed, and non-Google URLs', () => {
   }
 });
 
-
 test('validates idempotency keys against length and character constraints', () => {
   assert.equal(isValidIdempotencyKey('request-1234'), true);
   assert.equal(isValidIdempotencyKey('ab_cd:ef.123'), true);
   assert.equal(isValidIdempotencyKey('short'), false);
   assert.equal(isValidIdempotencyKey('x'.repeat(129)), false);
+  assert.equal(isValidIdempotencyKey('a'.repeat(100)), true);
+  assert.equal(isValidIdempotencyKey('a'.repeat(100), 80), false);
   assert.equal(isValidIdempotencyKey('invalid key 123'), false);
   assert.equal(isValidIdempotencyKey(''), false);
   assert.equal(isValidIdempotencyKey(null), false);
@@ -63,4 +65,11 @@ test('submission hashes change when a submitted field changes', () => {
     ...payload,
     links: [{ ...payload.links[0], title: 'Updated notes' }],
   }), original);
+});
+
+test('recognizes Prisma unique-constraint errors without trusting arbitrary values', () => {
+  assert.equal(isPrismaUniqueConstraintError({ code: 'P2002' }), true);
+  assert.equal(isPrismaUniqueConstraintError({ code: 'P2025' }), false);
+  assert.equal(isPrismaUniqueConstraintError(null), false);
+  assert.equal(isPrismaUniqueConstraintError('P2002'), false);
 });

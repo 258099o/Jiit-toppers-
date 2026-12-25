@@ -26,7 +26,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { buildHackathonsIcs } from '@/lib/hackathon-ics';
 import { dedupeHackathons, type StoredHackathonRecord } from '@/lib/hackathon-moderation';
 import type { ValidatedHackathonPayload } from '@/lib/hackathon-validation';
@@ -116,6 +116,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
   const [adminLoginError, setAdminLoginError] = useState('');
   const [notice, setNotice] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const submissionIdempotency = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const showNotice = useCallback((text: string) => {
     setNotice(text);
@@ -280,10 +281,19 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
     payload: ValidatedHackathonPayload,
   ): Promise<{ ok: boolean; error?: string }> {
     if (modalMode === 'STUDENT_REQUEST') {
-      const res = await request<{ message?: string }>('/api/hackathons', { method: 'POST', body: payload });
+      const fingerprint = JSON.stringify(payload);
+      if (submissionIdempotency.current?.fingerprint !== fingerprint) {
+        submissionIdempotency.current = { fingerprint, key: crypto.randomUUID() };
+      }
+      const res = await request<{ message?: string }>('/api/hackathons', {
+        method: 'POST',
+        body: payload,
+        idempotencyKey: submissionIdempotency.current.key,
+      });
       if (!res.ok) {
         return { ok: false, error: res.message ?? messageFor(res) };
       }
+      submissionIdempotency.current = null;
       setModalMode(null);
       setEditingItem(null);
       showNotice(

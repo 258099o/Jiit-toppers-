@@ -1,4 +1,5 @@
 import { type NextRequest } from 'next/server';
+import { allowAsync } from '@/lib/server/ip-throttle';
 import { databaseUnavailable, guard, isRecordNotFound, jsonNoStore, parseBody } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
 import { audit, notify } from '@/lib/server/notify';
@@ -9,6 +10,7 @@ export const dynamic = 'force-dynamic';
 
 /** Moderators hide or restore threads and replies. Hidden content stays visible to its author. */
 export async function POST(request: NextRequest) {
+  if (!(await allowAsync('community:moderate', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const auth = await guard(request, { mutate: true, role: 'MODERATOR' });
   if (!auth.ok) return auth.response;
   const parsed = await parseBody(request, moderationSchema, 4_000, 'INVALID_MODERATION');

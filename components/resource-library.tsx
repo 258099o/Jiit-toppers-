@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import Link from 'next/link';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
+import { useToast } from '@/components/ui/toast';
 import { Pagination, usePaged } from '@/components/ui/interactive';
-import { useDebouncedValue } from '@/components/ui/use-debounced-value';
 import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
 import { STUDY_CATALOG } from '@/lib/study/catalog.mjs';
 import { useLocalStorageState } from '@/lib/use-local-storage';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { messageFor, request } from '@/lib/client/request';
 
 /** Resources the student saved for later, kept on the device and synced with their account. */
@@ -36,7 +37,7 @@ type Submission = {
   uploader: { name: string | null };
   resources: ResourceFile[];
 };
-type Snapshot = { submissions: Submission[]; isAdmin: boolean; pendingReports: number };
+type Snapshot = { submissions: Submission[]; isAdmin: boolean; pendingReports: number; pagination?: { page: number; limit: number; hasMore: boolean } };
 
 const CATEGORIES = [
   ['NOTE', 'Notes'], ['PYQ', 'Previous-year papers'], ['ASSIGNMENT', 'Assignments'],
@@ -58,8 +59,10 @@ function isGoogleDriveUrl(value: string) {
 /** view="browse" lists approved resources (and admin queues); view="submit" shows the submission form. */
 export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', initialQuery = '' }: { view?: 'browse' | 'submit'; initialCategory?: string; initialQuery?: string }) {
   const confirm = useConfirm();
+  const toast = useToast();
   const [snapshot, setSnapshot] = useState<Snapshot>({ submissions: [], isAdmin: false, pendingReports: 0 });
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [links, setLinks] = useState<ResourceLinkInput[]>([{ title: '', url: '' }]);
@@ -72,6 +75,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   const [reportingId, setReportingId] = useState('');
   const [reportReason, setReportReason] = useState('');
   const [resourceQuery, setResourceQuery] = useState(initialQuery);
+  const debouncedResourceQuery = useDebouncedValue(resourceQuery, 200);
   const [semesterFilter, setSemesterFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState(initialCategory);
   const [preview, setPreview] = useState<{ title: string; src: string; href: string } | null>(null);
@@ -81,23 +85,52 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
 
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch('/api/resources', { cache: 'no-store' });
+      const response = await fetch('/api/resources?page=1&limit=200', { cache: 'no-store' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error === 'AUTH_REQUIRED' ? 'Sign in to access the resource library.' : data.error || 'Could not load resources.');
       setSnapshot(data as Snapshot);
       setError('');
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not load resources.');
+      const message = caught instanceof Error ? caught.message : 'Could not load resources.';
+      setError(message);
+      toast.error('Something went wrong', message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     void Promise.resolve().then(() => refresh());
   }, [refresh]);
 
-  const debouncedResourceQuery = useDebouncedValue(resourceQuery, 200);
+
+  async function loadMore() {
+    if (!snapshot.pagination?.hasMore || loadingMore) return;
+    const nextPage = snapshot.pagination.page + 1;
+    const limit = snapshot.pagination.limit;
+    setLoadingMore(true);
+    try {
+      const response = await fetch(`/api/resources?page=${nextPage}&limit=${limit}`, { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load more resources.');
+      setSnapshot(current => {
+        const existingIds = new Set(current.submissions.map(group => group.id));
+        return {
+          ...data,
+          submissions: [
+            ...current.submissions,
+            ...(data as Snapshot).submissions.filter(group => !existingIds.has(group.id)),
+          ],
+        } as Snapshot;
+      });
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : 'Could not load more resources.';
+      setError(message);
+      toast.error('Could not load more resources', message);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   const visibleSubmissions = useMemo(() => {
     const query = debouncedResourceQuery.trim().toLowerCase();
@@ -120,8 +153,14 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   const paged = usePaged(visibleSubmissions, 8, [tab, debouncedResourceQuery, semesterFilter, categoryFilter].join('|'));
 
   function showNotice(message: string) {
+    toast.success(message);
     setNotice(message);
     window.setTimeout(() => setNotice(current => current === message ? '' : current), 4000);
+  }
+
+  function showError(message: string) {
+    setError(message);
+    toast.error('Something went wrong', message);
   }
 
   function updateLink(index: number, field: keyof ResourceLinkInput, value: string) {
@@ -144,7 +183,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     if (!subjectName.trim() || !links.length) return;
     const invalidLink = links.find(link => !link.title.trim() || !isGoogleDriveUrl(link.url.trim()));
     if (invalidLink) {
-      setError('Add a title and a valid HTTPS Google Drive or Google Docs link for every resource.');
+      showError('Add a title and a valid HTTPS Google Drive or Google Docs link for every resource.');
       return;
     }
 
@@ -171,7 +210,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       showNotice('Google Drive links submitted. They will appear after admin approval.');
       await refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Submission failed.');
+      showError(caught instanceof Error ? caught.message : 'Submission failed.');
     } finally {
       setSubmitting(false);
     }
@@ -191,7 +230,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       rejectionNote = answer.reason;
     }
     const response = await request('/api/resources/' + encodeURIComponent(resourceId), { method: 'PATCH', body: { action, rejectionNote } });
-    if (!response.ok) { setError(response.message ?? messageFor(response)); return; }
+    if (!response.ok) { showError(response.message ?? messageFor(response)); return; }
     showNotice(action === 'APPROVE' ? 'Resource approved.' : action === 'REJECT' ? 'Resource rejected.' : 'Resource removed.');
     await refresh();
   }
@@ -201,7 +240,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     const title = answer.reason.trim();
     if (!answer.confirmed || !title || title === resource.title) return;
     const response = await request('/api/resources/' + encodeURIComponent(resource.id), { method: 'PATCH', body: { action: 'UPDATE_TITLE', title } });
-    if (!response.ok) { setError(response.status ? 'Could not update resource title.' : messageFor(response)); return; }
+    if (!response.ok) { showError(response.status ? 'Could not update resource title.' : messageFor(response)); return; }
     showNotice('Resource title updated.');
     await refresh();
   }
@@ -210,14 +249,14 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     const answer = await confirm({ title: 'Delete this resource link?', description: 'This permanently removes it from the vault. This cannot be undone.', confirmLabel: 'Delete', tone: 'danger' });
     if (!answer.confirmed) return;
     const response = await request('/api/resources/' + encodeURIComponent(resource.id), { method: 'DELETE' });
-    if (!response.ok) { setError(response.status ? 'Could not delete resource.' : messageFor(response)); return; }
+    if (!response.ok) { showError(response.status ? 'Could not delete resource.' : messageFor(response)); return; }
     showNotice('Resource deleted.');
     await refresh();
   }
 
   async function reportResource(resourceId: string) {
     const response = await request('/api/resources/' + encodeURIComponent(resourceId) + '/report', { method: 'POST', body: { reason: reportReason } });
-    if (!response.ok) { setError(response.message ?? messageFor(response)); return; }
+    if (!response.ok) { showError(response.message ?? messageFor(response)); return; }
     setReportingId('');
     setReportReason('');
     showNotice('Report sent to admins.');
@@ -226,7 +265,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
 
   async function resolveReport(resourceId: string, reportId: string) {
     const response = await request('/api/resources/' + encodeURIComponent(resourceId), { method: 'PATCH', body: { action: 'RESOLVE_REPORT', reportId } });
-    if (!response.ok) { setError(response.status ? 'Could not resolve report.' : messageFor(response)); return; }
+    if (!response.ok) { showError(response.status ? 'Could not resolve report.' : messageFor(response)); return; }
     showNotice('Report marked as reviewed.');
     await refresh();
   }
@@ -310,6 +349,11 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
         </div>)}</div>
       </article>)}</div>}
     <Pagination page={paged.page} pageCount={paged.pageCount} onChange={paged.setPage} label="Resource pages" />
+    {snapshot.pagination?.hasMore && <div className="jt-resource-load-more">
+      <button type="button" onClick={() => void loadMore()} disabled={loadingMore}>
+        {loadingMore ? 'Loading more…' : 'Load more resources'}
+      </button>
+    </div>}
     </>}
     <Dialog open={Boolean(preview)} onClose={() => setPreview(null)} title={preview?.title ?? 'Preview'} size="lg" footer={preview ? <a className="btn btn-secondary" href={preview.href} target="_blank" rel="noopener noreferrer">Open in Google Drive</a> : null}>
       {preview && <iframe className="drive-frame" src={preview.src} title={'Preview of ' + preview.title} loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups" referrerPolicy="no-referrer" />}

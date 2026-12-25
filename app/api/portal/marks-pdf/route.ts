@@ -2,7 +2,7 @@ import { type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { jsonNoStore, parseBody, sameOrigin } from '@/lib/http/api';
 import { portalContextSchema } from '@/lib/portal/schemas';
-import { allow } from '@/lib/server/ip-throttle';
+import { allowAsync } from '@/lib/server/ip-throttle'
 import { marksPdf } from '@/lib/server/portal';
 
 export const runtime = 'nodejs';
@@ -17,7 +17,7 @@ const schema = z.object({
 /** The student's own marks PDF from the JIIT portal, passed through unchanged. */
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  if (!allow('portal-marks-pdf', request, 20, 10 * 60_000)) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  if (!(await allowAsync('portal-marks-pdf', request, 20, 10 * 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const parsed = await parseBody(request, schema, 8_000, 'INVALID_PORTAL_REQUEST');
   if (!parsed.ok) return parsed.response;
   const { ctx, registrationId, registrationCode } = parsed.data;

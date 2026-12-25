@@ -1,7 +1,7 @@
 import { type NextRequest } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
-import { withinLimit } from '@/lib/server/rate-limit';
+import { createCommunityReportWithinLimit } from '@/lib/community/create-report.mjs';
 import { communityReportSchema } from '@/lib/validation/platform.mjs';
 
 export const runtime = 'nodejs';
@@ -15,19 +15,16 @@ export async function POST(request: NextRequest) {
   const { targetType, targetId, reason } = parsed.data;
 
   try {
-    const exists = targetType === 'DISCUSSION'
-      ? await prisma.discussion.count({ where: { id: targetId } })
-      : await prisma.discussionReply.count({ where: { id: targetId } });
-    if (!exists) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
+    const result = await prisma.$transaction(tx => createCommunityReportWithinLimit(tx, {
+      reporterId: auth.user.id,
+      targetType,
+      targetId,
+      reason,
+    }));
 
-    const target = targetType === 'DISCUSSION' ? { discussionId: targetId } : { replyId: targetId };
-    const duplicate = await prisma.discussionReport.count({ where: { ...target, reporterId: auth.user.id, resolvedAt: null } });
-    if (duplicate) return jsonNoStore({ reported: true, duplicate: true });
-
-    const allowed = await withinLimit(since => prisma.discussionReport.count({ where: { reporterId: auth.user.id, createdAt: { gte: since } } }), 10, 60);
-    if (!allowed) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-
-    await prisma.discussionReport.create({ data: { ...target, reporterId: auth.user.id, reason } });
+    if (result.kind === 'missing') return jsonNoStore({ error: 'NOT_FOUND' }, 404);
+    if (result.kind === 'duplicate') return jsonNoStore({ reported: true, duplicate: true });
+    if (result.kind === 'limited') return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
     return jsonNoStore({ reported: true }, 201);
   } catch {
     return databaseUnavailable();

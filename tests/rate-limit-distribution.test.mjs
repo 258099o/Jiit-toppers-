@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+function routeFiles(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return routeFiles(path);
+    return entry.isFile() && entry.name === 'route.ts' ? [path] : [];
+  });
+}
+
+test('API routes do not use the per-instance synchronous rate limiter', () => {
+  const routes = routeFiles(join(process.cwd(), 'app', 'api'));
+  const offenders = routes.filter(path => {
+    const source = readFileSync(path, 'utf8');
+    return /import\s*\{[^}]*\ballow\b[^}]*\}\s*from\s*['"]@\/lib\/server\/ip-throttle['"]/.test(source);
+  });
+  assert.deepEqual(offenders, [], 'API routes must use allowAsync so configured Redis limits are shared across instances');
+});
+
+test('API mutation routes must authenticate/rate-limit through the shared guard or limiter', () => {
+  const routes = routeFiles(join(process.cwd(), 'app', 'api'));
+  const offenders = routes.filter(path => {
+    const source = readFileSync(path, 'utf8');
+    const hasMutation = /export\s+async\s+function\s+(POST|PUT|PATCH|DELETE)\b/.test(source);
+    const hasSharedProtection = /\bguard\s*\(|\ballowAsync\s*\(/.test(source);
+    return hasMutation && !hasSharedProtection;
+  });
+  assert.deepEqual(offenders, [], 'Every API mutation route must use the shared auth guard or distributed limiter');
+});
+test('authenticated API read routes use the shared guard or distributed limiter', () => {
+  const routes = routeFiles(join(process.cwd(), 'app', 'api'));
+  const offenders = routes.filter(path => {
+    const source = readFileSync(path, 'utf8');
+    const hasAuthenticatedGet = /export\s+async\s+function\s+GET\b/.test(source) && /requireAppUser\s*\(/.test(source);
+    const hasSharedProtection = /\bguard\s*\(|\ballowAsync\s*\(/.test(source);
+    return hasAuthenticatedGet && !hasSharedProtection;
+  });
+  assert.deepEqual(offenders, [], 'Authenticated API reads must use the shared auth guard or distributed limiter');
+});

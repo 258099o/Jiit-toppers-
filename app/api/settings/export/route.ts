@@ -1,6 +1,7 @@
 import { type NextRequest } from 'next/server';
+import { allowAsync } from '@/lib/server/ip-throttle';
 import { NextResponse } from 'next/server';
-import { databaseUnavailable, guard } from '@/lib/http/api';
+import { databaseUnavailable, guard, jsonNoStore } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
 
 export const runtime = 'nodejs';
@@ -10,6 +11,7 @@ const json = (value: unknown) => JSON.stringify(value, (_key, v) => (typeof v ==
 
 /** Every record this student owns or authored, as one JSON download. */
 export async function GET(request: NextRequest) {
+  if (!(await allowAsync('settings:export', request, 5, 600000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const auth = await guard(request);
   if (!auth.ok) return auth.response;
   const userId = auth.user.id;

@@ -1,5 +1,19 @@
+import { normalizeApiIssues } from '@/lib/client/api-errors.mjs';
+
 /** Small typed wrapper around fetch for this app's JSON APIs. Never throws. */
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; issues?: { path: string; message: string }[]; message?: string };
+export type ApiIssue = { path: string; message: string };
+export type ApiResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; status: number; error: string; issues?: ApiIssue[]; message?: string };
+
+export type RequestOptions = {
+  method?: string;
+  body?: unknown;
+  idempotencyKey?: string;
+  timeoutMs?: number;
+  headers?: HeadersInit;
+  signal?: AbortSignal;
+};
 
 const MESSAGES: Record<string, string> = {
   AUTH_REQUIRED: 'Please sign in again to continue.',
@@ -15,43 +29,44 @@ const MESSAGES: Record<string, string> = {
   API_TIMEOUT: 'The server took too long to respond. Please try again.',
 };
 
-export function messageFor(result: { error: string; issues?: { path?: string; message: string }[] }) {
+export function messageFor(result: { error: string; issues?: { path?: string; message: string }[]; message?: string }) {
   const issues = result.issues ?? [];
   if (issues.length > 0) {
-    return issues
-      .slice(0, 3)
+    return issues.slice(0, 3)
       .map(issue => (issue.path ? `${issue.path.replace(/\./g, ' ')}: ${issue.message}` : issue.message))
       .join(' · ');
   }
-  return MESSAGES[result.error] ?? 'Something went wrong. Please try again.';
+  return result.message || MESSAGES[result.error] || 'Something went wrong. Please try again.';
 }
 
-
-/** Maps backend validation `issues` into a `{ [fieldName]: message }` map for inline field binding. */
-export function fieldErrorsFor(result: { issues?: { path?: string; message: string }[] }): Record<string, string> {
-  const out: Record<string, string> = {};
+export function fieldErrorsFor(result: { issues?: { path?: string; message: string }[] }) {
+  const errors: Record<string, string> = {};
   for (const issue of result.issues ?? []) {
-    const key = issue.path?.split('.')[0]?.trim();
-    if (key && !out[key]) out[key] = issue.message;
+    const key = issue.path?.split(/[.[\]]/).filter(Boolean)[0];
+    if (key && !errors[key]) errors[key] = issue.message;
   }
-  return out;
+  return errors;
 }
 
-export async function request<T>(
-  url: string,
-  init: { method?: string; body?: unknown; timeoutMs?: number; idempotencyKey?: string } = {},
-): Promise<ApiResult<T>> {
-  try {
-    const headers: Record<string, string> = {};
-    if (init.body !== undefined) headers['Content-Type'] = 'application/json';
-    if (init.idempotencyKey) headers['Idempotency-Key'] = init.idempotencyKey;
+/** Sends JSON API requests with a bounded timeout and correlation ID. */
+export async function request<T = unknown>(url: string, init: RequestOptions = {}): Promise<ApiResult<T>> {
+  const controller = new AbortController();
+  const timeoutMs = Math.min(60_000, Math.max(1_000, init.timeoutMs ?? 15_000));
+  const timeout = setTimeout(() => controller.abort(new DOMException('Request timed out', 'TimeoutError')), timeoutMs);
+  const requestId = globalThis.crypto?.randomUUID?.() ?? `req-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const headers = new Headers(init.headers);
+  headers.set('X-Request-Id', requestId);
+  if (init.body !== undefined) headers.set('Content-Type', 'application/json');
+  if (init.idempotencyKey) headers.set('Idempotency-Key', init.idempotencyKey);
 
+  try {
     const response = await fetch(url, {
       method: init.method ?? 'GET',
-      headers: Object.keys(headers).length ? headers : undefined,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      headers,
+      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+      credentials: 'same-origin',
       cache: 'no-store',
-      signal: AbortSignal.timeout(init.timeoutMs ?? 20_000),
+      signal: init.signal ? AbortSignal.any([controller.signal, init.signal]) : controller.signal,
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -59,15 +74,17 @@ export async function request<T>(
         ok: false,
         status: response.status,
         error: String(data?.error ?? 'REQUEST_FAILED'),
-        issues: Array.isArray(data?.issues) ? data.issues : undefined,
+        issues: normalizeApiIssues(data),
         message: typeof data?.message === 'string' ? data.message : undefined,
       };
     }
     return { ok: true, data: data as T };
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'TimeoutError') {
+    if (error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
       return { ok: false, status: 0, error: 'API_TIMEOUT' };
     }
     return { ok: false, status: 0, error: 'NETWORK_ERROR' };
+  } finally {
+    clearTimeout(timeout);
   }
 }

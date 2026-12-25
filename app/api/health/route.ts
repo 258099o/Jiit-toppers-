@@ -1,22 +1,17 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
 import { activeAuthProvider } from '@/lib/auth/identity';
 import { getAllCircuitBreakerSnapshots } from '@/lib/http/circuit-breaker.mjs';
 import { getLatencyStats, recordRouteLatency } from '@/lib/observability/telemetry.mjs';
-import { getCacheDriver } from '@/lib/server/cache';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { getCacheHealth } from '@/lib/server/cache';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   const start = performance.now();
-  if (!(await allowAsync('health:get', request, 60, 60_000))) {
-    return NextResponse.json({ error: 'RATE_LIMITED' }, { status: 429, headers: { 'Cache-Control': 'no-store' } });
-  }
-
   const authConfigured = Boolean(activeAuthProvider());
   const databaseConfigured = Boolean(process.env.DATABASE_URL);
-  const cacheDriver = getCacheDriver();
+  const cacheHealth = await getCacheHealth();
 
   if (!databaseConfigured) {
     recordRouteLatency('/api/health', performance.now() - start, 503);
@@ -26,7 +21,7 @@ export async function GET(request: NextRequest) {
         services: {
           database: 'not_configured',
           auth: authConfigured ? 'configured_unverified' : 'not_configured',
-          cache: cacheDriver,
+          cache: cacheHealth,
         },
         telemetry: { latency: getLatencyStats(), circuits: getAllCircuitBreakerSnapshots() },
       },
@@ -37,15 +32,33 @@ export async function GET(request: NextRequest) {
   try {
     const { prisma } = await import('@/lib/prisma');
     await prisma.$queryRaw`SELECT 1`;
+    const schemaRows = await prisma.$queryRaw<Array<{ ready: boolean }>>`
+      SELECT
+        (
+          SELECT COUNT(*) = 2
+          FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = 'ResourceSubmission'
+            AND column_name IN ('idempotencyKey', 'requestHash')
+        )
+        AND EXISTS (
+          SELECT 1
+          FROM pg_indexes
+          WHERE schemaname = current_schema()
+            AND tablename = 'ResourceSubmission'
+            AND indexname = 'ResourceSubmission_uploaderId_idempotencyKey_key'
+        ) AS ready
+    `;
+    const schemaReady = schemaRows[0]?.ready === true;
     const database = 'connected';
-    const status = authConfigured ? 'ok' : 'degraded';
-    const statusCode = authConfigured ? 200 : 503;
+    const status = authConfigured && cacheHealth !== 'unavailable' && schemaReady ? 'ok' : 'degraded';
+    const statusCode = status === 'ok' ? 200 : 503;
     recordRouteLatency('/api/health', performance.now() - start, statusCode);
 
     return NextResponse.json(
       {
         status,
-        services: { database, auth: authConfigured ? 'configured_unverified' : 'not_configured', cache: cacheDriver },
+        services: { database, schema: schemaReady ? 'ready' : 'migration_required', auth: authConfigured ? 'configured_unverified' : 'not_configured', cache: cacheHealth },
         telemetry: { latency: getLatencyStats(), circuits: getAllCircuitBreakerSnapshots() },
       },
       { status: statusCode, headers: { 'Cache-Control': 'no-store' } },
@@ -55,7 +68,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         status: 'degraded',
-        services: { database: 'unavailable', auth: authConfigured ? 'configured_unverified' : 'not_configured', cache: cacheDriver },
+        services: { database: 'unavailable', schema: 'unknown', auth: authConfigured ? 'configured_unverified' : 'not_configured', cache: cacheHealth },
         telemetry: { latency: getLatencyStats(), circuits: getAllCircuitBreakerSnapshots() },
       },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },

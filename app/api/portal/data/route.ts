@@ -1,7 +1,7 @@
 import { type NextRequest } from 'next/server';
 import { jsonNoStore, parseBody, sameOrigin } from '@/lib/http/api';
 import { portalDataSchema } from '@/lib/portal/schemas';
-import { allow } from '@/lib/server/ip-throttle';
+import { allowAsync } from '@/lib/server/ip-throttle'
 import {
   attendance, attendanceMeta, renewSession, examEvents, examMarks, marksSemesters, examSchedule, examSemesters, feeSummary, gradeCard, gradeCardSemesters, hostelDetail,
   registrations, semesterGrades, subjectFaculties, type PortalFailure,
@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 /** Read-only portal data for the signed-in student's own token. Only these operations are relayed. */
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  if (!allow('portal-data', request, 90, 10 * 60_000)) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  if (!(await allowAsync('portal-data', request, 90, 10 * 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const parsed = await parseBody(request, portalDataSchema, 8_000, 'INVALID_PORTAL_REQUEST');
   if (!parsed.ok) return parsed.response;
 
