@@ -12,8 +12,9 @@ function jsonNoStore(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
 }
 
-export async function GET(request: NextRequest, {
-  if (!(await allowAsync('attendance:get', request, 120, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429); params }: { params: Promise<{ termId: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('attendance:get', request, 120, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+
   const auth = await requireAppUser();
   if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
   const { termId } = await params;
@@ -43,9 +44,8 @@ const attendanceSchema = z.object({
   }
 });
 
-export async function POST(request: NextRequest, {
-  if (!(await allowAsync('attendance:write', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429); params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic:attendance:route.ts:post', request, 30, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+export async function POST(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('attendance:write', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
@@ -100,9 +100,8 @@ const attendanceDeleteSchema = z.object({
   snapshotId: z.string().min(1).max(100),
 }).strict();
 
-export async function DELETE(request: NextRequest, {
-  if (!(await allowAsync('attendance:delete', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429); params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic:attendance:route.ts:delete', request, 30, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('attendance:delete', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
