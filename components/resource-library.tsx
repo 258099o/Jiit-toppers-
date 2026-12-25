@@ -90,7 +90,9 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       setSnapshot(data as Snapshot);
       setError('');
     } catch (caught) {
-      showError(caught instanceof Error ? caught.message : 'Could not load resources.');
+      const message = caught instanceof Error ? caught.message : 'Could not load resources.';
+      setError(message);
+      toast.error('Something went wrong', message);
     } finally {
       setLoading(false);
     }

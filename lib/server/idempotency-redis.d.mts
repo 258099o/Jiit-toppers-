@@ -1,2 +1,2 @@
-export const idempotencyClaimSetScript: string;
+export declare const idempotencyClaimSetScript: string;
 export const idempotencyClaimDeleteScript: string;
