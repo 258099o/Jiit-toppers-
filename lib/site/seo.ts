@@ -17,7 +17,7 @@ export const PUBLIC_PAGES: { path: string; priority: number; changeFrequency: 'd
   { path: '/placements', priority: 0.7, changeFrequency: 'weekly' },
   { path: '/hackathons', priority: 0.6, changeFrequency: 'weekly' },
   { path: '/careers', priority: 0.7, changeFrequency: 'weekly' },
-  { path: '/hackathons', priority: 0.7, changeFrequency: 'daily' },
+
   { path: '/community', priority: 0.6, changeFrequency: 'daily' },
   { path: '/classroom', priority: 0.5, changeFrequency: 'monthly' },
   { path: '/changelog', priority: 0.4, changeFrequency: 'weekly' },

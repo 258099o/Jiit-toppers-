@@ -15,34 +15,43 @@ import { KeyboardShortcuts } from '@/components/shell/keyboard-shortcuts';
 import { PortalAutoSync } from '@/components/portal/portal-auto-sync';
 import { ReminderAgent } from '@/components/automation/reminder-agent';
 import { RoomShareAgent } from '@/components/rooms/rooms-board';
+import { ClassroomProvider } from '@/components/classroom/classroom-provider';
+import { classroomConfig } from '@/lib/server/classroom';
+import type { ClassroomAvailability } from '@/lib/classroom/client-resource.mjs';
 import { FestivalGreeting } from '@/components/shell/festival-greeting';
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
   const firstName = viewer.user?.name?.trim().split(/\s+/)[0] ?? null;
+  const availability: ClassroomAvailability = viewer.user
+    ? classroomConfig() ? 'available' : 'unconfigured'
+    : viewer.state === 'signed-out' ? 'signed-out'
+    : viewer.state === 'unconfigured' ? 'unconfigured' : 'error';
   return (
     <Providers>
-      <IntroScreen />
-      <WorldBackground />
-      <Torchlight />
-      <div className="shell">
-        <SiteHeader viewer={toShellViewer(viewer)} />
-        <main id="main" className="shell-main" tabIndex={-1} style={{ outline: 'none' }}>
-          <FestivalGreeting firstName={firstName} />
-          {children}
-        </main>
-        <NextStop />
-        <SiteFooter />
-        <SiteAssistant firstName={firstName} />
-        <SignInNudge state={viewer.state} />
-        <ServiceWorkerSetup />
-        <KeyboardShortcuts />
-        <PortalAutoSync />
-        <ReminderAgent />
-        <RoomShareAgent signedIn={viewer.state === 'signed-in'} />
-        <SyncAgent state={viewer.state} userId={viewer.user?.id ?? null} />
-        {viewer.state === 'signed-in' && <IdleSignOut />}
-      </div>
+      <ClassroomProvider key={JSON.stringify([viewer.user?.id ?? null, availability])} availability={availability}>
+        <IntroScreen />
+        <WorldBackground />
+        <Torchlight />
+        <div className="shell">
+          <SiteHeader viewer={toShellViewer(viewer)} />
+          <main id="main" className="shell-main" tabIndex={-1} style={{ outline: 'none' }}>
+            <FestivalGreeting firstName={firstName} />
+            {children}
+          </main>
+          <NextStop />
+          <SiteFooter />
+          <SiteAssistant firstName={firstName} />
+          <SignInNudge state={viewer.state} />
+          <ServiceWorkerSetup />
+          <KeyboardShortcuts />
+          <PortalAutoSync />
+          <ReminderAgent />
+          <RoomShareAgent signedIn={viewer.state === 'signed-in'} />
+          <SyncAgent state={viewer.state} userId={viewer.user?.id ?? null} />
+          {viewer.state === 'signed-in' && <IdleSignOut />}
+        </div>
+      </ClassroomProvider>
     </Providers>
   );
 }

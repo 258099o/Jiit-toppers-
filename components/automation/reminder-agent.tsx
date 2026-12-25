@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useClassroomData } from '@/components/classroom/classroom-provider';
 import { Bell, BellOff } from 'lucide-react';
 import { dueReminders } from '@/lib/assistant/reminders.mjs';
 import { PLANNER_KEY } from '@/lib/client/exam-planner';
@@ -18,7 +19,6 @@ const SENT_KEY = 'jiit-toppers:reminders-sent:v1';
 const PREF_EVENT = 'jiit-toppers:reminders-changed';
 const CLASSROOM_EVERY = 30 * 60_000;
 
-type Assignment = { id: string; title: string; due: string | null; course: string; link: string; state: string };
 
 /** Subjects below the attendance target, from the last My JIIT sync. */
 function shortSubjects(): string[] {
@@ -49,21 +49,17 @@ export function useRemindersOn() {
  */
 export function ReminderAgent() {
   const on = useRemindersOn();
+  const { data, refresh } = useClassroomData(on);
   useEffect(() => {
     if (!on) return;
-    // Classroom deadlines, kept in memory and refreshed every half hour (quietly empty when Classroom isn't connected).
-    let assignments: Assignment[] = [];
-    let fetchedAt = 0;
-    const refreshClassroom = () => {
-      if (Date.now() - fetchedAt < CLASSROOM_EVERY) return;
-      fetchedAt = Date.now();
-      fetch('/api/classroom', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then((body: { status?: string; work?: Assignment[] } | null) => {
-        if (body?.status === 'ok' && Array.isArray(body.work)) assignments = body.work;
-      }).catch(() => undefined);
-    };
+    const timer = window.setInterval(() => { if (navigator.onLine) void refresh(); }, CLASSROOM_EVERY);
+    return () => window.clearInterval(timer);
+  }, [on, refresh]);
+  useEffect(() => {
+    if (!on) return;
+    const assignments = data.status === 'ok' ? data.work : [];
     const calendar = calendarEntries();
     const tick = () => {
-      refreshClassroom();
       const sent = (readJson(SENT_KEY) as Record<string, number> | null) ?? {};
       const timetable = readJson(TIMETABLE_KEY);
       const exams = readJson(PLANNER_KEY);
@@ -95,7 +91,7 @@ export function ReminderAgent() {
     const first = window.setTimeout(tick, 2000);
     const timer = window.setInterval(tick, 60_000);
     return () => { window.clearTimeout(first); window.clearInterval(timer); };
-  }, [on]);
+  }, [on, data]);
   return null;
 }
 

@@ -16,7 +16,15 @@ export const metadata: Metadata = {
   ...pageMetadata({
     path: '/campus',
     title: 'JIIT Noida Events, Clubs and Placements',
-st merge = (p: Record<Exclude<Tab, 'updates'> | 'announcements' | 'events', ReactNode>): Record<Tab, ReactNode> => ({
+    description: 'What is happening at JIIT Noida: campus announcements, upcoming events, student clubs and placement updates in one place.',
+  }),
+};
+export const dynamic = 'force-dynamic';
+
+const TABS = ['updates', 'clubs', 'placements'] as const;
+type Tab = (typeof TABS)[number];
+const ALIAS: Record<string, Tab> = { announcements: 'updates', events: 'updates', careers: 'placements' };
+const merge = (p: Record<Exclude<Tab, 'updates'> | 'announcements' | 'events', ReactNode>): Record<Tab, ReactNode> => ({
   updates: (
     <div className="stack stack-lg">
       <section className="stack" aria-label="Events">
