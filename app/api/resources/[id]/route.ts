@@ -3,7 +3,7 @@ import { ResourceStatus } from '@prisma/client';
 import { z } from 'zod';
 import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
-import { verifyDriveUpload } from '@/lib/drive-upload';
+import { verifyDriveUpload, deleteDriveUpload } from '@/lib/drive-upload';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -87,11 +87,12 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   const { id } = await context.params;
 
   try {
-    const resource = await prisma.resource.findUnique({ where: { id }, select: { uploaderId: true, status: true } });
+    const resource = await prisma.resource.findUnique({ where: { id }, select: { uploaderId: true, status: true, storageKey: true } });
     if (!resource) return json({ error: 'RESOURCE_NOT_FOUND' }, 404);
     if (appUser.user.role !== 'ADMIN' && (resource.uploaderId !== appUser.user.id || resource.status !== ResourceStatus.PENDING)) {
       return json({ error: 'PENDING_OWN_SUBMISSION_ONLY' }, 403);
     }
+    if (resource.storageKey && resource.status === ResourceStatus.PENDING) await deleteDriveUpload(resource.storageKey);
     await prisma.resource.delete({ where: { id } });
     return json({ deleted: true });
   } catch {
