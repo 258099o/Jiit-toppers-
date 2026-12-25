@@ -1,0 +1,129 @@
+
+import { NextResponse, type NextRequest } from 'next/server';
+import { sameOrigin } from '@/lib/http/api';
+import { allow } from '@/lib/server/ip-throttle';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const RAG_API_URL = process.env.RAG_API_URL;
+
+type RagSource = {
+  title?: string;
+};
+
+export async function POST(request: NextRequest) {
+
+  if (!sameOrigin(request)) {
+    return NextResponse.json(
+      { error: 'ORIGIN_NOT_ALLOWED' },
+      { status: 403 }
+    );
+  }
+
+  if (!allow('assistant', request, 20, 60_000)) {
+    return NextResponse.json(
+      { error: 'RATE_LIMITED', reply: 'Too many questions. Please try again shortly.' },
+      { status: 429 }
+    );
+  }
+
+  if (!RAG_API_URL) {
+    return NextResponse.json(
+      { error: 'RAG_API_URL is not configured on the server.' },
+      { status: 500 }
+    );
+  }
+
+  let body: { message?: unknown };
+
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: 'Invalid JSON request.' },
+      { status: 400 }
+    );
+  }
+
+  const message = typeof body.message === 'string'
+    ? body.message.trim()
+    : '';
+
+  if (!message || message.length > 4000) {
+    return NextResponse.json(
+      { error: 'Enter a question of up to 4000 characters.' },
+      { status: 400 }
+    );
+  }
+
+  try {
+    // Translate Topper's "message" into the Flask API's "question".
+    const upstream = await fetch(RAG_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ question: message }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(60_000),
+    });
+
+    const data = await upstream.json().catch(() => ({}));
+
+    if (!upstream.ok) {
+      return NextResponse.json(
+        {
+          error: data?.error || `RAG server returned HTTP ${upstream.status}.`,
+        },
+        { status: 502 }
+      );
+    }
+
+    const answer = String(data?.answer ?? data?.reply ?? '').trim();
+
+    if (!answer) {
+      return NextResponse.json(
+        { error: 'The RAG server returned an empty answer.' },
+        { status: 502 }
+      );
+    }
+
+    const sources: RagSource[] = Array.isArray(data?.sources)
+      ? data.sources.filter(
+          (source: unknown): source is RagSource =>
+            Boolean(
+              source &&
+              typeof source === 'object' &&
+              typeof (source as RagSource).title === 'string'
+            )
+        )
+      : [];
+
+    const sourceText = sources.length
+      ? '\n\n**Sources**\n' +
+        sources.map(source => `- ${source.title}`).join('\n')
+      : '';
+
+    return NextResponse.json(
+      {
+        reply: answer + sourceText,
+        mode: 'assistant_llm',
+        links: [],
+      },
+      {
+        headers: { 'Cache-Control': 'no-store' },
+      }
+    );
+  } catch (error) {
+    console.error('Topper RAG connection failed:', error);
+
+    return NextResponse.json(
+      {
+        error: 'Could not connect to the RAG server. Check its URL and availability.',
+      },
+      { status: 502 }
+    );
+  }
+}
