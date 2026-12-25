@@ -27,13 +27,19 @@ test('rejects insecure, lookalike, credentialed, and non-Google URLs', () => {
   }
 });
 
-
-  assert.equal(isValidIdempotencyKey('invalid key 123'), false);
-  assert.equal(isValidIdempotencyKey(''), false);
-  assert.equal(isValidIdempotencyKey(null), false);
+test('accepts bounded idempotency keys using the supported character set', () => {
+  assert.equal(isValidIdempotencyKey('retry-1234'), true);
+  assert.equal(isValidIdempotencyKey('request:v2_ABC.123'), true);
+  assert.equal(isValidIdempotencyKey('a'.repeat(80)), true);
 });
 
+test('rejects missing, short, long, or unsafe idempotency keys', () => {
+  for (const value of [null, undefined, '', 'short', 'has spaces 123', 'a'.repeat(81), 'slash/unsafe']) {
+    assert.equal(isValidIdempotencyKey(value), false, String(value));
+  }
+});
 
+test('hashes identical submission payloads deterministically', () => {
   const payload = {
     semester: 3,
     subjectName: 'Signals and Systems',
@@ -44,7 +50,7 @@ test('rejects insecure, lookalike, credentialed, and non-Google URLs', () => {
   assert.match(hashResourceSubmission(payload), /^[a-f0-9]{64}$/);
 });
 
-
+test('changes the request hash when submission content changes', () => {
   const payload = {
     semester: 3,
     subjectName: 'Signals and Systems',
@@ -54,5 +60,4 @@ test('rejects insecure, lookalike, credentialed, and non-Google URLs', () => {
   const original = hashResourceSubmission(payload);
   assert.notEqual(hashResourceSubmission({ ...payload, semester: 4 }), original);
   assert.notEqual(hashResourceSubmission({ ...payload, subjectName: 'DBMS' }), original);
-
 });
