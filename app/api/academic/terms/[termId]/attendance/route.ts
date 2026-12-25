@@ -45,6 +45,7 @@ const attendanceSchema = z.object({
 
 export async function POST(request: NextRequest, {
   if (!(await allowAsync('attendance:write', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429); params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic:attendance:route.ts:post', request, 30, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
@@ -101,6 +102,7 @@ const attendanceDeleteSchema = z.object({
 
 export async function DELETE(request: NextRequest, {
   if (!(await allowAsync('attendance:delete', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429); params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic:attendance:route.ts:delete', request, 30, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
