@@ -6,11 +6,13 @@ import { InterviewExperiencesSection } from '@/components/careers/interview-expe
 import { PageHeader } from '@/components/ui/display';
 import { getViewer } from '@/lib/auth/viewer';
 import { loadApprovedExperiences } from '@/lib/server/careers';
+import { pageMetadata } from '@/lib/site/seo';
 
 export const metadata: Metadata = {
   ...pageMetadata({
     path: '/placements',
-
+    title: 'JIIT Placements: packages, trends and interview experiences',
+    description: 'Explore JIIT placement statistics, package trends and student interview experiences.',
   }),
 };
 export const dynamic = 'force-dynamic';
