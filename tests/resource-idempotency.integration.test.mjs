@@ -80,7 +80,7 @@ test('every Prisma application model table has row-level security enabled', {
 }, async () => {
   const prisma = new PrismaClient();
   const schema = await readFile(new URL('../prisma/schema.prisma', import.meta.url), 'utf8');
-  const modelTables = [...schema.matchAll(/^model\\s+(\\w+)\\s*\\{/gm)].map(match => match[1]);
+  const modelTables = [...schema.matchAll(/^model\s+(\w+)\s*\{/gm)].map(match => match[1]);
 
   try {
     const rows = await prisma.$queryRaw`
