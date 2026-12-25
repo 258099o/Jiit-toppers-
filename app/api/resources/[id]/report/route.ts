@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { ResourceStatus } from '@prisma/client';
 import { z } from 'zod';
 import { requireAppUser } from '@/lib/auth/current-user';
+import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { prisma } from '@/lib/prisma';
 
 export const runtime = 'nodejs';
@@ -14,8 +15,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   const appUser = await requireAppUser();
   if (!appUser.ok) return NextResponse.json({ error: appUser.code }, { status: appUser.status });
 
+  const bounded = await readJsonBounded(request, 4_096);
+  if (!bounded.ok) {
+    return NextResponse.json(
+      { error: bounded.reason === 'TOO_LARGE' ? 'REQUEST_TOO_LARGE' : 'INVALID_REPORT_REASON' },
+      { status: bounded.reason === 'TOO_LARGE' ? 413 : 400 }
+    );
+  }
   const parsed = z.object({ reason: z.string().trim().min(3).max(300) }).strict()
-    .safeParse(await request.json().catch(() => null));
+    .safeParse(bounded.value);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_REPORT_REASON' }, { status: 400 });
 
   const { id } = await context.params;
