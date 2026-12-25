@@ -76,10 +76,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     const term = await prisma.academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
-    const importCount = await prisma.academicImport.count({ where: { userId: auth.user.id } });
-    if (importCount >= 200) return jsonNoStore({ error: 'IMPORT_LIMIT_REACHED' }, 429);
-
     const result = await prisma.$transaction(async tx => {
+      // Serialize the per-user quota check with the insert so concurrent imports
+      // cannot all pass the same stale count.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`academic-imports:${auth.user.id}`}, 0))`;
+      const importCount = await tx.academicImport.count({ where: { userId: auth.user.id } });
+      if (importCount >= 200) return null;
+
       const importRecord = await tx.academicImport.create({
         data: {
           userId: auth.user.id,
@@ -172,6 +175,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return { import: importRecord, importedRows: importInput.rows.length };
     }, { timeout: 15_000 });
 
+    if (!result) return jsonNoStore({ error: 'IMPORT_LIMIT_REACHED' }, 429);
     return jsonNoStore(result, 201);
   } catch (error) {
     if (error instanceof Error && error.message === 'ACADEMIC_OWNERSHIP_CONFLICT') return jsonNoStore({ error: 'SUBJECT_OWNERSHIP_CONFLICT' }, 409);
