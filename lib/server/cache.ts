@@ -67,7 +67,7 @@ async function redisCommand<T = unknown>(command: (string | number)[]): Promise<
 async function redisSetIfAbsent(key: string, value: unknown, ttlSeconds: number): Promise<boolean> {
   const cfg = redisConfig();
   if (!cfg) throw new Error('Redis is not configured');
-  const response = await fetch(cfg.url, {
+  const response = await redisFetch(cfg.url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(['SET', key, JSON.stringify(value), 'EX', ttlSeconds, 'NX']),
@@ -137,7 +137,7 @@ export async function cacheSetJson(key: string, value: unknown, ttlSeconds: numb
 export async function cacheGetJsonStrict<T>(key: string): Promise<T | null> {
   const cfg = redisConfig();
   if (!cfg) throw new Error('Shared Redis is not configured');
-  const response = await fetch(cfg.url, {
+  const response = await redisFetch(cfg.url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(['GET', key]),
@@ -155,7 +155,7 @@ export async function cacheGetJsonStrict<T>(key: string): Promise<T | null> {
 export async function cacheDeleteStrict(key: string): Promise<void> {
   const cfg = redisConfig();
   if (!cfg) throw new Error('Shared Redis is not configured');
-  const response = await fetch(cfg.url, {
+  const response = await redisFetch(cfg.url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(['DEL', key]),
@@ -172,7 +172,7 @@ export async function cacheSetJsonStrict(key: string, value: unknown, ttlSeconds
   const safeTtl = Math.max(1, Math.floor(ttlSeconds));
   const cfg = redisConfig();
   if (cfg) {
-    const response = await fetch(cfg.url, {
+    const response = await redisFetch(cfg.url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(['SET', key, JSON.stringify(value), 'EX', safeTtl]),
@@ -241,7 +241,7 @@ export async function cacheSetJsonIfTokenStrict(key: string, token: string, valu
   const cfg = redisConfig();
   if (!cfg) throw new Error('Shared Redis is not configured');
   const script = idempotencyClaimSetScript;
-  const response = await fetch(cfg.url, {
+  const response = await redisFetch(cfg.url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(['EVAL', script, '1', key, token, JSON.stringify(value), String(Math.max(1, Math.floor(ttlSeconds)))]),
@@ -259,7 +259,7 @@ export async function cacheDeleteIfTokenStrict(key: string, token: string): Prom
   const cfg = redisConfig();
   if (!cfg) throw new Error('Shared Redis is not configured');
   const script = idempotencyClaimDeleteScript;
-  const response = await fetch(cfg.url, {
+  const response = await redisFetch(cfg.url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(['EVAL', script, '1', key, token]),
