@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import type { ZodType } from 'zod';
 import { requireAppUser, type AppUserSummary } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { logStructured, recordRouteLatency } from '@/lib/observability/telemetry.mjs';
+import { getOrCreateRequestId, logStructured, recordRouteLatency } from '@/lib/observability/telemetry.mjs';
 import { allowAsync } from '@/lib/server/ip-throttle';
 
 /** Private JSON response: never cached by browsers or shared caches. */
@@ -61,7 +61,7 @@ export async function trackApiTiming<T extends NextResponse>(
   fn: () => Promise<T>,
 ): Promise<T> {
   const start = performance.now();
-  const requestId = request.headers.get('x-request-id') ?? undefined;
+  const requestId = getOrCreateRequestId(request.headers);
   try {
     const response = await fn();
     const durationMs = performance.now() - start;
@@ -81,7 +81,8 @@ export async function trackApiTiming<T extends NextResponse>(
       status: 500,
       durationMs,
       requestId,
-      meta: { message: error instanceof Error ? error.message : String(error) },
+      // Exception messages can contain credentials, SQL fragments or personal data.
+      meta: { errorName: error instanceof Error ? error.name : 'UnknownError' },
     });
     throw error;
   }
