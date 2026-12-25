@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { ResourceStatus, ResourceType } from '@prisma/client';
 import { z } from 'zod';
@@ -6,20 +5,10 @@ import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { logEvent } from '@/lib/server/logger';
+import { hashResourceSubmission, isGoogleDriveUrl, isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-function isGoogleDriveUrl(value: string) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:'
-      && ['drive.google.com', 'docs.google.com'].includes(url.hostname.toLowerCase())
-      && !url.username && !url.password && (!url.port || url.port === '443');
-  } catch {
-    return false;
-  }
-}
 
 const submissionSchema = z.object({
   semester: z.number().int().min(1).max(8),
@@ -106,12 +95,12 @@ export async function POST(request: NextRequest) {
   const parsed = submissionSchema.safeParse(bounded.value);
   if (!parsed.success) return json({ error: 'INVALID_SUBMISSION', details: parsed.error.flatten() }, 400);
   const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
-  if (!/^[A-Za-z0-9._:-]{8,80}$/.test(idempotencyKey)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
-  const requestHash = createHash('sha256').update(JSON.stringify(parsed.data)).digest('hex');
+  if (!isValidIdempotencyKey(idempotencyKey)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
+  const requestHash = hashResourceSubmission(parsed.data);
 
   try {
-    // Serialize by account + idempotency key. The key and payload hash make
-    // network retries safe while rejecting accidental key reuse for new data.
+    // Serialize all submissions by account so distinct keys cannot race the quota.
+    // The key and payload hash make retries safe and reject accidental key reuse.
     const result = await prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`resource-submission-quota:${appUser.user.id}`}, 0))`;
 
