@@ -1,8 +1,8 @@
 import { type NextRequest } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { withIdempotency } from '@/lib/http/idempotency';
+import { createDiscussionWithinLimit } from '@/lib/community/create-discussion.mjs';
 import { prisma } from '@/lib/prisma';
-import { withinLimit } from '@/lib/server/rate-limit';
 import { discussionCreateSchema } from '@/lib/validation/platform.mjs';
 
 export const runtime = 'nodejs';
@@ -17,13 +17,13 @@ export async function POST(request: NextRequest) {
     if (!parsed.ok) return parsed.response;
 
     try {
-      const allowed = await withinLimit(since => prisma.discussion.count({ where: { authorId: auth.user.id, createdAt: { gte: since } } }), 5, 15);
-      if (!allowed) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-
-      const discussion = await prisma.discussion.create({
-        data: { ...parsed.data, authorId: auth.user.id },
-        select: { id: true },
-      });
+      const discussion = await prisma.$transaction(tx => createDiscussionWithinLimit(tx, {
+        authorId: auth.user.id,
+        data: parsed.data,
+        max: 5,
+        windowMinutes: 15,
+      }));
+      if (!discussion) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
       return jsonNoStore({ discussion }, 201);
     } catch {
       return databaseUnavailable();
