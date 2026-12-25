@@ -16,7 +16,7 @@ async function token() {
   const { DRIVE_UPLOAD_CLIENT_ID, DRIVE_UPLOAD_CLIENT_SECRET, DRIVE_UPLOAD_REFRESH_TOKEN } = process.env;
   if (!DRIVE_UPLOAD_CLIENT_ID || !DRIVE_UPLOAD_CLIENT_SECRET || !DRIVE_UPLOAD_REFRESH_TOKEN) throw new Error('DRIVE_NOT_CONFIGURED');
   const response = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST', cache: 'no-store',
+    method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(15000),
     body: new URLSearchParams({ client_id: DRIVE_UPLOAD_CLIENT_ID, client_secret: DRIVE_UPLOAD_CLIENT_SECRET, refresh_token: DRIVE_UPLOAD_REFRESH_TOKEN, grant_type: 'refresh_token' }),
   });
   if (!response.ok) throw new Error('DRIVE_AUTH_FAILED');
@@ -29,13 +29,13 @@ export async function beginDriveUpload(name: string, mime: string, size: number)
   const folder = process.env.DRIVE_UPLOAD_FOLDER_ID;
   if (!folder) throw new Error('DRIVE_NOT_CONFIGURED');
   const authorization = 'Bearer ' + await token();
-  const ids = await fetch('https://www.googleapis.com/drive/v3/files/generateIds?count=1&space=drive', { headers: { authorization }, cache: 'no-store' });
+  const ids = await fetch('https://www.googleapis.com/drive/v3/files/generateIds?count=1&space=drive', { headers: { authorization }, cache: 'no-store', signal: AbortSignal.timeout(15000) });
   if (!ids.ok) throw new Error('DRIVE_ID_FAILED');
   const { ids: generated } = await ids.json();
   const id = generated?.[0];
   if (typeof id !== 'string') throw new Error('DRIVE_ID_FAILED');
   const response = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true', {
-    method: 'POST', cache: 'no-store',
+    method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(15000),
     headers: { authorization, 'Content-Type': 'application/json', 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(size) },
     body: JSON.stringify({ id, name, mimeType: mime, parents: [folder] }),
   });
@@ -46,16 +46,17 @@ export async function beginDriveUpload(name: string, mime: string, size: number)
 
 export async function verifyDriveUpload(id: string, expectedSize: bigint, mime: string) {
   const response = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?supportsAllDrives=true&fields=id,size,mimeType,parents,trashed', {
-    headers: { authorization: 'Bearer ' + await token() }, cache: 'no-store',
+    headers: { authorization: 'Bearer ' + await token() }, cache: 'no-store', signal: AbortSignal.timeout(15000),
   });
-  if (!response.ok) return false;
+  if (response.status === 404) return false;
+  if (!response.ok) throw new Error('DRIVE_VERIFY_FAILED');
   const data = await response.json();
-  return data.id === id && data.size === expectedSize.toString() && data.mimeType === mime && !data.trashed && Array.isArray(data.parents) && data.parents.includes(process.env.DRIVE_UPLOAD_FOLDER_ID);
+  return data.id === id && data.size === expectedSize.toString() && data.mimeType === mime && data.trashed === false && Array.isArray(data.parents) && data.parents.includes(process.env.DRIVE_UPLOAD_FOLDER_ID);
 }
 
 export async function deleteDriveUpload(id: string) {
   const response = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?supportsAllDrives=true', {
-    method: 'DELETE', headers: { authorization: 'Bearer ' + await token() }, cache: 'no-store',
+    method: 'DELETE', headers: { authorization: 'Bearer ' + await token() }, cache: 'no-store', signal: AbortSignal.timeout(15000),
   });
   if (!response.ok && response.status !== 404) throw new Error('DRIVE_DELETE_FAILED');
 }
