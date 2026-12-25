@@ -445,7 +445,7 @@ model ResourceReport {
   reporter User     @relation("ResourceReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
 
   @@index([resourceId, createdAt])
-  @@index([resourceId, reporterId, resolvedAt])
+  @@index([resourceId, resolvedAt, reporterId])
   @@index([reporterId, createdAt])
   @@index([resolvedAt, createdAt])
 }
