@@ -19,3 +19,14 @@ test('API routes do not use the per-instance synchronous rate limiter', () => {
   });
   assert.deepEqual(offenders, [], 'API routes must use allowAsync so configured Redis limits are shared across instances');
 });
+
+test('API mutation routes must authenticate/rate-limit through the shared guard or limiter', () => {
+  const routes = routeFiles(join(process.cwd(), 'app', 'api'));
+  const offenders = routes.filter(path => {
+    const source = readFileSync(path, 'utf8');
+    const hasMutation = /export\\s+async\\s+function\\s+(POST|PUT|PATCH|DELETE)\\b/.test(source);
+    const hasSharedProtection = /\\bguard\\s*\\(|\\ballowAsync\\s*\\(/.test(source);
+    return hasMutation && !hasSharedProtection;
+  });
+  assert.deepEqual(offenders, [], 'Every API mutation route must use the shared auth guard or distributed limiter');
+});
