@@ -2,9 +2,9 @@ import 'server-only';
 
 import { fixedWindowCount } from '@/lib/server/fixed-window-result.mjs';
 import { idempotencyClaimDeleteScript, idempotencyClaimSetScript } from '@/lib/server/idempotency-redis.mjs';
-import { createCircuitBreaker } from '@/lib/server/circuit-breaker.mjs';
+import { getCircuitBreaker } from '@/lib/http/circuit-breaker.mjs';
 
-const redisCircuit = createCircuitBreaker({ failureThreshold: 5, resetTimeoutMs: 10_000 });
+const redisCircuit = getCircuitBreaker('upstash-redis', { failureThreshold: 5, cooldownMs: 10_000 });
 
 async function redisFetch(input: string, init: RequestInit) {
   return redisCircuit.execute(async () => {
