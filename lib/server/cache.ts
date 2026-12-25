@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { fixedWindowCount } from '@/lib/server/fixed-window-result.mjs';
+import { idempotencyClaimDeleteScript, idempotencyClaimSetScript } from '@/lib/server/idempotency-redis.mjs';
 
 type CacheEntry = { value: unknown; expiresAt: number };
 type CounterEntry = { count: number; expiresAt: number };
@@ -230,7 +231,7 @@ export async function incrWindow(key: string, windowMs: number): Promise<number>
 export async function cacheSetJsonIfTokenStrict(key: string, token: string, value: unknown, ttlSeconds: number): Promise<boolean> {
   const cfg = redisConfig();
   if (!cfg) throw new Error('Shared Redis is not configured');
-  const script = "local v=redis.call('GET',KEYS[1]); if not v then return 0 end; local ok,obj=pcall(cjson.decode,v); if not ok or obj.token ~= ARGV[1] then return 0 end; return redis.call('SET',KEYS[1],ARGV[2],'EX',ARGV[3])";
+  const script = idempotencyClaimSetScript;
   const response = await fetch(cfg.url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
@@ -248,7 +249,7 @@ export async function cacheSetJsonIfTokenStrict(key: string, token: string, valu
 export async function cacheDeleteIfTokenStrict(key: string, token: string): Promise<boolean> {
   const cfg = redisConfig();
   if (!cfg) throw new Error('Shared Redis is not configured');
-  const script = "local v=redis.call('GET',KEYS[1]); if not v then return 0 end; local ok,obj=pcall(cjson.decode,v); if not ok or obj.token ~= ARGV[1] then return 0 end; return redis.call('DEL',KEYS[1])";
+  const script = idempotencyClaimDeleteScript;
   const response = await fetch(cfg.url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
