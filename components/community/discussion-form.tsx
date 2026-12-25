@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/interactive';
 import { useToast } from '@/components/ui/toast';
-import { messageFor, request } from '@/lib/client/request';
+import { fieldErrorsFor, messageFor, request } from '@/lib/client/request';
 
 import { CATEGORY_LABEL } from '@/lib/site/community';
 type Category = keyof typeof CATEGORY_LABEL;
@@ -21,17 +21,23 @@ export function DiscussionForm({ initial, onDone }: { initial?: Initial; onDone?
   const [tags, setTags] = useState(initial?.tags.join(', ') ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);
     setError('');
+    setFieldErrors({});
     const payload = { title, body, category, tags: tags.split(',').map(tag => tag.trim()).filter(Boolean) };
     const result = initial
       ? await request(`/api/community/discussions/${initial.id}`, { method: 'PATCH', body: payload })
       : await request<{ discussion: { id: string } }>('/api/community/discussions', { method: 'POST', body: payload });
     setSaving(false);
-    if (!result.ok) { setError(messageFor(result)); return; }
+    if (!result.ok) {
+      setError(messageFor(result));
+      setFieldErrors(fieldErrorsFor(result));
+      return;
+    }
     if (initial) {
       toast.success('Thread updated');
       onDone?.();
@@ -58,16 +64,19 @@ export function DiscussionForm({ initial, onDone }: { initial?: Initial; onDone?
       </fieldset>
       <label className="field">
         <span>Title</span>
-        <input className="input" required minLength={8} maxLength={160} value={title} onChange={e => setTitle(e.target.value)} placeholder={category === 'QUESTION' ? 'How do I prepare for the DBMS T2?' : 'Give your thread a clear title'} />
+        <input className="input" required minLength={8} maxLength={160} value={title} aria-invalid={Boolean(fieldErrors.title) || undefined} onChange={e => setTitle(e.target.value)} placeholder={category === 'QUESTION' ? 'How do I prepare for the DBMS T2?' : 'Give your thread a clear title'} />
+        {fieldErrors.title && <span className="field-error" role="alert">{fieldErrors.title}</span>}
       </label>
       <label className="field">
         <span>Details</span>
-        <textarea className="input" required rows={9} minLength={10} maxLength={10000} value={body} onChange={e => setBody(e.target.value)} placeholder="Add context, what you've tried, and links if helpful. Don't share personal information." />
+        <textarea className="input" required rows={9} minLength={10} maxLength={10000} value={body} aria-invalid={Boolean(fieldErrors.body) || undefined} onChange={e => setBody(e.target.value)} placeholder="Add context, what you've tried, and links if helpful. Don't share personal information." />
+        {fieldErrors.body && <span className="field-error" role="alert">{fieldErrors.body}</span>}
         <span className="field-help">{body.length.toLocaleString()} / 10,000 · plain text</span>
       </label>
       <label className="field">
         <span>Tags <span className="opt">(up to 5, comma separated)</span></span>
-        <input className="input" maxLength={200} value={tags} onChange={e => setTags(e.target.value)} placeholder="dbms, sem-4, t2" />
+        <input className="input" maxLength={200} value={tags} aria-invalid={Boolean(fieldErrors.tags) || undefined} onChange={e => setTags(e.target.value)} placeholder="dbms, sem-4, t2" />
+        {fieldErrors.tags && <span className="field-error" role="alert">{fieldErrors.tags}</span>}
       </label>
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="row" style={{ gap: 8 }}>

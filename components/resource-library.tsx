@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
 import { Pagination, usePaged } from '@/components/ui/interactive';
+import { useDebouncedValue } from '@/components/ui/use-debounced-value';
 import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
 import { STUDY_CATALOG } from '@/lib/study/catalog.mjs';
 import { useLocalStorageState } from '@/lib/use-local-storage';
@@ -98,8 +99,10 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     void Promise.resolve().then(() => refresh());
   }, [refresh]);
 
+  const debouncedResourceQuery = useDebouncedValue(resourceQuery, 200);
+
   const visibleSubmissions = useMemo(() => {
-    const query = resourceQuery.trim().toLowerCase();
+    const query = debouncedResourceQuery.trim().toLowerCase();
     return snapshot.submissions
       .filter(group => (semesterFilter === 'ALL' || String(group.semester) === semesterFilter)
         && (categoryFilter === 'ALL' || group.category === categoryFilter)
@@ -114,9 +117,9 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
           .filter(resource => !savedOnly || saved.includes(resource.id)),
       }))
       .filter(group => group.resources.length > 0);
-  }, [snapshot.submissions, snapshot.isAdmin, tab, resourceQuery, semesterFilter, categoryFilter, savedOnly, saved]);
+  }, [snapshot.submissions, snapshot.isAdmin, tab, debouncedResourceQuery, semesterFilter, categoryFilter, savedOnly, saved]);
 
-  const paged = usePaged(visibleSubmissions, 8, [tab, resourceQuery, semesterFilter, categoryFilter].join('|'));
+  const paged = usePaged(visibleSubmissions, 8, [tab, debouncedResourceQuery, semesterFilter, categoryFilter].join('|'));
 
   function showNotice(message: string) {
     setNotice(message);

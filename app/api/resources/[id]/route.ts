@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ResourceStatus } from '@prisma/client';
 import { z } from 'zod';
-import { requireAppUser } from '@/lib/auth/current-user';
+import { isModerator, requireAppUser } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { prisma } from '@/lib/prisma';
 import { verifyDriveUpload, deleteDriveUpload } from '@/lib/drive-upload';
+
+import { allowAsync } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,9 +25,10 @@ const actionSchema = z.object({
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (request.headers.get('origin') !== request.nextUrl.origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
+  if (!(await allowAsync('resources:moderate', request, 40, 60_000))) return json({ error: 'RATE_LIMITED' }, 429);
   const appUser = await requireAppUser();
   if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
-  if (appUser.user.role !== 'ADMIN') return json({ error: 'ADMIN_ONLY' }, 403);
+  if (!isModerator(appUser.user)) return json({ error: 'MODERATOR_OR_ADMIN_ONLY' }, 403);
 
   const { id } = await context.params;
   const bounded = await readJsonBounded(request, 8192);
@@ -58,6 +61,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
     const existing = await prisma.resource.findUnique({ where: { id } });
     if (!existing) return json({ error: 'RESOURCE_NOT_FOUND' }, 404);
+    if (existing.storageKey && appUser.user.role !== 'ADMIN') return json({ error: 'ADMIN_ONLY' }, 403);
     let sourceUrl = existing.sourceUrl;
     if (status === ResourceStatus.APPROVED && existing.storageKey) {
       if (!existing.sizeBytes || !existing.mimeType || !await verifyDriveUpload(existing.storageKey, existing.sizeBytes, existing.mimeType)) return json({ error: 'UPLOAD_NOT_VERIFIED' }, 409);
@@ -85,6 +89,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
 export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (request.headers.get('origin') !== request.nextUrl.origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
+  if (!(await allowAsync('resources:delete', request, 20, 60_000))) return json({ error: 'RATE_LIMITED' }, 429);
   const appUser = await requireAppUser();
   if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
   const { id } = await context.params;
@@ -92,9 +97,10 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   try {
     const resource = await prisma.resource.findUnique({ where: { id }, select: { uploaderId: true, status: true, storageKey: true } });
     if (!resource) return json({ error: 'RESOURCE_NOT_FOUND' }, 404);
-    if (appUser.user.role !== 'ADMIN' && (resource.uploaderId !== appUser.user.id || resource.status !== ResourceStatus.PENDING)) {
+    if (!isModerator(appUser.user) && (resource.uploaderId !== appUser.user.id || resource.status !== ResourceStatus.PENDING)) {
       return json({ error: 'PENDING_OWN_SUBMISSION_ONLY' }, 403);
     }
+    if (resource.storageKey && appUser.user.role !== 'ADMIN' && (resource.uploaderId !== appUser.user.id || resource.status !== ResourceStatus.PENDING)) return json({ error: 'ADMIN_ONLY' }, 403);
     if (resource.storageKey && resource.status === ResourceStatus.PENDING) await deleteDriveUpload(resource.storageKey);
     await prisma.resource.delete({ where: { id } });
     return json({ deleted: true });
