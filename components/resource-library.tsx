@@ -8,6 +8,7 @@ import { Pagination, usePaged } from '@/components/ui/interactive';
 import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
 import { STUDY_CATALOG } from '@/lib/study/catalog.mjs';
 import { useLocalStorageState } from '@/lib/use-local-storage';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { messageFor, request } from '@/lib/client/request';
 
 /** Resources the student saved for later, kept on the device and synced with their account. */
@@ -70,6 +71,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   const [reportingId, setReportingId] = useState('');
   const [reportReason, setReportReason] = useState('');
   const [resourceQuery, setResourceQuery] = useState(initialQuery);
+  const debouncedResourceQuery = useDebouncedValue(resourceQuery, 180);
   const [semesterFilter, setSemesterFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState(initialCategory);
   const [preview, setPreview] = useState<{ title: string; src: string; href: string } | null>(null);
@@ -96,7 +98,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   }, [refresh]);
 
   const visibleSubmissions = useMemo(() => {
-    const query = resourceQuery.trim().toLowerCase();
+    const query = debouncedResourceQuery.trim().toLowerCase();
     return snapshot.submissions
       .filter(group => (semesterFilter === 'ALL' || String(group.semester) === semesterFilter)
         && (categoryFilter === 'ALL' || group.category === categoryFilter)
@@ -111,9 +113,9 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
           .filter(resource => !savedOnly || saved.includes(resource.id)),
       }))
       .filter(group => group.resources.length > 0);
-  }, [snapshot.submissions, snapshot.isAdmin, tab, resourceQuery, semesterFilter, categoryFilter, savedOnly, saved]);
+  }, [snapshot.submissions, snapshot.isAdmin, tab, debouncedResourceQuery, semesterFilter, categoryFilter, savedOnly, saved]);
 
-  const paged = usePaged(visibleSubmissions, 8, [tab, resourceQuery, semesterFilter, categoryFilter].join('|'));
+  const paged = usePaged(visibleSubmissions, 8, [tab, debouncedResourceQuery, semesterFilter, categoryFilter].join('|'));
 
   function showNotice(message: string) {
     setNotice(message);
