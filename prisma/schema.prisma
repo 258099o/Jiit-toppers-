@@ -408,7 +408,7 @@ model Resource {
   @@index([campusId, createdAt])
   @@index([uploaderId, createdAt])
   @@index([reviewerId])
-  @@index([submissionId])
+  @@index([submissionId, status, createdAt])
   @@index([checksum])
   @@index([status, duplicateFlag, createdAt])
 }
@@ -428,6 +428,7 @@ model ResourceSubmission {
 
   @@unique([uploaderId, idempotencyKey])
   @@index([uploaderId, createdAt])
+  @@index([createdAt(sort: Desc)])
   @@index([semester, subjectName, category])
 }
 
@@ -444,6 +445,7 @@ model ResourceReport {
   reporter User     @relation("ResourceReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
 
   @@index([resourceId, createdAt])
+  @@index([resourceId, reporterId, resolvedAt])
   @@index([reporterId, createdAt])
   @@index([resolvedAt, createdAt])
 }
