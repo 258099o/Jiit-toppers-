@@ -26,6 +26,7 @@ export async function request<T>(url: string, init: { method?: string; body?: un
     const response = await fetch(url, {
       method: init.method ?? 'GET',
       headers: {
+        'X-Request-Id': crypto.randomUUID(),
         ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(init.idempotencyKey ? { 'Idempotency-Key': init.idempotencyKey } : {}),
       },
