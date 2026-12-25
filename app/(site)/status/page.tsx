@@ -2,8 +2,15 @@ import type { Metadata } from 'next';
 import { CheckCircle2, CircleSlash, TriangleAlert } from 'lucide-react';
 import { PageHeader } from '@/components/ui/display';
 import { serviceChecks, type ServiceState } from '@/lib/server/status';
+import { pageMetadata } from '@/lib/site/seo';
 
-export const metadata: Metadata = { title: 'Status', description: 'Whether sign-in, saved data, the JIIT portal, Topper and weather are working right now.' };
+export const metadata: Metadata = {
+  ...pageMetadata({
+    path: '/status',
+    title: 'Status',
+    description: 'Whether sign-in, saved data, the JIIT portal, Topper AI and weather are working right now.',
+  }),
+};
 export const dynamic = 'force-dynamic';
 
 const LABEL: Record<ServiceState, string> = { up: 'Working', down: 'Not working', off: 'Not set up' };

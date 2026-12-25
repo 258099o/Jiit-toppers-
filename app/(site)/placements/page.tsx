@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { pageMetadata } from '@/lib/site/seo';
 import Link from 'next/link';
 import { BriefcaseBusiness, Building2 } from 'lucide-react';
 import { PlacementsAnalytics } from '@/components/lazy-panels';
@@ -11,8 +10,7 @@ import { loadApprovedExperiences } from '@/lib/server/careers';
 export const metadata: Metadata = {
   ...pageMetadata({
     path: '/placements',
-    title: 'JIIT Placements: batch statistics and interview experiences',
-    description: 'JIIT placement statistics by graduating batch, package tiers, year-by-year trends and interview experiences.',
+
   }),
 };
 export const dynamic = 'force-dynamic';
