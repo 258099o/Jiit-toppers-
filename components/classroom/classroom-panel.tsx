@@ -5,6 +5,7 @@ import { leftoverSummary } from '@/lib/classroom/leftover.mjs';
 import { classroomIcs, classroomTasks } from '@/lib/classroom/planner.mjs';
 import { useState } from 'react';
 import { useClassroomData } from '@/components/classroom/classroom-provider';
+import { SkeletonCard } from '@/components/ui/display';
 import { CalendarPlus, CheckCircle2, ExternalLink, GraduationCap, Link2, ListPlus, Megaphone, Unlink } from 'lucide-react';
 import type { ClassroomWork } from '@/lib/server/classroom';
 
@@ -73,7 +74,7 @@ export function ClassroomPanel({ notice, compact = false }: { notice?: string; c
     <section id="classroom" className="card stack" aria-label="Google Classroom" style={{ scrollMarginTop: 90 }}>
       {head}
       {message && <p className="small" role="status">{message}</p>}
-      {data.status === 'loading' && <p className="small muted" role="status">Checking Classroom…</p>}
+      {data.status === 'loading' && <div role="status" aria-label="Checking Classroom"><SkeletonCard lines={3} /></div>}
       {(data.status === 'disconnected' || data.status === 'expired') && (
         <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
           <p className="small muted" style={{ margin: 0, flex: '1 1 260px' }}>

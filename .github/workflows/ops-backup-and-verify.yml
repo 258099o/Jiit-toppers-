@@ -1,0 +1,60 @@
+name: Production Ops (Backup & Health Rollback Check)
+
+on:
+  schedule:
+    - cron: '0 2 * * 0' # Every Sunday 02:00 UTC
+  workflow_dispatch:
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  db-backup:
+    if: github.event_name != 'deployment_status' && secrets.DATABASE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install postgresql-client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Run compressed pg_dump backup
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_DIR: backups
+        run: bash scripts/backup-db.sh
+      - name: Upload encrypted artifact (retained 14 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pg-backup-${{ github.run_id }}
+          path: backups/*.dump
+          retention-days: 14
+
+  post-deploy-health-check:
+    if: github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify production /api/health endpoint
+        env:
+          TARGET_URL: ${{ github.event.deployment_status.target_url }}
+        run: |
+          BASE="${TARGET_URL:-https://jiit-toppers.vercel.app}"
+          for attempt in 1 2 3; do
+            STATUS=$(curl -sS -o /dev/null -w "%{http_code}" "${BASE%/}/api/health" || echo "000")
+            echo "Attempt ${attempt}: ${BASE%/}/api/health -> HTTP ${STATUS}"
+            if [[ "$STATUS" == "200" ]]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Production health check failed after deploy."
+          exit 1
+      - name: Auto-rollback Vercel on failed health check
+        if: failure() && secrets.VERCEL_TOKEN != ''
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          npx vercel rollback --yes --token="$VERCEL_TOKEN"

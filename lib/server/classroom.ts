@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { NextRequest, NextResponse } from 'next/server';
+import { secureCookieOptions } from '@/lib/auth/cookie-options';
 import { readClassroomResponse, readGoogleToken } from '@/lib/classroom/upstream.mjs';
 import { classifyWork, sortWork } from '@/lib/classroom/leftover.mjs';
 
@@ -63,7 +64,10 @@ function open<T>(sealed: string | undefined, key: Buffer): T | null {
   }
 }
 
-const cookieBase = (request: NextRequest) => ({ httpOnly: true, secure: request.nextUrl.protocol === 'https:', sameSite: 'lax' as const, path: '/' });
+const cookieBase = (request: NextRequest) => {
+  const opts = secureCookieOptions(request, { maxAge: 600, sameSite: 'lax' });
+  return { httpOnly: opts.httpOnly, secure: opts.secure, sameSite: opts.sameSite, path: opts.path };
+};
 
 export function redirectUri(request: NextRequest) {
   return `${request.nextUrl.origin}/api/classroom/callback`;

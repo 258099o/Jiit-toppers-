@@ -95,39 +95,63 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         select: { id: true, kind: true, status: true, originalName: true, createdAt: true },
       });
 
+      const uniqueCodes = [...new Set(importInput.rows.map(row => row.code.toUpperCase()))];
+      const existingSubjects = await tx.studentSubject.findMany({
+        where: { termId, code: { in: uniqueCodes } },
+      });
+      const subjectByCode = new Map(existingSubjects.map(s => [s.code.toUpperCase(), s]));
+
+      const missingSubjects: Array<{ userId: string; termId: string; code: string; name: string; credits: number }> = [];
       for (const row of importInput.rows) {
         const code = row.code.toUpperCase();
-        const existingSubject = await tx.studentSubject.findUnique({ where: { termId_code: { termId, code } } });
-        if (existingSubject && existingSubject.userId !== auth.user.id) throw new Error('ACADEMIC_OWNERSHIP_CONFLICT');
-        if (existingSubject && (existingSubject.name.trim().toLocaleLowerCase() !== row.name.trim().toLocaleLowerCase() || Math.abs(Number(existingSubject.credits) - row.credits) > 1e-8)) {
-          throw new Error('ACADEMIC_SUBJECT_CONFLICT');
+        const existingSubject = subjectByCode.get(code);
+        if (existingSubject) {
+          if (existingSubject.userId !== auth.user.id) throw new Error('ACADEMIC_OWNERSHIP_CONFLICT');
+          if (existingSubject.name.trim().toLocaleLowerCase() !== row.name.trim().toLocaleLowerCase() || Math.abs(Number(existingSubject.credits) - row.credits) > 1e-8) {
+            throw new Error('ACADEMIC_SUBJECT_CONFLICT');
+          }
+        } else if (!missingSubjects.some(item => item.code === code)) {
+          missingSubjects.push({ userId: auth.user.id, termId, code, name: row.name, credits: row.credits });
         }
+      }
 
-        const subject = existingSubject ?? await tx.studentSubject.create({
-          data: { userId: auth.user.id, termId, code, name: row.name, credits: row.credits },
+      if (missingSubjects.length > 0) {
+        await tx.studentSubject.createMany({ data: missingSubjects, skipDuplicates: true });
+        const createdSubjects = await tx.studentSubject.findMany({
+          where: { termId, code: { in: missingSubjects.map(m => m.code) } },
         });
+        for (const s of createdSubjects) subjectByCode.set(s.code.toUpperCase(), s);
+      }
 
-        if (importInput.kind === 'GRADE_CARD') {
-          const grade = row as z.infer<typeof gradeRow>;
-          const values = {
-            gradePoint: grade.gradePoint,
-            letterGrade: grade.letterGrade,
-            marksObtained: grade.marksObtained,
-            maxMarks: grade.maxMarks,
-            source: 'CSV_IMPORT' as const,
-            sourceLabel: safeName,
-            observedAt: new Date(),
-            importId: importRecord.id,
-          };
-          await tx.gradeRecord.upsert({
-            where: { userId_termId_studentSubjectId: { userId: auth.user.id, termId, studentSubjectId: subject.id } },
-            create: { ...values, userId: auth.user.id, termId, studentSubjectId: subject.id },
-            update: values,
-          });
-        } else {
-          const attendance = row as z.infer<typeof attendanceRow>;
-          await tx.attendanceSnapshot.create({
-            data: {
+      const observedAt = new Date();
+      if (importInput.kind === 'GRADE_CARD') {
+        await Promise.all(
+          importInput.rows.map(row => {
+            const subject = subjectByCode.get(row.code.toUpperCase())!;
+            const grade = row as z.infer<typeof gradeRow>;
+            const values = {
+              gradePoint: grade.gradePoint,
+              letterGrade: grade.letterGrade,
+              marksObtained: grade.marksObtained,
+              maxMarks: grade.maxMarks,
+              source: 'CSV_IMPORT' as const,
+              sourceLabel: safeName,
+              observedAt,
+              importId: importRecord.id,
+            };
+            return tx.gradeRecord.upsert({
+              where: { userId_termId_studentSubjectId: { userId: auth.user.id, termId, studentSubjectId: subject.id } },
+              create: { ...values, userId: auth.user.id, termId, studentSubjectId: subject.id },
+              update: values,
+            });
+          }),
+        );
+      } else {
+        await tx.attendanceSnapshot.createMany({
+          data: importInput.rows.map(row => {
+            const subject = subjectByCode.get(row.code.toUpperCase())!;
+            const attendance = row as z.infer<typeof attendanceRow>;
+            return {
               userId: auth.user.id,
               termId,
               studentSubjectId: subject.id,
@@ -136,11 +160,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
               targetPercent: attendance.targetPercent,
               source: 'CSV_IMPORT',
               sourceLabel: safeName,
-              observedAt: new Date(),
+              observedAt,
               importId: importRecord.id,
-            },
-          });
-        }
+            };
+          }),
+        });
       }
 
       return { import: importRecord, importedRows: importInput.rows.length };
