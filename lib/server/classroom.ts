@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { NextRequest, NextResponse } from 'next/server';
+import { readClassroomResponse, readGoogleToken } from '@/lib/classroom/upstream.mjs';
 import { classifyWork, sortWork } from '@/lib/classroom/leftover.mjs';
 
 /**
@@ -102,15 +103,14 @@ async function tokenRequest(body: Record<string, string>) {
     signal: AbortSignal.timeout(8000),
     cache: 'no-store',
   });
-  if (!response.ok) return null;
-  return (await response.json()) as { access_token: string; refresh_token?: string; expires_in: number };
+  return readGoogleToken(response);
 }
 
 /** Exchanges the authorization code and stores the tokens for this user. */
 export async function finishAuthorization(request: NextRequest, response: NextResponse, code: string, userId: string) {
   const config = classroomConfig();
   if (!config) return false;
-  const token = await tokenRequest({ code, client_id: config.clientId, client_secret: config.clientSecret, redirect_uri: redirectUri(request), grant_type: 'authorization_code' });
+  const token = await tokenRequest({ code, client_id: config.clientId, client_secret: config.clientSecret, redirect_uri: redirectUri(request), grant_type: 'authorization_code' }).catch(() => null);
   response.cookies.delete(STATE_COOKIE);
   if (!token) return false;
   const tokens: Tokens = { uid: userId, refresh: token.refresh_token ?? null, access: token.access_token, exp: Date.now() + (token.expires_in - 60) * 1000 };
@@ -154,7 +154,7 @@ type Loaded =
  * the whole term first; see lib/classroom/leftover.mjs), recently turned-in
  * work, and recent announcements. Refreshes the access token when needed and re-seals it.
  */
-type Get = <T>(path: string) => Promise<T | null>;
+type Get = <T>(path: string, optionalStatuses?: number[]) => Promise<T | null>;
 
 /** The student's own Classroom API access: their sealed token, refreshed and re-sealed when needed. */
 async function classroomSession(request: NextRequest, response: NextResponse, userId: string): Promise<{ status: 'unconfigured' | 'disconnected' | 'expired' } | { status: 'ok'; get: Get }> {
@@ -171,27 +171,25 @@ async function classroomSession(request: NextRequest, response: NextResponse, us
     response.cookies.set(TOKEN_COOKIE, seal(tokens, config.key), { ...cookieBase(request), maxAge: 60 * 60 * 24 * 180 });
   }
 
-  const get = async <T,>(path: string): Promise<T | null> => {
+  const get = async <T,>(path: string, optionalStatuses: number[] = []): Promise<T | null> => {
     const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${tokens.access}` }, signal: AbortSignal.timeout(8000), cache: 'no-store' });
-    if (res.status === 401) throw new Error('UNAUTHORIZED');
-    return res.ok ? ((await res.json()) as T) : null;
+    return readClassroomResponse<T>(res, optionalStatuses);
   };
   return { status: 'ok', get };
 }
 
 export async function loadClassroom(request: NextRequest, response: NextResponse, userId: string): Promise<Loaded> {
-  const session = await classroomSession(request, response, userId);
-  if (session.status !== 'ok') return session;
-  const { get } = session;
-
   try {
+    const session = await classroomSession(request, response, userId);
+    if (session.status !== 'ok') return session;
+    const { get } = session;
     // Every active class (teachers rarely archive old ones), up to MAX_COURSES.
     type RawCourse = { id: string; name: string; section?: string; alternateLink: string };
     const raw: RawCourse[] = [];
     let pageToken = '';
     do {
       const page = await get<{ courses?: RawCourse[]; nextPageToken?: string }>(`/courses?studentId=me&courseStates=ACTIVE&pageSize=50${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`);
-      if (!page) { if (raw.length) break; return { status: 'error' }; }
+      if (!page) return { status: 'error' };
       raw.push(...(page.courses ?? []));
       pageToken = page.nextPageToken ?? '';
     } while (pageToken && raw.length < MAX_COURSES);
@@ -239,16 +237,16 @@ const attachmentsOf = (list: RawAttachment[] | undefined): MaterialAttachment[] 
  * contents on Drive are not read. Only courses the student is enrolled in.
  */
 export async function loadCourseMaterial(request: NextRequest, response: NextResponse, userId: string, courseId: string): Promise<{ status: 'unconfigured' | 'disconnected' | 'expired' | 'error' | 'not-found' } | { status: 'ok'; course: string; items: MaterialItem[]; materialsReadable: boolean }> {
-  const session = await classroomSession(request, response, userId);
-  if (session.status !== 'ok') return session;
-  const { get } = session;
   try {
-    const course = await get<{ id: string; name: string }>(`/courses/${encodeURIComponent(courseId)}`);
+    const session = await classroomSession(request, response, userId);
+    if (session.status !== 'ok') return session;
+    const { get } = session;
+    const course = await get<{ id: string; name: string }>(`/courses/${encodeURIComponent(courseId)}`, [403, 404]);
     if (!course) return { status: 'not-found' };
     const id = encodeURIComponent(course.id);
     const [work, materials, notes] = await Promise.all([
       get<{ courseWork?: { id: string; title?: string; description?: string; alternateLink: string; creationTime?: string; materials?: RawAttachment[] }[] }>(`/courses/${id}/courseWork?orderBy=updateTime%20desc&pageSize=60`),
-      get<{ courseWorkMaterial?: { id: string; title?: string; description?: string; alternateLink: string; creationTime?: string; materials?: RawAttachment[] }[] }>(`/courses/${id}/courseWorkMaterials?pageSize=60`),
+      get<{ courseWorkMaterial?: { id: string; title?: string; description?: string; alternateLink: string; creationTime?: string; materials?: RawAttachment[] }[] }>(`/courses/${id}/courseWorkMaterials?pageSize=60`, [403]),
       get<{ announcements?: { id: string; text?: string; alternateLink: string; updateTime: string; materials?: RawAttachment[] }[] }>(`/courses/${id}/announcements?pageSize=30`),
     ]);
     const items: MaterialItem[] = [

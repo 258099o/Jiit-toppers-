@@ -3,13 +3,10 @@
 import Link from 'next/link';
 import { leftoverSummary } from '@/lib/classroom/leftover.mjs';
 import { classroomIcs, classroomTasks } from '@/lib/classroom/planner.mjs';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useClassroomData } from '@/components/classroom/classroom-provider';
 import { CalendarPlus, CheckCircle2, ExternalLink, GraduationCap, Link2, ListPlus, Megaphone, Unlink } from 'lucide-react';
-import type { ClassroomAnnouncement, ClassroomWork } from '@/lib/server/classroom';
-
-type Data =
-  | { status: 'loading' | 'unconfigured' | 'disconnected' | 'expired' | 'error' }
-  | { status: 'ok'; courses: { id: string }[]; work: ClassroomWork[]; announcements: ClassroomAnnouncement[] };
+import type { ClassroomWork } from '@/lib/server/classroom';
 
 const NOTICE: Record<string, string> = {
   connected: 'Google Classroom is connected.',
@@ -53,24 +50,10 @@ const dueText = (iso: string) => new Intl.DateTimeFormat('en-IN', { weekday: 'sh
  * `compact` (the dashboard) shows the first few items and links to /classroom.
  */
 export function ClassroomPanel({ notice, compact = false }: { notice?: string; compact?: boolean }) {
-  const [data, setData] = useState<Data>({ status: 'loading' });
+  const { data, retry, disconnect } = useClassroomData();
   const [showDone, setShowDone] = useState(false);
   const [course, setCourse] = useState('');
   const [added, setAdded] = useState<string | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    fetch('/api/classroom', { cache: 'no-store' })
-      .then(r => r.json().catch(() => ({ status: 'error' })))
-      .then((body: Data) => alive && setData(body?.status ? body : { status: 'error' }))
-      .catch(() => alive && setData({ status: 'error' }));
-    return () => { alive = false; };
-  }, []);
-
-  const disconnect = async () => {
-    await fetch('/api/classroom/disconnect', { method: 'POST' }).catch(() => undefined);
-    setData({ status: 'disconnected' });
-  };
 
   const message = notice ? NOTICE[notice] : undefined;
   const head = (
@@ -78,12 +61,12 @@ export function ClassroomPanel({ notice, compact = false }: { notice?: string; c
       <h2><span aria-hidden="true" style={{ display: 'inline-flex' }}><GraduationCap size={18} /></span>Google Classroom</h2>
       {data.status === 'ok' && (compact
         ? <Link className="btn btn-ghost btn-sm" href="/classroom">Open Classroom</Link>
-        : <button type="button" className="btn btn-ghost btn-sm" onClick={disconnect}><Unlink size={14} aria-hidden="true" /> Disconnect</button>)}
+        : <button type="button" className="btn btn-ghost btn-sm" onClick={() => { void disconnect(); }}><Unlink size={14} aria-hidden="true" /> Disconnect</button>)}
     </div>
   );
 
   if (data.status === 'unconfigured') {
-    return message ? <p className="small muted" role="status">{message}</p> : null;
+    return <p className="small muted" role="status">{message ?? 'Google Classroom is not set up on this site yet.'}</p>;
   }
 
   return (
@@ -100,7 +83,8 @@ export function ClassroomPanel({ notice, compact = false }: { notice?: string; c
           <a className="btn btn-brand btn-sm" href="/api/classroom/connect"><Link2 size={14} aria-hidden="true" /> {data.status === 'expired' ? 'Reconnect' : 'Connect Classroom'}</a>
         </div>
       )}
-      {data.status === 'error' && <p className="small muted" role="status">Classroom could not be reached just now. Refresh in a minute.</p>}
+      {data.status === 'signed-out' && <p className="small"><Link href="/sign-in?next=/classroom">Sign in again</Link> to see your classes.</p>}
+      {data.status === 'error' && <p className="small muted" role="status">Classroom could not be reached just now. <button type="button" className="btn btn-ghost btn-sm" onClick={retry}>Try again</button></p>}
       {data.status === 'ok' && (() => {
         const courseNames = [...new Set(data.work.map(w => w.course))].sort();
         const work = course ? data.work.filter(w => w.course === course) : data.work;
