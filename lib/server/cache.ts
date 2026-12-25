@@ -10,6 +10,18 @@ async function redisFetch(input: string, init: RequestInit) {
   return redisCircuit.execute(async () => {
     const response = await fetch(input, init);
     if (!response.ok) throw new Error('Redis request failed');
+    // Upstash REST can report command failures in an HTTP 200 response.
+    // Count those as dependency failures too, including per-command pipeline errors.
+    const payload = await response.clone().json().catch(() => null) as
+      | { error?: string }
+      | Array<{ error?: string }>
+      | null;
+    if (payload && !Array.isArray(payload) && payload.error) {
+      throw new Error('Redis command failed');
+    }
+    if (Array.isArray(payload) && payload.some(item => item?.error)) {
+      throw new Error('Redis pipeline command failed');
+    }
     return response;
   });
 }
