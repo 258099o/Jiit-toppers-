@@ -127,6 +127,8 @@ export async function incrWindow(key: string, windowMs: number): Promise<number>
     ]);
     const count = results?.[0]?.result;
     if (typeof count === 'number' && Number.isFinite(count)) return count;
+    // A configured distributed limiter must never silently degrade to per-instance limits.
+    throw new Error('Distributed rate limiter unavailable');
   }
 
   const now = Date.now();
