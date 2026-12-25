@@ -52,3 +52,10 @@ export async function verifyDriveUpload(id: string, expectedSize: bigint, mime: 
   const data = await response.json();
   return data.id === id && data.size === expectedSize.toString() && data.mimeType === mime && !data.trashed && Array.isArray(data.parents) && data.parents.includes(process.env.DRIVE_UPLOAD_FOLDER_ID);
 }
+
+export async function deleteDriveUpload(id: string) {
+  const response = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?supportsAllDrives=true', {
+    method: 'DELETE', headers: { authorization: 'Bearer ' + await token() }, cache: 'no-store',
+  });
+  if (!response.ok && response.status !== 404) throw new Error('DRIVE_DELETE_FAILED');
+}
