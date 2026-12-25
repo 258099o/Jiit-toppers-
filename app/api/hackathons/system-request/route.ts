@@ -7,6 +7,7 @@ import { submitHackathonRequest } from '@/lib/hackathon-store';
 import { verifyHackathonUrlServer } from '@/lib/hackathon-url-check';
 import { validateHackathonSubmission } from '@/lib/hackathon-validation';
 import { verifyWebhookSignature } from '@/lib/http/webhook-verify.mjs';
+import { readTextBounded } from '@/lib/http/read-text-bounded.mjs';
 import { allowAsync } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
@@ -29,10 +30,14 @@ export async function POST(request: NextRequest) {
     return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   }
 
-  const rawBody = await request.text();
-  if (Buffer.byteLength(rawBody, 'utf8') > 32_000) {
-    return jsonNoStore({ error: 'REQUEST_TOO_LARGE' }, 413);
+  const boundedBody = await readTextBounded(request, 32_000);
+  if (!boundedBody.ok) {
+    return jsonNoStore(
+      { error: boundedBody.reason === 'TOO_LARGE' ? 'REQUEST_TOO_LARGE' : 'INVALID_BODY' },
+      boundedBody.reason === 'TOO_LARGE' ? 413 : 400,
+    );
   }
+  const rawBody = boundedBody.value;
 
   const webhookSigHeader = request.headers.get('x-webhook-signature');
   const syncSecret = process.env.HACKATHON_SYNC_SECRET?.trim() || '';
