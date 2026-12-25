@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { fixedWindowCount } from '@/lib/server/fixed-window-result.mjs';
+
 type CacheEntry = { value: unknown; expiresAt: number };
 type CounterEntry = { count: number; expiresAt: number };
 
@@ -132,8 +134,8 @@ export async function incrWindow(key: string, windowMs: number): Promise<number>
       ['INCR', key],
       ['PEXPIRE', key, safeMs, 'NX'],
     ]);
-    const count = results?.[0]?.result;
-    if (typeof count === 'number' && Number.isFinite(count)) return count;
+    const count = fixedWindowCount(results);
+    if (count !== null) return count;
     // A configured distributed limiter must never silently degrade to per-instance limits.
     throw new Error('Distributed rate limiter unavailable');
   }
