@@ -4,7 +4,6 @@ import net from 'node:net';
 import { isPrivateOrReservedIp } from './network/ip-address.mjs';
 import { validateOfficialHackathonUrl } from './hackathon-validation';
 
-
 export type ServerUrlCheckResult =
   | { ok: true; url: string; checkStatus: string }
   | { ok: false; code: string; error: string };
@@ -27,8 +26,8 @@ function requestPinnedHead(url: string, address: string, timeoutMs: number): Pro
       return;
     }
 
-    // Pin the TCP connection to the exact address already checked above.
-    // TLS still uses the original URL hostname for SNI and certificate checks.
+    // Pin the TCP connection to the exact address checked above. TLS still
+    // validates the original hostname and uses it for SNI/certificate checks.
     const pinnedLookup = ((
       _hostname: string,
       options: unknown,
@@ -78,7 +77,7 @@ export async function verifyHackathonUrlServer(
   } catch (error) {
     const code = (error as NodeJS.ErrnoException)?.code;
     if (code === 'ENOTFOUND' || code === 'EAI_NONAME') {
-      // Distinguish genuine NXDOMAIN (online DNS works) from an offline/sandboxed host
+      // Distinguish a real NXDOMAIN from an offline/sandboxed resolver.
       let dnsOnline = false;
       try {
         const probe = await lookupFn('github.com');
@@ -94,7 +93,6 @@ export async function verifyHackathonUrlServer(
           error: 'Official URL domain does not exist. Check the website address and try again.',
         };
       }
-      return { ok: true, url: staticCheck.url, checkStatus: 'UNVERIFIED_OFFLINE' };
     }
     return { ok: true, url: staticCheck.url, checkStatus: 'UNVERIFIED_OFFLINE' };
   }
@@ -108,43 +106,45 @@ export async function verifyHackathonUrlServer(
   }
 
   try {
-    try {
-      const response = await requestFn(staticCheck.url, addresses[0].address, 3500);
+    // Do not re-resolve the hostname when connecting: that would permit DNS
+    // rebinding between the safety check and the outbound request.
+    const response = await requestFn(staticCheck.url, addresses[0].address, 3500);
 
-      if (response.status >= 300 && response.status < 400) {
-        const loc = response.location;
-        if (loc) {
-          const resolvedLoc = new URL(loc, staticCheck.url).toString();
-          const locCheck = validateOfficialHackathonUrl(resolvedLoc);
-          if (!locCheck.ok) {
-            return {
-              ok: false,
-              code: 'UNSAFE_REDIRECT',
-              error: 'Official URL redirects to an unsafe or invalid destination.',
-            };
-          }
+    if (response.status >= 300 && response.status < 400) {
+      // Redirects are never followed. Validate the advertised destination
+      // syntactically so an unsafe redirect is reported to the submitter.
+      if (response.location) {
+        const resolvedLoc = new URL(response.location, staticCheck.url).toString();
+        const locCheck = validateOfficialHackathonUrl(resolvedLoc);
+        if (!locCheck.ok) {
+          return {
+            ok: false,
+            code: 'UNSAFE_REDIRECT',
+            error: 'Official URL redirects to an unsafe or invalid destination.',
+          };
         }
-        return { ok: true, url: staticCheck.url, checkStatus: 'VERIFIED_REACHABLE' };
       }
+      return { ok: true, url: staticCheck.url, checkStatus: 'VERIFIED_REACHABLE' };
+    }
 
-      if (
-        (response.status >= 200 && response.status < 300) ||
-        response.status === 403 ||
-        response.status === 405
-      ) {
-        return { ok: true, url: staticCheck.url, checkStatus: 'VERIFIED_REACHABLE' };
-      }
+    if (
+      (response.status >= 200 && response.status < 300) ||
+      response.status === 403 ||
+      response.status === 405
+    ) {
+      return { ok: true, url: staticCheck.url, checkStatus: 'VERIFIED_REACHABLE' };
+    }
 
-      if (response.status === 404 || response.status === 410) {
-        return {
-          ok: false,
-          code: 'URL_NOT_FOUND',
-          error: `Official URL returned HTTP ${response.status} (page not found).`,
-        };
-      }
+    if (response.status === 404 || response.status === 410) {
+      return {
+        ok: false,
+        code: 'URL_NOT_FOUND',
+        error: `Official URL returned HTTP ${response.status} (page not found).`,
+      };
+    }
 
-      return { ok: true, url: staticCheck.url, checkStatus: `HTTP_${response.status}` };
-    } catch {
+    return { ok: true, url: staticCheck.url, checkStatus: `HTTP_${response.status}` };
+  } catch {
     return { ok: true, url: staticCheck.url, checkStatus: 'UNVERIFIED_OFFLINE' };
   }
 }
