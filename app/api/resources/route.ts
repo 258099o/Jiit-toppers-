@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
+import { logEvent } from '@/lib/server/logger';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,7 +34,8 @@ function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const requestId = request.headers.get('x-request-id')?.slice(0, 80) ?? crypto.randomUUID();
   const appUser = await requireAppUser();
   if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
   const isAdmin = appUser.user.role === 'ADMIN';
@@ -87,7 +89,8 @@ export async function GET() {
     }));
 
     return json({ submissions, isAdmin, pendingReports, contributors, myApproved: mine });
-  } catch {
+  } catch (error) {
+    logEvent('error', 'resources.list.failed', { requestId, errorName: error instanceof Error ? error.name : 'UnknownError' });
     return json({ error: 'RESOURCES_UNAVAILABLE' }, 503);
   }
 }
@@ -146,7 +149,9 @@ export async function POST(request: NextRequest) {
     const submission = result.submission;
     if (!submission) return json({ error: 'RESOURCE_SUBMISSION_FAILED' }, 503);
     return json({ submission, message: 'Google Drive links submitted for admin review.' }, 201);
-  } catch {
+  } catch (error) {
+    const requestId = request.headers.get('x-request-id')?.slice(0, 80) ?? crypto.randomUUID();
+    logEvent('error', 'resources.submit.failed', { requestId, errorName: error instanceof Error ? error.name : 'UnknownError' });
     return json({ error: 'RESOURCE_SUBMISSION_FAILED' }, 503);
   }
 }
