@@ -17,6 +17,7 @@ export const metadata: Metadata = {
     path: '/campus',
     title: 'JIIT Noida Events, Clubs and Placements',
     description: 'Campus announcements, upcoming events, student clubs and placement updates at JIIT Noida.',
+
   }),
 };
 export const dynamic = 'force-dynamic';
