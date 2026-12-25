@@ -3,22 +3,27 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Prisma, PrismaClient, ResourceType } from '@prisma/client';
 
-test('resource submission idempotency keys are unique per account', {
+test('resource submission idempotency is unique per account under concurrent inserts', {
   skip: process.env.RUN_DB_INTEGRATION !== '1',
 }, async () => {
   const prisma = new PrismaClient();
-  let userId;
+  const userIds = [];
   try {
-    const user = await prisma.user.create({
-      data: { email: `ci-${randomUUID()}@example.invalid`, name: 'CI integration test' },
-      select: { id: true },
-    });
-    userId = user.id;
+    const [firstUser, secondUser] = await Promise.all([
+      prisma.user.create({
+        data: { email: `ci-${randomUUID()}@example.invalid`, name: 'CI idempotency test A' },
+        select: { id: true },
+      }),
+      prisma.user.create({
+        data: { email: `ci-${randomUUID()}@example.invalid`, name: 'CI idempotency test B' },
+        select: { id: true },
+      }),
+    ]);
+    userIds.push(firstUser.id, secondUser.id);
 
     const idempotencyKey = randomUUID();
     const requestHash = 'a'.repeat(64);
     const input = {
-      uploaderId: user.id,
       subjectName: 'CI idempotency test',
       semester: 1,
       category: ResourceType.NOTE,
@@ -26,20 +31,45 @@ test('resource submission idempotency keys are unique per account', {
       requestHash,
     };
 
-    const created = await prisma.resourceSubmission.create({ data: input });
-    assert.equal(created.idempotencyKey, idempotencyKey);
-
-    await assert.rejects(
-      prisma.resourceSubmission.create({ data: input }),
-      error => error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002',
+    const attempts = await Promise.allSettled([
+      prisma.resourceSubmission.create({ data: { ...input, uploaderId: firstUser.id } }),
+      prisma.resourceSubmission.create({ data: { ...input, uploaderId: firstUser.id } }),
+    ]);
+    assert.equal(attempts.filter(result => result.status === 'fulfilled').length, 1);
+    const rejected = attempts.find(result => result.status === 'rejected');
+    assert.ok(rejected && rejected.status === 'rejected');
+    assert.ok(
+      rejected.reason instanceof Prisma.PrismaClientKnownRequestError
+        && rejected.reason.code === 'P2002',
+      'the concurrent duplicate must be rejected by the database unique constraint',
     );
 
+    // The same key is intentionally valid for a different uploader.
+    const secondAccountSubmission = await prisma.resourceSubmission.create({
+      data: { ...input, uploaderId: secondUser.id },
+    });
+    assert.equal(secondAccountSubmission.idempotencyKey, idempotencyKey);
+
     const replay = await prisma.resourceSubmission.findUnique({
-      where: { uploaderId_idempotencyKey: { uploaderId: user.id, idempotencyKey } },
+      where: {
+        uploaderId_idempotencyKey: {
+          uploaderId: firstUser.id,
+          idempotencyKey,
+        },
+      },
     });
     assert.equal(replay?.requestHash, requestHash);
+
+    const rlsState = await prisma.$queryRaw`
+      SELECT relrowsecurity AS enabled
+      FROM pg_class
+      WHERE oid = '"ResourceSubmission"'::regclass
+    `;
+    assert.equal(rlsState[0]?.enabled, true, 'resource submissions must have RLS enabled');
   } finally {
-    if (userId) await prisma.user.delete({ where: { id: userId } });
+    if (userIds.length) {
+      await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+    }
     await prisma.$disconnect();
   }
 });
