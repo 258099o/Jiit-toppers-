@@ -85,7 +85,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
 
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch('/api/resources?page=1&limit=200', { cache: 'no-store' });
+      const response = await fetch('/api/resources?page=1&limit=50', { cache: 'no-store' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error === 'AUTH_REQUIRED' ? 'Sign in to access the resource library.' : data.error || 'Could not load resources.');
       setSnapshot(data as Snapshot);
