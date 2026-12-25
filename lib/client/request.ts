@@ -1,3 +1,5 @@
+import { normalizeApiIssues } from '@/lib/client/api-errors.mjs';
+
 /** Small typed wrapper around fetch for this app's JSON APIs. Never throws. */
 export type ApiIssue = { path: string; message: string };
 export type ApiResult<T> =
@@ -68,15 +70,11 @@ export async function request<T = unknown>(url: string, init: RequestOptions = {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const rawIssues = Array.isArray(data?.issues) ? data.issues : Array.isArray(data?.details?.issues) ? data.details.issues : [];
       return {
         ok: false,
         status: response.status,
         error: String(data?.error ?? 'REQUEST_FAILED'),
-        issues: rawIssues.map((issue: { path?: unknown; message?: unknown }) => ({
-          path: Array.isArray(issue.path) ? issue.path.join('.') : typeof issue.path === 'string' ? issue.path : '',
-          message: typeof issue.message === 'string' ? issue.message : 'Invalid value',
-        })),
+        issues: normalizeApiIssues(data),
         message: typeof data?.message === 'string' ? data.message : undefined,
       };
     }
