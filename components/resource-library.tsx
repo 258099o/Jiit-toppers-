@@ -147,8 +147,15 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
           const init = await fetch('/api/resources/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ semester: Number(semester), subjectName: subjectName.trim(), category, name: file.name, size: file.size }) });
           const data = await init.json();
           if (!init.ok) throw new Error(data.error || 'Could not start upload');
-          const uploaded = await fetch(data.url, { method: 'PUT', headers: { 'Content-Type': data.mime }, body: file });
-          if (!uploaded.ok) throw new Error('Upload failed: ' + file.name);
+          try {
+            const uploaded = await fetch(data.url, { method: 'PUT', headers: { 'Content-Type': data.mime }, body: file });
+            if (!uploaded.ok) throw new Error('Upload failed: ' + file.name);
+            const finalized = await fetch('/api/resources/upload/' + encodeURIComponent(data.id), { method: 'POST' });
+            if (!finalized.ok) throw new Error('Could not verify upload: ' + file.name);
+          } catch (error) {
+            await fetch('/api/resources/' + encodeURIComponent(data.id), { method: 'DELETE' }).catch(() => null);
+            throw error;
+          }
           setFiles(current => current.filter(item => item !== file));
         }
         showNotice('Files submitted for admin review.'); await refresh();
@@ -269,7 +276,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
         <label>Category<select value={category} onChange={event => setCategory(event.target.value)}>{CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
 
-      <p className="jt-lead">Paste Google Drive or Google Docs links. Set sharing access to “Anyone with the link – Viewer” so classmates can open approved resources.</p>
+      <p className="jt-lead">Choose files or paste Google Drive or Google Docs links. Set sharing access to “Anyone with the link – Viewer” so classmates can open approved resources.</p>
       <label>Upload files (PDF, DOC/DOCX, PPT/PPTX; 20 MB each)<input type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx" disabled={submitting} onChange={event => {
         const selected = Array.from(event.target.files ?? []);
         if (selected.length > 10 || selected.some(file => !/\.(pdf|docx?|pptx?)$/i.test(file.name) || file.size < 1 || file.size > 20 * 1024 * 1024)) { setError('Select up to 10 supported files, each no larger than 20 MB.'); event.target.value = ''; return; }
