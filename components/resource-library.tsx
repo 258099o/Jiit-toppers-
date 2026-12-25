@@ -96,7 +96,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     void Promise.resolve().then(() => refresh());
