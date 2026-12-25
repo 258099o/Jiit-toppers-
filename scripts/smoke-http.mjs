@@ -20,6 +20,7 @@ const health = await request('/api/health');
 assert.equal(health.headers.get('cache-control'), 'no-store', 'health responses must not be cached');
 const healthBody = await health.json();
 assert.equal(healthBody.services?.database, 'connected', 'health check must reach the disposable PostgreSQL database');
+assert.equal(healthBody.services?.schema, 'ready', 'health check must verify the resource idempotency columns and unique index');
 assert.ok([200, 503].includes(health.status), 'health should be healthy or explicitly degraded');
 if (health.status === 503) {
   assert.equal(healthBody.status, 'degraded');
