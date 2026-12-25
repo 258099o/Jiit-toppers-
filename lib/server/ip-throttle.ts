@@ -17,7 +17,13 @@ declare global {
 if (!globalThis.__jtRateBuckets) globalThis.__jtRateBuckets = buckets;
 
 export function clientIp(request: NextRequest) {
-  return request.headers.get('x-real-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+  const realIp = request.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
+  // When a trusted reverse proxy appends to X-Forwarded-For, the right-most
+  // value is the address it observed; the left-most value can be client-forged.
+  const forwarded = request.headers.get('x-forwarded-for');
+  const chain = forwarded?.split(',').map(value => value.trim()).filter(Boolean) ?? [];
+  return chain.at(-1) ?? 'unknown';
 }
 
 export function allow(scope: string, request: NextRequest, max: number, windowMs: number) {
