@@ -2,7 +2,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { sameOrigin } from '@/lib/http/api';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { allow } from '@/lib/server/ip-throttle';
+import { allowAsync } from '@/lib/server/ip-throttle'
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!allow('assistant', request, 20, 60_000)) {
+  if (!(await allowAsync('assistant', request, 20, 60_000))) {
     return NextResponse.json(
       { error: 'RATE_LIMITED', reply: 'Too many questions. Please try again shortly.' },
       { status: 429 }
