@@ -17,6 +17,13 @@ const CSP = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Vercel's edge can negotiate modern compressed responses; Next's own
+  // compression remains enabled for self-hosted deployments as well.
+  compress: true,
+  poweredByHeader: false,
+  images: {
+    formats: ['image/avif', 'image/webp'],
+  },
   async headers() {
     return [
       {
