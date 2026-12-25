@@ -8,6 +8,7 @@ export const metadata: Metadata = {
     path: '/hackathons',
     title: 'JIIT Hackathons: verified upcoming student competitions',
     description: 'Discover verified hackathons and student competitions from JIIT and across India.',
+
   }),
 };
 export const dynamic = 'force-dynamic';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Prisma, PrismaClient, ResourceType } from '@prisma/client';
+
 
 test('resource submission idempotency is unique per account under concurrent inserts', {
   skip: process.env.RUN_DB_INTEGRATION !== '1',

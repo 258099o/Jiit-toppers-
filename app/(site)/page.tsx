@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { HomeStage } from '@/components/home/home-stage';
-import { HomeFeatureShowcase } from '@/components/home/home-feature-showcase';
 import { LegacyHashRedirect } from '@/components/landing/legacy-hash-redirect';
 import { NavIcon } from '@/components/shell/nav-icon';
 import { loadMessMenus } from '@/lib/server/mess';
@@ -78,7 +77,6 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
           ))}
         </nav>
       </div>
-      <HomeFeatureShowcase />
     </>
   );
 }

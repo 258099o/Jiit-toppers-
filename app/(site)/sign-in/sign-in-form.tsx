@@ -107,7 +107,7 @@ export function SignInForm({ next, domains, collegeOnly }: { next: string; domai
         <form className="stack stack-sm" onSubmit={verify} noValidate>
           <label className="field">
             <span><KeyRound size={14} aria-hidden="true" /> Code from the email</span>
-            <input className="input otp-input" inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={code} onChange={e => setCode(e.target.value)} placeholder="123456" />
+            <input className="input otp-input" inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={code} aria-invalid={Boolean(message) || undefined} onChange={e => setCode(e.target.value)} placeholder="123456" />
           </label>
           <Button variant="brand" type="submit" loading={busy} disabled={code.replace(/\s/g, '').length < 6}>Sign in with code</Button>
         </form>
@@ -124,7 +124,7 @@ export function SignInForm({ next, domains, collegeOnly }: { next: string; domai
     <form className="stack" onSubmit={send} noValidate>
       <label className="field">
         <span>{collegeOnly ? 'College email' : 'College or personal email'}</span>
-        <input className="input" id="signin-email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} placeholder={`enrollment@mail.${domains[0]}`} aria-describedby="signin-email-hint" />
+        <input className="input" id="signin-email" type="email" autoComplete="email" required maxLength={254} value={email} aria-invalid={Boolean(message) || undefined} onChange={event => setEmail(event.target.value)} placeholder={`enrollment@mail.${domains[0]}`} aria-describedby="signin-email-hint" />
         <span id="signin-email-hint" className="field-help">
           {college
             ? <span className="badge badge-accent"><GraduationCap size={12} aria-hidden="true" /> JIIT college email, you&apos;ll get the verified badge</span>

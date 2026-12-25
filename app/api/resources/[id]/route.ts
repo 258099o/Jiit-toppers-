@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ResourceStatus } from '@prisma/client';
 import { z } from 'zod';
-import { requireAppUser } from '@/lib/auth/current-user';
+import { isModerator, requireAppUser } from '@/lib/auth/current-user';
+import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { prisma } from '@/lib/prisma';
+import { allowAsync } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,12 +22,20 @@ const actionSchema = z.object({
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (request.headers.get('origin') !== request.nextUrl.origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
+  if (!(await allowAsync('resources:moderate', request, 40, 60_000))) return json({ error: 'RATE_LIMITED' }, 429);
   const appUser = await requireAppUser();
   if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
-  if (appUser.user.role !== 'ADMIN') return json({ error: 'ADMIN_ONLY' }, 403);
+  if (!isModerator(appUser.user)) return json({ error: 'MODERATOR_OR_ADMIN_ONLY' }, 403);
 
   const { id } = await context.params;
-  const parsed = actionSchema.safeParse(await request.json().catch(() => null));
+  const bounded = await readJsonBounded(request, 16_000);
+  if (!bounded.ok) {
+    return json(
+      { error: bounded.reason === 'TOO_LARGE' ? 'REQUEST_TOO_LARGE' : 'INVALID_JSON' },
+      bounded.reason === 'TOO_LARGE' ? 413 : 400,
+    );
+  }
+  const parsed = actionSchema.safeParse(bounded.value);
   if (!parsed.success) return json({ error: 'INVALID_ADMIN_ACTION' }, 400);
 
   try {
@@ -69,6 +79,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
 export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (request.headers.get('origin') !== request.nextUrl.origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
+  if (!(await allowAsync('resources:delete', request, 20, 60_000))) return json({ error: 'RATE_LIMITED' }, 429);
   const appUser = await requireAppUser();
   if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
   const { id } = await context.params;
@@ -76,7 +87,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   try {
     const resource = await prisma.resource.findUnique({ where: { id }, select: { uploaderId: true, status: true } });
     if (!resource) return json({ error: 'RESOURCE_NOT_FOUND' }, 404);
-    if (appUser.user.role !== 'ADMIN' && (resource.uploaderId !== appUser.user.id || resource.status !== ResourceStatus.PENDING)) {
+    if (!isModerator(appUser.user) && (resource.uploaderId !== appUser.user.id || resource.status !== ResourceStatus.PENDING)) {
       return json({ error: 'PENDING_OWN_SUBMISSION_ONLY' }, 403);
     }
     await prisma.resource.delete({ where: { id } });

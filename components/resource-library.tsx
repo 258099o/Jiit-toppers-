@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
 import { Pagination, usePaged } from '@/components/ui/interactive';
+import { useDebouncedValue } from '@/components/ui/use-debounced-value';
 import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
 import { STUDY_CATALOG } from '@/lib/study/catalog.mjs';
 import { useLocalStorageState } from '@/lib/use-local-storage';
@@ -97,6 +98,8 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   useEffect(() => {
     void Promise.resolve().then(() => refresh());
   }, [refresh]);
+
+  const debouncedResourceQuery = useDebouncedValue(resourceQuery, 200);
 
   const visibleSubmissions = useMemo(() => {
     const query = debouncedResourceQuery.trim().toLowerCase();

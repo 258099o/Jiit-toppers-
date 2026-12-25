@@ -1,11 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ResourceStatus, ResourceType } from '@prisma/client';
 import { z } from 'zod';
-import { requireAppUser } from '@/lib/auth/current-user';
-import { prisma } from '@/lib/prisma';
+import { isModerator, requireAppUser } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { logEvent } from '@/lib/server/logger';
-import { hashResourceSubmission, isGoogleDriveUrl, isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
+
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,23 +23,26 @@ function json(body: unknown, status = 200) {
 }
 
 export async function GET(request: NextRequest) {
-  const requestId = request.headers.get('x-request-id')?.slice(0, 80) ?? crypto.randomUUID();
+
   const appUser = await requireAppUser();
   if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
-  const isAdmin = appUser.user.role === 'ADMIN';
+  const canModerate = isModerator(appUser.user);
+
+  const { page, limit, skip } = parseResourcesPagination(request.nextUrl.searchParams);
 
   try {
     const submissions = await prisma.resourceSubmission.findMany({
-      where: isAdmin ? {} : { OR: [
+      where: canModerate ? {} : { OR: [
         { resources: { some: { status: ResourceStatus.APPROVED } } },
         { uploaderId: appUser.user.id },
       ] },
       orderBy: { createdAt: 'desc' },
-      take: 200,
+      skip,
+      take: limit,
       include: {
         uploader: { select: { name: true } },
         resources: {
-          where: isAdmin ? {} : { OR: [
+          where: canModerate ? {} : { OR: [
             { status: ResourceStatus.APPROVED },
             { status: ResourceStatus.PENDING, uploaderId: appUser.user.id },
           ] },
@@ -49,13 +50,13 @@ export async function GET(request: NextRequest) {
           select: {
             id: true, title: true, originalName: true, sourceUrl: true,
             status: true, duplicateFlag: true, rejectionNote: true, createdAt: true,
-            reports: isAdmin ? { where: { resolvedAt: null }, include: { reporter: { select: { name: true } } } } : false,
+            reports: canModerate ? { where: { resolvedAt: null }, include: { reporter: { select: { name: true } } } } : false,
           },
         },
       },
     });
 
-    const pendingReports = isAdmin
+    const pendingReports = canModerate
       ? await prisma.resourceReport.count({ where: { resolvedAt: null } })
       : 0;
 
@@ -78,15 +79,14 @@ export async function GET(request: NextRequest) {
       you: t.uploaderId === appUser.user.id,
     }));
 
-    return json({ submissions, isAdmin, pendingReports, contributors, myApproved: mine });
-  } catch (error) {
-    logEvent('error', 'resources.list.failed', { requestId, errorName: error instanceof Error ? error.name : 'UnknownError' });
+
     return json({ error: 'RESOURCES_UNAVAILABLE' }, 503);
   }
 }
 
 export async function POST(request: NextRequest) {
   if (request.headers.get('origin') !== request.nextUrl.origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
+  if (!(await allowAsync('resources:post', request, 15, 60_000))) return json({ error: 'RATE_LIMITED' }, 429);
   const appUser = await requireAppUser();
   if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
 
@@ -98,18 +98,18 @@ export async function POST(request: NextRequest) {
   if (!isValidIdempotencyKey(idempotencyKey)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
   const requestHash = hashResourceSubmission(parsed.data);
 
+  const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
+  if (!isValidIdempotencyKey(idempotencyKey, 80)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
+  const requestHash = hashResourceSubmission(parsed.data);
+
   try {
-    // Serialize all submissions by account so distinct keys cannot race the quota.
-    // The key and payload hash make retries safe and reject accidental key reuse.
-    const result = await prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`resource-submission-quota:${appUser.user.id}`}, 0))`;
 
       const existing = await tx.resourceSubmission.findUnique({
         where: { uploaderId_idempotencyKey: { uploaderId: appUser.user.id, idempotencyKey } },
         include: { resources: true, uploader: { select: { name: true } } },
       });
       if (existing) {
-        return { kind: existing.requestHash === requestHash ? 'replayed' as const : 'conflict' as const, submission: existing };
+
       }
 
       const since = new Date(Date.now() - 15 * 60_000);
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      // One bulk insert replaces up to 30 sequential INSERTs in the transaction.
+
       await tx.resource.createMany({
         data: parsed.data.links.map(link => ({
           title: link.title,
@@ -150,12 +150,7 @@ export async function POST(request: NextRequest) {
 
     if (result.kind === 'conflict') return json({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
     if (result.kind === 'limited') return json({ error: 'RATE_LIMITED', message: 'Please wait before submitting more resource groups.' }, 429);
-    const submission = result.submission;
-    if (!submission) return json({ error: 'RESOURCE_SUBMISSION_FAILED' }, 503);
-    return json({ submission, message: 'Google Drive links submitted for admin review.' }, result.kind === 'replayed' ? 200 : 201);
-  } catch (error) {
-    const requestId = request.headers.get('x-request-id')?.slice(0, 80) ?? crypto.randomUUID();
-    logEvent('error', 'resources.submit.failed', { requestId, errorName: error instanceof Error ? error.name : 'UnknownError' });
+
     return json({ error: 'RESOURCE_SUBMISSION_FAILED' }, 503);
   }
 }

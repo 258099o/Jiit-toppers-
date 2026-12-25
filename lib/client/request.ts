@@ -16,26 +16,36 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function messageFor(result: { error: string; issues?: { path?: string; message: string }[] }) {
-  const issue = result.issues?.[0];
-  if (issue) return issue.path ? `${issue.path.replace(/\./g, " ")}: ${issue.message}` : issue.message;
+  const issues = result.issues ?? [];
+  if (issues.length > 0) {
+    return issues
+      .slice(0, 3)
+      .map(issue => (issue.path ? `${issue.path.replace(/\./g, ' ')}: ${issue.message}` : issue.message))
+      .join(' · ');
+  }
   return MESSAGES[result.error] ?? 'Something went wrong. Please try again.';
 }
 
-export async function request<T>(url: string, init: { method?: string; body?: unknown; timeoutMs?: number; idempotencyKey?: string } = {}): Promise<ApiResult<T>> {
+
   try {
+    const headers: Record<string, string> = {};
+    if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (init.idempotencyKey) headers['Idempotency-Key'] = init.idempotencyKey;
+
     const response = await fetch(url, {
       method: init.method ?? 'GET',
-      headers: {
-        'X-Request-Id': crypto.randomUUID(),
-        ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        ...(init.idempotencyKey ? { 'Idempotency-Key': init.idempotencyKey } : {}),
-      },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(Math.min(60_000, Math.max(1_000, init.timeoutMs ?? 15_000))),
+
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) return { ok: false, status: response.status, error: String(data?.error ?? 'REQUEST_FAILED'), issues: Array.isArray(data?.issues) ? data.issues : undefined, message: typeof data?.message === 'string' ? data.message : undefined };
+    if (!response.ok) {
+      return {
+        ok: false,
+        status: response.status,
+        error: String(data?.error ?? 'REQUEST_FAILED'),
+        issues: Array.isArray(data?.issues) ? data.issues : undefined,
+        message: typeof data?.message === 'string' ? data.message : undefined,
+      };
+    }
     return { ok: true, data: data as T };
   } catch (error) {
     if (error instanceof DOMException && error.name === 'TimeoutError') {

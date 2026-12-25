@@ -87,11 +87,13 @@ export function PlacementsAnalytics() {
             <div className="place-fact"><dt>Companies visited</dt><dd>{batch.companiesVisited || '—'}</dd></div>
           </dl>
           {batch.offerTiers.length > 0 && (
-            <table className="place-tiers">
-              <caption className="small muted">Offers by package range</caption>
-              <thead><tr><th scope="col">Package range</th><th scope="col">Companies</th><th scope="col">Offers</th></tr></thead>
-              <tbody>{batch.offerTiers.map(t => <tr key={t.label}><td>{t.label}</td><td>{t.companies}</td><td>{t.offers}</td></tr>)}</tbody>
-            </table>
+            <div className="table-wrap">
+              <table className="place-tiers">
+                <caption className="small muted">Offers by package range</caption>
+                <thead><tr><th scope="col">Package range</th><th scope="col">Companies</th><th scope="col">Offers</th></tr></thead>
+                <tbody>{batch.offerTiers.map(t => <tr key={t.label}><td>{t.label}</td><td>{t.companies}</td><td>{t.offers}</td></tr>)}</tbody>
+              </table>
+            </div>
           )}
         </section>
       ) : null}
