@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
 import { activeAuthProvider } from '@/lib/auth/identity';
 import { getAllCircuitBreakerSnapshots } from '@/lib/http/circuit-breaker.mjs';
 import { getLatencyStats, recordRouteLatency } from '@/lib/observability/telemetry.mjs';
@@ -7,7 +7,7 @@ import { getCacheHealth } from '@/lib/server/cache';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   const start = performance.now();
   const authConfigured = Boolean(activeAuthProvider());
   const databaseConfigured = Boolean(process.env.DATABASE_URL);
