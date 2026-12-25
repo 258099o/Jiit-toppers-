@@ -1,12 +1,15 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { secureCookieOptions } from '@/lib/auth/cookie-options';
 import {
   ADMIN_SESSION_COOKIE,
   createAdminSessionToken,
+  isAdminTotpRequired,
   isLocalAdminAuthConfigured,
   verifyAdminKey,
 } from '@/lib/auth/hackathon-admin';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
+import { allowAsync } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,12 +24,17 @@ function jsonNoStore(body: unknown, status = 200) {
 const loginSchema = z
   .object({
     adminKey: z.string().min(1).max(256),
+    totpCode: z.string().regex(/^\d{6}$/).optional(),
   })
   .strict();
 
 export async function POST(request: NextRequest) {
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
+  }
+
+  if (!(await allowAsync('hackathons:admin-login', request, 5, 15 * 60_000))) {
+    return jsonNoStore({ error: 'RATE_LIMITED', message: 'Too many attempts. Try again later.' }, 429);
   }
 
   if (!isLocalAdminAuthConfigured()) {
@@ -45,9 +53,13 @@ export async function POST(request: NextRequest) {
   }
 
   const parsed = loginSchema.safeParse(bounded.value);
-  if (!parsed.success || !verifyAdminKey(parsed.data.adminKey)) {
+  if (!parsed.success || !verifyAdminKey(parsed.data.adminKey, parsed.data.totpCode)) {
     return jsonNoStore(
-      { error: 'INVALID_ADMIN_KEY', message: 'Invalid Admin key.' },
+      {
+        error: 'INVALID_ADMIN_KEY',
+        totpRequired: isAdminTotpRequired(),
+        message: isAdminTotpRequired() ? 'Invalid Admin key or 2FA code.' : 'Invalid Admin key.',
+      },
       401,
     );
   }
@@ -58,13 +70,11 @@ export async function POST(request: NextRequest) {
   }
 
   const response = jsonNoStore({ isAdmin: true });
-  response.cookies.set(ADMIN_SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: 'strict',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
-    maxAge: 60 * 60 * 6,
-  });
+  response.cookies.set(
+    ADMIN_SESSION_COOKIE,
+    token,
+    secureCookieOptions(request, { maxAge: 60 * 60 * 6, sameSite: 'strict' }),
+  );
   return response;
 }
 
@@ -74,12 +84,10 @@ export async function DELETE(request: NextRequest) {
   }
 
   const response = jsonNoStore({ isAdmin: false });
-  response.cookies.set(ADMIN_SESSION_COOKIE, '', {
-    httpOnly: true,
-    sameSite: 'strict',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
-    maxAge: 0,
-  });
+  response.cookies.set(
+    ADMIN_SESSION_COOKIE,
+    '',
+    secureCookieOptions(request, { maxAge: 0, sameSite: 'strict' }),
+  );
   return response;
 }

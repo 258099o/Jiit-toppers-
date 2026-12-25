@@ -6,7 +6,8 @@ import {
 import { submitHackathonRequest } from '@/lib/hackathon-store';
 import { verifyHackathonUrlServer } from '@/lib/hackathon-url-check';
 import { validateHackathonSubmission } from '@/lib/hackathon-validation';
-import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
+import { verifyWebhookSignature } from '@/lib/http/webhook-verify.mjs';
+import { allowAsync } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,10 +22,25 @@ function jsonNoStore(body: unknown, status = 200) {
 /**
  * Automated / external system feed endpoint.
  * SECURITY INVARIANT: Even authenticated system requests ONLY create PENDING items.
- * Nothing is ever auto-published to the dashboard without explicit Admin approval.
+ * Supports either `Authorization: Bearer` or signed HMAC `x-webhook-signature` (`t=...,v1=...`).
  */
 export async function POST(request: NextRequest) {
-  const hasSyncSecret = verifySystemSyncBearer(request.headers.get('authorization'));
+  if (!(await allowAsync('hackathons:system-request', request, 20, 60_000))) {
+    return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  }
+
+  const rawBody = await request.text();
+  if (Buffer.byteLength(rawBody, 'utf8') > 32_000) {
+    return jsonNoStore({ error: 'REQUEST_TOO_LARGE' }, 413);
+  }
+
+  const webhookSigHeader = request.headers.get('x-webhook-signature');
+  const syncSecret = process.env.HACKATHON_SYNC_SECRET?.trim() || '';
+  const hasWebhookSig = Boolean(
+    webhookSigHeader && syncSecret.length >= 16 && verifyWebhookSignature({ rawBody, signatureHeader: webhookSigHeader, secret: syncSecret }).ok,
+  );
+  const hasSyncSecret = hasWebhookSig || verifySystemSyncBearer(request.headers.get('authorization'));
+
   let actorId: string | null = null;
   let actorEmail: string | null = 'system-feed';
 
@@ -40,15 +56,14 @@ export async function POST(request: NextRequest) {
     actorEmail = admin.admin.email;
   }
 
-  const bounded = await readJsonBounded(request, 32_000);
-  if (!bounded.ok) {
-    return jsonNoStore(
-      { error: bounded.reason === 'TOO_LARGE' ? 'REQUEST_TOO_LARGE' : 'INVALID_JSON' },
-      bounded.reason === 'TOO_LARGE' ? 413 : 400,
-    );
+  let bodyJson: unknown;
+  try {
+    bodyJson = JSON.parse(rawBody);
+  } catch {
+    return jsonNoStore({ error: 'INVALID_JSON' }, 400);
   }
 
-  const validated = validateHackathonSubmission(bounded.value);
+  const validated = validateHackathonSubmission(bodyJson);
   if (!validated.ok) {
     return jsonNoStore({ error: validated.code, message: validated.error }, 400);
   }

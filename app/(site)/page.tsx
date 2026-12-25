@@ -7,13 +7,30 @@ import { loadMessMenus } from '@/lib/server/mess';
 import { weekStartOf } from '@/lib/mess/mess.mjs';
 import { getViewer } from '@/lib/auth/viewer';
 import { primaryNav } from '@/lib/site/nav';
-import { siteJsonLd } from '@/lib/site/seo';
+import { OG_IMAGE, siteJsonLd } from '@/lib/site/seo';
 
 export const metadata: Metadata = {
   title: { absolute: 'JIIT Toppers · Attendance, timetable, mess menu & exams · JIIT Noida' },
   description:
-    'JIIT Toppers is a free student-built app for JIIT Noida: live attendance, timetable, mess menu, exam dates, notes, free rooms and placements in one place, on the web and Android.',
+    'JIIT Toppers is a free student-built app for JIIT Noida: live attendance, timetable, mess menu, exam dates, notes, free rooms, placements and hackathons in one place, on the web and Android.',
   alternates: { canonical: '/' },
+  openGraph: {
+    type: 'website',
+    siteName: 'JIIT Toppers',
+    locale: 'en_IN',
+    url: '/',
+    title: 'JIIT Toppers · Attendance, timetable, mess menu & exams · JIIT Noida',
+    description:
+      'Live attendance, timetable, mess menu, exam dates, Study Vault notes, free rooms, placements and hackathons for JIIT Noida.',
+    images: [OG_IMAGE],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'JIIT Toppers · Attendance, timetable, mess menu & exams · JIIT Noida',
+    description:
+      'Live attendance, timetable, mess menu, exam dates, Study Vault notes, free rooms, placements and hackathons for JIIT Noida.',
+    images: [OG_IMAGE],
+  },
 };
 
 /** The launcher: what most students open every day, in the order they open it. */
