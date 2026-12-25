@@ -12,6 +12,7 @@ function jsonNoStore(body: unknown, status = 200) {
 
 export async function DELETE(request: NextRequest, { params }
   if (!(await allowAsync('academic-term:delete', request, 10, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic:[termId]:route.ts:delete', request, 10, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
