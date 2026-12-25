@@ -15,7 +15,7 @@ function fakePostgresTools(root) {
 out=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --file=*) out="\${1#--file=}" ;;
+    --file=*) out=$(echo "$1" | cut -d= -f2-) ;;
     --file) shift; out="$1" ;;
   esac
   shift
