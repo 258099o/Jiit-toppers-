@@ -1,5 +1,6 @@
 import { type NextRequest } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
+import { createResumeVersion } from '@/lib/careers/create-resume-version.mjs';
 import { prisma } from '@/lib/prisma';
 import { resumeSelect } from '@/lib/server/selects';
 import { resumeCreateSchema } from '@/lib/validation/platform.mjs';
@@ -25,13 +26,13 @@ export async function POST(request: NextRequest) {
   const parsed = await parseBody(request, resumeCreateSchema, 8_000, 'INVALID_RESUME');
   if (!parsed.ok) return parsed.response;
   try {
-    const count = await prisma.resumeVersion.count({ where: { userId: auth.user.id } });
-    if (count >= 30) return jsonNoStore({ error: 'LIMIT_REACHED' }, 409);
-    const isPrimary = parsed.data.isPrimary || count === 0;
-    const resume = await prisma.$transaction(async tx => {
-      if (isPrimary) await tx.resumeVersion.updateMany({ where: { userId: auth.user.id, isPrimary: true }, data: { isPrimary: false } });
-      return tx.resumeVersion.create({ data: { ...parsed.data, isPrimary, userId: auth.user.id }, select: resumeSelect });
-    });
+    const resume = await prisma.$transaction(tx => createResumeVersion(tx, {
+      userId: auth.user.id,
+      data: parsed.data,
+      select: resumeSelect,
+      maxResumes: 30,
+    }));
+    if (!resume) return jsonNoStore({ error: 'LIMIT_REACHED' }, 409);
     return jsonNoStore({ resume }, 201);
   } catch {
     return databaseUnavailable();
