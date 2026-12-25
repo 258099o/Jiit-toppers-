@@ -19,9 +19,9 @@ export default function OpenGraphImage() {
           flexDirection: 'column',
           justifyContent: 'space-between',
           padding: '56px 64px',
-          background: 'linear-gradient(135deg, #24211e 0%, #3a141b 55%, #191614 100%)',
+          background: 'linear-gradient(135deg, #172a4e 0%, #1f4482 52%, #172a4e 100%)',
           color: '#faf4e4',
-          border: '10px solid #d39a17',
+          border: '10px solid #e9b320',
           fontFamily: 'system-ui, sans-serif',
         }}
       >
@@ -33,10 +33,10 @@ export default function OpenGraphImage() {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: 'linear-gradient(180deg, #9b2a39, #5a111b)',
-              border: '4px solid #d39a17',
+              background: 'linear-gradient(180deg, #f7d466 0%, #e9b320 100%)',
+              border: '4px solid #fffbf1',
               borderRadius: 16,
-              color: '#f7d76a',
+              color: '#172a4e',
               fontSize: 38,
               fontWeight: 800,
               letterSpacing: 1,
@@ -45,7 +45,7 @@ export default function OpenGraphImage() {
             JT
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span style={{ fontSize: 22, color: '#f7d76a', fontWeight: 700, letterSpacing: 2 }}>
+            <span style={{ fontSize: 22, color: '#f7d466', fontWeight: 700, letterSpacing: 2 }}>
               JIIT NOIDA · SECTOR 62 &amp; SECTOR 128
             </span>
             <span style={{ fontSize: 58, fontWeight: 800, lineHeight: 1.05, color: '#fffbf1' }}>
@@ -65,9 +65,9 @@ export default function OpenGraphImage() {
                 style={{
                   padding: '10px 20px',
                   borderRadius: 999,
-                  background: 'rgba(247, 215, 106, 0.14)',
-                  border: '2px solid #d39a17',
-                  color: '#f7d76a',
+                  background: 'rgba(247, 212, 102, 0.16)',
+                  border: '2px solid #e9b320',
+                  color: '#f7d466',
                   fontSize: 21,
                   fontWeight: 700,
                 }}

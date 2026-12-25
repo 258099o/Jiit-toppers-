@@ -2,12 +2,15 @@
 
 import Link from 'next/link';
 import { Clock3, MapPin } from 'lucide-react';
+import { getNextClassAdvice } from '@/lib/academics/next-class-advice.mjs';
+import { useAttendanceHistory } from '@/lib/client/attendance-history';
 import { DAYS, nowAndNext } from '@/lib/timetable/timetable.mjs';
 import { KIND_LABEL, format12, formatIn, useNow, useTimetable } from './use-timetable';
 
 /** "In class now" and "next class" from the timetable saved in this browser. */
 export function NextClassCard({ compact = false }: { compact?: boolean }) {
   const [slots] = useTimetable();
+  const history = useAttendanceHistory();
   const now = useNow();
 
   if (!now) return <div className="card tt-next" aria-busy="true"><div className="skeleton" style={{ height: 64 }} /></div>;
@@ -26,6 +29,12 @@ export function NextClassCard({ compact = false }: { compact?: boolean }) {
   }
 
   const { current, next } = nowAndNext(slots, now);
+  const focusSubject = current?.subject ?? next?.slot.subject ?? '';
+  const latestDayKey = history?.days ? Object.keys(history.days).sort().at(-1) : undefined;
+  const attendanceSubjects = latestDayKey && history?.days[latestDayKey]
+    ? Object.values(history.days[latestDayKey]).map(([held, attended, name]) => ({ held, attended, name }))
+    : [];
+  const advice = focusSubject ? getNextClassAdvice({ subject: focusSubject, subjects: attendanceSubjects, target: history?.target ?? 75 }) : null;
   // Later today: a countdown. Another day: name the day, which reads better than "in 6 days".
   const when = !next ? '' : next.dayOffset === 0 ? formatIn(next.inMinutes) : next.dayOffset === 1 ? 'tomorrow' : `on ${DAYS[next.slot.day - 1]}`;
   return (
@@ -46,6 +55,11 @@ export function NextClassCard({ compact = false }: { compact?: boolean }) {
           </>
         ) : null}
         {current && next && !compact && <p className="tt-next-meta">Then {next.slot.subject} {when}{next.dayOffset > 0 ? ` at ${format12(next.slot.start)}` : ''}</p>}
+        {advice && (
+          <p className={advice.status === 'must_attend' ? 'badge-urgent' : 'tt-next-meta'} style={{ marginTop: 6 }}>
+            {advice.label}
+          </p>
+        )}
       </div>
       <Link href="/timetable" className="btn btn-secondary btn-sm">Timetable</Link>
     </div>
