@@ -27,6 +27,20 @@ export function messageFor(result: { error: string; issues?: { path?: string; me
 }
 
 
+/** Maps backend validation `issues` into a `{ [fieldName]: message }` map for inline field binding. */
+export function fieldErrorsFor(result: { issues?: { path?: string; message: string }[] }): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of result.issues ?? []) {
+    const key = issue.path?.split('.')[0]?.trim();
+    if (key && !out[key]) out[key] = issue.message;
+  }
+  return out;
+}
+
+export async function request<T>(
+  url: string,
+  init: { method?: string; body?: unknown; timeoutMs?: number; idempotencyKey?: string } = {},
+): Promise<ApiResult<T>> {
   try {
     const headers: Record<string, string> = {};
     if (init.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -34,7 +48,10 @@ export function messageFor(result: { error: string; issues?: { path?: string; me
 
     const response = await fetch(url, {
       method: init.method ?? 'GET',
-
+      headers: Object.keys(headers).length ? headers : undefined,
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(init.timeoutMs ?? 20_000),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {

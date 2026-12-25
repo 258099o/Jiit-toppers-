@@ -3,6 +3,10 @@ import { ResourceStatus, ResourceType } from '@prisma/client';
 import { z } from 'zod';
 import { isModerator, requireAppUser } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
+import { prisma } from '@/lib/prisma';
+import { allowAsync } from '@/lib/server/ip-throttle';
+import { hashResourceSubmission, isGoogleDriveUrl, isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
+import { parseResourcesPagination } from '@/lib/resources/pagination.mjs';
 
 
 export const runtime = 'nodejs';
@@ -23,7 +27,7 @@ function json(body: unknown, status = 200) {
 }
 
 export async function GET(request: NextRequest) {
-
+  if (!(await allowAsync('resources:get', request, 90, 60_000))) return json({ error: 'RATE_LIMITED' }, 429);
   const appUser = await requireAppUser();
   if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
   const canModerate = isModerator(appUser.user);
@@ -80,6 +84,8 @@ export async function GET(request: NextRequest) {
     }));
 
 
+    return json({ submissions, isAdmin: canModerate, pendingReports, contributors, myApproved: mine, pagination: { page, limit } });
+  } catch {
     return json({ error: 'RESOURCES_UNAVAILABLE' }, 503);
   }
 }
@@ -95,21 +101,23 @@ export async function POST(request: NextRequest) {
   const parsed = submissionSchema.safeParse(bounded.value);
   if (!parsed.success) return json({ error: 'INVALID_SUBMISSION', details: parsed.error.flatten() }, 400);
   const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
-  if (!isValidIdempotencyKey(idempotencyKey)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
-  const requestHash = hashResourceSubmission(parsed.data);
-
-  const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
   if (!isValidIdempotencyKey(idempotencyKey, 80)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
   const requestHash = hashResourceSubmission(parsed.data);
 
   try {
+    const result = await prisma.$transaction(async tx => {
+      // Serialize submissions by account so distinct keys cannot race the quota check.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`resource-submission-quota:${appUser.user.id}`}, 0)) IS NOT NULL AS locked`;
 
       const existing = await tx.resourceSubmission.findUnique({
         where: { uploaderId_idempotencyKey: { uploaderId: appUser.user.id, idempotencyKey } },
         include: { resources: true, uploader: { select: { name: true } } },
       });
       if (existing) {
-
+        return {
+          kind: existing.requestHash === requestHash ? 'replayed' as const : 'conflict' as const,
+          submission: existing,
+        };
       }
 
       const since = new Date(Date.now() - 15 * 60_000);
@@ -150,7 +158,12 @@ export async function POST(request: NextRequest) {
 
     if (result.kind === 'conflict') return json({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
     if (result.kind === 'limited') return json({ error: 'RATE_LIMITED', message: 'Please wait before submitting more resource groups.' }, 429);
-
+    if (!result.submission) return json({ error: 'RESOURCE_SUBMISSION_FAILED' }, 503);
+    return json(
+      { submission: result.submission, message: 'Google Drive links submitted for admin review.' },
+      result.kind === 'replayed' ? 200 : 201,
+    );
+  } catch {
     return json({ error: 'RESOURCE_SUBMISSION_FAILED' }, 503);
   }
 }
