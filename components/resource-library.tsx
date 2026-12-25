@@ -9,6 +9,7 @@ import { useDebouncedValue } from '@/components/ui/use-debounced-value';
 import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
 import { STUDY_CATALOG } from '@/lib/study/catalog.mjs';
 import { useLocalStorageState } from '@/lib/use-local-storage';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { messageFor, request } from '@/lib/client/request';
 
 /** Resources the student saved for later, kept on the device and synced with their account. */
@@ -72,6 +73,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   const [reportingId, setReportingId] = useState('');
   const [reportReason, setReportReason] = useState('');
   const [resourceQuery, setResourceQuery] = useState(initialQuery);
+  const debouncedResourceQuery = useDebouncedValue(resourceQuery, 180);
   const [semesterFilter, setSemesterFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState(initialCategory);
   const [preview, setPreview] = useState<{ title: string; src: string; href: string } | null>(null);
