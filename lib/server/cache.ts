@@ -3,29 +3,11 @@ import 'server-only';
 import { fixedWindowCount } from '@/lib/server/fixed-window-result.mjs';
 import { idempotencyClaimDeleteScript, idempotencyClaimSetScript } from '@/lib/server/idempotency-redis.mjs';
 import { getCircuitBreaker } from '@/lib/http/circuit-breaker.mjs';
+import { createCircuitProtectedFetch } from '@/lib/server/circuit-protected-fetch.mjs';
 
 const redisCircuit = getCircuitBreaker('upstash-redis', { failureThreshold: 5, cooldownMs: 10_000 });
 
-async function redisFetch(input: string, init: RequestInit) {
-  return redisCircuit.execute(async () => {
-    const response = await fetch(input, init);
-    if (!response.ok) throw new Error('Redis request failed');
-    // Upstash REST can report command failures in an HTTP 200 response.
-    // Count those as dependency failures too, including per-command pipeline errors.
-    const payload = await response.clone().json().catch(() => null) as
-      | { error?: string }
-      | Array<{ error?: string }>
-      | null;
-    if (payload === null) throw new Error('Redis returned an invalid response');
-    if (!Array.isArray(payload) && payload.error) {
-      throw new Error('Redis command failed');
-    }
-    if (Array.isArray(payload) && payload.some(item => item?.error)) {
-      throw new Error('Redis pipeline command failed');
-    }
-    return response;
-  });
-}
+const redisFetch = createCircuitProtectedFetch(redisCircuit);
 
 type CacheEntry = { value: unknown; expiresAt: number };
 type CounterEntry = { count: number; expiresAt: number };
