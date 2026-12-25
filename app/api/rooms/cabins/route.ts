@@ -1,4 +1,5 @@
 import { type NextRequest } from 'next/server';
+import { submitTeacherCabin } from '@/lib/rooms/submit-cabin.mjs';
 import { z } from 'zod';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
@@ -49,15 +50,17 @@ export async function POST(request: NextRequest) {
   if (!teacherName || !key) return jsonNoStore({ error: 'INVALID_CABIN', issues: [{ path: 'teacher', message: "Enter the teacher's name." }] }, 400);
   if (!cabin) return jsonNoStore({ error: 'INVALID_CABIN', issues: [{ path: 'cabin', message: 'Enter the cabin as a room or block, like "FF-12, ABB".' }] }, 400);
   try {
-    const pending = await prisma.teacherCabin.count({ where: { submittedById: auth.user.id, status: 'PENDING' } });
-    if (pending >= 20) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
     const showCredit = parsed.data.credit ?? true;
-    // One suggestion per student per teacher: suggesting again replaces it and sends it back for review.
-    await prisma.teacherCabin.upsert({
-      where: { submittedById_campus_teacherKey: { submittedById: auth.user.id, campus: parsed.data.campus, teacherKey: key } },
-      create: { submittedById: auth.user.id, campus: parsed.data.campus, teacherKey: key, teacherName, cabin, showCredit },
-      update: { teacherName, cabin, showCredit, status: 'PENDING', reviewedAt: null, reviewedById: null },
-    });
+    const submitted = await prisma.$transaction(tx => submitTeacherCabin(tx, {
+      submittedById: auth.user.id,
+      campus: parsed.data.campus,
+      teacherKey: key,
+      teacherName,
+      cabin,
+      showCredit,
+      maxPending: 20,
+    }));
+    if (!submitted) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
     return jsonNoStore({ submitted: true }, 201);
   } catch {
     return databaseUnavailable();
