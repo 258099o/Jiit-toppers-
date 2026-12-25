@@ -58,7 +58,12 @@ jobs:
             echo "::error::Backup restored without any public tables."
             exit 1
           fi
-          echo "Restored $TABLE_COUNT public tables successfully."
+          USER_COUNT="$(psql --dbname=jiit_restore_verify --set ON_ERROR_STOP=1 --tuples-only --no-align --command 'SELECT COUNT(*) FROM "User";')"
+          if [[ "$USER_COUNT" -lt 1 ]]; then
+            echo "::error::Backup restored but contains no application users."
+            exit 1
+          fi
+          echo "Restored $TABLE_COUNT public tables and $USER_COUNT application users successfully."
       - name: Upload compressed backup artifact (retained 14 days)
         if: success()
         uses: actions/upload-artifact@v4
