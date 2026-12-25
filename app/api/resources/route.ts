@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
     // Serialize by account + idempotency key. The key and payload hash make
     // network retries safe while rejecting accidental key reuse for new data.
     const result = await prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`resource-submission:${appUser.user.id}:${idempotencyKey}`}, 0))`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`resource-submission-quota:${appUser.user.id}`}, 0))`;
 
       const existing = await tx.resourceSubmission.findUnique({
         where: { uploaderId_idempotencyKey: { uploaderId: appUser.user.id, idempotencyKey } },
