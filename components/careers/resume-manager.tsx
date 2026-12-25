@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ExternalLink, FileText, Star, Trash2 } from 'lucide-react';
 import { useConfirm } from '@/components/ui/confirm';
 import { EmptyState, SkeletonCard, formatDate } from '@/components/ui/display';
@@ -20,6 +20,7 @@ export function ResumeManager() {
   const [url, setUrl] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const createIdempotencyKey = useRef<string | null>(null);
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -34,13 +35,18 @@ export function ResumeManager() {
     setSaving(true);
     setFormError('');
     setFieldErrors({});
-    const result = await request<{ resume: Resume }>('/api/careers/resumes', { method: 'POST', body: { title, url, notes: notes || null } });
+    const result = await request<{ resume: Resume }>('/api/careers/resumes', {
+      method: 'POST',
+      body: { title, url, notes: notes || null },
+      idempotencyKey: createIdempotencyKey.current ?? (createIdempotencyKey.current = crypto.randomUUID()),
+    });
     setSaving(false);
     if (!result.ok) {
       setFormError(messageFor(result));
       setFieldErrors(fieldErrorsFor(result));
       return;
     }
+    createIdempotencyKey.current = null;
     setTitle(''); setUrl(''); setNotes('');
     toast.success('Resume version saved');
     await load();
@@ -76,9 +82,9 @@ export function ResumeManager() {
     <div className="grid grid-2">
       <form className="card stack" onSubmit={add} noValidate>
         <div className="card-head"><div><h3>Save a resume version</h3><p>Paste a link to a PDF in Drive, Overleaf or similar. Make sure recruiters can view it.</p></div></div>
-        <label className="field"><span>Name</span><input className="input" required maxLength={80} value={title} aria-invalid={Boolean(fieldErrors.title) || undefined} onChange={e => setTitle(e.target.value)} placeholder="e.g. SDE – backend focus" />{fieldErrors.title && <span className="field-error" role="alert">{fieldErrors.title}</span>}</label>
-        <label className="field"><span>Link (https)</span><input className="input" type="url" required maxLength={2048} value={url} aria-invalid={Boolean(fieldErrors.url) || undefined} onChange={e => setUrl(e.target.value)} placeholder="https://drive.google.com/…" />{fieldErrors.url && <span className="field-error" role="alert">{fieldErrors.url}</span>}</label>
-        <label className="field"><span>Notes</span><input className="input" maxLength={1000} value={notes} aria-invalid={Boolean(fieldErrors.notes) || undefined} onChange={e => setNotes(e.target.value)} placeholder="Which roles this version targets" /></label>
+        <label className="field"><span>Name</span><input className="input" required maxLength={80} value={title} aria-invalid={Boolean(fieldErrors.title) || undefined} onChange={e => { createIdempotencyKey.current = null; setTitle(e.target.value); }} placeholder="e.g. SDE – backend focus" />{fieldErrors.title && <span className="field-error" role="alert">{fieldErrors.title}</span>}</label>
+        <label className="field"><span>Link (https)</span><input className="input" type="url" required maxLength={2048} value={url} aria-invalid={Boolean(fieldErrors.url) || undefined} onChange={e => { createIdempotencyKey.current = null; setUrl(e.target.value); }} placeholder="https://drive.google.com/…" />{fieldErrors.url && <span className="field-error" role="alert">{fieldErrors.url}</span>}</label>
+        <label className="field"><span>Notes</span><input className="input" maxLength={1000} value={notes} aria-invalid={Boolean(fieldErrors.notes) || undefined} onChange={e => { createIdempotencyKey.current = null; setNotes(e.target.value); }} placeholder="Which roles this version targets" /></label>
         {formError && <p className="field-error" role="alert">{formError}</p>}
         <Button variant="brand" type="submit" loading={saving} disabled={!title.trim() || !url.trim()} style={{ justifySelf: 'start' }}>Save version</Button>
       </form>
