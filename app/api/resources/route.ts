@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { ResourceStatus, ResourceType } from '@prisma/client';
 import { z } from 'zod';
@@ -104,18 +105,29 @@ export async function POST(request: NextRequest) {
   if (!bounded.ok) return json({ error: bounded.reason === 'TOO_LARGE' ? 'REQUEST_TOO_LARGE' : 'INVALID_JSON' }, bounded.reason === 'TOO_LARGE' ? 413 : 400);
   const parsed = submissionSchema.safeParse(bounded.value);
   if (!parsed.success) return json({ error: 'INVALID_SUBMISSION', details: parsed.error.flatten() }, 400);
+  const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
+  if (!/^[A-Za-z0-9._:-]{8,80}$/.test(idempotencyKey)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
+  const requestHash = createHash('sha256').update(JSON.stringify(parsed.data)).digest('hex');
 
   try {
-    // Serialize submissions per account inside Postgres. Unlike a standalone
-    // COUNT check, the transaction-scoped advisory lock prevents concurrent
-    // serverless requests from passing the same quota check simultaneously.
+    // Serialize by account + idempotency key. The key and payload hash make
+    // network retries safe while rejecting accidental key reuse for new data.
     const result = await prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`resource-submission:${appUser.user.id}`}, 0))`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`resource-submission:${appUser.user.id}:${idempotencyKey}`}, 0))`;
+
+      const existing = await tx.resourceSubmission.findUnique({
+        where: { uploaderId_idempotencyKey: { uploaderId: appUser.user.id, idempotencyKey } },
+        include: { resources: true, uploader: { select: { name: true } } },
+      });
+      if (existing) {
+        return { kind: existing.requestHash === requestHash ? 'replayed' as const : 'conflict' as const, submission: existing };
+      }
+
       const since = new Date(Date.now() - 15 * 60_000);
       const recent = await tx.resourceSubmission.count({
         where: { uploaderId: appUser.user.id, createdAt: { gte: since } },
       });
-      if (recent >= 5) return { limited: true as const, submission: null };
+      if (recent >= 5) return { kind: 'limited' as const, submission: null };
 
       const group = await tx.resourceSubmission.create({
         data: {
@@ -123,6 +135,8 @@ export async function POST(request: NextRequest) {
           subjectName: parsed.data.subjectName,
           semester: parsed.data.semester,
           category: parsed.data.category,
+          idempotencyKey,
+          requestHash,
         },
       });
 
@@ -142,13 +156,14 @@ export async function POST(request: NextRequest) {
         where: { id: group.id },
         include: { resources: true, uploader: { select: { name: true } } },
       });
-      return { limited: false as const, submission };
+      return { kind: 'created' as const, submission };
     });
 
-    if (result.limited) return json({ error: 'RATE_LIMITED', message: 'Please wait before submitting more resource groups.' }, 429);
+    if (result.kind === 'conflict') return json({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
+    if (result.kind === 'limited') return json({ error: 'RATE_LIMITED', message: 'Please wait before submitting more resource groups.' }, 429);
     const submission = result.submission;
     if (!submission) return json({ error: 'RESOURCE_SUBMISSION_FAILED' }, 503);
-    return json({ submission, message: 'Google Drive links submitted for admin review.' }, 201);
+    return json({ submission, message: 'Google Drive links submitted for admin review.' }, result.kind === 'replayed' ? 200 : 201);
   } catch (error) {
     const requestId = request.headers.get('x-request-id')?.slice(0, 80) ?? crypto.randomUUID();
     logEvent('error', 'resources.submit.failed', { requestId, errorName: error instanceof Error ? error.name : 'UnknownError' });
