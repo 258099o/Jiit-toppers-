@@ -14,7 +14,10 @@ function fakePostgresTools(root) {
   writeFileSync(dump, `#!/bin/sh
 out=""
 while [ "$#" -gt 0 ]; do
-  if [ "$1" = "--file" ]; then shift; out="$1"; fi
+  case "$1" in
+    --file=*) out="${1#--file=}" ;;
+    --file) shift; out="$1" ;;
+  esac
   shift
 done
 printf 'test postgres archive' > "$out"
