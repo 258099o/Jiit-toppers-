@@ -25,6 +25,13 @@ export function getCacheDriver(): 'redis' | 'memory' {
   return redisConfig() ? 'redis' : 'memory';
 }
 
+/** Reports whether the configured shared cache is reachable without leaking credentials. */
+export async function getCacheHealth(): Promise<'connected' | 'unavailable' | 'memory'> {
+  if (!redisConfig()) return 'memory';
+  const response = await redisCommand<string>(['PING']);
+  return response === 'PONG' ? 'connected' : 'unavailable';
+}
+
 async function redisCommand<T = unknown>(command: (string | number)[]): Promise<T | null> {
   const cfg = redisConfig();
   if (!cfg) return null;
