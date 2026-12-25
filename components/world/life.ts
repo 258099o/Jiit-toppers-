@@ -583,15 +583,11 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
     for (let z = 96; z < 170; z += 18) bunting(g, new THREE.Vector3(1, 4.2, z), new THREE.Vector3(11, 4.2, z), tri);
   }
 
-  // Fairy lights and marigold garlands (Christmas, New Year, Gurpurab, Dussehra...).
+  // Soft fairy lights along the castle walls (garlands removed from the gate).
   {
     const g = groups.lights;
     const strands = [...wallTopPoints(ctx, 0.9, wallY + 0.62), ...roofHouses.slice(0, Math.floor(roofHouses.length * 0.6)).flatMap(h => roofEdges(h, 5))];
     g.add(beads(strands, ['#fff4c2', '#ffe08a', '#ffd27a', '#fff9e3'], 0.1, rand));
-    const marigold = sag(new THREE.Vector3(-6.5, T + 10.6, 29.4), new THREE.Vector3(6.5, T + 10.6, 29.4), 0.28, 1.6);
-    g.add(beads(marigold, ['#f7a400', '#ff8f00', '#ffc400'], 0.22, rand));
-    const marigold2 = sag(new THREE.Vector3(-6.5, T + 9.8, 29.4), new THREE.Vector3(6.5, T + 9.8, 29.4), 0.28, 2.4);
-    g.add(beads(marigold2, ['#f7a400', '#ff8f00', '#ffc400'], 0.22, rand));
   }
 
   // Eid: green and white lanterns and bunting in the bazaar and at the gate.

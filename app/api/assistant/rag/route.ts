@@ -1,6 +1,7 @@
 
 import { NextResponse, type NextRequest } from 'next/server';
 import { sameOrigin } from '@/lib/http/api';
+import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { allow } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
@@ -35,18 +36,17 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: { message?: unknown };
-
-  try {
-    body = await request.json();
-  } catch {
+  const parsedBody = await readJsonBounded(request, 16_000);
+  if (!parsedBody.ok) {
     return NextResponse.json(
-      { error: 'Invalid JSON request.' },
-      { status: 400 }
+      { error: parsedBody.reason === 'TOO_LARGE' ? 'REQUEST_TOO_LARGE' : 'Invalid JSON request.' },
+      { status: parsedBody.reason === 'TOO_LARGE' ? 413 : 400 }
     );
   }
 
-  const message = typeof body.message === 'string'
+  const body = parsedBody.value;
+  const message = body && typeof body === 'object' && !Array.isArray(body)
+    && typeof body.message === 'string'
     ? body.message.trim()
     : '';
 

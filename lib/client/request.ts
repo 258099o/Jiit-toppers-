@@ -12,6 +12,7 @@ const MESSAGES: Record<string, string> = {
   CROSS_ORIGIN_REQUEST: 'This request was blocked for your security. Reload the page and try again.',
   DUPLICATE: 'That already exists.',
   NETWORK_ERROR: "Couldn't reach JIIT Toppers. Check your connection and try again.",
+  API_TIMEOUT: 'The server took too long to respond. Please try again.',
 };
 
 export function messageFor(result: { error: string; issues?: { path?: string; message: string }[] }) {
@@ -24,6 +25,7 @@ export function messageFor(result: { error: string; issues?: { path?: string; me
   }
   return MESSAGES[result.error] ?? 'Something went wrong. Please try again.';
 }
+
 
 /** Maps backend validation `issues` into a `{ [fieldName]: message }` map for inline field binding. */
 export function fieldErrorsFor(result: { issues?: { path?: string; message: string }[] }): Record<string, string> {
@@ -62,7 +64,10 @@ export async function request<T>(
       };
     }
     return { ok: true, data: data as T };
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      return { ok: false, status: 0, error: 'API_TIMEOUT' };
+    }
     return { ok: false, status: 0, error: 'NETWORK_ERROR' };
   }
 }
