@@ -31,6 +31,8 @@ test('accepts bounded idempotency keys using the supported character set', () =>
   assert.equal(isValidIdempotencyKey('retry-1234'), true);
   assert.equal(isValidIdempotencyKey('request:v2_ABC.123'), true);
   assert.equal(isValidIdempotencyKey('a'.repeat(80)), true);
+  assert.equal(isValidIdempotencyKey('a'.repeat(100), 128), true);
+  assert.equal(isValidIdempotencyKey('a'.repeat(100)), false);
 });
 
 test('rejects missing, short, long, or unsafe idempotency keys', () => {
