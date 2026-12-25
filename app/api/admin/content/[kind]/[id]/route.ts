@@ -32,6 +32,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
 }
 
 export async function DELETE(request: NextRequest, { params }: Context) {
+  if (!(await allowAsync('admin-content:delete', request, 10, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const { kind, id } = await params;
   if (!isContentKind(kind) || !isId(id)) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
   const auth = await guard(request, { mutate: true, role: 'ADMIN' });
