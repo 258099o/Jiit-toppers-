@@ -17,8 +17,9 @@ async function ownedTerm(userId: string, termId: string) {
   return prisma.academicTerm.findFirst({ where: { id: termId, userId }, select: { id: true } });
 }
 
-export async function GET(request: NextRequest, { params }
-  if (!(await allowAsync('academic-subjects:get', request, 120, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);: { params: Promise<{ termId: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic-subjects:get', request, 120, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+
   const auth = await requireAppUser();
   if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
   const { termId } = await params;
@@ -45,9 +46,8 @@ const subjectSchema = z.object({
   credits: z.number().min(0.1).max(30).refine(value => Math.abs(value * 10 - Math.round(value * 10)) < 1e-8),
 }).strict();
 
-export async function POST(request: NextRequest, { params }
-  if (!(await allowAsync('academic-subjects:write', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic:subjects:route.ts:post', request, 30, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+export async function POST(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic-subjects:write', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
@@ -94,9 +94,8 @@ const subjectUpdateSchema = z.object({
   credits: z.number().min(0.1).max(30).refine(value => Math.abs(value * 10 - Math.round(value * 10)) < 1e-8),
 }).strict();
 
-export async function PATCH(request: NextRequest, { params }
-  if (!(await allowAsync('academic-subjects:update', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic:subjects:route.ts:patch', request, 30, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic-subjects:update', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   const auth = await requireAppUser();
   if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
@@ -131,9 +130,8 @@ export async function PATCH(request: NextRequest, { params }
 }
 
 
-export async function DELETE(request: NextRequest, { params }
-  if (!(await allowAsync('academic-subjects:delete', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic:subjects:route.ts:delete', request, 30, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic-subjects:delete', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
