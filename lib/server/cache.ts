@@ -2,6 +2,17 @@ import 'server-only';
 
 import { fixedWindowCount } from '@/lib/server/fixed-window-result.mjs';
 import { idempotencyClaimDeleteScript, idempotencyClaimSetScript } from '@/lib/server/idempotency-redis.mjs';
+import { createCircuitBreaker } from '@/lib/server/circuit-breaker.mjs';
+
+const redisCircuit = createCircuitBreaker({ failureThreshold: 5, resetTimeoutMs: 10_000 });
+
+async function redisFetch(input: string, init: RequestInit) {
+  return redisCircuit.execute(async () => {
+    const response = await fetch(input, init);
+    if (!response.ok) throw new Error('Redis request failed');
+    return response;
+  });
+}
 
 type CacheEntry = { value: unknown; expiresAt: number };
 type CounterEntry = { count: number; expiresAt: number };
@@ -38,14 +49,13 @@ async function redisCommand<T = unknown>(command: (string | number)[]): Promise<
   const cfg = redisConfig();
   if (!cfg) return null;
   try {
-    const res = await fetch(cfg.url, {
+    const res = await redisFetch(cfg.url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(command),
       cache: 'no-store',
       signal: AbortSignal.timeout(1500),
     });
-    if (!res.ok) return null;
     const body = (await res.json()) as { result?: T; error?: string };
     if (body?.error) return null;
     return body?.result ?? null;
@@ -76,14 +86,13 @@ async function redisPipeline<T = unknown[]>(commands: (string | number)[][]): Pr
   const cfg = redisConfig();
   if (!cfg) return null;
   try {
-    const res = await fetch(`${cfg.url}/pipeline`, {
+    const res = await redisFetch(`${cfg.url}/pipeline`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(commands),
       cache: 'no-store',
       signal: AbortSignal.timeout(1500),
     });
-    if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
     return null;
