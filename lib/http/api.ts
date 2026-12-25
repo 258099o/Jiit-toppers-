@@ -81,7 +81,8 @@ export async function trackApiTiming<T extends NextResponse>(
       status: 500,
       durationMs,
       requestId,
-      // Exception messages can contain credentials, SQL fragments or personal data.\n      meta: { errorName: error instanceof Error ? error.name : 'UnknownError' },
+      // Exception messages can contain credentials, SQL fragments or personal data.
+      meta: { errorName: error instanceof Error ? error.name : 'UnknownError' },
     });
     throw error;
   }
