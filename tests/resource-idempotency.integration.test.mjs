@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { PrismaClient, Prisma, ResourceType } from '@prisma/client';
 
 
 test('resource submission idempotency is unique per account under concurrent inserts', {
