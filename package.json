@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "db:validate": "prisma validate",
+    "db:migrate:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
     "test": "node --test",
     "postinstall": "prisma generate"

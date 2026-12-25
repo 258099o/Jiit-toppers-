@@ -2,8 +2,8 @@ import 'server-only';
 
 import { NextResponse, type NextRequest } from 'next/server';
 import { cacheDelete, cacheGetJson, cacheSetJson } from '@/lib/server/cache';
+import { isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
 
-const KEY_RE = /^[A-Za-z0-9._:-]{8,128}$/;
 const REPLAY_TTL_SECONDS = 600;
 const LOCK_TTL_SECONDS = 30;
 
@@ -24,7 +24,7 @@ export async function withIdempotency(
   const rawKey = request.headers.get('idempotency-key')?.trim();
   if (!rawKey) return handler();
 
-  if (!KEY_RE.test(rawKey)) {
+  if (!isValidIdempotencyKey(rawKey, 128)) {
     return NextResponse.json(
       { error: 'INVALID_IDEMPOTENCY_KEY' },
       { status: 400, headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
