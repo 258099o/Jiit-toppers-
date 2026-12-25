@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+function routeFiles(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return routeFiles(path);
+    return entry.isFile() && entry.name === 'route.ts' ? [path] : [];
+  });
+}
+
+test('API routes do not use the per-instance synchronous rate limiter', () => {
+  const routes = routeFiles(join(process.cwd(), 'app', 'api'));
+  const offenders = routes.filter(path => {
+    const source = readFileSync(path, 'utf8');
+    return /import\s*\{[^}]*\ballow\b[^}]*\}\s*from\s*['"]@\/lib\/server\/ip-throttle['"]/.test(source);
+  });
+  assert.deepEqual(offenders, [], 'API routes must use allowAsync so configured Redis limits are shared across instances');
+});
