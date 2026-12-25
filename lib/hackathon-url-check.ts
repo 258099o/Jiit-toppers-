@@ -1,39 +1,7 @@
 import dns from 'node:dns/promises';
-import net from 'node:net';
+import { isPrivateOrReservedIp } from './network/ip-address.mjs';
 import { validateOfficialHackathonUrl } from './hackathon-validation';
 
-export function isPrivateOrReservedIp(ip: string): boolean {
-  const normalized = ip.trim().toLowerCase();
-  const v4Mapped = normalized.startsWith('::ffff:') ? normalized.slice(7) : normalized;
-
-  if (net.isIPv4(v4Mapped)) {
-    const parts = v4Mapped.split('.').map(Number);
-    const [a, b] = parts;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    if (a >= 224) return true;
-    return false;
-  }
-
-  if (net.isIPv6(normalized)) {
-    if (normalized === '::' || normalized === '::1') return true;
-    if (normalized.startsWith('fc') || normalized.startsWith('fd')) return true;
-    if (
-      normalized.startsWith('fe8') ||
-      normalized.startsWith('fe9') ||
-      normalized.startsWith('fea') ||
-      normalized.startsWith('feb')
-    ) {
-      return true;
-    }
-    return false;
-  }
-
-  return true;
-}
 
 export type ServerUrlCheckResult =
   | { ok: true; url: string; checkStatus: string }
