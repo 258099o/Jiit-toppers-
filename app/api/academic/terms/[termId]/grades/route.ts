@@ -46,6 +46,7 @@ const gradeSchema = z.object({
 
 export async function POST(request: NextRequest, {
   if (!(await allowAsync('grades:write', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429); params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic:grades:route.ts:post', request, 30, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
@@ -103,6 +104,7 @@ const gradeDeleteSchema = z.object({
 
 export async function DELETE(request: NextRequest, {
   if (!(await allowAsync('grades:delete', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429); params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic:grades:route.ts:delete', request, 30, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
