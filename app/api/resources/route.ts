@@ -3,7 +3,6 @@ import { ResourceStatus, ResourceType } from '@prisma/client';
 import { z } from 'zod';
 import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
-import { withinLimit } from '@/lib/server/rate-limit';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 
 export const runtime = 'nodejs';
@@ -104,16 +103,17 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return json({ error: 'INVALID_SUBMISSION', details: parsed.error.flatten() }, 400);
 
   try {
-    // Enforce a per-account limit in the database so it remains consistent
-    // across serverless instances and does not depend on process-local memory.
-    const allowed = await withinLimit(
-      since => prisma.resourceSubmission.count({ where: { uploaderId: appUser.user.id, createdAt: { gte: since } } }),
-      5,
-      15,
-    );
-    if (!allowed) return json({ error: 'RATE_LIMITED', message: 'Please wait before submitting more resource groups.' }, 429);
+    // Serialize submissions per account inside Postgres. Unlike a standalone
+    // COUNT check, the transaction-scoped advisory lock prevents concurrent
+    // serverless requests from passing the same quota check simultaneously.
+    const result = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`resource-submission:${appUser.user.id}`}, 0))`;
+      const since = new Date(Date.now() - 15 * 60_000);
+      const recent = await tx.resourceSubmission.count({
+        where: { uploaderId: appUser.user.id, createdAt: { gte: since } },
+      });
+      if (recent >= 5) return { limited: true as const, submission: null };
 
-    const submission = await prisma.$transaction(async tx => {
       const group = await tx.resourceSubmission.create({
         data: {
           uploaderId: appUser.user.id,
@@ -123,8 +123,7 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      // One bulk insert replaces up to 30 sequential INSERT round-trips while
-      // keeping the submission and its links in the same transaction.
+      // One bulk insert replaces up to 30 sequential INSERTs in the transaction.
       await tx.resource.createMany({
         data: parsed.data.links.map(link => ({
           title: link.title,
@@ -136,12 +135,15 @@ export async function POST(request: NextRequest) {
         })),
       });
 
-      return tx.resourceSubmission.findUnique({
+      const submission = await tx.resourceSubmission.findUnique({
         where: { id: group.id },
         include: { resources: true, uploader: { select: { name: true } } },
       });
+      return { limited: false as const, submission };
     });
 
+    if (result.limited) return json({ error: 'RATE_LIMITED', message: 'Please wait before submitting more resource groups.' }, 429);
+    const submission = result.submission;
     if (!submission) return json({ error: 'RESOURCE_SUBMISSION_FAILED' }, 503);
     return json({ submission, message: 'Google Drive links submitted for admin review.' }, 201);
   } catch {
