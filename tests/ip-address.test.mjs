@@ -23,7 +23,6 @@ test('blocks non-global, special-purpose and transition IPv6 addresses', () => {
     '::', '::1', '::ffff:127.0.0.1', '64:ff9b::808:808',
     'fc00::1', 'fd12:3456::1', 'fe80::1', 'ff02::1',
     '2001:db8::1', '2001:0:1::1', '2002:0808:0808::1',
-    '2001:4860:4860::8888'.replace('2001:4860:4860::8888', '2001:db8::1'),
   ]) assert.equal(isPrivateOrReservedIp(ip), true, ip);
 });
 
