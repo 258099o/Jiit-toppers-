@@ -16,7 +16,8 @@ async function redisFetch(input: string, init: RequestInit) {
       | { error?: string }
       | Array<{ error?: string }>
       | null;
-    if (payload && !Array.isArray(payload) && payload.error) {
+    if (payload === null) throw new Error('Redis returned an invalid response');
+    if (!Array.isArray(payload) && payload.error) {
       throw new Error('Redis command failed');
     }
     if (Array.isArray(payload) && payload.some(item => item?.error)) {
