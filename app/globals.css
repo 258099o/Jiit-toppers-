@@ -62,11 +62,11 @@
   --info: #1f4482;
   --info-soft: #eef2fa;
 
-  /* Gradients (used sparingly) */
-  --grad-brand: linear-gradient(115deg, #17356a 0%, #3a62a8 55%, #c99512 100%);
-  --grad-brand-soft: linear-gradient(115deg, rgba(31, 68, 130, 0.07), rgba(233, 179, 32, 0.16));
-  --grad-ink: linear-gradient(160deg, #172a4e 0%, #1f3b6e 100%);
-  --grad-honey: linear-gradient(135deg, #f7d466 0%, #e9b320 100%);
+  /* Eased gradients (multi-stop perceptual interpolation) */
+  --grad-brand: linear-gradient(115deg, #17356a 0%, #274a87 28%, #3a62a8 52%, #927b52 76%, #c99512 100%);
+  --grad-brand-soft: linear-gradient(115deg, rgba(31, 68, 130, 0.08) 0%, rgba(128, 122, 81, 0.11) 50%, rgba(233, 179, 32, 0.16) 100%);
+  --grad-ink: linear-gradient(160deg, #172a4e 0%, #1b325c 50%, #1f3b6e 100%);
+  --grad-honey: linear-gradient(135deg, #f7d466 0%, #f1c546 48%, #e9b320 100%);
 
   /* Type */
   --font-sans: var(--font-sans-loaded, 'Inter'), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -169,11 +169,12 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-top: calc(var(--header-h) + 16px);
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
-  min-height: 100vh;
+  min-height: 100svh;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -181,7 +182,7 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 img,
@@ -228,9 +229,53 @@ button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 3px solid var(--ring);
   outline-offset: 2px;
   border-radius: 6px;
+}
+
+/* Slashed zeros in code, hang quote marks, and high-contrast highlights */
+code,
+pre,
+kbd,
+samp,
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero;
+  font-feature-settings: 'zero' 1;
+}
+
+blockquote,
+q,
+.quote {
+  hanging-punctuation: first allow-end last;
+}
+
+mark,
+.highlight {
+  background: var(--honey-100);
+  color: var(--ink);
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  font-weight: 600;
+}
+
+.fade-group {
+  isolation: isolate;
+}
+
+.badge-urgent {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--r-full);
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid color-mix(in srgb, var(--danger) 28%, transparent);
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 ::selection {
@@ -278,9 +323,10 @@ button:disabled { cursor: not-allowed; }
 }
 
 .shell {
-  min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
 }
 
 .shell-main {
@@ -306,9 +352,9 @@ button:disabled { cursor: not-allowed; }
 .section { padding-block: clamp(48px, 7vw, 96px); }
 .section-sm { padding-block: clamp(28px, 4vw, 48px); }
 .muted { color: var(--muted); }
-.small { font-size: 0.85rem; }
-.tiny { font-size: 0.76rem; }
-.mono { font-family: var(--font-mono); font-size: 0.85em; }
+.small { font-size: 0.85rem; font-weight: 500; }
+.tiny { font-size: max(0.76rem, 12px); font-weight: 500; }
+.mono { font-family: var(--font-mono); font-size: 0.85em; font-variant-numeric: slashed-zero; font-feature-settings: 'zero' 1; }
 .nowrap { white-space: nowrap; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mt-0 { margin-top: 0; }
@@ -777,9 +823,10 @@ button:disabled { cursor: not-allowed; }
   --btn-bg: var(--ink);
   --btn-fg: var(--surface);
   --btn-border: var(--ink);
+  box-shadow: 0 10px 24px -12px rgba(23, 53, 106, 0.45);
 }
-[data-theme='dark'] .btn-primary { --btn-bg: #f4ead4; --btn-fg: #172a4e; --btn-border: #f4ead4; }
-.btn-primary:hover { box-shadow: var(--shadow-md); border-color: var(--btn-border); }
+[data-theme='dark'] .btn-primary { --btn-bg: #f4ead4; --btn-fg: #172a4e; --btn-border: #f4ead4; box-shadow: 0 10px 24px -12px rgba(244, 234, 212, 0.25); }
+.btn-primary:hover { box-shadow: 0 14px 28px -12px rgba(23, 53, 106, 0.55); border-color: var(--btn-border); }
 
 /* Primary call to action: honey yellow with ink-blue text. */
 .btn-brand {
