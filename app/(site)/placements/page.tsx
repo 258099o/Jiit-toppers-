@@ -1,3 +1,4 @@
+import { pageMetadata } from '@/lib/site/seo';
 
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -7,12 +8,12 @@ import { InterviewExperiencesSection } from '@/components/careers/interview-expe
 import { PageHeader } from '@/components/ui/display';
 import { getViewer } from '@/lib/auth/viewer';
 import { loadApprovedExperiences } from '@/lib/server/careers';
-import { pageMetadata } from '@/lib/site/seo';
 
 export const metadata: Metadata = {
   ...pageMetadata({
     path: '/placements',
-
+    title: 'JIIT Placements: batch statistics and interview experiences',
+    description: 'JIIT placement statistics by graduating batch, package tiers, year-by-year trends and interview experiences.',
   }),
 };
 
