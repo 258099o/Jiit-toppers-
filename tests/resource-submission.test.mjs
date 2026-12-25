@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   hashResourceSubmission,
   isGoogleDriveUrl,
+  isPrismaUniqueConstraintError,
   isValidIdempotencyKey,
 } from '../lib/resources/submission.mjs';
 
@@ -64,4 +65,11 @@ test('submission hashes change when a submitted field changes', () => {
     ...payload,
     links: [{ ...payload.links[0], title: 'Updated notes' }],
   }), original);
+});
+
+test('recognizes Prisma unique-constraint errors without trusting arbitrary values', () => {
+  assert.equal(isPrismaUniqueConstraintError({ code: 'P2002' }), true);
+  assert.equal(isPrismaUniqueConstraintError({ code: 'P2025' }), false);
+  assert.equal(isPrismaUniqueConstraintError(null), false);
+  assert.equal(isPrismaUniqueConstraintError('P2002'), false);
 });

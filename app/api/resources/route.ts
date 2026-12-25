@@ -5,7 +5,7 @@ import { isModerator, requireAppUser } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { prisma } from '@/lib/prisma';
 import { parseResourcesPagination } from '@/lib/resources/pagination.mjs';
-import { hashResourceSubmission, isGoogleDriveUrl, isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
+import { hashResourceSubmission, isGoogleDriveUrl, isPrismaUniqueConstraintError, isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
 import { allowAsync } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
@@ -163,7 +163,25 @@ export async function POST(request: NextRequest) {
     if (result.kind === 'limited') return json({ error: 'RATE_LIMITED', message: 'Please wait before submitting more resource groups.' }, 429);
     if (result.kind === 'replay') return json({ submission: result.submission, message: 'This submission was already received.' }, 200);
     return json({ submission: result.submission, message: 'Google Drive links submitted for admin review.' }, 201);
-  } catch {
+  } catch (error) {
+    // A concurrent retry may still hit the database unique index (for example,
+    // during rolling deployments where an older worker does not take our lock).
+    // Resolve it as a replay when the stored fingerprint matches; never turn a
+    // duplicate retry into an opaque 503 or accept a changed payload.
+    if (isPrismaUniqueConstraintError(error)) {
+      try {
+        const existing = await prisma.resourceSubmission.findUnique({
+          where: { uploaderId_idempotencyKey: { uploaderId: appUser.user.id, idempotencyKey } },
+          include: { resources: true, uploader: { select: { name: true } } },
+        });
+        if (existing) {
+          if (existing.requestHash !== requestHash) return json({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
+          return json({ submission: existing, message: 'This submission was already received.' }, 200);
+        }
+      } catch {
+        // Fall through to the generic unavailable response.
+      }
+    }
     return json({ error: 'RESOURCE_SUBMISSION_FAILED' }, 503);
   }
 }
