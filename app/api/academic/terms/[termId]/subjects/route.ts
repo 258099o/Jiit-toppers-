@@ -47,6 +47,7 @@ const subjectSchema = z.object({
 
 export async function POST(request: NextRequest, { params }
   if (!(await allowAsync('academic-subjects:write', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic:subjects:route.ts:post', request, 30, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
@@ -95,6 +96,7 @@ const subjectUpdateSchema = z.object({
 
 export async function PATCH(request: NextRequest, { params }
   if (!(await allowAsync('academic-subjects:update', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic:subjects:route.ts:patch', request, 30, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   const auth = await requireAppUser();
   if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
@@ -131,6 +133,7 @@ export async function PATCH(request: NextRequest, { params }
 
 export async function DELETE(request: NextRequest, { params }
   if (!(await allowAsync('academic-subjects:delete', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic:subjects:route.ts:delete', request, 30, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
