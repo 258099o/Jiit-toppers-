@@ -6,20 +6,10 @@ import { withIdempotency } from '@/lib/http/idempotency';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { prisma } from '@/lib/prisma';
 import { allowAsync } from '@/lib/server/ip-throttle';
+import { isGoogleDriveUrl } from '@/lib/resources/submission.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-function isGoogleDriveUrl(value: string) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:'
-      && ['drive.google.com', 'docs.google.com'].includes(url.hostname.toLowerCase())
-      && !url.username && !url.password && (!url.port || url.port === '443');
-  } catch {
-    return false;
-  }
-}
 
 const submissionSchema = z.object({
   semester: z.number().int().min(1).max(8),
