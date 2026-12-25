@@ -33,7 +33,7 @@ import { loadAcademicSummary } from '@/lib/server/academics';
 import { quickActions } from '@/lib/site/nav';
 import { DASHBOARD_WIDGETS } from '@/lib/validation/platform.mjs';
 
-export const metadata: Metadata = { title: 'Dashboard' };
+export const metadata: Metadata = { title: 'Dashboard', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 type WidgetId = (typeof DASHBOARD_WIDGETS)[number];
