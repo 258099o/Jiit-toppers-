@@ -35,7 +35,7 @@ export async function withIdempotency(
 
   if (getCacheDriver() !== 'redis') return response({ error: 'IDEMPOTENCY_REQUIRES_SHARED_REDIS' }, 503);
 
-  let requestHash:
+  let requestHash: string;
   try {
     requestHash = fingerprintRequestBody(await request.clone().arrayBuffer());
   } catch {
