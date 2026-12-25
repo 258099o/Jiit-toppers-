@@ -47,6 +47,7 @@ const termSchema = z.object({
 }).strict();
 
 export async function POST(request: NextRequest) {
+  if (!(await allowAsync('academic:terms:route.ts:post', request, 20, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (!(await allowAsync('academic-terms:write', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
