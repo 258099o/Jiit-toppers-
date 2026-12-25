@@ -46,3 +46,9 @@ The live `ResourceSubmission` table did not yet contain `idempotencyKey` or `req
 The production connection role was `neondb_owner` with `BYPASSRLS = true`; RLS therefore does not constrain queries made through the current Prisma connection. The Neon Data API was disabled and no table privileges were granted to PostgreSQL PUBLIC. Do not add `FORCE ROW LEVEL SECURITY` or switch Prisma to a non-owner role without first designing and testing explicit server-side access policies and request-scoped user context on a disposable branch. Current API authorization and ownership checks remain essential.
 
 Before a production schema release: take and restore-verify a backup, review the pending migration SQL, run `prisma migrate deploy` during an approved maintenance/release window, verify the migration ledger and table flags, then promote the matching application build. This work session did not modify the production database.
+
+## Authentication posture
+
+The live Neon Auth configuration inspected on 2026-12-25 has email/password sign-up enabled, but email verification is not required. The configured Managed Better Auth plugin list does not include a user-facing two-factor-authentication plugin. Neon account/organization 2FA protects access to the Neon control plane; it is not equivalent to requiring 2FA from JIIT Toppers students.
+
+Do not claim end-user 2FA is enabled. Enabling mandatory email verification or migrating to an auth setup with end-user 2FA requires a deliberate rollout and recovery plan so existing students are not locked out. Neon Auth trusted origins currently include the production domain; preview authentication should be tested separately before adding preview domains.
