@@ -7,7 +7,7 @@ import { upcomingEntries } from '@/lib/calendar/jiit-calendar.mjs';
 import { getViewer } from '@/lib/auth/viewer';
 import { parseBody, sameOrigin } from '@/lib/http/api';
 import { DAY_NAMES, istNow, MEAL_LABEL, MEALS, mealsFor, weekStartOf } from '@/lib/mess/mess.mjs';
-import { allow } from '@/lib/server/ip-throttle';
+import { allowAsync } from '@/lib/server/ip-throttle'
 import { llmProvider } from '@/lib/server/llm';
 import { loadClassroom } from '@/lib/server/classroom';
 import { loadMessMenus } from '@/lib/server/mess';
@@ -235,7 +235,7 @@ async function askModel(provider: NonNullable<ReturnType<typeof llmProvider>>, m
  */
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return NextResponse.json({ error: 'ORIGIN_NOT_ALLOWED' }, { status: 403 });
-  if (!allow('assistant', request, 20, 60_000)) return NextResponse.json({ error: 'RATE_LIMITED', reply: 'Too many questions in a minute. Take a breath and try again shortly.' }, { status: 429 });
+  if (!(await allowAsync('assistant', request, 20, 60_000))) return NextResponse.json({ error: 'RATE_LIMITED', reply: 'Too many questions in a minute. Take a breath and try again shortly.' }, { status: 429 });
   const parsed = await parseBody(request, bodySchema, 120_000, 'INVALID_MESSAGE');
   if (!parsed.ok) return parsed.response;
   const { message, history = [], section = 'home', voice = false, myData = '' } = parsed.data;
