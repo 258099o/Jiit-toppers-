@@ -4,7 +4,8 @@ import { fingerprintRequestBody } from '../lib/http/idempotency-fingerprint.mjs'
 
 test('request fingerprints are stable for identical bytes', () => {
   const body = Buffer.from('{"semester":3,"subject":"DBMS"}');
-  assert.equal(fingerprintRequestBody(body), fingerprintRequestBody(Buffer.from(body)));
+  assert.equal(fingerprintRequestBody(body), fingerprintRequestBody(new Uint8Array(body)));
+  assert.equal(fingerprintRequestBody(body), fingerprintRequestBody(body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength)));
 });
 
 test('request fingerprints differ when even one request byte changes', () => {

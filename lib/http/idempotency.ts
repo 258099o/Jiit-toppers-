@@ -31,7 +31,6 @@ export async function withIdempotency(
 ): Promise<NextResponse> {
   const rawKey = request.headers.get('idempotency-key')?.trim();
   if (!rawKey) return handler();
-
   if (!isValidIdempotencyKey(rawKey, 128)) return response({ error: 'INVALID_IDEMPOTENCY_KEY' }, 400);
 
   let requestHash: string;
@@ -42,6 +41,7 @@ export async function withIdempotency(
   }
 
   const cacheKey = `idemp:${actorKey}:${request.method}:${request.nextUrl.pathname}:${rawKey}`;
+  let claimed = false;
   try {
     const existing = await cacheGetJson<StoredIdempotency>(cacheKey);
     if (existing) {
@@ -50,43 +50,55 @@ export async function withIdempotency(
       return response(existing.body, existing.status, { 'X-Idempotent-Replay': 'true' });
     }
 
-    const claimed = await cacheSetJsonIfAbsent(
+    claimed = await cacheSetJsonIfAbsent(
       cacheKey,
       { state: 'PENDING', requestHash } satisfies StoredIdempotency,
       LOCK_TTL_SECONDS,
     );
-    if (!claimed) {
+  } catch {
+    return response({ error: 'IDEMPOTENCY_STORE_UNAVAILABLE' }, 503);
+  }
+
+  if (!claimed) {
+    try {
       const raced = await cacheGetJson<StoredIdempotency>(cacheKey);
       if (raced?.requestHash !== requestHash) return response({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
-      if (raced?.state === 'DONE') {
+      if (raced.state === 'DONE') {
         return response(raced.body, raced.status, { 'X-Idempotent-Replay': 'true' });
       }
       return response({ error: 'IDEMPOTENCY_IN_PROGRESS' }, 409);
+    } catch {
+      return response({ error: 'IDEMPOTENCY_STORE_UNAVAILABLE' }, 503);
     }
+  }
 
-    try {
-      const result = await handler();
-      if (result.status < 500) {
-        const body = await result.clone().json().catch(() => null);
-        if (body !== null) {
-          await cacheSetJsonStrict(
-            cacheKey,
-            { state: 'DONE', requestHash, status: result.status, body } satisfies StoredIdempotency,
-            REPLAY_TTL_SECONDS,
-          );
-        } else {
-          await cacheDelete(cacheKey);
-        }
+  let result: NextResponse;
+  try {
+    result = await handler();
+  } catch (error) {
+    await cacheDelete(cacheKey);
+    throw error;
+  }
+
+  try {
+    if (result.status < 500) {
+      const body = await result.clone().json().catch(() => null);
+      if (body !== null) {
+        await cacheSetJsonStrict(
+          cacheKey,
+          { state: 'DONE', requestHash, status: result.status, body } satisfies StoredIdempotency,
+          REPLAY_TTL_SECONDS,
+        );
       } else {
         await cacheDelete(cacheKey);
       }
-      return result;
-    } catch (error) {
+    } else {
       await cacheDelete(cacheKey);
-      throw error;
     }
   } catch {
-    // Never execute a mutation if the configured idempotency store cannot guarantee a claim.
+    // Keep the PENDING claim until its short TTL so retries cannot duplicate a
+    // mutation whose response could not be durably recorded.
     return response({ error: 'IDEMPOTENCY_STORE_UNAVAILABLE' }, 503);
   }
+  return result;
 }
