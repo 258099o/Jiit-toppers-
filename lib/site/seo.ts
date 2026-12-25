@@ -1,7 +1,7 @@
 import { OWNER, PROJECT_LINKS } from './owner';
-import { OG_IMAGE, SITE_URL } from './seo-manifest.mjs';
+import { OG_IMAGE, PUBLIC_PAGES, SITE_URL, buildLlmsFullTxt, buildLlmsTxt } from './seo-manifest.mjs';
 
-export { OG_IMAGE, PUBLIC_PAGES, SITE_URL, buildLlmsFullTxt, buildLlmsTxt } from './seo-manifest.mjs';
+export { OG_IMAGE, PUBLIC_PAGES, SITE_URL, buildLlmsFullTxt, buildLlmsTxt };
 
 /** Structured data for search engines: the site, who runs it, and the Android app. */
 export function siteJsonLd() {
@@ -43,13 +43,13 @@ export function siteJsonLd() {
 
 /**
  * Search & Open Graph metadata for one public page: a keyword-led title (the layout adds
- * "· JIIT Toppers"), a description, a canonical address and matching
+ * "Â· JIIT Toppers"), a description, a canonical address and matching
  * link-preview card so every shared link shows rich Open Graph & Twitter metadata.
  */
 export function pageMetadata({ path, title, description }: { path: string; title: string; description: string }) {
   // A title that already names the site is used as written, not suffixed twice.
   const named = title.includes('JIIT Toppers');
-  const full = named ? title : `${title} · JIIT Toppers`;
+  const full = named ? title : `${title} Â· JIIT Toppers`;
   return {
     title: named ? { absolute: title } : title,
     description,
