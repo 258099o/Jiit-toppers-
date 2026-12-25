@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { Prisma, PrismaClient, ResourceType } from '@prisma/client';
+import { Prisma, PrismaClient, ResourceStatus, ResourceType } from '@prisma/client';
 
 test('resource submission idempotency is unique per account under concurrent inserts', {
   skip: process.env.RUN_DB_INTEGRATION !== '1',
@@ -132,6 +132,63 @@ test('per-account PostgreSQL advisory lock serializes concurrent quota checks', 
     assert.equal(secondHasLock, true, 'second transaction should proceed after the first commits');
   } finally {
     releaseFirst();
+    await prisma.$disconnect();
+  }
+});
+
+
+test('concurrent reports from one account create only one unresolved report per resource', {
+  skip: process.env.RUN_DB_INTEGRATION !== '1',
+}, async () => {
+  const prisma = new PrismaClient();
+  const userIds = [];
+  let resourceId;
+  try {
+    const [reporter, uploader] = await Promise.all([
+      prisma.user.create({
+        data: { email: `ci-reporter-${randomUUID()}@example.invalid`, name: 'CI report reporter' },
+        select: { id: true },
+      }),
+      prisma.user.create({
+        data: { email: `ci-uploader-${randomUUID()}@example.invalid`, name: 'CI report uploader' },
+        select: { id: true },
+      }),
+    ]);
+    userIds.push(reporter.id, uploader.id);
+
+    const resource = await prisma.resource.create({
+      data: {
+        title: 'CI report concurrency test',
+        type: ResourceType.NOTE,
+        status: ResourceStatus.APPROVED,
+        uploaderId: uploader.id,
+      },
+      select: { id: true },
+    });
+    resourceId = resource.id;
+
+    const createIfMissing = () => prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`resource-report:${resourceId}:${reporter.id}`}, 0)) IS NOT NULL AS locked`;
+      const existing = await tx.resourceReport.findFirst({
+        where: { resourceId, reporterId: reporter.id, resolvedAt: null },
+        select: { id: true },
+      });
+      if (existing) return null;
+      return tx.resourceReport.create({
+        data: { resourceId, reporterId: reporter.id, reason: 'CI concurrent duplicate report' },
+        select: { id: true },
+      });
+    });
+
+    const results = await Promise.all([createIfMissing(), createIfMissing()]);
+    assert.equal(results.filter(Boolean).length, 1);
+    assert.equal(
+      await prisma.resourceReport.count({ where: { resourceId, reporterId: reporter.id, resolvedAt: null } }),
+      1,
+    );
+  } finally {
+    if (resourceId) await prisma.resource.delete({ where: { id: resourceId } });
+    if (userIds.length) await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await prisma.$disconnect();
   }
 });
