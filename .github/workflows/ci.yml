@@ -15,6 +15,23 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: jiit_toppers
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/jiit_toppers?schema=public
+      RUN_DB_INTEGRATION: '1'
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -23,10 +40,33 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run db:validate
+      - run: npm run db:migrate:deploy
       - run: npm test
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm run db:validate
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/jiit_toppers?schema=public
       - run: npm run build
+      - name: Start production server for HTTP smoke tests
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/jiit-toppers-next.log 2>&1 &
+          echo $! > /tmp/jiit-toppers-next.pid
+      - name: Run production HTTP smoke tests
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:3000/ > /dev/null; then
+              break
+            fi
+            if [[ "$attempt" == "30" ]]; then
+              cat /tmp/jiit-toppers-next.log
+              exit 1
+            fi
+            sleep 2
+          done
+          node scripts/smoke-http.mjs
+      - name: Stop production server
+        if: always()
+        run: |
+          if [[ -f /tmp/jiit-toppers-next.pid ]]; then
+            kill "$(cat /tmp/jiit-toppers-next.pid)" 2>/dev/null || true
+          fi
