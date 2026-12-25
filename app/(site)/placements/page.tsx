@@ -1,3 +1,4 @@
+
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BriefcaseBusiness, Building2 } from 'lucide-react';
@@ -6,20 +7,31 @@ import { InterviewExperiencesSection } from '@/components/careers/interview-expe
 import { PageHeader } from '@/components/ui/display';
 import { getViewer } from '@/lib/auth/viewer';
 import { loadApprovedExperiences } from '@/lib/server/careers';
+import { pageMetadata } from '@/lib/site/seo';
 
 export const metadata: Metadata = {
   ...pageMetadata({
     path: '/placements',
-
+    title: 'JIIT Noida Placements',
+    description: 'Graduating batch packages, NIRF trends and student interview experiences.',
   }),
 };
+
 export const dynamic = 'force-dynamic';
 
 /** Placements live in the Campus group in the upper navigation bar and as a tab on /campus. */
-export default async function PlacementsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function PlacementsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   const { q } = await searchParams;
   const query = q?.trim().slice(0, 80) || undefined;
-  const [viewer, experiences] = await Promise.all([getViewer(), loadApprovedExperiences(query)]);
+
+  const [viewer, experiences] = await Promise.all([
+    getViewer(),
+    loadApprovedExperiences(query),
+  ]);
 
   return (
     <div className="container stack stack-lg">
