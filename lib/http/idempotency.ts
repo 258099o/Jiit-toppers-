@@ -1,12 +1,12 @@
 import 'server-only';
 
 import { NextResponse, type NextRequest } from 'next/server';
-import { cacheDelete, cacheGetJson, cacheSetJsonIfAbsent, cacheSetJsonStrict } from '@/lib/server/cache';
+import { cacheDeleteStrict, cacheGetJsonStrict, cacheSetJsonIfAbsent, cacheSetJsonStrict, getCacheDriver } from '@/lib/server/cache';
 import { isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
 import { fingerprintRequestBody } from './idempotency-fingerprint.mjs';
 
 const REPLAY_TTL_SECONDS = 600;
-const LOCK_TTL_SECONDS = 30;
+const LOCK_TTL_SECONDS = 300;
 
 type StoredIdempotency =
   | { state: 'PENDING'; requestHash: string }
@@ -33,7 +33,9 @@ export async function withIdempotency(
   if (!rawKey) return handler();
   if (!isValidIdempotencyKey(rawKey, 128)) return response({ error: 'INVALID_IDEMPOTENCY_KEY' }, 400);
 
-  let requestHash: string;
+  if (getCacheDriver() !== 'redis') return response({ error: 'IDEMPOTENCY_REQUIRES_SHARED_REDIS' }, 503);
+
+  let requestHash:
   try {
     requestHash = fingerprintRequestBody(await request.clone().arrayBuffer());
   } catch {
@@ -43,7 +45,7 @@ export async function withIdempotency(
   const cacheKey = `idemp:${actorKey}:${request.method}:${request.nextUrl.pathname}:${rawKey}`;
   let claimed = false;
   try {
-    const existing = await cacheGetJson<StoredIdempotency>(cacheKey);
+    const existing = await cacheGetJsonStrict<StoredIdempotency>(cacheKey);
     if (existing) {
       if (existing.requestHash !== requestHash) return response({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
       if (existing.state === 'PENDING') return response({ error: 'IDEMPOTENCY_IN_PROGRESS' }, 409);
@@ -61,7 +63,7 @@ export async function withIdempotency(
 
   if (!claimed) {
     try {
-      const raced = await cacheGetJson<StoredIdempotency>(cacheKey);
+      const raced = await cacheGetJsonStrict<StoredIdempotency>(cacheKey);
       if (raced?.requestHash !== requestHash) return response({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
       if (raced.state === 'DONE') {
         return response(raced.body, raced.status, { 'X-Idempotent-Replay': 'true' });
@@ -76,7 +78,7 @@ export async function withIdempotency(
   try {
     result = await handler();
   } catch (error) {
-    await cacheDelete(cacheKey);
+    await cacheDeleteStrict(cacheKey).catch(() => undefined);
     throw error;
   }
 
@@ -90,10 +92,10 @@ export async function withIdempotency(
           REPLAY_TTL_SECONDS,
         );
       } else {
-        await cacheDelete(cacheKey);
+        await cacheDeleteStrict(cacheKey);
       }
     } else {
-      await cacheDelete(cacheKey);
+      await cacheDeleteStrict(cacheKey);
     }
   } catch {
     // Keep the PENDING claim until its short TTL so retries cannot duplicate a

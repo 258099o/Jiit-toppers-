@@ -123,6 +123,40 @@ export async function cacheSetJson(key: string, value: unknown, ttlSeconds: numb
   if (redisConfig()) await redisCommand(['SET', key, JSON.stringify(value), 'EX', safeTtl]);
 }
 
+/** Reads a JSON value only from the configured shared Redis store. */
+export async function cacheGetJsonStrict<T>(key: string): Promise<T | null> {
+  const cfg = redisConfig();
+  if (!cfg) throw new Error('Shared Redis is not configured');
+  const response = await fetch(cfg.url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(['GET', key]),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(1500),
+  });
+  if (!response.ok) throw new Error('Distributed cache unavailable');
+  const payload = (await response.json()) as { result?: string | null; error?: string };
+  if (payload.error) throw new Error('Distributed cache command failed');
+  if (payload.result == null) return null;
+  try { return JSON.parse(payload.result) as T; } catch { throw new Error('Invalid distributed cache value'); }
+}
+
+/** Deletes a key only from the configured shared Redis store. */
+export async function cacheDeleteStrict(key: string): Promise<void> {
+  const cfg = redisConfig();
+  if (!cfg) throw new Error('Shared Redis is not configured');
+  const response = await fetch(cfg.url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(['DEL', key]),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(1500),
+  });
+  if (!response.ok) throw new Error('Distributed cache unavailable');
+  const payload = (await response.json()) as { error?: string };
+  if (payload.error) throw new Error('Distributed cache command failed');
+}
+
 /** Stores a required distributed value; unlike best-effort cache writes, Redis errors are surfaced. */
 export async function cacheSetJsonStrict(key: string, value: unknown, ttlSeconds: number): Promise<void> {
   const safeTtl = Math.max(1, Math.floor(ttlSeconds));
