@@ -2,7 +2,7 @@ import { type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
-import { allow } from '@/lib/server/ip-throttle';
+import { allowAsync } from '@/lib/server/ip-throttle'
 import { forgetCampusRooms } from '@/lib/server/rooms';
 import { CAMPUSES, MAX_SHARED_SLOTS, roomsFromTimetable } from '@/lib/rooms/free-rooms.mjs';
 
@@ -28,7 +28,7 @@ const putSchema = z
 
 /** Whether the caller shares their rooms, and for which campus. */
 export async function GET(request: NextRequest) {
-  if (!allow('rooms-mine', request, 60, 60_000)) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  if (!(await allowAsync('rooms-mine', request, 60, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const auth = await guard(request);
   if (!auth.ok) return auth.response;
   try {
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
 
 /** Shares (or refreshes) the caller's rooms. Only room, weekday, time and teacher are kept. */
 export async function PUT(request: NextRequest) {
-  if (!allow('rooms-put', request, 20, 60_000)) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  if (!(await allowAsync('rooms-put', request, 20, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const auth = await guard(request, { mutate: true });
   if (!auth.ok) return auth.response;
   const parsed = await parseBody(request, putSchema, 40_000, 'INVALID_ROOMS');
@@ -63,7 +63,7 @@ export async function PUT(request: NextRequest) {
 
 /** Stops sharing and deletes what was shared. */
 export async function DELETE(request: NextRequest) {
-  if (!allow('rooms-put', request, 20, 60_000)) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  if (!(await allowAsync('rooms-put', request, 20, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const auth = await guard(request, { mutate: true });
   if (!auth.ok) return auth.response;
   try {
