@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { useClassroomData } from '@/components/classroom/classroom-provider';
 import { ArrowRight, Award, CalendarDays, Clock, MapPin, Sparkles, User, UtensilsCrossed, X } from 'lucide-react';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { useJiitRecord, type JiitRecord } from '@/lib/client/jiit-record';
@@ -12,7 +13,6 @@ import { entriesOn } from '@/lib/calendar/jiit-calendar.mjs';
 import { istClock } from '@/lib/home/agenda.mjs';
 
 type Menus = Array<{ mess: string; menu: MessMenuBody }> | null;
-type Work = { id: string; course: string; title: string; due: string | null; link: string; state: 'done' | 'missing' | 'open' };
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -138,16 +138,10 @@ function NewResults({ record }: { record: JiitRecord | null }) {
 }
 
 function DueSoon({ now }: { now: Date }) {
-  const [work, setWork] = useState<Work[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    fetch('/api/classroom').then(r => (r.ok ? r.json() : null)).then((body: { status?: string; work?: Work[] } | null) => {
-      if (live) setWork(body?.status === 'ok' && Array.isArray(body.work) ? body.work : []);
-    }).catch(() => { if (live) setWork([]); });
-    return () => { live = false; };
-  }, []);
+  const { data } = useClassroomData();
+  const work = data.status === 'ok' ? data.work : [];
   const t = now.getTime();
-  const due = (work ?? [])
+  const due = work
     .filter(w => w.state !== 'done' && w.due && (w.state === 'missing' || Date.parse(w.due) - t < 7 * 86_400_000))
     .sort((a, b) => Date.parse(a.due!) - Date.parse(b.due!))
     .slice(0, 4);
@@ -178,7 +172,7 @@ function AttendanceCard({ record }: { record: JiitRecord | null }) {
   const subjects = record?.attendance?.subjects ?? [];
   if (!subjects.length) {
     return (
-      <div className="tb-card tb-att">
+      <div className="tb-card tb-att tb-empty">
         <h2 className="tb-card-title">Subject attendance</h2>
         <p className="small muted" style={{ margin: 0 }}>Your attendance shows up here after My JIIT syncs.</p>
         <Link href="/portal" className="btn btn-soft btn-sm" style={{ justifySelf: 'start' }}>Open My JIIT</Link>
@@ -236,7 +230,7 @@ function MessCard({ menus, now }: { menus: Menus; now: Date }) {
   const shown = meal ?? auto;
   if (!first || !at) {
     return (
-      <div className="tb-card tb-mess">
+      <div className="tb-card tb-mess tb-empty">
         <h2 className="tb-card-title"><UtensilsCrossed size={17} aria-hidden="true" /> Mess menu</h2>
         <p className="small muted" style={{ margin: 0 }}>This week’s menu isn’t up yet.</p>
         <Link href="/mess" className="btn btn-soft btn-sm" style={{ justifySelf: 'start' }}>Open mess</Link>

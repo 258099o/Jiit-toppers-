@@ -331,7 +331,10 @@ export function TopperPet({
   const xRef = useRef(0);
 
   const later = useCallback((fn: () => void, ms: number) => {
-    const id = window.setTimeout(fn, ms);
+    const id = window.setTimeout(() => {
+      timers.current = timers.current.filter(timer => timer !== id);
+      fn();
+    }, ms);
     timers.current.push(id);
     return id;
   }, []);
@@ -366,19 +369,11 @@ export function TopperPet({
 
   // Behaviour loop: every few seconds pick something to do.
   useEffect(() => {
-    if (prefs.hidden || reducedMotion()) return;
+    if (prefs.hidden || reducedMotion() || window.matchMedia('(max-width: 720px)').matches || document.documentElement.classList.contains('lite')) return;
     let cancelled = false;
     const tick = () => {
       if (cancelled) return;
-      if (open || sending) {
-        later(tick, 4000);
-        return;
-      }
-      if (Date.now() - lastActivity.current > SLEEP_AFTER_MS) {
-        setMood("sleep");
-        later(tick, 5000);
-        return;
-      }
+
       const narrow = window.innerWidth < 720;
       const roll = Math.random();
       if (!prefs.still && !narrow && roll < 0.32) {
@@ -416,11 +411,11 @@ export function TopperPet({
       later(tick, 4500 + Math.random() * 5000);
     };
     const first = later(tick, 3500);
-    const pending = timers.current;
+    
     return () => {
       cancelled = true;
       window.clearTimeout(first);
-      pending.forEach((id) => window.clearTimeout(id));
+
       timers.current = [];
     };
   }, [prefs.hidden, prefs.still, open, sending, walkTo, later]);
@@ -428,7 +423,7 @@ export function TopperPet({
   // One contextual tip per page section.
   useEffect(() => {
     const tip = TIPS[currentSection];
-    if (!tip || prefs.hidden) return;
+    if (!tip || prefs.hidden || window.matchMedia('(max-width: 720px)').matches || document.documentElement.classList.contains('lite')) return;
     const show = window.setTimeout(() => setBubble(tip), 2200);
     const hide = window.setTimeout(
       () => setBubble((current) => (current === tip ? null : current)),
@@ -442,7 +437,7 @@ export function TopperPet({
 
   // Eyes follow the pointer (CSS variables, no re-render); any activity wakes Topper.
   useEffect(() => {
-    if (prefs.hidden) return;
+    if (prefs.hidden || window.matchMedia('(pointer: coarse)').matches) return;
     let frame = 0;
     const onMove = (event: PointerEvent) => {
       lastActivity.current = Date.now();

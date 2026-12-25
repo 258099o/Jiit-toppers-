@@ -3,7 +3,7 @@ import { SkeletonCard } from '@/components/ui/display';
 /** Route loading: the keep's portcullis rises while the page arrives. */
 export default function Loading() {
   return (
-    <div className="container stack stack-lg" role="status" aria-live="polite">
+    <div className="container stack stack-lg route-loading" role="status" aria-live="polite">
       <span className="sr-only">Loading page…</span>
       <div className="keep-loader" aria-hidden="true">
         <svg viewBox="0 0 160 132" width="168" height="138">
@@ -29,7 +29,7 @@ export default function Loading() {
           <path className="keep-arch" d="M58 128V86Q58 64 80 62Q102 64 102 86V128" />
           <path className="keep-ground" d="M2 129h156" />
         </svg>
-        <span className="keep-loader-text">Raising the gate…</span>
+        <span className="keep-loader-text">Loading page…</span>
         <span className="keep-loader-bar" />
       </div>
       <div className="grid grid-3" aria-hidden="true">

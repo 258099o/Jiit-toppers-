@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { useClassroomData } from '@/components/classroom/classroom-provider';
 import { BrainCircuit, CheckCircle2, ExternalLink, FileUp, Lightbulb, RotateCcw, Sparkles, XCircle } from 'lucide-react';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { FLASHCARDS_KEY, MAX_CARDS, type Flashcard } from '@/lib/study/leitner.mjs';
@@ -18,7 +19,6 @@ const PYQ_KEY = 'jiit-toppers:pyq-study-vault:v1';
 type Source = 'notes' | 'classroom' | 'paper';
 type Exam = { title: string; startsAt: string };
 type SavedPaper = { id: string; title: string; subject: string; url: string; year: string };
-type Course = { id: string; name: string };
 type Attachment = { title: string; link: string };
 type Item = { id: string; kind: 'work' | 'material' | 'announcement'; title: string; text: string; link: string; attachments: Attachment[] };
 type Real = { id: string; text: string; source: string; link?: string };
@@ -29,9 +29,6 @@ type Phase =
   | { step: 'practice'; questions: Real[]; index: number; revise: Real[] }
   | { step: 'done'; total: number; right: number; missed: number; practice: boolean };
 
-type Classroom =
-  | { state: 'idle' | 'loading' | 'signed-out' | 'unconfigured' | 'disconnected' | 'error' }
-  | { state: 'ready'; courses: Course[] };
 type Material =
   | { state: 'idle' | 'loading' | 'error' }
   | { state: 'ready'; course: string; items: Item[]; materialsReadable: boolean };
@@ -68,54 +65,35 @@ export function QuizMe() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
-  const [classroom, setClassroom] = useState<Classroom>({ state: 'idle' });
-  const [courseId, setCourseId] = useState('');
-  const [material, setMaterial] = useState<Material>({ state: 'idle' });
+  const { data: classroom, retry } = useClassroomData(source === 'classroom');
+  const [selectedCourse, setCourseId] = useState('');
+  const courses = classroom.status === 'ok' ? classroom.courses : [];
+  const match = next ? courses.find(c => sameSubject(c.name, next.subject)) : undefined;
+  const courseId = courses.find(c => c.id === selectedCourse)?.id ?? (match ?? courses[0])?.id ?? '';
+  const [materialResult, setMaterial] = useState<{ courseId: string; value: Material } | null>(null);
+  const [materialRetry, setMaterialRetry] = useState(0);
+  const material = useMemo<Material>(() => courseId && materialResult?.courseId === courseId ? materialResult.value : { state: 'idle' }, [courseId, materialResult]);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
-
-  // Classroom: the student's courses, with the next exam's course picked for them.
-  useEffect(() => {
-    if (source !== 'classroom' || classroom.state !== 'idle') return;
-    let live = true;
-    const timer = window.setTimeout(async () => {
-      setClassroom({ state: 'loading' });
-      const res = await fetch('/api/classroom', { cache: 'no-store' }).catch(() => null);
-      if (!live) return;
-      if (!res) { setClassroom({ state: 'error' }); return; }
-      if (res.status === 401) { setClassroom({ state: 'signed-out' }); return; }
-      const body = await res.json().catch(() => null) as { status?: string; courses?: Course[] } | null;
-      if (!live) return;
-      if (body?.status === 'ok' && body.courses) {
-        setClassroom({ state: 'ready', courses: body.courses });
-        const match = next ? body.courses.find(c => sameSubject(c.name, next.subject)) : null;
-        setCourseId((match ?? body.courses[0])?.id ?? '');
-        if (match) setTopic(t => t || match.name.slice(0, 40));
-      } else {
-        setClassroom({ state: body?.status === 'unconfigured' ? 'unconfigured' : body?.status === 'disconnected' || body?.status === 'expired' ? 'disconnected' : 'error' });
-      }
-    }, 0);
-    return () => { live = false; window.clearTimeout(timer); };
-  }, [source, classroom.state, next]);
 
   // One course's posts, with its tutorials, sheets and past papers ticked.
   useEffect(() => {
     if (source !== 'classroom' || !courseId) return;
     let live = true;
+    const controller = new AbortController();
     const timer = window.setTimeout(async () => {
-      setMaterial({ state: 'loading' });
-      const res = await fetch(`/api/classroom/material?course=${encodeURIComponent(courseId)}`, { cache: 'no-store' }).catch(() => null);
+      setMaterial({ courseId, value: { state: 'loading' } });
+      const res = await fetch(`/api/classroom/material?course=${encodeURIComponent(courseId)}`, { cache: 'no-store', signal: controller.signal }).catch(() => null);
       const body = res?.ok ? await res.json().catch(() => null) as { status?: string; course?: string; items?: Item[]; materialsReadable?: boolean } | null : null;
       if (!live) return;
-      if (body?.status !== 'ok' || !body.items) { setMaterial({ state: 'error' }); return; }
+      if (body?.status !== 'ok' || !Array.isArray(body.items)) { setMaterial({ courseId, value: { state: 'error' } }); return; }
       const items = body.items;
       const practice = items.filter(i => i.text.trim() && (looksLikePractice(i.title) || extractQuestions(i.text).length > 0));
       setChosen(new Set((practice.length ? practice : items.filter(i => i.text.trim().length > 40)).slice(0, 12).map(i => i.id)));
-      setMaterial({ state: 'ready', course: body.course ?? '', items, materialsReadable: Boolean(body.materialsReadable) });
+      setMaterial({ courseId, value: { state: 'ready', course: body.course ?? '', items, materialsReadable: Boolean(body.materialsReadable) } });
     }, 0);
-    return () => { live = false; window.clearTimeout(timer); };
-  }, [source, courseId]);
+    return () => { live = false; controller.abort(); window.clearTimeout(timer); };
+  }, [source, courseId, materialRetry]);
 
-  const courses = classroom.state === 'ready' ? classroom.courses : [];
   const items = material.state === 'ready' ? material.items : [];
   const materialsReadable = material.state === 'ready' && material.materialsReadable;
   const picked = useMemo(() => (material.state === 'ready' ? material.items.filter(i => chosen.has(i.id)) : []), [material, chosen]);
@@ -245,11 +223,11 @@ export function QuizMe() {
 
           {source === 'classroom' && (
             <div className="stack stack-sm">
-              {classroom.state === 'loading' || classroom.state === 'idle' ? <p className="small muted" style={{ margin: 0 }}>Reading your classes…</p>
-                : classroom.state === 'signed-out' ? <p className="small" style={{ margin: 0 }}><Link href="/sign-in?next=/exams%3Ftab%3Dstudy">Sign in</Link>, then connect Google Classroom, to quiz from your tutorials.</p>
-                : classroom.state === 'unconfigured' ? <p className="small muted" style={{ margin: 0 }}>Google Classroom isn&apos;t set up on this site yet. Use your notes or paste a paper instead.</p>
-                : classroom.state === 'disconnected' ? <p className="small" style={{ margin: 0 }}><Link href="/classroom">Connect Google Classroom</Link> to quiz from your tutorials and assignments.</p>
-                : classroom.state === 'error' ? <p className="small" role="alert" style={{ margin: 0 }}>Google Classroom couldn&apos;t be read just now. <button type="button" className="btn btn-ghost btn-sm" onClick={() => setClassroom({ state: 'idle' })}>Try again</button></p>
+              {classroom.status === 'loading' ? <p className="small muted" style={{ margin: 0 }}>Reading your classes…</p>
+                : classroom.status === 'signed-out' ? <p className="small" style={{ margin: 0 }}><Link href="/sign-in?next=/exams%3Ftab%3Dstudy">Sign in</Link>, then connect Google Classroom, to quiz from your tutorials.</p>
+                : classroom.status === 'unconfigured' ? <p className="small muted" style={{ margin: 0 }}>Google Classroom isn&apos;t set up on this site yet. Use your notes or paste a paper instead.</p>
+                : (classroom.status === 'disconnected' || classroom.status === 'expired') ? <p className="small" style={{ margin: 0 }}><Link href="/classroom">Connect Google Classroom</Link> to quiz from your tutorials and assignments.</p>
+                : classroom.status === 'error' ? <p className="small" role="alert" style={{ margin: 0 }}>Google Classroom couldn&apos;t be read just now. <button type="button" className="btn btn-ghost btn-sm" onClick={retry}>Try again</button></p>
                 : courses.length === 0 ? <p className="small muted" style={{ margin: 0 }}>No active classes in your Google Classroom.</p>
                 : (
                   <>
@@ -259,7 +237,7 @@ export function QuizMe() {
                       </select>
                     </label>
                     {material.state === 'loading' || material.state === 'idle' ? <p className="small muted" style={{ margin: 0 }}>Reading what your teacher posted…</p>
-                      : material.state === 'error' ? <p className="small" role="alert" style={{ margin: 0 }}>This class couldn&apos;t be read just now.</p>
+                      : material.state === 'error' ? <p className="small" role="alert" style={{ margin: 0 }}>This class couldn&apos;t be read just now. <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMaterialRetry(n => n + 1)}>Try again</button></p>
                       : items.length === 0 ? <p className="small muted" style={{ margin: 0 }}>Nothing posted in this class yet.</p>
                       : (
                         <>
