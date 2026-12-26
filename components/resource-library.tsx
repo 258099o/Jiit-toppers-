@@ -38,6 +38,7 @@ type Submission = {
   uploader: { name: string | null };
   resources: ResourceFile[];
 };
+type CatalogueEntry = { id: string; title: string; subject: string; semester: number; category: string; driveUrl: string; uploaderName: string };
 type Snapshot = { submissions: Submission[]; isAdmin: boolean; pendingReports: number; pagination?: { page: number; limit: number; hasMore: boolean } };
 
 const CATEGORIES = [
@@ -62,6 +63,20 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   const confirm = useConfirm();
   const toast = useToast();
   const [snapshot, setSnapshot] = useState<Snapshot>({ submissions: [], isAdmin: false, pendingReports: 0 });
+  const [catalogue, setCatalogue] = useState<CatalogueEntry[]>([]);
+  const [catalogueStatus, setCatalogueStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  useEffect(() => {
+    if (view !== 'browse') return;
+    const controller = new AbortController();
+    void fetch('/api/resources/catalogue', { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error('Catalogue unavailable');
+        const data = await response.json();
+        if (!controller.signal.aborted) { setCatalogue(data.resources); setCatalogueStatus('ready'); }
+      })
+      .catch(() => { if (!controller.signal.aborted) setCatalogueStatus('error'); });
+    return () => controller.abort();
+  }, [view]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
@@ -306,7 +321,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     await refresh();
   }
 
-  if (error === 'Sign in to access the resource library.') {
+  if (view === 'submit' && error === 'Sign in to access the resource library.') {
     return <section className="jt-source-panel"><h2>Sign in to access Study Vault</h2><p>Sign in to browse, submit and report academic resources.</p><Link className="jt-primary jt-link-button" href="/sign-in">Sign in</Link></section>;
   }
 
@@ -357,6 +372,22 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       {!snapshot.isAdmin && <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(v => !v)}>{savedOnly ? 'Showing saved' : `Saved (${saved.length})`}</button>}
     </div>
 
+    <div className="jt-card">
+      <h3>Published Study Vault catalogue</h3>
+      {catalogueStatus === 'loading' && <p role="status">Loading published materials…</p>}
+      {catalogueStatus === 'error' && <p role="alert">Published catalogue is temporarily unavailable.</p>}
+      {catalogueStatus === 'ready' && catalogue.length === 0 && <p>No materials have been published to the catalogue yet.</p>}
+      {catalogue.filter(item => (semesterFilter === 'ALL' || String(item.semester) === semesterFilter)
+        && (categoryFilter === 'ALL' || item.category === categoryFilter)
+        && (!savedOnly || saved.includes('catalogue:' + item.id))
+        && (item.subject + ' ' + item.title).toLowerCase().includes(debouncedResourceQuery.trim().toLowerCase()))
+        .slice(0, 100).map(item => <article className="jt-resource-file" key={item.id}>
+          <div className="jt-resource-file-info"><strong>{item.title}</strong><span>Semester {item.semester} · {item.subject} · {item.category}</span><span>Uploaded by {item.uploaderName}</span></div>
+          <div className="jt-resource-actions"><PreviewLinks title={item.title} url={item.driveUrl} onPreview={setPreview} /><button type="button" aria-pressed={saved.includes('catalogue:' + item.id)} onClick={() => toggleSaved('catalogue:' + item.id)}>{saved.includes('catalogue:' + item.id) ? 'Saved' : 'Save'}</button></div>
+        </article>)}
+      {catalogue.length > 100 && <p>Up to 100 matching materials shown. Refine your search to find more.</p>}
+      <p>Published catalogue entries are managed separately by the Study Vault maintainers.</p>
+    </div>
     {snapshot.isAdmin && <div className="jt-resource-admin">
       <div className="jt-resource-tabs" role="tablist" aria-label="Admin resource filters">
         {(['PENDING', 'APPROVED', 'REJECTED', 'REPORTS'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'active' : ''} onClick={() => setTab(value)}>{value === 'REPORTS' ? 'Reports (' + snapshot.pendingReports + ')' : value === 'PENDING' ? 'Pending (' + snapshot.submissions.reduce((count, group) => count + group.resources.filter(resource => resource.status === 'PENDING').length, 0) + ')' : value[0] + value.slice(1).toLowerCase()}</button>)}
@@ -364,7 +395,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     </div>}
 
     {notice && <p className="jt-resource-notice" role="status">{notice}</p>}
-    {error && <p className="jt-resource-error" role="alert">{error}</p>}
+    {error && <p className="jt-resource-error" role="alert">{error === 'RESOURCES_UNAVAILABLE' ? 'Community submissions are temporarily unavailable. Published catalogue materials are loaded separately.' : error}</p>}
     {loading ? <div className="jt-resource-skeleton-list" role="status" aria-label="Loading resources"><span className="sr-only">Loading resources…</span>{[0, 1, 2].map(item => <div className="jt-card jt-resource-skeleton" key={item}><span /><span /><span /></div>)}</div> : visibleSubmissions.length === 0
       ? <div className="jt-card"><h3>{snapshot.isAdmin ? 'Nothing in this section yet' : 'No approved resources yet'}</h3><p>{snapshot.isAdmin ? 'New student submissions will appear here for review.' : 'Be the first to contribute useful study material.'}</p></div>
       : <div className="jt-resource-submissions">{paged.pageItems.map(group => <article className="jt-card jt-resource-submission" key={group.id}>
