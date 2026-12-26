@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { isModerator, requireAppUser } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { prisma } from '@/lib/prisma';
+import { verifyDriveUpload, deleteDriveUpload } from '@/lib/drive-upload';
+
 import { allowAsync } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
@@ -18,6 +20,7 @@ const actionSchema = z.object({
   rejectionNote: z.string().trim().max(300).optional(),
   title: z.string().trim().min(1).max(180).optional(),
   reportId: z.string().optional(),
+  sourceUrl: z.string().url().max(2048).optional(),
 }).strict();
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -61,9 +64,21 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         ? ResourceStatus.REJECTED
         : ResourceStatus.REMOVED;
 
+    const existing = await prisma.resource.findUnique({ where: { id } });
+    if (!existing) return json({ error: 'RESOURCE_NOT_FOUND' }, 404);
+    if (existing.storageKey && appUser.user.role !== 'ADMIN') return json({ error: 'ADMIN_ONLY' }, 403);
+    let sourceUrl = existing.sourceUrl;
+    if (status === ResourceStatus.APPROVED && existing.storageKey) {
+      if (!existing.sizeBytes || !existing.mimeType || !await verifyDriveUpload(existing.storageKey, existing.sizeBytes, existing.mimeType)) return json({ error: 'UPLOAD_NOT_VERIFIED' }, 409);
+      if (!parsed.data.sourceUrl) return json({ error: 'APPROVED_DRIVE_LINK_REQUIRED' }, 400);
+      const url = new URL(parsed.data.sourceUrl);
+      if (url.protocol !== 'https:' || !['drive.google.com', 'docs.google.com'].includes(url.hostname) || url.username || url.password || (url.port && url.port !== '443')) return json({ error: 'INVALID_DRIVE_LINK' }, 400);
+      sourceUrl = url.href;
+    }
     const resource = await prisma.resource.update({
       where: { id },
       data: {
+        sourceUrl,
         status,
         reviewerId: appUser.user.id,
         reviewedAt: new Date(),
@@ -73,7 +88,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     });
     return json({ resource });
   } catch {
-    return json({ error: 'RESOURCE_NOT_FOUND_OR_UPDATE_FAILED' }, 404);
+    return json({ error: 'RESOURCE_UPDATE_FAILED' }, 503);
   }
 }
 
@@ -85,11 +100,13 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   const { id } = await context.params;
 
   try {
-    const resource = await prisma.resource.findUnique({ where: { id }, select: { uploaderId: true, status: true } });
+    const resource = await prisma.resource.findUnique({ where: { id }, select: { uploaderId: true, status: true, storageKey: true } });
     if (!resource) return json({ error: 'RESOURCE_NOT_FOUND' }, 404);
     if (!isModerator(appUser.user) && (resource.uploaderId !== appUser.user.id || resource.status !== ResourceStatus.PENDING)) {
       return json({ error: 'PENDING_OWN_SUBMISSION_ONLY' }, 403);
     }
+    if (resource.storageKey && appUser.user.role !== 'ADMIN' && (resource.uploaderId !== appUser.user.id || resource.status !== ResourceStatus.PENDING)) return json({ error: 'ADMIN_ONLY' }, 403);
+    if (resource.storageKey && resource.status === ResourceStatus.PENDING) await deleteDriveUpload(resource.storageKey);
     await prisma.resource.delete({ where: { id } });
     return json({ deleted: true });
   } catch {

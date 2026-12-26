@@ -30,6 +30,8 @@ export async function GET(request: NextRequest) {
   const appUser = await requireAppUser();
   if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
   const canModerate = isModerator(appUser.user);
+  const isAdmin = appUser.user.role === 'ADMIN';
+
   const { page, limit, skip } = parseResourcesPagination(request.nextUrl.searchParams);
 
   try {
@@ -51,7 +53,7 @@ export async function GET(request: NextRequest) {
           ] },
           orderBy: { createdAt: 'asc' },
           select: {
-            id: true, title: true, originalName: true, sourceUrl: true,
+            id: true, title: true, originalName: true, sourceUrl: true, storageKey: isAdmin,
             status: true, duplicateFlag: true, rejectionNote: true, createdAt: true,
             reports: canModerate ? { where: { resolvedAt: null }, include: { reporter: { select: { name: true } } } } : false,
           },
@@ -87,7 +89,8 @@ export async function GET(request: NextRequest) {
       you: t.uploaderId === appUser.user.id,
     }));
 
-    return json({ submissions, isAdmin: canModerate, pendingReports, contributors, myApproved: mine, pagination: { page, limit, hasMore } });
+    const safeSubmissions = submissions.map(group => ({ ...group, resources: group.resources.map(({ storageKey, ...resource }) => ({ ...resource, reviewUrl: isAdmin && storageKey ? 'https://drive.google.com/file/d/' + encodeURIComponent(storageKey) + '/view' : null })) }));
+    return json({ submissions: safeSubmissions, isAdmin: canModerate, pendingReports, contributors, myApproved: mine, pagination: { page, limit, hasMore } });
   } catch {
     return json({ error: 'RESOURCES_UNAVAILABLE' }, 503);
   }
