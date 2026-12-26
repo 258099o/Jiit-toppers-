@@ -1,15 +1,17 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ArrowUp, ChevronsRight } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { ArrowUp, ChevronsRight, Moon, Sparkles, Sun, SunMoon } from 'lucide-react';
 import { OwlFigure, type Mood } from '@/components/assistant/topper-pet';
 import { ASK_TOPPER_EVENT } from '@/lib/site/events';
 import { GetAndroidApp } from '@/components/shell/app-install';
 import { useTodayLine } from '@/components/home/today-hero';
 import { useNextCountdown } from '@/components/home/use-countdown';
 import { useNow } from '@/components/timetable/use-timetable';
+import { festivalOn, istYmd, type FestivalLook } from '@/lib/calendar/festivals.mjs';
 import { mealNow, mealsFor, MEAL_LABEL, type MessMenuBody } from '@/lib/mess/mess.mjs';
+import { useWorldPrefs, type WorldPrefs } from '@/lib/world/world-prefs';
 
 type Menus = Array<{ mess: string; menu: MessMenuBody }> | null;
 type Line = { id: string; headline: string; sub: string | null };
@@ -18,6 +20,31 @@ const ask = (prompt: string) => window.dispatchEvent(new CustomEvent(ASK_TOPPER_
 const t12 = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`; };
 const REACTIONS: Mood[] = ['cheer', 'dance', 'wave', 'look'];
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SKY_OPTIONS: Array<{ value: WorldPrefs['sky']; label: string; icon: typeof Sun }> = [
+  { value: 'live', label: 'Live', icon: SunMoon },
+  { value: 'day', label: 'Sun', icon: Sun },
+  { value: 'night', label: 'Moon', icon: Moon },
+];
+const FESTIVAL_OPTIONS: Array<{ value: WorldPrefs['festival']; label: string }> = [
+  { value: 'auto', label: 'Calendar' },
+  { value: 'diwali', label: 'Diwali' },
+  { value: 'holi', label: 'Holi' },
+  { value: 'eid', label: 'Eid' },
+  { value: 'lights', label: 'Lights' },
+  { value: 'tricolour', label: 'Tricolour' },
+  { value: 'none', label: 'Off' },
+];
+const FESTIVAL_TAGLINE: Record<FestivalLook, string> = {
+  diwali: 'Diwali lights & fireworks',
+  holi: 'Holi colours in the square',
+  eid: 'Eid crescent lanterns',
+  lights: 'Festive wall lights',
+  tricolour: 'Tricolour bunting',
+};
+
+function useIstToday() {
+  return useSyncExternalStore(() => () => {}, () => istYmd(), () => null);
+}
 
 /** The lines Topper takes turns saying, all worked out from the student's own data. */
 function useLines(menus: Menus): Line[] {
@@ -51,6 +78,15 @@ function useLines(menus: Menus): Line[] {
  */
 export function HomeStage({ title, lead, menus }: { title: string; lead: string; menus: Menus }) {
   const lines = useLines(menus);
+  const [prefs, setPrefs] = useWorldPrefs();
+  const todayYmd = useIstToday();
+  const activeCalendarFestival = todayYmd ? festivalOn(todayYmd) : null;
+  const activeFestivalLook: FestivalLook | null =
+    prefs.festival === 'auto'
+      ? (activeCalendarFestival?.look ?? null)
+      : prefs.festival === 'none'
+        ? null
+        : prefs.festival;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [mood, setMood] = useState<Mood>('wave');
@@ -122,8 +158,52 @@ export function HomeStage({ title, lead, menus }: { title: string; lead: string;
   };
 
   return (
-    <section className="launch-stage" aria-labelledby="hero-title">
+    <section className="launch-stage" data-festival={activeFestivalLook ?? undefined} aria-labelledby="hero-title">
       <span className="stage-word" aria-hidden="true">Toppers</span>
+      <div className="stage-atmosphere" role="region" aria-label="Sky and festival season controls">
+        <div className="stage-atmo-group" role="group" aria-label="Sky time of day">
+          {SKY_OPTIONS.map(opt => {
+            const Icon = opt.icon;
+            const active = prefs.sky === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={active}
+                className={`stage-atmo-pill${active ? ' is-active' : ''}`}
+                onClick={() => setPrefs({ ...prefs, sky: opt.value })}
+              >
+                <Icon size={13} aria-hidden="true" />
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="stage-atmo-group stage-atmo-festivals" role="group" aria-label="Festival season">
+          <span className="stage-atmo-label"><Sparkles size={12} aria-hidden="true" /> Season:</span>
+          {FESTIVAL_OPTIONS.map(opt => {
+            const active = prefs.festival === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={active}
+                className={`stage-atmo-pill${active ? ' is-active' : ''}`}
+                onClick={() => setPrefs({ ...prefs, festival: opt.value })}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+        {activeFestivalLook && (
+          <span className="stage-festival-badge">
+            {activeCalendarFestival && prefs.festival === 'auto'
+              ? activeCalendarFestival.greeting
+              : FESTIVAL_TAGLINE[activeFestivalLook]}
+          </span>
+        )}
+      </div>
       <div className="stage-copy">
         <h1 id="hero-title" className="stage-title">{title}</h1>
         <p className="stage-lead">{lead}</p>

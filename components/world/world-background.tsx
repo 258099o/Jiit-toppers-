@@ -4,9 +4,23 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { festivalOn, istYmd } from '@/lib/calendar/festivals.mjs';
 import { JIIT_NOIDA, moonPosition, phaseFor, solarAzimuth, solarElevation, type Weather } from '@/lib/world/sky.mjs';
+import { THEME_STORAGE_KEY } from '@/lib/site/theme-init.mjs';
 import { stationFor } from '@/lib/world/stations';
-import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs } from '@/lib/world/world-prefs';
+import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs, type WorldPrefs } from '@/lib/world/world-prefs';
 import type { FortWorld, SkyState } from './fort-world';
+
+function resolveSkyMode(prefsSky: WorldPrefs['sky'], elevation: number): SkyState['mode'] {
+  if (prefsSky !== 'live') return prefsSky;
+  try {
+    const themePref = window.localStorage.getItem(THEME_STORAGE_KEY);
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    if (themePref === 'dark' || (themePref === 'system' && isDark)) return 'night';
+    if ((themePref === 'light' || (themePref === 'system' && !isDark)) && elevation < 4) return 'day';
+  } catch {
+    // Storage blocked: fall back to live solar position.
+  }
+  return 'live';
+}
 
 /**
  * What the sky should show now: by default the sun is placed where it really
@@ -16,11 +30,12 @@ import type { FortWorld, SkyState } from './fort-world';
 function skyNow(liveWeather: Weather | null): SkyState {
   const now = Date.now();
   const prefs = readWorldPrefs();
-  const mode = prefs.sky;
+  const elevation = solarElevation(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon);
+  const mode = resolveSkyMode(prefs.sky, elevation);
   const festival = prefs.festival === 'auto' ? (festivalOn(istYmd(now))?.look ?? null) : prefs.festival === 'none' ? null : prefs.festival;
   return {
     mode,
-    elevation: solarElevation(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon),
+    elevation,
     azimuth: solarAzimuth(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon),
     moon: moonPosition(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon),
     weather: prefs.weather === 'live' ? (liveWeather ?? 'clear') : prefs.weather,
@@ -29,12 +44,14 @@ function skyNow(liveWeather: Weather | null): SkyState {
 }
 
 /**
- * Tells the page how dark the sky behind it is (day, twilight or night), so
- * the light theme can lay a stronger veil over a night sky and keep text readable.
+ * Tells the page how dark the sky behind it is (day, twilight or night) and
+ * stamps any active festival look so UI surfaces match the atmosphere cleanly.
  */
 function markSky(sky: SkyState) {
   const phase = sky.mode === 'day' ? 'day' : sky.mode === 'night' ? 'night' : phaseFor(sky.elevation);
   if (document.documentElement.dataset.sky !== phase) document.documentElement.dataset.sky = phase;
+  const festival = sky.festival ?? '';
+  if ((document.documentElement.dataset.festival ?? '') !== festival) document.documentElement.dataset.festival = festival;
 }
 
 /**

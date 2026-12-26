@@ -54,13 +54,16 @@ const WALL: Array<[number, number]> = [
   [-8, 26], [-30, 20], [-42, 4], [-40, -20], [-26, -36], [0, -42], [24, -36], [40, -22], [44, 0], [34, 18], [8, 26],
 ];
 
-/** Late-afternoon sun, low in the west behind the viewer's left shoulder. */
-const SUN_DIR = new THREE.Vector3(-0.62, 0.42, 0.66).normalize();
-const MOON_DIR = new THREE.Vector3(0.55, 0.62, -0.56).normalize();
+/** Showcase sun and moon directions framed cleanly above the fort ramparts on the horizon. */
+const DAY_SHOWCASE_EL = 11.5;
+const DAY_SHOWCASE_AZ = 338;
+const NIGHT_SHOWCASE_EL = -18;
+const SUN_DIR = new THREE.Vector3(-0.37, 0.2, -0.91).normalize();
+const MOON_DIR = new THREE.Vector3(0.34, 0.15, -0.93).normalize();
 
 const LOOK = {
   day: { fog: '#b9c3cf', fogDensity: 0.0015, exposure: 0.9, env: 0.45, light: '#ffdcae', intensity: 4.2, windows: 0, brazier: 0 },
-  night: { fog: '#141f3b', fogDensity: 0.0024, exposure: 1.15, env: 0.8, light: '#b3c8f0', intensity: 1.2, windows: 3.4, brazier: 110 },
+  night: { fog: '#162445', fogDensity: 0.0018, exposure: 1.24, env: 1.15, light: '#cadcff', intensity: 1.85, windows: 2.25, brazier: 115 },
 };
 
 export function createFortWorld({ canvas, sky: initialSky, still, station, lowPower, life = true }: Options): FortWorld {
@@ -265,7 +268,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
         ' vec3 c = h > 0.0 ? mix(hor, top, pow(smoothstep(0.0, 0.7, h), 0.8)) : low; gl_FragColor = vec4(c, uAlpha); }',
     }),
   );
-  nightSky.renderOrder = 1;
+  nightSky.renderOrder = 0;
   scene.add(nightSky);
   const stars = (() => {
     const rand = prng(7);
@@ -278,8 +281,9 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    return new THREE.Points(geo, new THREE.PointsMaterial({ color: '#fff7e6', size: 1.4, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85 }));
+    return new THREE.Points(geo, new THREE.PointsMaterial({ color: '#fff7e6', size: 1.6, sizeAttenuation: false, fog: false, depthWrite: false, transparent: true, opacity: 0.9 }));
   })();
+  stars.renderOrder = 1;
   scene.add(stars);
   // The moon's disc, drawn in its real phase: lit fraction and which side is lit.
   const moonMat = new THREE.ShaderMaterial({
@@ -305,11 +309,73 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       '}',
     ].join('\n'),
   });
-  const moon = new THREE.Mesh(new THREE.CircleGeometry(22, 48), moonMat);
-  moon.position.copy(MOON_DIR).multiplyScalar(1500);
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(28, 48), moonMat);
+  moon.position.copy(MOON_DIR).multiplyScalar(1480);
   moon.lookAt(0, 0, 0);
+  const moonHaloMat = new THREE.ShaderMaterial({
+    uniforms: { uOpacity: { value: 0.45 } },
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform float uOpacity; varying vec2 vUv;',
+      'void main() {',
+      '  float d = length(vUv * 2.0 - 1.0);',
+      '  if (d > 1.0) discard;',
+      '  float glow = pow(max(0.0, 1.0 - d), 2.4);',
+      '  gl_FragColor = vec4(vec3(0.76, 0.85, 1.0), glow * uOpacity);',
+      '}',
+    ].join('\n'),
+  });
+  const moonHalo = new THREE.Mesh(new THREE.CircleGeometry(72, 48), moonHaloMat);
+  moonHalo.position.copy(MOON_DIR).multiplyScalar(1490);
+  moonHalo.lookAt(0, 0, 0);
   const moonVec = new THREE.Vector3();
-  scene.add(moon);
+  moonHalo.renderOrder = 2;
+  moon.renderOrder = 3;
+  scene.add(moonHalo, moon);
+
+  // Sun disc + warm solar corona visible in the sky dome by day and twilight.
+  const sunDiscMat = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color('#fff5d6') }, uOpacity: { value: 1 } },
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform vec3 uColor; uniform float uOpacity; varying vec2 vUv;',
+      'void main() {',
+      '  float d = length(vUv * 2.0 - 1.0);',
+      '  if (d > 1.0) discard;',
+      '  float edge = 1.0 - smoothstep(0.72, 1.0, d);',
+      '  gl_FragColor = vec4(uColor, edge * uOpacity);',
+      '}',
+    ].join('\n'),
+  });
+  const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(24, 48), sunDiscMat);
+  const sunHaloMat = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color('#ffd382') }, uOpacity: { value: 0.65 } },
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform vec3 uColor; uniform float uOpacity; varying vec2 vUv;',
+      'void main() {',
+      '  float d = length(vUv * 2.0 - 1.0);',
+      '  if (d > 1.0) discard;',
+      '  float glow = pow(max(0.0, 1.0 - d), 2.3);',
+      '  gl_FragColor = vec4(uColor, glow * uOpacity);',
+      '}',
+    ].join('\n'),
+  });
+  const sunHalo = new THREE.Mesh(new THREE.CircleGeometry(108, 48), sunHaloMat);
+  sunHalo.renderOrder = 2;
+  sunDisc.renderOrder = 3;
+  scene.add(sunHalo, sunDisc);
 
   // Image-based light from each sky, so shaded sides pick up the sky's colour.
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -340,7 +406,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   sun.shadow.normalBias = 0.35;
   sun.shadow.radius = 3;
   sun.target.position.set(0, 8, 10);
-  scene.add(sun, sun.target);
+  const moonHemi = new THREE.HemisphereLight('#8aa8de', '#1e2b48', 0);
+  scene.add(sun, sun.target, moonHemi);
 
   // ---------------------------------------------------------------- desert floor and the rock plateau
   {
@@ -982,17 +1049,19 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   const sunVec = new THREE.Vector3();
   const tintColor = new THREE.Color();
 
-  function applySky(state: SkyState) {
+  let targetSky: SkyState = initialSky;
+  const resolveSolarAngles = (state: SkyState) => {
+    if (state.mode === 'day') return { elevation: DAY_SHOWCASE_EL, azimuth: DAY_SHOWCASE_AZ };
+    if (state.mode === 'night') return { elevation: NIGHT_SHOWCASE_EL, azimuth: DAY_SHOWCASE_AZ };
+    return { elevation: state.elevation, azimuth: state.azimuth };
+  };
+  let { elevation: renderedEl, azimuth: renderedAz } = resolveSolarAngles(initialSky);
+  let skyAnim: { fromEl: number; toEl: number; fromAz: number; toAz: number; elapsed: number; duration: number } | null = null;
+
+  function applySky(state: SkyState, elevation: number, azimuth: number) {
     // The sun's direction in the scene: north is -z, east is +x.
-    let elevation = state.elevation;
-    let azimuth = state.azimuth;
-    if (state.mode === 'day') {
-      elevation = 25;
-      azimuth = 232;
-    } else if (state.mode === 'night') {
-      elevation = -30;
-      azimuth = 232;
-    }
+    renderedEl = elevation;
+    renderedAz = azimuth;
     const el = THREE.MathUtils.degToRad(elevation);
     const az = THREE.MathUtils.degToRad(azimuth);
     sunVec.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
@@ -1016,26 +1085,46 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     (nightSky.material as THREE.ShaderMaterial).uniforms.uAlpha.value = 1 - day;
     nightSky.visible = day < 0.99;
     const starMat = stars.material as THREE.PointsMaterial;
-    starMat.opacity = 0.85 * (1 - day) ** 2 * wx.stars;
+    starMat.opacity = 0.9 * (1 - day) ** 2 * wx.stars;
     stars.visible = starMat.opacity > 0.01;
-    // The moon where it really is over JIIT now, in its real phase; when the sky is
-    // pinned to night, or no moon is given, a full moon in its usual place.
+
+    // Luminous 3D Sun disc and golden-hour corona above the fort sky.
+    const sunOpacity = ramp(-2, 4, elevation) * Math.max(0.25, wx.sun);
+    sunDisc.position.copy(sunVec).multiplyScalar(1470);
+    sunDisc.lookAt(0, 0, 0);
+    sunHalo.position.copy(sunVec).multiplyScalar(1485);
+    sunHalo.lookAt(0, 0, 0);
+    (sunDiscMat.uniforms.uColor.value as THREE.Color).set('#ff9648').lerp(new THREE.Color('#fff6d9'), ramp(0, 14, elevation));
+    (sunHaloMat.uniforms.uColor.value as THREE.Color).set('#ff7a3c').lerp(new THREE.Color('#ffd98c'), ramp(0, 14, elevation));
+    sunDiscMat.uniforms.uOpacity.value = sunOpacity;
+    sunHaloMat.uniforms.uOpacity.value = 0.72 * sunOpacity;
+    sunDisc.visible = sunOpacity > 0.01;
+    sunHalo.visible = sunOpacity > 0.01;
+
+    // The moon where it really is over JIIT now, in its real phase (or framed over the fort when pinned to night).
     const real = state.mode === 'live' ? state.moon : undefined;
-    if (real) {
-      const mel = THREE.MathUtils.degToRad(Math.max(real.elevation, -3));
+    const realInFront = Boolean(real && real.elevation > 2 && Math.cos(THREE.MathUtils.degToRad(real.azimuth)) > 0.2);
+    if (real && realInFront) {
+      const mel = THREE.MathUtils.degToRad(real.elevation);
       const maz = THREE.MathUtils.degToRad(real.azimuth);
       moonVec.set(Math.sin(maz) * Math.cos(mel), Math.sin(mel), -Math.cos(maz) * Math.cos(mel)).normalize();
     } else moonVec.copy(MOON_DIR);
-    moon.position.copy(moonVec).multiplyScalar(1500);
+    moon.position.copy(moonVec).multiplyScalar(1480);
     moon.lookAt(0, 0, 0);
+    moonHalo.position.copy(moonVec).multiplyScalar(1490);
+    moonHalo.lookAt(0, 0, 0);
     const moonUp = !real || real.elevation > -1;
-    const illumination = real ? real.illumination : 1;
+    const illumination = real ? Math.max(0.22, real.illumination) : 0.94;
     moonMat.uniforms.uLit.value = illumination;
     moonMat.uniforms.uWaxing.value = !real || real.waxing ? 1 : 0;
-    moonMat.uniforms.uOpacity.value = moonUp ? (1 - ramp(0.1, 0.5, day)) * (wx.stars > 0 ? 1 : 0.15) * (illumination > 0.02 ? 1 : 0) : 0;
-    moon.visible = moonMat.uniforms.uOpacity.value > 0.01;
+    const moonAlpha = moonUp ? (1 - ramp(0.05, 0.55, day)) * (wx.stars > 0 ? 1 : 0.2) : 0;
+    moonMat.uniforms.uOpacity.value = moonAlpha;
+    moonHaloMat.uniforms.uOpacity.value = 0.42 * moonAlpha;
+    moon.visible = moonAlpha > 0.01;
+    moonHalo.visible = moonAlpha > 0.01;
     scene.environment = day > 0.5 ? dayEnv.texture : nightEnv.texture;
     scene.environmentIntensity = THREE.MathUtils.lerp(N.env, D.env, day) * (0.7 + 0.3 * wx.sun);
+    moonHemi.intensity = (1 - day) * 0.62 * Math.max(0.4, wx.sun);
 
     // Sun by day (warmer near the horizon), moon by night.
     if (elevation >= -1) {
@@ -1043,12 +1132,11 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       sun.color.set('#ff9455').lerp(new THREE.Color(D.light), ramp(0, 25, elevation));
       sun.intensity = D.intensity * ramp(-1, 12, elevation) * wx.sun;
     } else {
-      // Moonlight comes from the moon and fades towards new moon; with the moon
-      // down, only a faint skyglow is left.
+      // Soft silver-blue moonlight illuminates the castle stonework without blowing out shadows.
       sun.position.copy(moonUp ? moonVec : MOON_DIR).multiplyScalar(260).add(sun.target.position);
       sun.color.set(N.light);
-      const moonlight = moonUp ? 0.3 + 0.7 * illumination : 0.22;
-      sun.intensity = N.intensity * ramp(-1, -8, elevation) * Math.max(0.25, wx.sun) * moonlight;
+      const moonlight = moonUp ? 0.55 + 0.45 * illumination : 0.45;
+      sun.intensity = N.intensity * ramp(-1, -8, elevation) * Math.max(0.35, wx.sun) * moonlight;
     }
 
     // Fog: night blue to day sand, warm at sunrise and sunset, grey in bad weather.
@@ -1083,13 +1171,13 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       if (wx.wet) m.color.multiplyScalar(0.74);
     }
 
-    // Festival decorations; fireworks only after dark, lamps dimmer by day.
+    // Festival decorations; fireworks emerge smoothly into twilight, lanterns glow softly even at dusk.
     for (const [look, group] of Object.entries(decor.groups)) group.visible = look === state.festival;
-    for (const group of decor.night) group.visible = day < 0.35;
-    for (const light of decor.lights) light.intensity = 55 * dusk;
-    for (const m of decor.glows) m.color.copy(m.userData.base as THREE.Color).multiplyScalar(THREE.MathUtils.lerp(1, 0.55, day));
+    for (const group of decor.night) group.visible = day < 0.52;
+    for (const light of decor.lights) light.intensity = 68 * Math.max(0.18, dusk);
+    for (const m of decor.glows) m.color.copy(m.userData.base as THREE.Color).multiplyScalar(THREE.MathUtils.lerp(1.15, 0.68, day));
   }
-  applySky(initialSky);
+  applySky(initialSky, renderedEl, renderedAz);
 
   // ---------------------------------------------------------------- camera
   const homePos = new THREE.CatmullRomCurve3(HOME_PATH.map(s => v3(s.pos)), false, 'centripetal');
@@ -1186,6 +1274,17 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   function tick() {
     clock.update();
     const dt = Math.min(clock.getDelta(), 0.1);
+    if (skyAnim) {
+      skyAnim.elapsed = Math.min(skyAnim.duration, skyAnim.elapsed + dt);
+      const t = skyAnim.duration > 0 ? skyAnim.elapsed / skyAnim.duration : 1;
+      const e = t * t * (3 - 2 * t);
+      const curEl = THREE.MathUtils.lerp(skyAnim.fromEl, skyAnim.toEl, e);
+      let dAz = ((skyAnim.toAz - skyAnim.fromAz + 540) % 360) - 180;
+      if (Math.abs(dAz) < 0.01) dAz = 0;
+      const curAz = skyAnim.fromAz + dAz * e;
+      applySky(targetSky, curEl, curAz);
+      if (t >= 1) skyAnim = null;
+    }
     readScroll();
     target(wantPos, wantLook);
     if (isStill || snap) {
@@ -1208,7 +1307,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       camPos.lerp(wantPos, k);
       camLook.lerp(wantLook, k);
     }
-    const settled = !flight && camPos.distanceToSquared(wantPos) < 1e-4 && camLook.distanceToSquared(wantLook) < 1e-4;
+    const settled = !flight && !skyAnim && camPos.distanceToSquared(wantPos) < 1e-4 && camLook.distanceToSquared(wantLook) < 1e-4;
     if (alive()) {
       // Townsfolk keep walking: a gentle frame rate once the camera has settled.
       const now = clock.getElapsed();
@@ -1263,8 +1362,16 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       wake();
     },
     setSky(state) {
-      applySky(state);
-      draw();
+      targetSky = state;
+      const nextAngles = resolveSolarAngles(state);
+      if (isStill || Math.abs(nextAngles.elevation - renderedEl) < 0.5) {
+        skyAnim = null;
+        applySky(state, nextAngles.elevation, nextAngles.azimuth);
+        draw();
+      } else {
+        skyAnim = { fromEl: renderedEl, toEl: nextAngles.elevation, fromAz: renderedAz, toAz: nextAngles.azimuth, elapsed: 0, duration: 0.95 };
+        wake();
+      }
     },
     setLife(on) {
       lifeOn = on;

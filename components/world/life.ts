@@ -519,16 +519,16 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
       g.add(ring);
     });
     const fw = new THREE.Group();
-    fireworkBurst(fw, new THREE.Vector3(-34, 62, -30), 11, '#ffd54f', rand);
-    fireworkBurst(fw, new THREE.Vector3(22, 72, -56), 14, '#ff4081', rand);
-    fireworkBurst(fw, new THREE.Vector3(56, 56, -12), 9, '#69f0ae', rand);
-    fireworkBurst(fw, new THREE.Vector3(-66, 68, 4), 12, '#ffab40', rand);
-    fireworkBurst(fw, new THREE.Vector3(2, 84, -92), 16, '#e040fb', rand);
-    fireworkBurst(fw, new THREE.Vector3(-20, 48, 60), 8, '#40c4ff', rand);
+    fireworkBurst(fw, new THREE.Vector3(-34, 52, -30), 12, '#ffd54f', rand);
+    fireworkBurst(fw, new THREE.Vector3(22, 62, -56), 14, '#ff4081', rand);
+    fireworkBurst(fw, new THREE.Vector3(52, 48, -12), 10, '#69f0ae', rand);
+    fireworkBurst(fw, new THREE.Vector3(-62, 58, 4), 12, '#ffab40', rand);
+    fireworkBurst(fw, new THREE.Vector3(2, 72, -88), 16, '#e040fb', rand);
+    fireworkBurst(fw, new THREE.Vector3(-20, 44, 56), 9, '#40c4ff', rand);
     g.add(fw);
     night.push(fw);
     for (const [x, y, z] of [[0, T + 4, 22], [-34, 4, 52], [0, T + 4, 0]] as const) {
-      const l = new THREE.PointLight('#ffae55', 0, 40, 1.6);
+      const l = new THREE.PointLight('#ffae55', 0, 46, 1.5);
       l.position.set(x, y, z);
       g.add(l);
       lights.push(l);
