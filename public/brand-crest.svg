@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 112" fill="none">
+  <defs>
+    <linearGradient id="jtField" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b33244" />
+      <stop offset="100%" stop-color="#5a111b" />
+    </linearGradient>
+    <linearGradient id="jtRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7d76a" />
+      <stop offset="100%" stop-color="#c99512" />
+    </linearGradient>
+  </defs>
+  <path d="M4 3 H96 V50 C96 78 74 96 50 109 C26 96 4 78 4 50 Z" fill="url(#jtRim)" />
+  <path d="M12 11 H88 V50 C88 72 71 87 50 98 C29 87 12 72 12 50 Z" fill="url(#jtField)" />
+  <path d="M17 16 H83 V50 C83 69 68 82 50 92 C32 82 17 69 17 50 Z" stroke="#f4c84a" stroke-opacity="0.45" stroke-width="1.5" />
+  <path d="M24 32 H46 V60 C46 69 40 72 34 72 C28 72 23 68 22 62 L30 60 C31 63 32 64 34 64 C36 64 37 63 37 60 V40 H24 Z" fill="#f7d76a" />
+  <path d="M52 32 H78 V40 H69.5 V72 H60.5 V40 H52 Z" fill="#f7d76a" />
+</svg>

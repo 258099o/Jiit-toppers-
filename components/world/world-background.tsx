@@ -4,35 +4,22 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { festivalOn, istYmd } from '@/lib/calendar/festivals.mjs';
 import { JIIT_NOIDA, moonPosition, phaseFor, solarAzimuth, solarElevation, type Weather } from '@/lib/world/sky.mjs';
-import { THEME_STORAGE_KEY } from '@/lib/site/theme-init.mjs';
 import { stationFor } from '@/lib/world/stations';
-import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs, type WorldPrefs } from '@/lib/world/world-prefs';
+import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs } from '@/lib/world/world-prefs';
 import type { FortWorld, SkyState } from './fort-world';
 
-function resolveSkyMode(elevation: number): SkyState['mode'] {
-  try {
-    const themePref = window.localStorage.getItem(THEME_STORAGE_KEY);
-    const isDark = document.documentElement.dataset.theme === 'dark';
-    if (themePref === 'dark' || (themePref === 'system' && isDark)) return 'night';
-    if ((themePref === 'light' || (themePref === 'system' && !isDark)) && elevation < 4) return 'day';
-  } catch {
-    // Storage blocked: fall back to live solar position.
-  }
-  return 'live';
-}
-
 /**
- * What the sky should show now: the sun/moon follows live JIIT Noida time and
- * the student's Light/Dark theme, with live campus weather and festival season.
+ * What the sky should show now: the sun, moon, and stars always follow the real
+ * day/night cycle over JIIT Noida regardless of whether the foreground UI theme
+ * is set to Light (creamish) or Dark.
  */
 function skyNow(liveWeather: Weather | null): SkyState {
   const now = Date.now();
   const prefs = readWorldPrefs();
   const elevation = solarElevation(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon);
-  const mode = resolveSkyMode(elevation);
   const festival = festivalOn(istYmd(now))?.look ?? null;
   return {
-    mode,
+    mode: 'live',
     elevation,
     azimuth: solarAzimuth(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon),
     moon: moonPosition(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon),
@@ -108,8 +95,6 @@ export function WorldBackground() {
     const cancelIdle = window.cancelIdleCallback ?? window.clearTimeout;
     const handle = idle(() => { void start(); }, { timeout: lowPower ? 3600 : 2500 });
 
-    const themeObserver = new MutationObserver(refresh);
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     const onMotion = () => worldRef.current?.setStill(motion.matches || lowPower);
     motion.addEventListener('change', onMotion);
     const unsubscribe = subscribeWorldPrefs(() => {
@@ -123,20 +108,17 @@ export function WorldBackground() {
       refresh();
       loadWeather();
     };
-    window.addEventListener('jt-theme-change', refresh);
     document.addEventListener('visibilitychange', onVisibility);
     const minute = window.setInterval(() => { if (!document.hidden) refresh(); }, 60000);
     const quarter = window.setInterval(loadWeather, 15 * 60000);
 
     return () => {
       unsubscribe();
-      window.removeEventListener('jt-theme-change', refresh);
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(minute);
       window.clearInterval(quarter);
       cancelled = true;
       cancelIdle(handle);
-      themeObserver.disconnect();
       motion.removeEventListener('change', onMotion);
       worldRef.current?.dispose();
       worldRef.current = null;
