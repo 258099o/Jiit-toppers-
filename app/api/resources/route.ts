@@ -91,7 +91,9 @@ export async function GET(request: NextRequest) {
 
     const safeSubmissions = submissions.map(group => ({ ...group, resources: group.resources.map(({ storageKey, ...resource }) => ({ ...resource, reviewUrl: isAdmin && storageKey ? 'https://drive.google.com/file/d/' + encodeURIComponent(storageKey) + '/view' : null })) }));
     return json({ submissions: safeSubmissions, isAdmin: canModerate, pendingReports, contributors, myApproved: mine, pagination: { page, limit, hasMore } });
-  } catch {
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' && /^P\d{4}$/.test(error.code) ? error.code : 'UNKNOWN';
+    console.error('[resources:get] Database or serialization failure', { code });
     return json({ error: 'RESOURCES_UNAVAILABLE' }, 503);
   }
 }
