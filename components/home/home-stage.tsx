@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ArrowUp, ChevronsRight } from 'lucide-react';
 import { OwlFigure, type Mood } from '@/components/assistant/topper-pet';
 import { ASK_TOPPER_EVENT } from '@/lib/site/events';
@@ -9,6 +9,7 @@ import { GetAndroidApp } from '@/components/shell/app-install';
 import { useTodayLine } from '@/components/home/today-hero';
 import { useNextCountdown } from '@/components/home/use-countdown';
 import { useNow } from '@/components/timetable/use-timetable';
+import { festivalOn, istYmd } from '@/lib/calendar/festivals.mjs';
 import { mealNow, mealsFor, MEAL_LABEL, type MessMenuBody } from '@/lib/mess/mess.mjs';
 
 type Menus = Array<{ mess: string; menu: MessMenuBody }> | null;
@@ -18,6 +19,10 @@ const ask = (prompt: string) => window.dispatchEvent(new CustomEvent(ASK_TOPPER_
 const t12 = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`; };
 const REACTIONS: Mood[] = ['cheer', 'dance', 'wave', 'look'];
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function useIstToday() {
+  return useSyncExternalStore(() => () => {}, () => istYmd(), () => null);
+}
 
 /** The lines Topper takes turns saying, all worked out from the student's own data. */
 function useLines(menus: Menus): Line[] {
@@ -51,6 +56,8 @@ function useLines(menus: Menus): Line[] {
  */
 export function HomeStage({ title, lead, menus }: { title: string; lead: string; menus: Menus }) {
   const lines = useLines(menus);
+  const todayYmd = useIstToday();
+  const activeFestivalLook = todayYmd ? (festivalOn(todayYmd)?.look ?? null) : null;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [mood, setMood] = useState<Mood>('wave');
@@ -122,7 +129,7 @@ export function HomeStage({ title, lead, menus }: { title: string; lead: string;
   };
 
   return (
-    <section className="launch-stage" aria-labelledby="hero-title">
+    <section className="launch-stage" data-festival={activeFestivalLook ?? undefined} aria-labelledby="hero-title">
       <span className="stage-word" aria-hidden="true">Toppers</span>
       <div className="stage-copy">
         <h1 id="hero-title" className="stage-title">{title}</h1>
