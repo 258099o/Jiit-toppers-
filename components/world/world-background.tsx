@@ -9,8 +9,7 @@ import { stationFor } from '@/lib/world/stations';
 import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs, type WorldPrefs } from '@/lib/world/world-prefs';
 import type { FortWorld, SkyState } from './fort-world';
 
-function resolveSkyMode(prefsSky: WorldPrefs['sky'], elevation: number): SkyState['mode'] {
-  if (prefsSky !== 'live') return prefsSky;
+function resolveSkyMode(elevation: number): SkyState['mode'] {
   try {
     const themePref = window.localStorage.getItem(THEME_STORAGE_KEY);
     const isDark = document.documentElement.dataset.theme === 'dark';
@@ -23,16 +22,15 @@ function resolveSkyMode(prefsSky: WorldPrefs['sky'], elevation: number): SkyStat
 }
 
 /**
- * What the sky should show now: by default the sun is placed where it really
- * is over JIIT Noida (morning, noon, evening, night) with the live campus
- * weather and today's festival. Fort world settings can pin any of them.
+ * What the sky should show now: the sun/moon follows live JIIT Noida time and
+ * the student's Light/Dark theme, with live campus weather and festival season.
  */
 function skyNow(liveWeather: Weather | null): SkyState {
   const now = Date.now();
   const prefs = readWorldPrefs();
   const elevation = solarElevation(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon);
-  const mode = resolveSkyMode(prefs.sky, elevation);
-  const festival = prefs.festival === 'auto' ? (festivalOn(istYmd(now))?.look ?? null) : prefs.festival === 'none' ? null : prefs.festival;
+  const mode = resolveSkyMode(elevation);
+  const festival = festivalOn(istYmd(now))?.look ?? null;
   return {
     mode,
     elevation,

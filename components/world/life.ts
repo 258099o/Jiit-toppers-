@@ -417,207 +417,491 @@ function bunting(group: THREE.Group, a: THREE.Vector3, b: THREE.Vector3, colors:
 }
 
 /** Hanging paper lanterns (akash kandil). */
-function lanterns(group: THREE.Group, spots: THREE.Vector3[], colors: string[], rand: () => number) {
+function lanterns(group: THREE.Group, spots: THREE.Vector3[], colors: string[], rand: () => number, sway?: { baseSpots: THREE.Vector3[]; colors: string[] }) {
   const geo = new THREE.OctahedronGeometry(0.45, 0);
-  for (const p of spots) {
-    const m = new THREE.Mesh(geo, glowMat(colors[Math.floor(rand() * colors.length)]));
-    m.position.copy(p);
-    m.scale.set(1, 1.35, 1);
-    group.add(m);
+  const tmp = new THREE.Object3D();
+  const items = spots.map(p => {
+    tmp.position.copy(p);
+    tmp.scale.set(1, 1.35, 1);
+    tmp.updateMatrix();
+    return { m: tmp.matrix.clone(), c: new THREE.Color(colors[Math.floor(rand() * colors.length)]) };
+  });
+  const mesh = instanced(geo, glowMat('#ffffff'), items, false);
+  group.add(mesh);
+  if (sway) {
+    sway.baseSpots.push(...spots);
+    for (const item of items) sway.colors.push('#' + item.c.getHexString());
   }
+  return mesh;
 }
 
-function tricolourFlag(group: THREE.Group, x: number, y: number, z: number, rot: number) {
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 6, 8), new THREE.MeshStandardMaterial({ color: '#d8d2c4', roughness: 0.5 }));
-  pole.position.set(x, y + 3, z);
-  group.add(pole);
-  const flag = new THREE.Group();
-  flag.position.set(x, y + 5.3, z);
-  flag.rotation.y = rot;
-  const stripe = (color: string, oy: number) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.6), new THREE.MeshStandardMaterial({ color, roughness: 0.85, side: THREE.DoubleSide }));
-    m.position.set(1.35, oy, 0);
-    flag.add(m);
-  };
-  stripe('#ff9933', 0.6);
-  stripe('#ffffff', 0);
-  stripe('#138808', -0.6);
-  const chakra = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.24, 24), new THREE.MeshBasicMaterial({ color: '#000080', side: THREE.DoubleSide }));
-  chakra.position.set(1.35, 0, 0.01);
-  flag.add(chakra);
-  group.add(flag);
+/** Tiny shared 32x32 radial bokeh sprite for soft gulal plumes, fireworks, and light motes (~4 KB). */
+function softParticleTexture() {
+  const size = 32;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dx = (x + 0.5) / size * 2 - 1;
+      const dy = (y + 0.5) / size * 2 - 1;
+      const d = Math.min(1, Math.hypot(dx, dy));
+      const a = Math.pow(1 - d, 1.75);
+      const idx = (y * size + x) * 4;
+      data[idx] = 255;
+      data[idx + 1] = 255;
+      data[idx + 2] = 255;
+      data[idx + 3] = Math.round(a * 255);
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  return tex;
 }
 
-/** A frozen burst of fireworks high over the fort. */
-function fireworkBurst(group: THREE.Group, centre: THREE.Vector3, radius: number, color: string, rand: () => number) {
-  const pts: number[] = [];
-  for (let i = 0; i < 260; i += 1) {
-    const u = rand() * 2 - 1;
-    const a = rand() * Math.PI * 2;
-    const r = radius * (0.75 + rand() * 0.25);
-    const s = Math.sqrt(1 - u * u);
-    pts.push(centre.x + Math.cos(a) * s * r, centre.y + u * r - (1 - Math.abs(u)) * radius * 0.08, centre.z + Math.sin(a) * s * r);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  group.add(new THREE.Points(geo, new THREE.PointsMaterial({ color, size: 2.4, sizeAttenuation: false, toneMapped: false, transparent: true, opacity: 0.95, fog: false })));
+function disposeObjectTree(root: THREE.Object3D) {
+  const disposedGeo = new Set<THREE.BufferGeometry>();
+  const disposedMat = new Set<THREE.Material>();
+  const disposedTex = new Set<THREE.Texture>();
+  root.traverse(obj => {
+    const anyObj = obj as THREE.Mesh;
+    if (anyObj.geometry && !disposedGeo.has(anyObj.geometry)) {
+      disposedGeo.add(anyObj.geometry);
+      anyObj.geometry.dispose();
+    }
+    const mats = Array.isArray(anyObj.material) ? anyObj.material : anyObj.material ? [anyObj.material] : [];
+    for (const mat of mats) {
+      if (disposedMat.has(mat)) continue;
+      disposedMat.add(mat);
+      const mAny = mat as THREE.MeshBasicMaterial & THREE.PointsMaterial & THREE.ShaderMaterial;
+      if (mAny.map && !disposedTex.has(mAny.map)) {
+        disposedTex.add(mAny.map);
+        mAny.map.dispose();
+      }
+      mat.dispose();
+    }
+  });
 }
 
 export type FestivalDecor = {
-  groups: Record<FestivalLook, THREE.Group>;
-  /** Fireworks only show after dark. */
-  night: THREE.Group[];
-  lights: THREE.PointLight[];
-  /** Lamp materials to dim by day. */
-  glows: THREE.MeshBasicMaterial[];
+  setFestival: (look: FestivalLook | null) => void;
+  applyDaylight: (day: number, dusk: number) => void;
+  update: (timeSec: number, day: number) => void;
+  dispose: () => void;
 };
 
+/**
+ * Lazy-built festival decorations: ONLY the currently active festival is
+ * allocated in GPU/JS memory (saving mobile RAM year-round), and switching or
+ * clearing disposes the previous festival immediately.
+ */
 export function buildFestivals(ctx: Ctx): FestivalDecor {
   glowMaterials.length = 0;
-  const rand = prng(73);
-  const T = ctx.top;
-  const wallY = T + ctx.wallHeight + 0.62;
-  const groups = {
-    diwali: new THREE.Group(),
-    holi: new THREE.Group(),
-    tricolour: new THREE.Group(),
-    lights: new THREE.Group(),
-    eid: new THREE.Group(),
-  } satisfies Record<FestivalLook, THREE.Group>;
-  const night: THREE.Group[] = [];
-  const lights: THREE.PointLight[] = [];
-  const roofHouses = ctx.houses.filter(h => !h.roofed && !h.upper && rand() < (ctx.lowPower ? 0.6 : 0.9));
-  const roofEdges = (h: HouseSpot, perSide: number) => {
-    const out: THREE.Vector3[] = [];
-    for (const face of [0, 1, 2, 3]) {
-      const along = face % 2 === 0 ? h.w : h.d;
-      const depth = face % 2 === 0 ? h.d : h.w;
-      for (let k = 0; k < perSide; k += 1) {
-        const local = new THREE.Vector3(((k + 0.5) / perSide - 0.5) * along, h.h + 0.12, depth / 2 - 0.1);
-        local.applyAxisAngle(new THREE.Vector3(0, 1, 0), (face * Math.PI) / 2 + h.rot);
-        out.push(new THREE.Vector3(h.x + local.x, local.y, h.z + local.z));
-      }
+  let activeLook: FestivalLook | null = null;
+  let activeGroup: THREE.Group | null = null;
+  let nightGroups: THREE.Group[] = [];
+  let lights: THREE.PointLight[] = [];
+  let glowList: THREE.MeshBasicMaterial[] = [];
+  let updaters: Array<(t: number, day: number) => void> = [];
+
+  const clearActive = () => {
+    if (activeGroup) {
+      ctx.world.remove(activeGroup);
+      disposeObjectTree(activeGroup);
+      activeGroup = null;
     }
-    return out;
+    nightGroups = [];
+    lights = [];
+    glowList = [];
+    glowMaterials.length = 0;
+    updaters = [];
   };
 
-  // Diwali: diyas on every wall top and roof edge, lanterns, rangoli, fireworks.
-  {
-    const g = groups.diwali;
-    const diyas = [...wallTopPoints(ctx, 1.6, wallY - 0.1), ...roofHouses.flatMap(h => roofEdges(h, 3))];
-    g.add(beads(diyas, ['#ffb347', '#ffa133', '#ffc766'], 0.22, rand));
-    lanterns(g, [
-      new THREE.Vector3(-4, T + 10.2, 29.2), new THREE.Vector3(0, T + 10.4, 29.2), new THREE.Vector3(4, T + 10.2, 29.2),
-      ...Array.from({ length: 6 }, (_, i) => new THREE.Vector3(-34 + Math.cos((i / 6) * Math.PI * 2 + 0.5) * 4.5, 3.6, 52 + Math.sin((i / 6) * Math.PI * 2 + 0.5) * 4.5)),
-    ], ['#ff7043', '#ffca28', '#ec407a', '#ab47bc'], rand);
-    // Rangoli inside the gate: rings of colour on the paving.
-    const rings = ['#e53935', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#fb8c00'];
-    rings.forEach((c, i) => {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.4 + i * 0.45, 0.82 + i * 0.45, 40), new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(0, T + 0.08 + i * 0.002, 17);
-      g.add(ring);
-    });
-    const fw = new THREE.Group();
-    fireworkBurst(fw, new THREE.Vector3(-34, 52, -30), 12, '#ffd54f', rand);
-    fireworkBurst(fw, new THREE.Vector3(22, 62, -56), 14, '#ff4081', rand);
-    fireworkBurst(fw, new THREE.Vector3(52, 48, -12), 10, '#69f0ae', rand);
-    fireworkBurst(fw, new THREE.Vector3(-62, 58, 4), 12, '#ffab40', rand);
-    fireworkBurst(fw, new THREE.Vector3(2, 72, -88), 16, '#e040fb', rand);
-    fireworkBurst(fw, new THREE.Vector3(-20, 44, 56), 9, '#40c4ff', rand);
-    g.add(fw);
-    night.push(fw);
-    for (const [x, y, z] of [[0, T + 4, 22], [-34, 4, 52], [0, T + 4, 0]] as const) {
-      const l = new THREE.PointLight('#ffae55', 0, 46, 1.5);
-      l.position.set(x, y, z);
-      g.add(l);
-      lights.push(l);
-    }
-  }
-
-  // Holi: clouds of gulal and splashes of colour in the streets and courtyards.
-  {
-    const g = groups.holi;
-    const colours = ['#ff4fa3', '#3cc45a', '#ffd23f', '#3f8cff', '#9b5cff', '#ff8a2a', '#00c2c7'];
-    const puff = new THREE.IcosahedronGeometry(1, 2);
-    const spots: Array<[number, number, number, number]> = [
-      [-34, 3, 52, 7], [-28, 2.5, 60, 5], [-40, 3, 46, 5], [6, 2.5, 110, 6], [4, 3, 140, 5], [0, T + 3, 14, 6],
-      [-8, T + 2.5, 4, 4], [10, T + 2.5, 8, 4], [36, 3, 54, 6], [-60, 2.5, 80, 5], [50, 2.5, 100, 5], [-14, 2.5, 120, 5],
-    ];
-    for (const [x, y, z, r] of spots) {
-      for (let k = 0; k < 3; k += 1) {
-        const m = new THREE.Mesh(puff, new THREE.MeshBasicMaterial({ color: colours[Math.floor(rand() * colours.length)], transparent: true, opacity: 0.4, depthWrite: false }));
-        m.position.set(x + (rand() - 0.5) * r, y + rand() * 2.5, z + (rand() - 0.5) * r);
-        m.scale.setScalar(r * (0.45 + rand() * 0.4));
-        g.add(m);
+  const buildLook = (look: FestivalLook) => {
+    const rand = prng(73);
+    const T = ctx.top;
+    const wallY = T + ctx.wallHeight + 0.62;
+    const g = new THREE.Group();
+    const roofHouses = ctx.houses.filter(h => !h.roofed && !h.upper && rand() < (ctx.lowPower ? 0.48 : 0.85));
+    const roofEdges = (h: HouseSpot, perSide: number) => {
+      const out: THREE.Vector3[] = [];
+      for (const face of [0, 1, 2, 3]) {
+        const along = face % 2 === 0 ? h.w : h.d;
+        const depth = face % 2 === 0 ? h.d : h.w;
+        for (let k = 0; k < perSide; k += 1) {
+          const local = new THREE.Vector3(((k + 0.5) / perSide - 0.5) * along, h.h + 0.12, depth / 2 - 0.1);
+          local.applyAxisAngle(new THREE.Vector3(0, 1, 0), (face * Math.PI) / 2 + h.rot);
+          out.push(new THREE.Vector3(h.x + local.x, local.y, h.z + local.z));
+        }
       }
-    }
-    const splash = new THREE.CircleGeometry(1, 16);
-    const tmp = new THREE.Object3D();
-    const items: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
-    for (let i = 0; i < (ctx.lowPower ? 90 : 200); i += 1) {
-      const inFort = rand() < 0.3;
-      const x = inFort ? (rand() - 0.5) * 50 : (rand() - 0.5) * 220;
-      const z = inFort ? -20 + rand() * 40 : 30 + rand() * 150;
-      if (!inFort && inHouse(ctx.houses, x, z, 0.2)) continue;
-      tmp.position.set(x, inFort ? T + 0.09 : 0.08, z);
-      tmp.rotation.set(-Math.PI / 2, 0, rand() * Math.PI);
-      tmp.scale.setScalar(1 + rand() * 2.6);
-      tmp.updateMatrix();
-      items.push({ m: tmp.matrix.clone(), c: new THREE.Color(colours[Math.floor(rand() * colours.length)]) });
-    }
-    g.add(instanced(splash, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), items, false));
-  }
+      return out;
+    };
 
-  // Republic Day / Independence Day: the tricolour on the bastions and bunting below.
-  {
-    const g = groups.tricolour;
-    for (const [x, z] of ctx.wall) tricolourFlag(g, x, T + 9.4, z, rand() * 0.6);
-    const tri = ['#ff9933', '#ffffff', '#138808'];
-    bunting(g, new THREE.Vector3(-6.5, T + 9.5, 29), new THREE.Vector3(6.5, T + 9.5, 29), tri);
-    for (let i = 0; i < 6; i += 1) {
-      const a = (i / 6) * Math.PI * 2;
-      const b = ((i + 1) / 6) * Math.PI * 2;
-      bunting(g, new THREE.Vector3(-34 + Math.cos(a) * 9, 3.6, 52 + Math.sin(a) * 9), new THREE.Vector3(-34 + Math.cos(b) * 9, 3.6, 52 + Math.sin(b) * 9), tri);
+    if (look === 'diwali') {
+      const diyas = [...wallTopPoints(ctx, ctx.lowPower ? 2.4 : 1.6, wallY - 0.1), ...roofHouses.flatMap(h => roofEdges(h, ctx.lowPower ? 2 : 3))];
+      g.add(beads(diyas, ['#ffb347', '#ffa133', '#ffd56b'], 0.22, rand));
+      lanterns(g, [
+        new THREE.Vector3(-4, T + 10.2, 29.2), new THREE.Vector3(0, T + 10.4, 29.2), new THREE.Vector3(4, T + 10.2, 29.2),
+        ...Array.from({ length: 6 }, (_, i) => new THREE.Vector3(-34 + Math.cos((i / 6) * Math.PI * 2 + 0.5) * 4.5, 3.6, 52 + Math.sin((i / 6) * Math.PI * 2 + 0.5) * 4.5)),
+      ], ['#ff7043', '#ffca28', '#ec407a', '#ab47bc'], rand);
+
+      // Gate courtyard Rangoli rings.
+      const rings = ['#e53935', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#fb8c00'];
+      const segs = ctx.lowPower ? 24 : 36;
+      rings.forEach((c, i) => {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.4 + i * 0.45, 0.82 + i * 0.45, segs), new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(0, T + 0.08 + i * 0.002, 17);
+        g.add(ring);
+      });
+
+      // Rising floating golden sky-lanterns (kandeel) using 1 InstancedMesh.
+      const skyCount = ctx.lowPower ? 10 : 20;
+      const skySeeds = Array.from({ length: skyCount }, () => ({
+        x: (rand() - 0.5) * 140,
+        z: -45 + rand() * 140,
+        y0: T + 3 + rand() * 28,
+        speed: 1.4 + rand() * 1.4,
+        phase: rand() * Math.PI * 2,
+        scale: 0.75 + rand() * 0.55,
+      }));
+      const kandeelGeo = new THREE.CylinderGeometry(0.32, 0.22, 0.75, 6);
+      const kandeelMat = glowMat('#ffb74d');
+      const kandeelMesh = new THREE.InstancedMesh(kandeelGeo, kandeelMat, skyCount);
+      kandeelMesh.frustumCulled = false;
+      const tmp = new THREE.Object3D();
+      for (let i = 0; i < skyCount; i += 1) {
+        const s = skySeeds[i];
+        tmp.position.set(s.x, s.y0, s.z);
+        tmp.scale.setScalar(s.scale);
+        tmp.updateMatrix();
+        kandeelMesh.setMatrixAt(i, tmp.matrix);
+        kandeelMesh.setColorAt(i, new THREE.Color(i % 3 === 0 ? '#ffd56b' : '#ff9838'));
+      }
+      kandeelMesh.instanceMatrix.needsUpdate = true;
+      if (kandeelMesh.instanceColor) kandeelMesh.instanceColor.needsUpdate = true;
+      g.add(kandeelMesh);
+      nightGroups.push(kandeelMesh as unknown as THREE.Group);
+
+      // Animated blooming & shimmering firework bursts in 1 batched ShaderMaterial per burst group.
+      const sprite = softParticleTexture();
+      const bursts = [
+        { c: new THREE.Vector3(-34, 48, -32), r: 14, col: '#ffd54f', delay: 0.0, period: 3.4 },
+        { c: new THREE.Vector3(24, 56, -54), r: 16, col: '#ff4f8b', delay: 0.85, period: 3.8 },
+        { c: new THREE.Vector3(48, 44, -14), r: 12, col: '#5ef5a8', delay: 1.7, period: 3.2 },
+        { c: new THREE.Vector3(-58, 52, 2), r: 14, col: '#ff9e42', delay: 2.3, period: 3.6 },
+        { c: new THREE.Vector3(4, 64, -76), r: 18, col: '#d76bff', delay: 1.2, period: 4.1 },
+        { c: new THREE.Vector3(-18, 42, 46), r: 11, col: '#4cc9ff', delay: 2.8, period: 3.5 },
+      ];
+      const fwGroup = new THREE.Group();
+      const ptsPerBurst = ctx.lowPower ? 90 : 180;
+      const totalPts = bursts.length * ptsPerBurst;
+      const origins = new Float32Array(totalPts * 3);
+      const dirs = new Float32Array(totalPts * 3);
+      const colors = new Float32Array(totalPts * 3);
+      const meta = new Float32Array(totalPts * 3); // radius, delay, period
+      let ptr = 0;
+      for (const b of bursts) {
+        const col = new THREE.Color(b.col);
+        for (let i = 0; i < ptsPerBurst; i += 1) {
+          const u = rand() * 2 - 1;
+          const a = rand() * Math.PI * 2;
+          const s = Math.sqrt(1 - u * u);
+          const radial = 0.65 + rand() * 0.45;
+          origins[ptr * 3] = b.c.x;
+          origins[ptr * 3 + 1] = b.c.y;
+          origins[ptr * 3 + 2] = b.c.z;
+          dirs[ptr * 3] = Math.cos(a) * s * radial;
+          dirs[ptr * 3 + 1] = u * radial;
+          dirs[ptr * 3 + 2] = Math.sin(a) * s * radial;
+          colors[ptr * 3] = col.r;
+          colors[ptr * 3 + 1] = col.g;
+          colors[ptr * 3 + 2] = col.b;
+          meta[ptr * 3] = b.r;
+          meta[ptr * 3 + 1] = b.delay;
+          meta[ptr * 3 + 2] = b.period;
+          ptr += 1;
+        }
+      }
+      const fwGeo = new THREE.BufferGeometry();
+      fwGeo.setAttribute('position', new THREE.BufferAttribute(origins, 3));
+      fwGeo.setAttribute('aDir', new THREE.BufferAttribute(dirs, 3));
+      fwGeo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+      fwGeo.setAttribute('aMeta', new THREE.BufferAttribute(meta, 3));
+      const fwMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 1.4 }, uMap: { value: sprite }, uSize: { value: ctx.lowPower ? 14 : 18 } },
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: [
+          'attribute vec3 aDir; attribute vec3 aColor; attribute vec3 aMeta;',
+          'uniform float uTime; uniform float uSize; varying vec3 vColor; varying float vAlpha;',
+          'void main() {',
+          '  float p = fract((uTime + aMeta.y) / aMeta.z);',
+          '  float expand = 1.0 - pow(1.0 - min(1.0, p * 1.35), 3.0);',
+          '  vec3 pos = position + aDir * (aMeta.x * expand) - vec3(0.0, aMeta.x * 0.24 * p * p, 0.0);',
+          '  float twinkle = 0.72 + 0.28 * sin(uTime * 11.0 + aMeta.y * 9.0 + aDir.x * 14.0);',
+          '  vAlpha = smoothstep(0.0, 0.08, p) * (1.0 - smoothstep(0.45, 1.0, p)) * twinkle;',
+          '  vColor = aColor;',
+          '  vec4 mv = modelViewMatrix * vec4(pos, 1.0);',
+          '  gl_PointSize = clamp(uSize * (160.0 / max(20.0, -mv.z)) * (1.15 - p * 0.45), 3.0, 26.0);',
+          '  gl_Position = projectionMatrix * mv;',
+          '}',
+        ].join('\n'),
+        fragmentShader: [
+          'uniform sampler2D uMap; varying vec3 vColor; varying float vAlpha;',
+          'void main() {',
+          '  vec4 tex = texture2D(uMap, gl_PointCoord);',
+          '  if (tex.a < 0.02) discard;',
+          '  gl_FragColor = vec4(vColor * (1.15 + tex.a * 0.4), tex.a * vAlpha);',
+          '}',
+        ].join('\n'),
+      });
+      const fwPoints = new THREE.Points(fwGeo, fwMat);
+      fwPoints.frustumCulled = false;
+      fwPoints.renderOrder = 4;
+      fwGroup.add(fwPoints);
+      g.add(fwGroup);
+      nightGroups.push(fwGroup);
+
+      const baseLights: Array<[number, number, number]> = [[0, T + 4, 22], [-34, 4, 52], [0, T + 4, 0]];
+      for (const [x, y, z] of baseLights) {
+        const l = new THREE.PointLight('#ffae55', 0, 48, 1.5);
+        l.position.set(x, y, z);
+        g.add(l);
+        lights.push(l);
+      }
+
+      updaters.push((t, day) => {
+        fwMat.uniforms.uTime.value = t;
+        for (let i = 0; i < skyCount; i += 1) {
+          const s = skySeeds[i];
+          const rise = ((t * s.speed + s.phase * 6) % 34);
+          tmp.position.set(s.x + Math.sin(t * 0.7 + s.phase) * 2.4, s.y0 + rise, s.z + Math.cos(t * 0.6 + s.phase) * 2.0);
+          tmp.rotation.set(0, t * 0.4 + s.phase, Math.sin(t + s.phase) * 0.08);
+          tmp.scale.setScalar(s.scale * (0.9 + 0.1 * Math.sin(t * 2 + s.phase)));
+          tmp.updateMatrix();
+          kandeelMesh.setMatrixAt(i, tmp.matrix);
+        }
+        kandeelMesh.instanceMatrix.needsUpdate = true;
+        const flicker = 0.88 + 0.12 * Math.sin(t * 6.5);
+        const dusk = 1 - day;
+        for (const l of lights) l.intensity = 68 * Math.max(0.18, dusk) * flicker;
+      });
+    } else if (look === 'holi') {
+      const colours = ['#ff3d9a', '#ffb81c', '#2dd466', '#00c8e6', '#9b5cff', '#ff7433'];
+      const sprite = softParticleTexture();
+      const origins: Array<[number, number, number, number]> = [
+        [-34, 2, 52, 12], [-20, 2, 76, 10], [0, T + 1.5, 22, 11],
+        [-10, T + 1.5, 8, 9], [14, T + 1.5, 12, 9], [36, 2, 56, 11],
+        [-52, 2, 86, 10], [8, 2, 114, 12],
+      ];
+      const count = ctx.lowPower ? 120 : 256;
+      const basePos = new Float32Array(count * 3);
+      const phases = new Float32Array(count * 3); // spread, speed, phase
+      const pCols = new Float32Array(count * 3);
+      for (let i = 0; i < count; i += 1) {
+        const [ox, oy, oz, r] = origins[i % origins.length];
+        const angle = rand() * Math.PI * 2;
+        const dist = rand() * r;
+        basePos[i * 3] = ox + Math.cos(angle) * dist;
+        basePos[i * 3 + 1] = oy + rand() * 3.5;
+        basePos[i * 3 + 2] = oz + Math.sin(angle) * dist;
+        phases[i * 3] = 3.5 + rand() * 5.5;
+        phases[i * 3 + 1] = 0.28 + rand() * 0.35;
+        phases[i * 3 + 2] = rand() * Math.PI * 2;
+        const c = new THREE.Color(colours[Math.floor(rand() * colours.length)]);
+        pCols[i * 3] = c.r;
+        pCols[i * 3 + 1] = c.g;
+        pCols[i * 3 + 2] = c.b;
+      }
+      const gulalGeo = new THREE.BufferGeometry();
+      gulalGeo.setAttribute('position', new THREE.BufferAttribute(basePos, 3));
+      gulalGeo.setAttribute('aMeta', new THREE.BufferAttribute(phases, 3));
+      gulalGeo.setAttribute('aColor', new THREE.BufferAttribute(pCols, 3));
+      const gulalMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 2.0 }, uMap: { value: sprite }, uScale: { value: ctx.lowPower ? 190 : 240 } },
+        transparent: true,
+        depthWrite: false,
+        vertexShader: [
+          'attribute vec3 aMeta; attribute vec3 aColor;',
+          'uniform float uTime; uniform float uScale; varying vec3 vColor; varying float vAlpha;',
+          'void main() {',
+          '  float cycle = fract(uTime * aMeta.y * 0.45 + aMeta.z * 0.159);',
+          '  float swirl = uTime * 0.7 + aMeta.z;',
+          '  vec3 pos = position + vec3(cos(swirl) * 2.4, cycle * aMeta.x * 2.4, sin(swirl) * 2.4);',
+          '  vAlpha = sin(cycle * 3.14159) * 0.62;',
+          '  vColor = aColor;',
+          '  vec4 mv = modelViewMatrix * vec4(pos, 1.0);',
+          '  gl_PointSize = clamp(uScale * (14.0 / max(18.0, -mv.z)) * (0.7 + cycle * 0.65), 10.0, 96.0);',
+          '  gl_Position = projectionMatrix * mv;',
+          '}',
+        ].join('\n'),
+        fragmentShader: [
+          'uniform sampler2D uMap; varying vec3 vColor; varying float vAlpha;',
+          'void main() {',
+          '  vec4 tex = texture2D(uMap, gl_PointCoord);',
+          '  if (tex.a < 0.02) discard;',
+          '  gl_FragColor = vec4(vColor, tex.a * vAlpha);',
+          '}',
+        ].join('\n'),
+      });
+      const gulal = new THREE.Points(gulalGeo, gulalMat);
+      gulal.frustumCulled = false;
+      gulal.renderOrder = 3;
+      g.add(gulal);
+
+      // Courtyard and town square gulal splashes (1 InstancedMesh).
+      const splash = new THREE.CircleGeometry(1, ctx.lowPower ? 10 : 14);
+      const tmp = new THREE.Object3D();
+      const items: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
+      for (let i = 0; i < (ctx.lowPower ? 75 : 160); i += 1) {
+        const inFort = rand() < 0.34;
+        const x = inFort ? (rand() - 0.5) * 48 : (rand() - 0.5) * 210;
+        const z = inFort ? -18 + rand() * 38 : 32 + rand() * 140;
+        if (!inFort && inHouse(ctx.houses, x, z, 0.2)) continue;
+        tmp.position.set(x, inFort ? T + 0.09 : 0.08, z);
+        tmp.rotation.set(-Math.PI / 2, 0, rand() * Math.PI);
+        tmp.scale.setScalar(1.1 + rand() * 2.5);
+        tmp.updateMatrix();
+        items.push({ m: tmp.matrix.clone(), c: new THREE.Color(colours[Math.floor(rand() * colours.length)]) });
+      }
+      g.add(instanced(splash, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), items, false));
+
+      updaters.push(t => {
+        gulalMat.uniforms.uTime.value = t;
+      });
+    } else if (look === 'tricolour') {
+      // Shared waveable cloth geometry for all Indian Tricolour bastion & keep flags.
+      const segX = ctx.lowPower ? 8 : 12;
+      const stripeGeo = new THREE.PlaneGeometry(3.2, 0.68, segX, 1);
+      stripeGeo.translate(1.6, 0, 0);
+      const baseX = new Float32Array(stripeGeo.attributes.position.count);
+      for (let i = 0; i < baseX.length; i += 1) baseX[i] = stripeGeo.attributes.position.getX(i);
+
+      const poleGeo = new THREE.CylinderGeometry(0.07, 0.09, 6.4, 7);
+      const poleMat = new THREE.MeshStandardMaterial({ color: '#d8d2c4', roughness: 0.45 });
+      const matSaffron = new THREE.MeshStandardMaterial({ color: '#ff9933', roughness: 0.85, side: THREE.DoubleSide });
+      const matWhite = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, side: THREE.DoubleSide });
+      const matGreen = new THREE.MeshStandardMaterial({ color: '#138808', roughness: 0.85, side: THREE.DoubleSide });
+      const chakraGeo = new THREE.RingGeometry(0.16, 0.25, 20);
+      const chakraMat = new THREE.MeshBasicMaterial({ color: '#000080', side: THREE.DoubleSide });
+
+      const addFlag = (x: number, y: number, z: number, rot: number, scale = 1) => {
+        const pole = new THREE.Mesh(poleGeo, poleMat);
+        pole.position.set(x, y + 3.2 * scale, z);
+        pole.scale.setScalar(scale);
+        g.add(pole);
+        const flag = new THREE.Group();
+        flag.position.set(x, y + 5.4 * scale, z);
+        flag.rotation.y = rot;
+        flag.scale.setScalar(scale);
+        const top = new THREE.Mesh(stripeGeo, matSaffron);
+        top.position.set(0, 0.68, 0);
+        const mid = new THREE.Mesh(stripeGeo, matWhite);
+        const bot = new THREE.Mesh(stripeGeo, matGreen);
+        bot.position.set(0, -0.68, 0);
+        const chakra = new THREE.Mesh(chakraGeo, chakraMat);
+        chakra.position.set(1.6, 0, 0.02);
+        flag.add(top, mid, bot, chakra);
+        g.add(flag);
+      };
+
+      for (const [x, z] of ctx.wall) addFlag(x, T + 9.4, z, rand() * 0.45);
+      addFlag(0, T + 18, -12, 0.25, 1.35);
+
+      const tri = ['#ff9933', '#ffffff', '#138808'];
+      bunting(g, new THREE.Vector3(-6.5, T + 9.5, 29), new THREE.Vector3(6.5, T + 9.5, 29), tri);
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * Math.PI * 2;
+        const b = ((i + 1) / 6) * Math.PI * 2;
+        bunting(g, new THREE.Vector3(-34 + Math.cos(a) * 9, 3.6, 52 + Math.sin(a) * 9), new THREE.Vector3(-34 + Math.cos(b) * 9, 3.6, 52 + Math.sin(b) * 9), tri);
+      }
+      for (let z = 96; z < 170; z += 18) bunting(g, new THREE.Vector3(1, 4.2, z), new THREE.Vector3(11, 4.2, z), tri);
+
+      updaters.push(t => {
+        const pos = stripeGeo.attributes.position;
+        for (let i = 0; i < pos.count; i += 1) {
+          const u = baseX[i] / 3.2;
+          pos.setZ(i, Math.sin(u * 5.2 - t * 4.2) * 0.24 * u);
+        }
+        pos.needsUpdate = true;
+        stripeGeo.computeVertexNormals();
+      });
+    } else if (look === 'lights') {
+      const strands = [...wallTopPoints(ctx, ctx.lowPower ? 1.4 : 0.9, wallY + 0.62), ...roofHouses.slice(0, Math.floor(roofHouses.length * 0.6)).flatMap(h => roofEdges(h, ctx.lowPower ? 3 : 5))];
+      g.add(beads(strands, ['#fff4c2', '#ffe08a', '#ffd27a', '#fff9e3'], 0.11, rand));
+    } else if (look === 'eid') {
+      const ew = ['#2e7d32', '#ffffff', '#43a047'];
+      const spots = [
+        ...Array.from({ length: 8 }, (_, i) => new THREE.Vector3(-34 + Math.cos((i / 8) * Math.PI * 2 + 0.4) * 4.8, 3.6, 52 + Math.sin((i / 8) * Math.PI * 2 + 0.4) * 4.8)),
+        new THREE.Vector3(-4, T + 10.2, 29.2), new THREE.Vector3(0, T + 10.8, 29.2), new THREE.Vector3(4, T + 10.2, 29.2),
+      ];
+      const sway: { baseSpots: THREE.Vector3[]; colors: string[] } = { baseSpots: [], colors: [] };
+      const lanternMesh = lanterns(g, spots, ['#a5d6a7', '#fffde7', '#81c784', '#ffd97d'], rand, sway);
+
+      // Golden crescent & star over the main gate arch.
+      const crescent = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.35, 24, 1, Math.PI * 0.25, Math.PI * 1.42), glowMat('#ffd97d'));
+      crescent.position.set(0, T + 13.4, 28.6);
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), glowMat('#fff4c2'));
+      star.position.set(0.45, T + 13.6, 28.6);
+      g.add(crescent, star);
+
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * Math.PI * 2;
+        const b = ((i + 1) / 6) * Math.PI * 2;
+        bunting(g, new THREE.Vector3(-34 + Math.cos(a) * 9, 3.8, 52 + Math.sin(a) * 9), new THREE.Vector3(-34 + Math.cos(b) * 9, 3.8, 52 + Math.sin(b) * 9), ew);
+      }
+      g.add(beads(wallTopPoints(ctx, ctx.lowPower ? 1.8 : 1.2, wallY + 0.62), ['#c8e6c9', '#ffffff', '#ffe599'], 0.11, rand));
+
+      const tmp = new THREE.Object3D();
+      updaters.push(t => {
+        for (let i = 0; i < sway.baseSpots.length; i += 1) {
+          const p = sway.baseSpots[i];
+          tmp.position.set(p.x + Math.sin(t * 1.6 + i) * 0.14, p.y + Math.cos(t * 1.2 + i) * 0.08, p.z);
+          tmp.rotation.set(0, t * 0.5 + i, Math.sin(t * 1.6 + i) * 0.12);
+          tmp.scale.set(1, 1.35, 1);
+          tmp.updateMatrix();
+          lanternMesh.setMatrixAt(i, tmp.matrix);
+        }
+        lanternMesh.instanceMatrix.needsUpdate = true;
+        star.rotation.y = t * 0.9;
+      });
     }
-    for (let z = 96; z < 170; z += 18) bunting(g, new THREE.Vector3(1, 4.2, z), new THREE.Vector3(11, 4.2, z), tri);
-  }
 
-  // Soft fairy lights along the castle walls (garlands removed from the gate).
-  {
-    const g = groups.lights;
-    const strands = [...wallTopPoints(ctx, 0.9, wallY + 0.62), ...roofHouses.slice(0, Math.floor(roofHouses.length * 0.6)).flatMap(h => roofEdges(h, 5))];
-    g.add(beads(strands, ['#fff4c2', '#ffe08a', '#ffd27a', '#fff9e3'], 0.1, rand));
-  }
-
-  // Eid: green and white lanterns and bunting in the bazaar and at the gate.
-  {
-    const g = groups.eid;
-    const ew = ['#2e7d32', '#ffffff', '#43a047'];
-    lanterns(g, [
-      ...Array.from({ length: 8 }, (_, i) => new THREE.Vector3(-34 + Math.cos((i / 8) * Math.PI * 2 + 0.4) * 4.8, 3.6, 52 + Math.sin((i / 8) * Math.PI * 2 + 0.4) * 4.8)),
-      new THREE.Vector3(-4, T + 10.2, 29.2), new THREE.Vector3(4, T + 10.2, 29.2),
-    ], ['#a5d6a7', '#fffde7', '#81c784'], rand);
-    for (let i = 0; i < 6; i += 1) {
-      const a = (i / 6) * Math.PI * 2;
-      const b = ((i + 1) / 6) * Math.PI * 2;
-      bunting(g, new THREE.Vector3(-34 + Math.cos(a) * 9, 3.8, 52 + Math.sin(a) * 9), new THREE.Vector3(-34 + Math.cos(b) * 9, 3.8, 52 + Math.sin(b) * 9), ew);
-    }
-    g.add(beads(wallTopPoints(ctx, 1.2, wallY + 0.62), ['#c8e6c9', '#ffffff'], 0.1, rand));
-  }
-
-  for (const g of Object.values(groups)) {
-    g.visible = false;
+    glowList = glowMaterials.splice(0);
+    activeGroup = g;
     ctx.world.add(g);
-  }
-  return { groups, night, lights, glows: glowMaterials.splice(0) };
+  };
+
+  return {
+    setFestival(look) {
+      if (look === activeLook) return;
+      clearActive();
+      activeLook = look;
+      if (look) buildLook(look);
+    },
+    applyDaylight(day, dusk) {
+      for (const group of nightGroups) group.visible = day < 0.52;
+      for (const light of lights) light.intensity = 68 * Math.max(0.18, dusk);
+      for (const m of glowList) {
+        m.color.copy(m.userData.base as THREE.Color).multiplyScalar(THREE.MathUtils.lerp(1.15, 0.68, day));
+      }
+    },
+    update(timeSec, day) {
+      for (const fn of updaters) fn(timeSec, day);
+    },
+    dispose() {
+      clearActive();
+      activeLook = null;
+    },
+  };
 }
 
 // ------------------------------------------------------------------ rain
 /** Still streaks of rain over the whole scene. */
 export function buildRain(ctx: Ctx) {
   const rand = prng(91);
-  const n = ctx.lowPower ? 1800 : 5200;
+  const n = ctx.lowPower ? 1400 : 4200;
   const pts: number[] = [];
   for (let i = 0; i < n; i += 1) {
     const x = (rand() - 0.5) * 420;

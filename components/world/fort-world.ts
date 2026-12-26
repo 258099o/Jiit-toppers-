@@ -395,12 +395,18 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   const nightEnvScene = new THREE.Scene();
   const nightEnvMat = (nightSky.material as THREE.ShaderMaterial).clone();
   nightEnvMat.transparent = false;
-  nightEnvScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 16, 8), nightEnvMat));
+  const nightEnvSphere = new THREE.Mesh(new THREE.SphereGeometry(50, 16, 8), nightEnvMat);
+  nightEnvScene.add(nightEnvSphere);
   const nightEnv = pmrem.fromScene(nightEnvScene, 0.04, 0.1, 200);
+  // Dispose baking-only helper scenes immediately to free mobile GPU/JS RAM.
+  envSky.dispose();
+  nightEnvSphere.geometry.dispose();
+  nightEnvMat.dispose();
 
   const sun = new THREE.DirectionalLight(LOOK.day.light, LOOK.day.intensity);
   sun.castShadow = !lowPower;
-  sun.shadow.mapSize.set(4096, 4096);
+  const shadowSize = lowPower ? 512 : 2048;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
   Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 20, far: 600 });
   sun.shadow.bias = -0.00025;
   sun.shadow.normalBias = 0.35;
@@ -1026,7 +1032,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   const villagers = buildVillagers(lifeCtx);
   const city = buildCityDetails(lifeCtx);
   const decor = buildFestivals(lifeCtx);
-  const rain = buildRain(lifeCtx);
+  let rain: THREE.LineSegments | null = null;
   const mobs = buildMobs(lifeCtx);
 
   // Surfaces that darken and shine when wet.
@@ -1056,6 +1062,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     return { elevation: state.elevation, azimuth: state.azimuth };
   };
   let { elevation: renderedEl, azimuth: renderedAz } = resolveSolarAngles(initialSky);
+  let renderedDay = daylightFor(renderedEl);
   let skyAnim: { fromEl: number; toEl: number; fromAz: number; toAz: number; elapsed: number; duration: number } | null = null;
 
   function applySky(state: SkyState, elevation: number, azimuth: number) {
@@ -1066,6 +1073,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     const az = THREE.MathUtils.degToRad(azimuth);
     sunVec.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
     const day = daylightFor(elevation);
+    renderedDay = day;
     // The town's clock: the real hour in India, or noon and near midnight when the sky is pinned.
     const hour = state.mode === 'day' ? 12 : state.mode === 'night' ? 23 : istHour();
     mobs.setDaylight(day);
@@ -1162,20 +1170,21 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     for (const light of brazierLights) light.intensity = N.brazier * dusk;
     for (const ember of embers) ember.visible = day < 0.6;
 
-    // Rain and wet stone.
-    rain.visible = wx.rain;
-    (rain.material as THREE.LineBasicMaterial).opacity = THREE.MathUtils.lerp(0.16, 0.34, day);
+    // Rain (allocated lazily on first rain) and wet stone.
+    if (wx.rain && !rain) rain = buildRain(lifeCtx);
+    if (rain) {
+      rain.visible = wx.rain;
+      (rain.material as THREE.LineBasicMaterial).opacity = THREE.MathUtils.lerp(0.16, 0.34, day);
+    }
     for (const { m, rough, color } of wettable) {
       m.roughness = wx.wet ? rough * 0.5 : rough;
       m.color.copy(color);
       if (wx.wet) m.color.multiplyScalar(0.74);
     }
 
-    // Festival decorations; fireworks emerge smoothly into twilight, lanterns glow softly even at dusk.
-    for (const [look, group] of Object.entries(decor.groups)) group.visible = look === state.festival;
-    for (const group of decor.night) group.visible = day < 0.52;
-    for (const light of decor.lights) light.intensity = 68 * Math.max(0.18, dusk);
-    for (const m of decor.glows) m.color.copy(m.userData.base as THREE.Color).multiplyScalar(THREE.MathUtils.lerp(1.15, 0.68, day));
+    // Lazy festival decorations (zero unused GPU memory) + twilight/night lighting.
+    decor.setFestival(state.festival);
+    decor.applyDaylight(day, dusk);
   }
   applySky(initialSky, renderedEl, renderedAz);
 
@@ -1307,13 +1316,15 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       camPos.lerp(wantPos, k);
       camLook.lerp(wantLook, k);
     }
+    const festivalAnimated = Boolean(targetSky.festival) && !isStill;
     const settled = !flight && !skyAnim && camPos.distanceToSquared(wantPos) < 1e-4 && camLook.distanceToSquared(wantLook) < 1e-4;
-    if (alive()) {
-      // Townsfolk keep walking: a gentle frame rate once the camera has settled.
+    if (alive() || festivalAnimated) {
+      // Gentle animation rate once the camera has settled.
       const now = clock.getElapsed();
       if (settled && now - lastFrame < 1 / lifeFps) return;
       lastFrame = now;
-      mobs.update(now);
+      if (alive()) mobs.update(now);
+      if (festivalAnimated) decor.update(now, renderedDay);
       draw();
       return;
     }
@@ -1388,17 +1399,15 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       layoutObserver.disconnect();
       window.removeEventListener('scroll', onScroll);
       document.removeEventListener('visibilitychange', onVisibility);
-      for (const root of [scene, dayEnvScene, nightEnvScene]) {
-        root.traverse(object => {
-          const mesh = object as THREE.Mesh;
-          mesh.geometry?.dispose();
-          const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
-          if (Array.isArray(material)) material.forEach(m => m.dispose());
-          else material?.dispose();
-        });
-      }
+      decor.dispose();
+      scene.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        mesh.geometry?.dispose();
+        const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
+        if (Array.isArray(material)) material.forEach(m => m.dispose());
+        else material?.dispose();
+      });
       sky.dispose();
-      envSky.dispose();
       Object.values(T).forEach(t => t.dispose());
       dayEnv.dispose();
       nightEnv.dispose();
