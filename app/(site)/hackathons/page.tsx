@@ -6,8 +6,8 @@ import { pageMetadata } from '@/lib/site/seo';
 export const metadata: Metadata = {
   ...pageMetadata({
     path: '/hackathons',
-    title: 'Hackathons',
-    description: 'Discover verified hackathons and student opportunities.',
+    title: 'Hackathons at JIIT Noida',
+    description: 'Find verified hackathons for JIIT students, explore upcoming events, registration deadlines, tracks and official links.',
   }),
 };
 export const dynamic = 'force-dynamic';

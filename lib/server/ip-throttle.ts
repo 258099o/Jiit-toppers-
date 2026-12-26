@@ -2,10 +2,12 @@ import 'server-only';
 
 import type { NextRequest } from 'next/server';
 import { incrWindow } from '@/lib/server/cache';
+import { clientIpFromHeaders } from '@/lib/server/client-ip.mjs';
 
 /**
- * Rate limiter backed by Upstash Redis when configured (`UPSTASH_REDIS_REST_URL` +
- * `UPSTASH_REDIS_REST_TOKEN`), falling back cleanly to per-instance memory buckets.
+ * Uses Upstash Redis when configured (`UPSTASH_REDIS_REST_URL` +
+ * `UPSTASH_REDIS_REST_TOKEN`). Per-instance memory is used only when Redis is not
+ * configured; configured Redis failures are handled fail-closed by allowAsync.
  */
 const buckets = globalThis.__jtRateBuckets ?? new Map<string, number[]>();
 
@@ -16,7 +18,7 @@ declare global {
 if (!globalThis.__jtRateBuckets) globalThis.__jtRateBuckets = buckets;
 
 export function clientIp(request: NextRequest) {
-  return request.headers.get('x-real-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+  return clientIpFromHeaders(request.headers);
 }
 
 export function allow(scope: string, request: NextRequest, max: number, windowMs: number) {
@@ -38,6 +40,11 @@ export function allow(scope: string, request: NextRequest, max: number, windowMs
 /** Distributed rate limit using Redis fixed-window INCR/PEXPIRE when available. */
 export async function allowAsync(scope: string, request: NextRequest, max: number, windowMs: number) {
   const key = `rl:${scope}:${clientIp(request)}`;
-  const count = await incrWindow(key, windowMs);
-  return count <= max;
+  try {
+    const count = await incrWindow(key, windowMs);
+    return count <= max;
+  } catch {
+    // Fail closed rather than accepting traffic without a distributed limit.
+    return false;
+  }
 }

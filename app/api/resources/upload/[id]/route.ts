@@ -1,3 +1,4 @@
+import { allowAsync } from '@/lib/server/ip-throttle';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
@@ -10,6 +11,7 @@ function json(body: unknown, status = 200) {
 }
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (request.headers.get('origin') !== request.nextUrl.origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
+  if (!(await allowAsync('resources:upload:verify', request, 15, 60000))) return json({ error: 'RATE_LIMITED' }, 429);
   const user = await requireAppUser();
   if (!user.ok) return json({ error: user.code }, user.status);
   const { id } = await context.params;

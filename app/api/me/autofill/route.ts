@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { appUserSelect } from '@/lib/auth/current-user';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
+import { allowAsync } from '@/lib/server/ip-throttle';
 import { cleanPersonName } from '@/lib/profile/autofill.mjs';
 
 export const runtime = 'nodejs';
@@ -19,6 +20,7 @@ const autofillSchema = z.object({
  * value: anything the student typed stays.
  */
 export async function POST(request: NextRequest) {
+  if (!(await allowAsync('me:autofill', request, 20, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const auth = await guard(request, { mutate: true });
   if (!auth.ok) return auth.response;
   const parsed = await parseBody(request, autofillSchema, 2_000, 'INVALID_PROFILE');

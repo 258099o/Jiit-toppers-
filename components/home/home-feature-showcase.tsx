@@ -193,7 +193,7 @@ export function HomeFeatureShowcase() {
     <>
       <section
         className="home-showcase container"
-        aria-labelledby="showcase-title"
+        aria-label="Workspace showcase"
         ref={sectionRef}
         tabIndex={0}
         onTouchStart={event => {
@@ -207,11 +207,6 @@ export function HomeFeatureShowcase() {
         }}
       >
         <div className="home-section-heading">
-          <div>
-            <span className="home-eyebrow">One workspace. Every semester.</span>
-            <h2 id="showcase-title">Everything you need to <span>stay ahead.</span></h2>
-            <p>Move your cursor across the 3D orbit or let the workspaces revolve smoothly.</p>
-          </div>
           <div className="home-carousel-controls" aria-label="Feature navigation">
             <button type="button" className="home-carousel-arrow" onClick={() => move(-1)} aria-label="Previous feature"><ArrowLeft size={18} /></button>
             <span className="home-carousel-count"><strong>{String(active + 1).padStart(2, '0')}</strong> / {String(FEATURES.length).padStart(2, '0')}</span>

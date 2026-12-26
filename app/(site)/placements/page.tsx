@@ -12,8 +12,8 @@ import { pageMetadata } from '@/lib/site/seo';
 export const metadata: Metadata = {
   ...pageMetadata({
     path: '/placements',
-    title: 'Placements',
-    description: 'Explore JIIT placement information and career opportunities.',
+    title: 'Placements at JIIT Noida',
+    description: 'Explore JIIT placement trends, graduating-batch statistics, packages and student-shared interview experiences.',
 
   }),
 };

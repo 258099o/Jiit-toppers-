@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { NextResponse, type NextRequest } from 'next/server';
+import { allowAsync } from '@/lib/server/ip-throttle';
 import { z } from 'zod';
 import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
@@ -54,6 +55,7 @@ const importSchema = z.discriminatedUnion('kind', [
 });
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic-import:write', request, 10, 600000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   const contentLength = Number(request.headers.get('content-length') ?? 0);
   if (Number.isFinite(contentLength) && contentLength > 256_000) return jsonNoStore({ error: 'IMPORT_TOO_LARGE' }, 413);
@@ -74,10 +76,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     const term = await prisma.academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
-    const importCount = await prisma.academicImport.count({ where: { userId: auth.user.id } });
-    if (importCount >= 200) return jsonNoStore({ error: 'IMPORT_LIMIT_REACHED' }, 429);
-
     const result = await prisma.$transaction(async tx => {
+      // Serialize the per-user quota check with the insert so concurrent imports
+      // cannot all pass the same stale count.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`academic-imports:${auth.user.id}`}, 0))`;
+      const importCount = await tx.academicImport.count({ where: { userId: auth.user.id } });
+      if (importCount >= 200) return null;
+
       const importRecord = await tx.academicImport.create({
         data: {
           userId: auth.user.id,
@@ -170,6 +175,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return { import: importRecord, importedRows: importInput.rows.length };
     }, { timeout: 15_000 });
 
+    if (!result) return jsonNoStore({ error: 'IMPORT_LIMIT_REACHED' }, 429);
     return jsonNoStore(result, 201);
   } catch (error) {
     if (error instanceof Error && error.message === 'ACADEMIC_OWNERSHIP_CONFLICT') return jsonNoStore({ error: 'SUBJECT_OWNERSHIP_CONFLICT' }, 409);
@@ -180,7 +186,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 }
 
 
-export async function GET(_request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic-import:get', request, 60, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+
   const auth = await requireAppUser();
   if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
   const { termId } = await params;
@@ -224,6 +232,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic-import:delete', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   const auth = await requireAppUser();
   if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
