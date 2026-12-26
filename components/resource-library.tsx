@@ -22,6 +22,7 @@ type ResourceFile = {
   id: string;
   title: string;
   originalName: string | null;
+  reviewUrl?: string | null;
   status: ResourceStatus;
   duplicateFlag: boolean;
   rejectionNote: string | null;
@@ -66,6 +67,8 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [links, setLinks] = useState<ResourceLinkInput[]>([{ title: '', url: '' }]);
+  const [files, setFiles] = useState<File[]>([]);
+  const [progress, setProgress] = useState('');
   const [semester, setSemester] = useState('1');
   const [subjectName, setSubjectName] = useState('');
   const [category, setCategory] = useState(initialCategory === 'ALL' ? 'NOTE' : initialCategory);
@@ -180,7 +183,33 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
 
   async function submitLinks(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!subjectName.trim() || !links.length) return;
+    if (!subjectName.trim()) return;
+    if (files.length) {
+      setSubmitting(true); setError('');
+      try {
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          setProgress('Uploading ' + (i + 1) + ' of ' + files.length);
+          const init = await fetch('/api/resources/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ semester: Number(semester), subjectName: subjectName.trim(), category, name: file.name, size: file.size }) });
+          const data = await init.json();
+          if (!init.ok) throw new Error(data.error || 'Could not start upload');
+          try {
+            const uploaded = await fetch(data.url, { method: 'PUT', headers: { 'Content-Type': data.mime }, body: file });
+            if (!uploaded.ok) throw new Error('Upload failed: ' + file.name);
+            const finalized = await fetch('/api/resources/upload/' + encodeURIComponent(data.id), { method: 'POST' });
+            if (!finalized.ok) throw new Error('Could not verify upload: ' + file.name);
+          } catch (error) {
+            await fetch('/api/resources/' + encodeURIComponent(data.id), { method: 'DELETE' }).catch(() => null);
+            throw error;
+          }
+          setFiles(current => current.filter(item => item !== file));
+        }
+        showNotice('Files submitted for admin review.'); await refresh();
+      } catch (caught) { showError(caught instanceof Error ? caught.message : 'Upload failed'); }
+      finally { setSubmitting(false); setProgress(''); }
+      return;
+    }
+    if (!links.length) return;
     const invalidLink = links.find(link => !link.title.trim() || !isGoogleDriveUrl(link.url.trim()));
     if (invalidLink) {
       showError('Add a title and a valid HTTPS Google Drive or Google Docs link for every resource.');
@@ -218,6 +247,13 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
 
   async function moderate(resourceId: string, action: 'APPROVE' | 'REJECT' | 'REMOVE') {
     let rejectionNote = '';
+    let sourceUrl: string | undefined;
+    if (action === 'APPROVE' && snapshot.submissions.some(group => group.resources.some(resource => resource.id === resourceId && resource.reviewUrl))) {
+      const answer = await confirm({ title: 'Publish reviewed file', confirmLabel: 'Approve', requireReason: { label: 'Approved Google Drive link', maxLength: 2048 } });
+      if (!answer.confirmed) return;
+      sourceUrl = answer.reason.trim();
+      if (!isGoogleDriveUrl(sourceUrl)) { showError('Enter a valid Google Drive link.'); return; }
+    }
     if (action === 'REJECT' || action === 'REMOVE') {
       const answer = await confirm({
         title: action === 'REJECT' ? 'Reject this submission?' : 'Remove this resource?',
@@ -229,7 +265,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       if (!answer.confirmed) return;
       rejectionNote = answer.reason;
     }
-    const response = await request('/api/resources/' + encodeURIComponent(resourceId), { method: 'PATCH', body: { action, rejectionNote } });
+    const response = await request('/api/resources/' + encodeURIComponent(resourceId), { method: 'PATCH', body: { action, rejectionNote, sourceUrl } });
     if (!response.ok) { showError(response.message ?? messageFor(response)); return; }
     showNotice(action === 'APPROVE' ? 'Resource approved.' : action === 'REJECT' ? 'Resource rejected.' : 'Resource removed.');
     await refresh();
@@ -289,8 +325,15 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
         <label>Category<select value={category} onChange={event => { submissionKey.current = null; setCategory(event.target.value); }}>{CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
 
-      <p className="jt-lead">Paste Google Drive or Google Docs links. Set sharing access to “Anyone with the link – Viewer” so classmates can open approved resources.</p>
-      {links.map((link, index) => <div className="jt-resource-link-entry" key={index}>
+      <p className="jt-lead">Choose files or paste Google Drive or Google Docs links. Set sharing access to “Anyone with the link – Viewer” so classmates can open approved resources.</p>
+      <label>Upload files (PDF, DOC/DOCX, PPT/PPTX; 20 MB each)<input type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx" disabled={submitting} onChange={event => {
+        const selected = Array.from(event.target.files ?? []);
+        if (selected.length > 10 || selected.some(file => !/\.(pdf|docx?|pptx?)$/i.test(file.name) || file.size < 1 || file.size > 20 * 1024 * 1024)) { showError('Select up to 10 supported files, each no larger than 20 MB.'); event.target.value = ''; return; }
+        setFiles(selected); setError('');
+      }} /></label>
+      {files.length > 0 && <p>{files.map(file => file.name).join(', ')}</p>}
+      {progress && <p role="status">{progress}</p>}
+      {!files.length && links.map((link, index) => <div className="jt-resource-link-entry" key={index}>
         <div className="jt-resource-form-grid">
           <label>Resource title<input value={link.title} onChange={event => updateLink(index, 'title', event.target.value)} maxLength={180} placeholder="e.g. Unit 1 notes" required /></label>
           <label>Google Drive link<input type="url" value={link.url} onChange={event => updateLink(index, 'url', event.target.value)} maxLength={2048} placeholder="https://drive.google.com/..." required /></label>
@@ -299,8 +342,8 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       </div>)}
       <p className="jt-resource-credit">Once a moderator approves it, everyone sees it under its semester and subject with your name from your <Link href="/account">profile</Link> as credit.</p>
       <div className="jt-resource-actions">
-        <button type="button" onClick={addLink} disabled={links.length >= 30}>Add another link</button>
-        <button className="jt-primary" type="submit" disabled={submitting || !subjectName.trim() || links.some(link => !link.title.trim() || !link.url.trim())}>{submitting ? 'Submitting…' : 'Submit for approval'}</button>
+        <button type="button" onClick={addLink} disabled={Boolean(files.length) || links.length >= 30}>Add another link</button>
+        <button className="jt-primary" type="submit" disabled={submitting || !subjectName.trim() || (!files.length && links.some(link => !link.title.trim() || !link.url.trim()))}>{submitting ? 'Submitting…' : 'Submit for approval'}</button>
       </div>
     </form>}
 
@@ -337,6 +380,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
             {resource.duplicateFlag && snapshot.isAdmin && <small className="jt-resource-warning">Possible duplicate — review before approval.</small>}
           </div>
           <div className="jt-resource-actions">
+            {snapshot.isAdmin && resource.reviewUrl && <a href={resource.reviewUrl} target="_blank" rel="noopener noreferrer">Review private file</a>}
             {resource.sourceUrl && (resource.status === 'APPROVED' || snapshot.isAdmin) && <PreviewLinks title={resource.title} url={resource.sourceUrl} onPreview={setPreview} />}
             {snapshot.isAdmin && resource.status === 'PENDING' && <><button type="button" onClick={() => void moderate(resource.id, 'APPROVE')}>Approve</button><button type="button" onClick={() => void moderate(resource.id, 'REJECT')}>Reject</button></>}
             {snapshot.isAdmin && <><button type="button" onClick={() => void editTitle(resource)}>Edit title</button><button type="button" onClick={() => void deleteResource(resource)}>Delete</button></>}
