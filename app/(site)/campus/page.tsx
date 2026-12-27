@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { pageMetadata } from '@/lib/site/seo';
 import { BarChart3, CalendarDays, ExternalLink, Globe, Megaphone, Users } from 'lucide-react';
 import { InterviewExperiencesSection } from '@/components/careers/interview-experiences';
-import { PlacementsAnalytics } from '@/components/lazy-panels';
+import { PlacementsAnalytics } from '@/components/placements-analytics';
 import { EmptyState, PageHeader, formatDate } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
 import { getViewer } from '@/lib/auth/viewer';

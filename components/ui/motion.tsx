@@ -88,12 +88,10 @@ export function CountUp({ to, decimals = 0, suffix = '', prefix = '', duration =
 /** Route-level enter transition, rendered by the (site) template on every navigation. */
 export function PageTransition({ children }: { children: ReactNode }) {
   return (
-    // A sheet of the map settling onto the desk.
     <motion.div
-      initial={{ opacity: 0, y: 16, rotateX: 5, transformPerspective: 1400 }}
-      animate={{ opacity: 1, y: 0, rotateX: 0 }}
-      transition={{ duration: 0.5, ease: EASE }}
-      style={{ transformOrigin: '50% 0%' }}
+      initial={{ opacity: 0.72, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.14, ease: EASE }}
     >
       {children}
     </motion.div>

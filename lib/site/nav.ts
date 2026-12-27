@@ -22,9 +22,8 @@ export const primaryNav: NavItem[] = [
   { href: '/rooms', label: 'Free rooms', description: 'Empty classrooms now & where a teacher is', icon: 'rooms', keywords: 'free room empty classroom study space lab vacant find teacher faculty professor where is cabin', headerMore: true },
   { href: '/exams', label: 'Exams', description: 'Schedules, countdowns & revision', icon: 'exams', keywords: 'exam schedule t1 t2 t3 end sem revision calendar ics study planner tasks' },
   { href: '/hackathons', label: 'Hackathons', description: 'Verified coding events & team finder', icon: 'hackathons', keywords: 'hackathon sih coding competition team deadline icpc ncr', headerMore: true },
-  { href: '/placements', label: 'Placements', description: 'Batch stats, package tiers & experiences', icon: 'placements', keywords: 'placement package ctc average median company offer nirf batch', headerMore: true },
-  { href: '/careers', label: 'Careers', description: 'Applications, resumes & prep', icon: 'careers', keywords: 'placement internship job application resume interview prep company', headerMore: true },
-  { href: '/campus', label: 'Campus', description: 'Announcements, events, clubs & placements', icon: 'campus', keywords: 'announcement event club calendar sector 62 128 campus links placement sih', headerMore: true },
+  { href: '/careers', label: 'Careers', description: 'Applications, resumes & prep', icon: 'careers', keywords: 'internship job application resume interview prep company', headerMore: true },
+  { href: '/campus', label: 'Campus', description: 'Announcements, events, clubs & placements', icon: 'campus', keywords: 'announcement event club calendar sector 62 128 campus links placement sih ctc package nirf', headerMore: true },
   { href: '/community', label: 'Community', description: 'Questions, discussions & projects', icon: 'community', keywords: 'discussion question answer forum project collaboration team', headerMore: true },
 ];
 
@@ -43,6 +42,7 @@ export const quickActions: QuickAction[] = [
   { label: 'Check my live attendance', href: '/portal', hint: 'My JIIT', keywords: 'attendance live portal webkiosk bunk' },
   { label: 'What class do I have next?', href: '/timetable', hint: 'Timetable', keywords: 'timetable next class room today schedule' },
   { label: 'What\'s in the mess today?', href: '/mess', hint: 'Mess menu', keywords: 'mess menu food lunch dinner today' },
+  { label: 'Placements, packages & NIRF stats', href: '/campus?tab=placements', hint: 'Campus', keywords: 'placement placements package ctc average median company offer nirf batch' },
   { label: 'When is the next holiday?', href: '/calendar', hint: 'Calendar', keywords: 'holiday break vacation calendar diwali holi when' },
   { label: 'Calculate SGPA', href: '/academics?tab=calculators', hint: 'Academics', keywords: 'sgpa gpa calculator semester' },
   { label: 'JIIT library (LRC)', href: 'https://lp.jiit.ac.in/lrcjiit/', hint: 'Official', keywords: 'library lrc books catalogue' },
@@ -68,7 +68,7 @@ export const legacyHashRoutes: Record<string, string> = {
   academics: '/academics',
   resources: '/vault',
   exams: '/exams',
-  placements: '/placements',
+  placements: '/campus?tab=placements',
   campus: '/campus',
   community: '/community',
   hackathons: '/hackathons',
@@ -80,5 +80,5 @@ const pick = (...hrefs: string[]) => hrefs.flatMap(href => primaryNav.filter(ite
 export const navGroups: NavGroup[] = [
   { id: 'jiit', label: 'My JIIT', hint: 'Your college day', items: pick('/portal', '/timetable', '/classroom') },
   { id: 'study', label: 'Study', hint: 'Grades, exams, notes & hackathons', items: pick('/academics', '/exams', '/vault', '/rooms', '/hackathons') },
-  { id: 'campus', label: 'Campus', hint: 'Food, dates, placements & careers', items: pick('/mess', '/calendar', '/campus', '/placements', '/careers', '/community') },
+  { id: 'campus', label: 'Campus', hint: 'Food, dates, placements & careers', items: pick('/mess', '/calendar', '/campus', '/careers', '/community') },
 ];

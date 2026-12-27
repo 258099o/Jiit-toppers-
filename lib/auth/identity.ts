@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { cookies } from 'next/headers';
 import { getNeonAuth, neonAuthConfigured } from './neon';
 
 export type AuthProvider = 'neon';
@@ -35,6 +36,16 @@ export async function getIdentity(): Promise<IdentityResult> {
 
   const auth = getNeonAuth();
   if (!auth) return { kind: 'unconfigured' };
+
+  // Fast-path: if the request carries no session cookie at all, skip remote auth lookup.
+  try {
+    const store = await cookies();
+    const hasSessionCookie = store.getAll().some(cookie => isAuthCookie(cookie.name));
+    if (!hasSessionCookie) return { kind: 'signed-out', expired: false };
+  } catch {
+    // Fall through if called outside a Next.js request context.
+  }
+
   try {
     const { data, error } = await auth.getSession();
     if (error) {
@@ -82,5 +93,9 @@ export async function signOutEverywhere(): Promise<boolean> {
 
 /** Cookie names each provider sets, for clearing on sign-out. */
 export function isAuthCookie(name: string) {
-  return name.includes('better-auth') || name.startsWith('__Secure-neon-auth') || name.startsWith('neon-auth') || name.startsWith('__Secure-better-auth');
+  return (
+    name.includes('better-auth') ||
+    name.includes('neon-auth') ||
+    name.includes('neon_auth')
+  );
 }
