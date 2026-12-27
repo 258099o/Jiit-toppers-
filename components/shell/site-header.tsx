@@ -134,7 +134,25 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
       <header className="site-header" data-scrolled={scrolled}>
         <div className="container site-header-inner">
           <Link href="/" className="brand" aria-label="JIIT Toppers home">
-            <span className="brand-mark" aria-hidden="true">JT</span>
+            <span className="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 100 112" width={34} height={38} fill="none">
+                <defs>
+                  <linearGradient id="jtNavField" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#b33244" />
+                    <stop offset="100%" stopColor="#5a111b" />
+                  </linearGradient>
+                  <linearGradient id="jtNavRim" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#f7d76a" />
+                    <stop offset="100%" stopColor="#c99512" />
+                  </linearGradient>
+                </defs>
+                <path d="M4 3 H96 V50 C96 78 74 96 50 109 C26 96 4 78 4 50 Z" fill="url(#jtNavRim)" />
+                <path d="M12 11 H88 V50 C88 72 71 87 50 98 C29 87 12 72 12 50 Z" fill="url(#jtNavField)" />
+                <path d="M17 16 H83 V50 C83 69 68 82 50 92 C32 82 17 69 17 50 Z" stroke="#f4c84a" strokeOpacity="0.45" strokeWidth="1.5" />
+                <path d="M24 32 H46 V60 C46 69 40 72 34 72 C28 72 23 68 22 62 L30 60 C31 63 32 64 34 64 C36 64 37 63 37 60 V40 H24 Z" fill="#f7d76a" />
+                <path d="M52 32 H78 V40 H69.5 V72 H60.5 V40 H52 Z" fill="#f7d76a" />
+              </svg>
+            </span>
             <span className="brand-name">JIIT Toppers<small>Student workspace</small></span>
           </Link>
 

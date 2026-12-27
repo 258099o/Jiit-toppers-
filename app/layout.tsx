@@ -45,6 +45,15 @@ export const metadata: Metadata = {
     ...(bingVerification ? { other: { 'msvalidate.01': bingVerification } } : {}),
   },
   appleWebApp: { capable: true, title: 'JIIT Toppers', statusBarStyle: 'default' },
+  icons: {
+    icon: [
+      { url: '/brand-crest.svg', type: 'image/svg+xml' },
+      { url: '/icon', sizes: '64x64', type: 'image/png' },
+      { url: '/pwa/icon-192', sizes: '192x192', type: 'image/png' },
+    ],
+    shortcut: ['/icon'],
+    apple: [{ url: '/apple-icon', sizes: '180x180', type: 'image/png' }],
+  },
   formatDetection: { telephone: false },
   openGraph: {
     type: 'website',
