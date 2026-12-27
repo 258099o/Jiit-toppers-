@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { isAuthCookie } from '@/lib/auth/identity';
 import { getNeonAuth } from '@/lib/auth/neon';
 import { getOrCreateRequestId } from '@/lib/observability/telemetry.mjs';
 import { canonicalRedirect } from '@/lib/site/canonical-host.mjs';
@@ -42,7 +43,15 @@ export async function proxy(request: NextRequest) {
   const forwardedHeaders = new Headers(request.headers);
   forwardedHeaders.set('x-request-id', requestId);
 
-  if (!refreshesSession(pathname)) {
+  const alwaysCheckAuth =
+    pathname === '/sign-in' ||
+    pathname.startsWith('/auth') ||
+    pathname.startsWith('/api/auth') ||
+    request.nextUrl.searchParams.has('neon_auth_session_verifier');
+
+  const hasSessionCookie = request.cookies.getAll().some(cookie => isAuthCookie(cookie.name));
+
+  if (!refreshesSession(pathname) || (!alwaysCheckAuth && !hasSessionCookie)) {
     const res = NextResponse.next({ request: { headers: forwardedHeaders } });
     res.headers.set('x-request-id', requestId);
     return res;

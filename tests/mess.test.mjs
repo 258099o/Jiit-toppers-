@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { istNow, mealNow, mealsFor, messMenuSchema, splitItems, weekStartOf } from '../lib/mess/mess.mjs';
+import { ANNAPURNA_DEFAULT_MENU, buildDefaultAnnapurnaRecord } from '../lib/mess/annapurna-default.mjs';
+import { CAFE_MENU_SECTIONS, filterCafeMenu } from '../lib/mess/cafe-menu.mjs';
 
 const empty = { breakfast: [], lunch: [], snacks: [], dinner: [] };
 const menu = {
@@ -71,4 +73,33 @@ test('the publish schema accepts a valid week and rejects bad input', () => {
   assert.equal(bad({ times: { lunch: { start: '14:00', end: '12:00' } } }), false, 'end before start');
   assert.equal(bad({ sourceUrl: 'javascript:alert(1)' }), false, 'unsafe link');
   assert.equal(bad({ createdById: 'someone' }), false, 'unknown keys are rejected');
+});
+
+test('cafe menu sections contain all items and filter cleanly by query, category, and Under ₹50', () => {
+  const totalItems = CAFE_MENU_SECTIONS.reduce((sum, s) => sum + s.items.length, 0);
+  assert.equal(totalItems, 54);
+
+  const masala = filterCafeMenu(CAFE_MENU_SECTIONS, { query: 'dosa' });
+  assert.equal(masala.length, 1);
+  assert.equal(masala[0].items[0].name, 'Dosa (Masala)');
+  assert.equal(masala[0].items[0].price, '₹70');
+
+  const budgetSnacks = filterCafeMenu(CAFE_MENU_SECTIONS, { categoryId: 'snacks', under50: true });
+  assert.equal(budgetSnacks.length, 1);
+  assert.ok(budgetSnacks[0].items.every(item => item.numericPrice !== null && item.numericPrice <= 50));
+  assert.ok(budgetSnacks[0].items.some(item => item.name === 'Samosa' && item.price === '₹12'));
+});
+
+test('built-in Annapurna default menu passes schema validation across all 7 days', () => {
+  const parsed = messMenuSchema.safeParse({
+    mess: 'Annapurna Mess',
+    weekStart: '2026-12-21',
+    days: ANNAPURNA_DEFAULT_MENU.days,
+    times: ANNAPURNA_DEFAULT_MENU.times,
+  });
+  assert.equal(parsed.success, true);
+  assert.equal(ANNAPURNA_DEFAULT_MENU.days.length, 7);
+  const record = buildDefaultAnnapurnaRecord('2026-12-21');
+  assert.equal(record.mess, 'Annapurna Mess');
+  assert.ok(mealsFor(record.menu, 7).dinner.includes('Paneer Makhani'));
 });
