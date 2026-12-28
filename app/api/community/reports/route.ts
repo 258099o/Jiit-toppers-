@@ -1,5 +1,6 @@
 import { type NextRequest } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
+import { tooManyRequests } from '@/lib/server/ip-throttle';
 import { prisma } from '@/lib/prisma';
 import { createCommunityReportWithinLimit } from '@/lib/community/create-report.mjs';
 import { communityReportSchema } from '@/lib/validation/platform.mjs';
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
 
     if (result.kind === 'missing') return jsonNoStore({ error: 'NOT_FOUND' }, 404);
     if (result.kind === 'duplicate') return jsonNoStore({ reported: true, duplicate: true });
-    if (result.kind === 'limited') return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+    if (result.kind === 'limited') return tooManyRequests(60 * 60, { message: 'You have sent many reports this hour. Please try again later.' });
     return jsonNoStore({ reported: true }, 201);
   } catch {
     return databaseUnavailable();

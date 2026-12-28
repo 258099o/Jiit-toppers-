@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback } from 'react';
+import { rateLimitText } from '@/lib/client/api-errors.mjs';
 import { request } from '@/lib/client/request';
 import { contextOf, markPortalSessionEnded, markPortalSessionRenewed } from '@/lib/client/portal-store';
 import type { PortalSession } from '@/lib/portal/protocol.mjs';
@@ -9,7 +10,6 @@ const ERRORS: Record<string, string> = {
   SESSION_EXPIRED: 'Your portal session has expired. Connect again to refresh your data.',
   PORTAL_UNREACHABLE: 'The JIIT portal is not responding right now.',
   PORTAL_UNAVAILABLE: 'The JIIT portal is temporarily down.',
-  RATE_LIMITED: 'Too many requests. Wait a few minutes.',
 };
 
 export type PortalCallResult<T> = { ok: true; data: T } | { ok: false; message: string; expired: boolean };
@@ -39,7 +39,7 @@ export async function portalCall<T>(session: PortalSession, body: Record<string,
     markPortalSessionEnded(session);
   }
   const expired = result.error === 'SESSION_EXPIRED';
-  return { ok: false, expired, message: ERRORS[result.error] ?? (result.message ? `JIIT portal: ${result.message}` : 'Could not load this from the portal.') };
+  return { ok: false, expired, message: rateLimitText(result) ?? ERRORS[result.error] ?? (result.message ? `JIIT portal: ${result.message}` : 'Could not load this from the portal.') };
 }
 
 export function usePortalCall(session: PortalSession) {

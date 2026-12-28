@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { isModerator, requireAppUser } from '@/lib/auth/current-user';
 import { isCurrentRequestAdmin, verifySystemSyncBearer } from '@/lib/auth/hackathon-admin';
 import { listHackathonsForDashboard, syncAutoDiscoveredHackathons } from '@/lib/hackathon-store';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { limitAddress } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,9 +19,8 @@ function jsonNoStore(body: unknown, status = 200) {
  * restricted to Admins/Moderators or authorized system sync secret callers.
  */
 export async function POST(request: NextRequest) {
-  if (!(await allowAsync('hackathons:sync', request, 6, 60_000))) {
-    return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  }
+  const limited = await limitAddress('hackathons:sync', request, 6, 60_000);
+  if (limited) return limited;
 
   const hasSyncSecret = verifySystemSyncBearer(request.headers.get('authorization'));
   if (!hasSyncSecret) {

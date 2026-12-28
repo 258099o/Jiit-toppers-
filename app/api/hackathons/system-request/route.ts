@@ -8,7 +8,7 @@ import { verifyHackathonUrlServer } from '@/lib/hackathon-url-check';
 import { validateHackathonSubmission } from '@/lib/hackathon-validation';
 import { verifyWebhookSignature } from '@/lib/http/webhook-verify.mjs';
 import { readTextBounded } from '@/lib/http/read-text-bounded.mjs';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { limitAddress } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,9 +26,8 @@ function jsonNoStore(body: unknown, status = 200) {
  * Supports either `Authorization: Bearer` or signed HMAC `x-webhook-signature` (`t=...,v1=...`).
  */
 export async function POST(request: NextRequest) {
-  if (!(await allowAsync('hackathons:system-request', request, 20, 60_000))) {
-    return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  }
+  const limited = await limitAddress('hackathons:system-request', request, 20, 60_000);
+  if (limited) return limited;
 
   const boundedBody = await readTextBounded(request, 32_000);
   if (!boundedBody.ok) {

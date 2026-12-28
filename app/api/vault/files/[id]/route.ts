@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { guard, jsonNoStore } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
-import { allowAsync } from '@/lib/server/ip-throttle';
 import { isId } from '@/lib/server/params';
 import { driveToken } from '@/lib/server/vault-drive';
 import { clearVaultIndex } from '@/lib/server/vault-index';
@@ -20,9 +19,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   /** Someone who tapped a link gets a page, not JSON. */
   const refuse = (error: string, status: number) => (navigating ? NextResponse.redirect(new URL(`/vault?file=${error === 'AUTH_REQUIRED' ? 'sign-in' : status === 404 || status === 410 ? 'gone' : 'later'}`, request.nextUrl.origin)) : jsonNoStore({ error }, status));
 
-  if (!(await allowAsync('vault:file', request, 60, 60_000))) return refuse('RATE_LIMITED', 429);
-  const auth = await guard(request, { rateLimit: false });
-  if (!auth.ok) return auth.response.status === 401 ? refuse('AUTH_REQUIRED', 401) : auth.response;
+  const auth = await guard(request, { rateLimit: { scope: 'vault:file', max: 60, windowMs: 60_000 } });
+  if (!auth.ok) {
+    if (navigating && auth.response.status === 429) return refuse('RATE_LIMITED', 429);
+    return auth.response.status === 401 ? refuse('AUTH_REQUIRED', 401) : auth.response;
+  }
   const { id } = await params;
   if (!isId(id)) return refuse('NOT_FOUND', 404);
 

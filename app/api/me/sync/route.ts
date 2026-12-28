@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { withIdempotency } from '@/lib/http/idempotency';
 import { prisma } from '@/lib/prisma';
-import { allowAsync } from '@/lib/server/ip-throttle';
 import { SYNC_KEYS, SYNC_MAX_VALUE } from '@/lib/sync/keys.mjs';
 
 export const runtime = 'nodejs';
@@ -26,8 +25,7 @@ const putSchema = z
 
 /** The caller's own synced tool data. */
 export async function GET(request: NextRequest) {
-  if (!(await allowAsync('sync-get', request, 60, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  const auth = await guard(request, { rateLimit: false });
+  const auth = await guard(request, { rateLimit: { scope: 'sync-get', max: 60, windowMs: 60_000 } });
   if (!auth.ok) return auth.response;
   try {
     const rows = await prisma.userSyncItem.findMany({ where: { userId: auth.user.id, key: { in: SYNC_KEYS } }, select: { key: true, value: true, updatedAt: true } });
@@ -41,8 +39,7 @@ export async function GET(request: NextRequest) {
  * Saves changed items, last write wins, using batched reads/writes instead of N+1 loops.
  */
 export async function PUT(request: NextRequest) {
-  if (!(await allowAsync('sync-put', request, 60, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  const auth = await guard(request, { mutate: true, rateLimit: false });
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'sync-put', max: 60, windowMs: 60_000 } });
   if (!auth.ok) return auth.response;
 
   return withIdempotency(request, auth.user.id, async () => {

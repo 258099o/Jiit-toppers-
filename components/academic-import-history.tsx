@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { rateLimitText } from '@/lib/client/api-errors.mjs';
 import { useConfirm } from '@/components/ui/confirm';
 
 type ImportRecord = {
@@ -37,7 +38,7 @@ export function AcademicImportHistory({ termId, onDeleted }: { termId: string; o
   async function load() {
     const response = await fetch(`/api/academic/terms/${termId}/imports`, { cache: 'no-store' });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error ?? 'Import history is unavailable.');
+    if (!response.ok) throw new Error(rateLimitText(data) ?? data.error ?? 'Import history is unavailable.');
     setImports(data.imports as ImportRecord[]);
   }
 
@@ -46,7 +47,9 @@ export function AcademicImportHistory({ termId, onDeleted }: { termId: string; o
     fetch(`/api/academic/terms/${termId}/imports`, { cache: 'no-store' })
       .then(async response => {
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error ?? 'Import history is unavailable.');
+        const limited = rateLimitText(data);
+        if (limited) { if (active) { setError(limited); setLoadedTermId(termId); } return; }
+        if (!response.ok) throw new Error('Import history is unavailable.');
         if (active) {
           setImports(data.imports as ImportRecord[]);
           setError('');
@@ -72,9 +75,9 @@ export function AcademicImportHistory({ termId, onDeleted }: { termId: string; o
       });
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error === 'STORAGE_CLEANUP_REQUIRED'
+        throw new Error(rateLimitText(data) ?? (data.error === 'STORAGE_CLEANUP_REQUIRED'
           ? 'This import has a stored file that must be securely removed first.'
-          : 'The import could not be deleted.');
+          : 'The import could not be deleted.'));
       }
       await load();
       await onDeleted();

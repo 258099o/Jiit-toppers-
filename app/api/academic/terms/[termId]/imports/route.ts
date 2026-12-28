@@ -1,10 +1,9 @@
 import { Prisma } from '@prisma/client';
 import { NextResponse, type NextRequest } from 'next/server';
-import { allowAsync } from '@/lib/server/ip-throttle';
 import { z } from 'zod';
-import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
+import { guard } from '@/lib/http/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -55,13 +54,11 @@ const importSchema = z.discriminatedUnion('kind', [
 });
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic-import:write', request, 10, 600000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  if (request.headers.get('origin') !== request.nextUrl.origin) return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   const contentLength = Number(request.headers.get('content-length') ?? 0);
   if (Number.isFinite(contentLength) && contentLength > 256_000) return jsonNoStore({ error: 'IMPORT_TOO_LARGE' }, 413);
 
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'academic-import:write', max: 10, windowMs: 600_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
 
   const bounded = await readJsonBounded(request, 256_000);
@@ -187,10 +184,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic-import:get', request, 60, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { rateLimit: { scope: 'academic-import:get', max: 60, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
 
   try {
@@ -232,10 +227,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic-import:delete', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  if (request.headers.get('origin') !== request.nextUrl.origin) return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'academic-import:delete', max: 20, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
   const importId = request.nextUrl.searchParams.get('importId')?.trim();
   if (!importId || importId.length > 100) return jsonNoStore({ error: 'INVALID_IMPORT_ID' }, 400);
