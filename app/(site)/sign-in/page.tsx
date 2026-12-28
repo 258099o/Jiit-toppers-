@@ -54,7 +54,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <div className="container auth-wrap">
       <section className="card auth-card stack" aria-labelledby="signin-title">
-        <div className="auth-art stack stack-sm"><RegionBanner region="portal" /><CampusNow note="The gate above follows it." /></div>
+        <div className="auth-art"><RegionBanner region="portal" /></div>
         <div className="stack stack-sm">
           <h1 id="signin-title" className="h2">Start your semester</h1>
           <p className="muted">Your timetable, plans and saved files on every device. Use your college Google account (ending in {domains[0]}) for the verified badge{collegeOnly ? '' : ', or any Gmail'}.</p>
@@ -83,6 +83,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           <ShieldCheck size={14} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
           <span>An account doesn&apos;t imply JIIT affiliation or give access to university records. Your data stays private to you; see <Link href="/settings#data">data &amp; privacy</Link>.</span>
         </p>
+        {/* Last, because it arrives late: anything it pushed down could move a button from under a tap. */}
+        <CampusNow />
       </section>
     </div>
   );
