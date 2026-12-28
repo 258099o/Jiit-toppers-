@@ -7,7 +7,7 @@ const CSP = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "connect-src 'self' https://www.googleapis.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com https://accounts.google.com/gsi/ https://*.neon.tech",
-  "frame-src https://accounts.google.com/gsi/",
+  "frame-src 'self' https://accounts.google.com/gsi/ https://drive.google.com https://docs.google.com",
   "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "object-src 'none'",

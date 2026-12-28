@@ -105,17 +105,23 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     try {
       const response = await fetch('/api/resources?page=1&limit=50', { cache: 'no-store' });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error === 'AUTH_REQUIRED' ? 'Sign in to access the resource library.' : data.error || 'Could not load resources.');
+      if (!response.ok) {
+        if ((response.status === 401 || response.status === 403 || response.status === 503) && view === 'browse') {
+          setError('');
+          return;
+        }
+        throw new Error(data.error === 'AUTH_REQUIRED' ? 'Sign in to access the resource library.' : data.error || 'Could not load resources.');
+      }
       setSnapshot(data as Snapshot);
       setError('');
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Could not load resources.';
       setError(message);
-      toast.error('Something went wrong', message);
+      if (view === 'submit') toast.error('Something went wrong', message);
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, view]);
 
   useEffect(() => {
     void Promise.resolve().then(() => refresh());
@@ -149,6 +155,37 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       setLoadingMore(false);
     }
   }
+
+  const catalogEntries = useMemo(() => {
+    const out: CatalogueEntry[] = [...catalogue];
+    const seenUrls = new Set(out.map(item => item.driveUrl));
+    for (const subject of STUDY_CATALOG) {
+      for (const link of subject.links ?? []) {
+        if (seenUrls.has(link.url)) continue;
+        seenUrls.add(link.url);
+        out.push({
+          id: `${subject.code}-${out.length}`,
+          title: link.title,
+          subject: subject.name,
+          semester: subject.semester,
+          category: link.kind,
+          driveUrl: link.url,
+          uploaderName: link.credit || 'JIIT Toppers',
+        });
+      }
+    }
+    return out;
+  }, [catalogue]);
+
+  const filteredCatalogEntries = useMemo(() => {
+    const query = debouncedResourceQuery.trim().toLowerCase();
+    return catalogEntries.filter(item =>
+      (semesterFilter === 'ALL' || String(item.semester) === semesterFilter)
+      && (categoryFilter === 'ALL' || item.category === categoryFilter)
+      && (!savedOnly || saved.includes('catalogue:' + item.id))
+      && (!query || (item.subject + ' ' + item.title + ' ' + item.category).toLowerCase().includes(query)),
+    );
+  }, [catalogEntries, semesterFilter, categoryFilter, savedOnly, saved, debouncedResourceQuery]);
 
   const visibleSubmissions = useMemo(() => {
     const query = debouncedResourceQuery.trim().toLowerCase();
@@ -373,20 +410,15 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     </div>
 
     <div className="jt-card">
-      <h3>Published Study Vault catalogue</h3>
-      {catalogueStatus === 'loading' && <p role="status">Loading published materials…</p>}
-      {catalogueStatus === 'error' && <p role="alert">Published catalogue is temporarily unavailable.</p>}
-      {catalogueStatus === 'ready' && catalogue.length === 0 && <p>No materials have been published to the catalogue yet.</p>}
-      {catalogue.filter(item => (semesterFilter === 'ALL' || String(item.semester) === semesterFilter)
-        && (categoryFilter === 'ALL' || item.category === categoryFilter)
-        && (!savedOnly || saved.includes('catalogue:' + item.id))
-        && (item.subject + ' ' + item.title).toLowerCase().includes(debouncedResourceQuery.trim().toLowerCase()))
+      <h3>Published Study Vault catalogue ({filteredCatalogEntries.length} {filteredCatalogEntries.length === 1 ? 'material' : 'materials'})</h3>
+      {catalogueStatus === 'loading' && catalogEntries.length === 0 && <p role="status">Loading published materials…</p>}
+      {filteredCatalogEntries.length === 0 && <p>No curated materials match the active filters.</p>}
+      {filteredCatalogEntries
         .slice(0, 100).map(item => <article className="jt-resource-file" key={item.id}>
-          <div className="jt-resource-file-info"><strong>{item.title}</strong><span>Semester {item.semester} · {item.subject} · {item.category}</span><span>Uploaded by {item.uploaderName}</span></div>
+          <div className="jt-resource-file-info"><strong>{item.title}</strong><span>Semester {item.semester} · {item.subject} · {item.category}</span><span>Shared by {item.uploaderName}</span></div>
           <div className="jt-resource-actions"><PreviewLinks title={item.title} url={item.driveUrl} onPreview={setPreview} /><button type="button" aria-pressed={saved.includes('catalogue:' + item.id)} onClick={() => toggleSaved('catalogue:' + item.id)}>{saved.includes('catalogue:' + item.id) ? 'Saved' : 'Save'}</button></div>
         </article>)}
-      {catalogue.length > 100 && <p>Up to 100 matching materials shown. Refine your search to find more.</p>}
-      <p>Published catalogue entries are managed separately by the Study Vault maintainers.</p>
+      {filteredCatalogEntries.length > 100 && <p>Showing first 100 of {filteredCatalogEntries.length} matching materials. Refine your search or semester filter to narrow results.</p>}
     </div>
     {snapshot.isAdmin && <div className="jt-resource-admin">
       <div className="jt-resource-tabs" role="tablist" aria-label="Admin resource filters">

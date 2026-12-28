@@ -11,7 +11,8 @@ test('answers holiday and break questions from the JIIT calendar', () => {
 });
 
 test('answers exam questions', () => {
-  assert.match(calendarAnswer('When is T1?', today), /Test-1 examinations.*8 Feb 2027/);
+  assert.match(calendarAnswer('When is T1?', today), /Mid Term examinations.*1 Mar 2027/);
+  assert.match(calendarAnswer('When is Mid Term?', today), /Mid Term examinations.*1 Mar 2027/);
   assert.match(calendarAnswer('end sem exams date', today), /End-semester examinations.*14 May 2027/);
   assert.match(calendarAnswer('results kab aayenge', today), /results/i);
 });

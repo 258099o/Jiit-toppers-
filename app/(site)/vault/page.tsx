@@ -60,10 +60,10 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
           { value: 'pyqs', label: 'Past papers', icon: <FileSearch size={15} /> },
         ]}
         panels={merge({
-          semesters: signedIn ? <SemesterBrowser initialSemester={semester} mySemester={profileSem} branch={branch ? { code: branch.code, short: branch.short } : null} /> : gate(`/vault?sem=${semester}`),
-          browse: signedIn ? <div className="legacy-ui"><ResourceLibrary view="browse" initialQuery={query} /></div> : gate('/vault?tab=browse'),
+          semesters: <SemesterBrowser initialSemester={semester} mySemester={profileSem} branch={branch ? { code: branch.code, short: branch.short } : null} />,
+          browse: <div className="legacy-ui"><ResourceLibrary view="browse" initialQuery={query} /></div>,
           submit: signedIn ? <div className="legacy-ui"><ResourceLibrary view="submit" /></div> : gate('/vault?tab=submit'),
-          pyqs: signedIn ? <div className="legacy-ui"><ResourceLibrary view="browse" initialCategory="PYQ" /></div> : gate('/vault?tab=pyqs'),
+          pyqs: <div className="legacy-ui"><ResourceLibrary view="browse" initialCategory="PYQ" /></div>,
           tracker: <div className="legacy-ui"><PersonalPyqTracker /></div>,
         }, tab === 'submit')}
       />
