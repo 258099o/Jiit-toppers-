@@ -4,27 +4,25 @@
   display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
 }
 
-.place-batches {
-  display: inline-flex; gap: 4px; padding: 4px;
-  border: 1px solid var(--stone-line); border-radius: var(--r-full);
-  background: var(--surface-2) var(--jaali); box-shadow: var(--slab);
+.place-batch-wrap { display: inline-flex; }
+.place-batch-select {
+  min-height: 38px; padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 0.84rem;
+  border: 1px solid var(--glass3d-border-soft, var(--stone-line));
+  background-color: #ffffff;
+  background-image: none;
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 4px 10px -4px rgba(15, 23, 42, 0.16);
+  cursor: pointer;
 }
-.place-batch {
-  border: 1px solid transparent; background: transparent; padding: 6px 14px;
-  border-radius: var(--r-full); font-family: var(--font-head); font-size: 0.85rem;
-  font-weight: 700; letter-spacing: 0.02em; color: var(--muted); cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
-}
-.place-batch:hover { color: var(--ink); }
-.place-batch[aria-checked='true'] {
-  background: var(--banner, var(--ink)); border-color: var(--banner-deep, var(--ink));
-  color: #fbf1da; box-shadow: 0 2px 0 var(--banner-deep, #4e1019);
+[data-theme='dark'] .place-batch-select {
+  background-color: rgba(15, 25, 48, 0.82); background-image: none; border-color: rgba(255, 255, 255, 0.22); color: var(--ink);
 }
 
 .place-status-pill {
-  display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px;
+  display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px;
   border-radius: 999px; font-size: 0.78rem; font-weight: 700;
-  border: 1px solid var(--stone-line); background: var(--surface-2); color: var(--ink);
+  border: 1px solid var(--glass3d-border-soft, var(--stone-line));
+  background: var(--glass3d-bg-soft, var(--surface-2)); color: var(--ink);
 }
 .place-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--brass-2); }
 .place-status-pill.is-live {
@@ -36,7 +34,7 @@
 /* 4 KPI cards */
 .place-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .place-kpi {
-  display: grid; align-content: start; gap: 4px; padding: 13px 14px; border-radius: 14px;
+  display: grid; align-content: start; gap: 4px; padding: 14px 16px; border-radius: 20px;
   border: 1px solid var(--glass3d-border, var(--stone-line));
   background: var(--glass3d-bg-soft, var(--surface));
   box-shadow: var(--glass3d-shadow, var(--slab));
@@ -46,10 +44,10 @@
 [data-theme='dark'] .place-kpi {
   border-color: var(--glass3d-border, var(--border-strong));
 }
-.place-kpi-gold { background: color-mix(in srgb, var(--brass-1) 18%, rgba(255, 255, 255, 0.44)); }
-.place-kpi-blue { background: color-mix(in srgb, #1d5bb8 14%, rgba(255, 255, 255, 0.44)); }
-.place-kpi-crimson { background: color-mix(in srgb, #b83227 14%, rgba(255, 255, 255, 0.44)); }
-.place-kpi-green { background: color-mix(in srgb, #237a43 14%, rgba(255, 255, 255, 0.44)); }
+.place-kpi-gold { background: linear-gradient(155deg, rgba(255, 251, 235, 0.74), rgba(254, 243, 199, 0.58)); }
+.place-kpi-blue { background: linear-gradient(155deg, rgba(239, 246, 255, 0.74), rgba(219, 234, 254, 0.58)); }
+.place-kpi-crimson { background: linear-gradient(155deg, rgba(255, 245, 246, 0.74), rgba(254, 226, 226, 0.58)); }
+.place-kpi-green { background: linear-gradient(155deg, rgba(240, 253, 244, 0.74), rgba(220, 252, 231, 0.58)); }
 [data-theme='dark'] .place-kpi-gold { background: color-mix(in srgb, var(--brass-1) 18%, rgba(16, 25, 48, 0.56)); }
 [data-theme='dark'] .place-kpi-blue { background: color-mix(in srgb, #38bdf8 16%, rgba(16, 25, 48, 0.56)); }
 [data-theme='dark'] .place-kpi-crimson { background: color-mix(in srgb, #f87171 16%, rgba(16, 25, 48, 0.56)); }
@@ -61,7 +59,7 @@
 /* Interactive 2-col Chart Grid */
 .place-charts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
 .place-chart-card {
-  border: 1px solid var(--glass3d-border, var(--stone-line)); border-radius: 16px;
+  border: 1px solid var(--glass3d-border, var(--stone-line)); border-radius: 26px;
   background: var(--glass3d-bg, var(--surface)); box-shadow: var(--glass3d-shadow, var(--slab));
   backdrop-filter: blur(15px) saturate(1.32);
   -webkit-backdrop-filter: blur(15px) saturate(1.32);

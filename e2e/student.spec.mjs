@@ -61,6 +61,7 @@ test('a student signs in, sets up a profile, studies from the vault and signs ou
   await expect(page.getByRole('heading', { name: '2025' })).toBeVisible();
   await expectNoSideScroll(page);
   await page.goto('/vault?tab=pyqs');
+  await page.getByLabel('Search the library').fill('E2E');
   await expect(files.getByRole('link', { name: 'E2E DS End Sem 2025', exact: true })).toBeVisible();
   await expect(files.getByRole('link', { name: 'E2E Trees and Graphs', exact: true })).toBeHidden();
   await expectNoSideScroll(page);
