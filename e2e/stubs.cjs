@@ -44,11 +44,14 @@ function auth(url, method, headers, body) {
   // Like the real service: only this site may ask, and only with a Google token made for its client.
   if (path === '/sign-in/social' && method === 'POST') {
     const { provider, idToken } = JSON.parse(body);
+    // Starting a sign-in answers with Neon's own address, which then points at Google and names the client.
+    if (!idToken) return json({ url: `${url.origin}/neondb/auth/sign-in/social/init?token=e2e`, redirect: false });
     if (!/^http:\/\/localhost:\d+$/.test(new Headers(headers).get('origin') ?? '')) return json({ code: 'INVALID_ORIGIN' }, 403);
     const claims = JSON.parse(Buffer.from(idToken.token.split('.')[1], 'base64url').toString());
     if (provider !== 'google' || claims.aud !== 'e2e-signin-client') return json({ code: 'INVALID_TOKEN' }, 401);
     return startSession(claims.email, claims.name);
   }
+  if (path === '/sign-in/social/init') return new Response(null, { status: 302, headers: { location: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=e2e-signin-client' } });
   if (path === '/get-session') return json(sessions.get(id) ?? null);
   if (path === '/sign-out') {
     sessions.delete(id);
