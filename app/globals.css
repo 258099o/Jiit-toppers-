@@ -2530,7 +2530,7 @@ h3 { font-weight: 700; letter-spacing: 0.01em; }
 .btn-primary:hover { border-color: #0c1733; }
 .btn-secondary { --btn-bg: linear-gradient(180deg, #fffaf0, var(--stone-light)); }
 [data-theme='dark'] .btn { --btn-fg: #f3e5c4; }
-[data-theme='dark'] .btn-secondary, [data-theme='dark'] .btn:not(.btn-brand):not(.btn-primary):not(.btn-ghost):not(.btn-danger):not(.btn-soft) { --btn-bg: linear-gradient(180deg, #2b4377, #1f3260); --btn-border: #0a1328; --btn-base: #0a1328; }
+[data-theme='dark'] .btn-secondary, [data-theme='dark'] .btn:not(.btn-brand):not(.btn-primary):not(.btn-ghost):not(.btn-danger):not(.btn-soft):not(.btn-google) { --btn-bg: linear-gradient(180deg, #2b4377, #1f3260); --btn-border: #0a1328; --btn-base: #0a1328; }
 [data-theme='dark'] .btn-brand { --btn-fg: #1b2f5b; }
 [data-theme='dark'] .btn-primary { --btn-bg: linear-gradient(180deg, #f6e8c8, #e3cc98); --btn-fg: #1b2f5b; --btn-border: #8a6a30; --btn-base: #8a6a30; }
 .btn-soft { --btn-bg: var(--surface-2); --btn-fg: var(--ink); --btn-border: var(--stone-line); --btn-base: var(--stone-line); }
@@ -3163,31 +3163,9 @@ button.cal-kpi:hover { transform: translateY(-2px); border-color: var(--brass-ed
 .cmd-group:first-child { padding-top: 2px; }
 
 /* Study Vault: by semester */
-.study-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
-.study-layout > * { min-width: 0; max-width: 100%; }
-.study-subjects { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
-.study-subject { width: 100%; display: flex; gap: 12px; align-items: flex-start; cursor: pointer; font: inherit; color: inherit; text-align: left; min-width: 0; }
-.study-subject[aria-expanded='true'] { outline: 2px solid var(--brass-1, #c39132); outline-offset: 2px; }
-#study-subject-panel { padding: clamp(18px, 3vw, 24px); min-width: 0; }
-#study-subject-panel .list-item { flex-wrap: wrap; justify-content: space-between; min-width: 0; }
-#study-subject-panel .list-item-body { min-width: 0; flex: 1 1 200px; overflow-wrap: anywhere; }
-.study-empty { align-items: flex-start; }
-.study-credit { position: sticky; top: 96px; min-width: 0; }
-.study-contributors { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
-.study-contributors li { display: flex; justify-content: space-between; gap: 8px; }
-.study-contributors li.is-you { font-weight: 700; }
 .chip-count { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); font-size: 0.72rem; }
 .stack-xs { display: flex; flex-direction: column; gap: 2px; }
 .jt-resource-credit { font-size: 0.85rem; opacity: 0.8; margin: 4px 0 0; }
-@media (max-width: 900px) {
-  .study-layout { grid-template-columns: minmax(0, 1fr); }
-  .study-credit { position: static; }
-  .study-layout nav.chip-group { max-width: 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
-  .study-layout nav.chip-group .chip { flex-shrink: 0; }
-}
-@media (max-width: 600px) {
-  .study-subjects { grid-template-columns: minmax(0, 1fr); }
-}
 
 /* Home: straight to the point */
 .home-top { padding: clamp(28px, 6vh, 64px) 0 24px; }
@@ -5000,8 +4978,8 @@ html[data-theme='dark'] .tone-green { --feature-color: #7cd5b8; --feature-soft: 
    Refractive 3D specular bevels, clear vibrancy, and depth shadow over 3D castle.
    ============================================================================ */
 :root {
-  --glass3d-bg: linear-gradient(148deg, rgba(255, 255, 255, 0.72) 0%, rgba(246, 250, 255, 0.54) 52%, rgba(238, 245, 255, 0.64) 100%);
-  --glass3d-bg-soft: linear-gradient(148deg, rgba(255, 255, 255, 0.64) 0%, rgba(246, 250, 255, 0.46) 52%, rgba(238, 245, 255, 0.54) 100%);
+  --glass3d-bg: linear-gradient(148deg, rgba(255, 255, 255, 0.96) 0%, rgba(246, 250, 255, 0.92) 52%, rgba(238, 245, 255, 0.94) 100%);
+  --glass3d-bg-soft: linear-gradient(148deg, rgba(255, 255, 255, 0.94) 0%, rgba(246, 250, 255, 0.88) 52%, rgba(238, 245, 255, 0.91) 100%);
   --glass3d-border: rgba(255, 255, 255, 0.92);
   --glass3d-border-soft: rgba(255, 255, 255, 0.72);
   --glass3d-shadow:
@@ -5021,8 +4999,8 @@ html[data-theme='dark'] .tone-green { --feature-color: #7cd5b8; --feature-soft: 
 }
 
 [data-theme='dark'] {
-  --glass3d-bg: linear-gradient(142deg, rgba(16, 26, 52, 0.74) 0%, rgba(9, 15, 32, 0.56) 56%, rgba(15, 24, 48, 0.68) 100%);
-  --glass3d-bg-soft: linear-gradient(142deg, rgba(24, 38, 72, 0.62) 0%, rgba(12, 20, 40, 0.44) 56%, rgba(18, 28, 56, 0.54) 100%);
+  --glass3d-bg: linear-gradient(142deg, rgba(16, 26, 52, 0.95) 0%, rgba(9, 15, 32, 0.91) 56%, rgba(15, 24, 48, 0.94) 100%);
+  --glass3d-bg-soft: linear-gradient(142deg, rgba(24, 38, 72, 0.93) 0%, rgba(12, 20, 40, 0.88) 56%, rgba(18, 28, 56, 0.91) 100%);
   --glass3d-border: rgba(255, 255, 255, 0.26);
   --glass3d-border-soft: rgba(255, 255, 255, 0.18);
   --glass3d-shadow:
@@ -5653,6 +5631,35 @@ body:not(.lite) :is(.mess-meal, .mess-week-scroll, .cafe-section-card, .cafe-met
 }
 
 /* ---------- Study Vault library ---------- */
+.picker-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; align-items: end; }
+.picker-steps .select, .picker-steps .search, .picker-steps .input { width: 100%; }
+.picker-steps .select:disabled { opacity: 0.65; cursor: not-allowed; }
+.shelf-row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.shelf-row h2 { flex: none; }
+.shelf-row .chip-group { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; padding: 3px 3px 5px; scrollbar-width: thin; }
+.shelf-row .chip { flex: none; }
+/* Titles between cards sit on the sky, so they carry their own background. */
+.vault-heading { justify-self: start; align-self: flex-start; padding: 6px 14px; border-radius: var(--r-md); background: var(--glass3d-bg, var(--surface)); }
+.subject-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.subject-card { display: flex; align-items: flex-start; gap: 12px; }
+.subject-card .icon-tile { flex: none; }
+.subject-card-body { flex: 1; min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.subject-card-link { color: var(--ink); font-weight: 700; line-height: 1.35; text-decoration: none; }
+/* The whole card opens the subject; the pin stays above it. */
+.subject-card-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.subject-card-link:focus-visible { outline: none; }
+.subject-card:has(.subject-card-link:focus-visible) { outline: 3px solid var(--blue-500); outline-offset: 2px; }
+.subject-card-pin { position: relative; z-index: 1; flex: none; margin: -6px -6px 0 0; }
+.subject-card-pin[aria-pressed='true'] { color: var(--accent-text); }
+.subject-card-done { display: grid; gap: 4px; margin-top: 4px; }
+.popular-list { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.popular-list li > * { vertical-align: baseline; }
+.popular-list li > span:last-child { margin-left: 10px; }
+.vault-file[data-done] .vault-file-title { color: var(--muted); }
+@media (max-width: 760px) {
+  .shelf-row { flex-wrap: wrap; min-height: 84px; align-content: flex-start; }
+  .shelf-row .chip-group { flex-basis: 100%; }
+}
 .vault-library { scroll-margin-top: 90px; }
 .vault-file-title { overflow-wrap: anywhere; }
 .vault-file-title:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -5828,3 +5835,7 @@ html:not([data-theme='dark']) body:not(.lite) .site-header .icon-btn {
 .tabbar a[aria-current='page'] .dock-svg {
   filter: drop-shadow(0 2px 6px color-mix(in srgb, currentColor 38%, transparent));
 }
+
+/* Blurring the moving fort behind every panel had to be redone on each frame.
+   The panels are nearly solid instead, which is also easier to read. */
+main *, main *::before, main *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }

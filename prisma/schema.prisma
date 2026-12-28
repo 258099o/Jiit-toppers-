@@ -936,6 +936,15 @@ model VaultVote {
   @@index([itemId])
 }
 
+/// How often a subject's files are opened each day. Counts only; no student is recorded.
+model VaultSubjectOpen {
+  day   DateTime @db.Date
+  slug  String   @db.VarChar(80)
+  opens Int      @default(1)
+
+  @@id([day, slug])
+}
+
 /// Remembers a submission for a few minutes so a retry cannot post it twice.
 model IdempotencyRecord {
   /// SHA-256 of the student, address and key; none of them is stored as text.

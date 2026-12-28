@@ -6,6 +6,17 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-28',
+    title: 'A new Study Vault, and a faster site',
+    items: [
+      'Pick your branch and semester and go straight to a subject, or type its name, code or initials ("DAA") to find it in any semester. No sign-in needed for the shared Drive files.',
+      'Each subject has its own page: choose notes, tutorials or past papers from one menu, or search them all, then preview or download.',
+      'Keep subjects on your shelf, pick up where you left off, and tick files off as you finish them. Your shelf and ticks follow your account.',
+      'Popular this week shows which subjects are being opened most. It counts opens, never who opened them.',
+      'The 3D fort no longer slows down scrolling: on phones and laptops that struggle with it, it becomes a still picture.',
+    ],
+  },
+  {
     date: '2026-12-24',
     title: 'The Android app, teacher cabins and a campus switch',
     items: [

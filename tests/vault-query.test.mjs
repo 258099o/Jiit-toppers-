@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { acronym, queryVault, recommend, subjectShelf, subjectSlug } from '../lib/vault/query.mjs';
+import { acronym, findSubjects, queryVault, recommend, subjectCards, subjectShelf, subjectSlug } from '../lib/vault/query.mjs';
 
 let n = 0;
 const item = over => {
@@ -64,4 +64,29 @@ test('puts one subject on a shelf by type, newest papers first', () => {
 test('recommends unopened files for the student’s own semester and branch', () => {
   assert.deepEqual(recommend(items, { semester: 3, branch: 'CSE', opened: ['dsa-notes'] }).map(entry => entry.id), ['dsa-t1-22']);
   assert.deepEqual(recommend(items, { semester: null }), []);
+});
+
+test('subject cards count each type and know their semesters and branches', () => {
+  const cards = subjectCards(items);
+  const dsa = cards.find(card => card.slug === 'data-structures-and-algorithms');
+  assert.deepEqual(dsa.kinds, { NOTE: 1, PYQ: 2 });
+  assert.equal(dsa.total, 3);
+  assert.deepEqual(dsa.semesters, [3]);
+  assert.deepEqual(dsa.branches, [], 'one file is for every branch, so the subject is too');
+  assert.equal(cards.some(card => !card.name), false);
+});
+
+test('a student upload without a branch does not widen the subject to every branch', () => {
+  const [card] = subjectCards([item({ branches: ['CSE'] }), item({ source: 'student' })]);
+  assert.deepEqual(card.branches, ['CSE']);
+});
+
+test('subjects are found by semester and branch, or by initials and code in any semester', () => {
+  const cards = subjectCards([...items, item({ subject: 'Signals and Systems', semester: 4, branches: ['ECM'] })]);
+  const names = options => findSubjects(cards, options).map(card => card.name);
+  assert.deepEqual(names({ semester: 3, branch: 'CSE' }), ['Data Structures and Algorithms']);
+  assert.deepEqual(names({ semester: 4, branch: 'CSE' }), []);
+  assert.deepEqual(names({ semester: 1, q: 'dsa' }), ['Data Structures and Algorithms']);
+  assert.deepEqual(names({ semester: 3, q: '15b11ph' }), ['Physics-1']);
+  assert.deepEqual(names({ semester: 3, q: 'zebra' }), []);
 });

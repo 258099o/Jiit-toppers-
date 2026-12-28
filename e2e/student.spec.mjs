@@ -23,7 +23,7 @@ test('a student signs in, sets up a profile, studies from the vault and signs ou
   await expectNoSideScroll(page);
 
   // Vault: search, open, save, vote.
-  await page.goto('/vault');
+  await page.goto('/vault?tab=library');
   const files = page.getByRole('list', { name: 'Files', exact: true });
   await expect(page.getByRole('heading', { name: 'Suggested for you' })).toBeVisible();
   await page.getByLabel('Search the library').fill('ds t2');
@@ -58,6 +58,7 @@ test('a student signs in, sets up a profile, studies from the vault and signs ou
   // Subject page and past papers.
   await files.getByRole('link', { name: /Data Structures/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Data Structures' })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Type of file' }).selectOption('PYQ');
   await expect(page.getByRole('heading', { name: '2025' })).toBeVisible();
   await expectNoSideScroll(page);
   await page.goto('/vault?tab=pyqs');
@@ -120,7 +121,7 @@ test('a shared link is checked by a moderator, then listed with credit', async (
   await page.getByRole('button', { name: 'Submit for approval' }).click();
   await expect.poll(() => db.resource.count({ where: { title, status: 'PENDING' } })).toBe(1);
 
-  await page.goto('/vault');
+  await page.goto('/vault?tab=library');
   await page.getByLabel('Search the library').fill(title);
   await expect(page.getByText('No files match')).toBeVisible();
 
@@ -183,7 +184,7 @@ test('attendance planner gives the right advice', async ({ page }, info) => {
   await expect(page.getByText('Attend the next 8 consecutive classes to reach your target.')).toBeVisible();
 });
 
-const PAGES = ['/', '/dashboard', '/timetable', '/portal', '/academics', '/academics?tab=records', '/exams', '/vault', '/vault?tab=semesters', '/vault?tab=browse', '/vault?tab=submit', '/calendar', '/mess', '/rooms', '/campus', '/campus?tab=clubs', '/campus?tab=events', '/campus?tab=hackathons', '/community', '/community/new', '/placements', '/careers', '/hackathons', '/classroom', '/notifications', '/settings', '/account', '/contact', '/privacy', '/changelog', '/status'];
+const PAGES = ['/', '/dashboard', '/timetable', '/portal', '/academics', '/academics?tab=records', '/exams', '/vault', '/vault?tab=library', '/vault/subject/design-and-analysis-of-algorithms', '/vault?tab=browse', '/vault?tab=submit', '/calendar', '/mess', '/rooms', '/campus', '/campus?tab=clubs', '/campus?tab=events', '/campus?tab=hackathons', '/community', '/community/new', '/placements', '/careers', '/hackathons', '/classroom', '/notifications', '/settings', '/account', '/contact', '/privacy', '/changelog', '/status'];
 
 test('every page opens without errors or sideways scrolling', async ({ page }, info) => {
   test.setTimeout(240_000);

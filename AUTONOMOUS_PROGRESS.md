@@ -1,10 +1,32 @@
 # JIIT Toppers — Autonomous progress
 
-_Last updated: 2026-12-28 • Branch `feat/launch-finish` • Base HEAD `81aebf0`_
+_Last updated: 2026-12-28 • Branch `feat/vault-makeover` (contains all of PR 107 and `main` at `9353252`)_
 
-This file tracks the autonomous engineering run. It is updated after each milestone.
+## State now
 
-## Completed this run (code ready, not yet pushed/deployed)
+- **Merged:** PR 106. Its two migrations are applied in production.
+- **Open:** PR 107 (Google sign-in, sign-out, 2FA and save fixes) and the vault makeover, which includes all of PR 107. Neither is deployed.
+- **Vault makeover:** branch, then semester, then subject; one file type at a time; extra filters hidden; pinned subjects, finished files, popular this week; curated files open to visitors, student uploads and private Drive files behind sign-in.
+- **Speed:** home page 55 fps laptop, 54 fps phone, measured locally with the processor slowed 4 times.
+- **Tested:** 406 unit tests passed, 1 skipped; 26 of 26 browser journeys; lint, types and build clean; no known high-severity production dependency vulnerabilities.
+
+## Waiting to be done
+
+1. Merge the vault makeover PR, then verify production.
+2. Take a snapshot and apply `20261228000300_vault_subject_opens` (adds one table; the site works without it, "Popular this week" stays empty).
+3. Light theme: inactive tabs and the header are grey on grey.
+4. More royal look across the site (owner's latest request).
+5. Layout shift on home and mess, the 3D scene's startup block, knip/jscpd/madge, both final reports.
+
+## Needs the owner
+
+- Google client ID and secret in Neon, with `GOOGLE_SIGNIN_DIRECT=true` in Vercel at the same time, after the code is deployed. A real Google login through the new flow has not been tried.
+- Connect both Drive accounts at `/admin/drive`.
+- Change the passwords that were shared in chat.
+
+## Earlier run (PR 106)
+
+### Completed
 
 - **Submissions are safe to retry without Redis.** Community posts, hackathon and
   career submissions used an `Idempotency-Key` that required shared Redis.
@@ -26,7 +48,7 @@ This file tracks the autonomous engineering run. It is updated after each milest
   stub that stands in for the sign-in service and Google Drive and blocks every
   other outside host, driven against an isolated Neon test branch.
 
-## Tested
+### Tested then
 
 - `npx tsc --noEmit` — clean.
 - `npx eslint .` — clean.
@@ -44,45 +66,3 @@ This file tracks the autonomous engineering run. It is updated after each milest
   - a sweep of 31 routes on desktop and phone: no sideways scroll, no uncaught
     or console errors.
 
-## Needs the owner (authorization boundaries)
-
-1. **Deploy to production (merge).** DONE so far: commit `8f875f0` pushed to
-   `origin/feat/launch-finish`; PR [#106](https://github.com/Jiit-toppers/web/pull/106)
-   open against `main`; both additive migrations (`drive_vault`,
-   `idempotency_records`) applied to the production Neon branch
-   `br-patient-dew-bi0ehexy` and verified (5 new tables, RLS on) — snapshot
-   `snap-dark-bird-biwbs0tn` taken beforehand. REMAINING (owner): review and
-   merge PR #106 so Vercel deploys the code; I do not merge PRs or push to `main`.
-   Schema is already ahead of code (expand phase), so the deploy is safe.
-2. **One-click Google account sign-in.** Today the site signs in with the Neon
-   redirect flow (blocked on some Jio DNS, so students are steered to the email
-   code, which works on every network). A true one-tap Google button needs our
-   own Google OAuth client (authorised origin `jiit-toppers.vercel.app`) added to
-   Neon Auth as the Google provider. Both steps are in the owner's Google Cloud
-   and Neon dashboards. The button code already supports it when the client id is
-   set.
-3. **Academic Vault content.** Connecting `jiittoppers@gmail.com` /
-   `jiitextra@gmail.com` and choosing folders is a one-time OAuth consent at
-   `/admin/drive`, plus enabling the Drive API and scopes in Google Cloud.
-4. **My JIIT live data without the bookmark.** JIIT's own portal now uses plain
-   (unsealed) request bodies and a Google-token login bound to JIIT's own OAuth
-   client; the previous password/captcha login protocol is dead (confirmed from
-   the portal's current build). A no-bookmark pull would need JIIT to allowlist
-   our domain on their Google client, which is not ours to set. The one-tap
-   bookmark remains the safe cross-origin path; account sign-in itself needs no
-   bookmark.
-
-## Known limitations
-
-- Fees, attendance and the marks PDF against a live JIIT session are unverified
-  from this network/run (no test account; credentials are never entered/stored).
-- E2E is not yet wired into CI (it needs a browser install step and
-  `E2E_DATABASE_URL` = the CI Postgres).
-
-## Next
-
-Push, PR and the production migration are done (see "Needs the owner" #1); the
-only remaining gate there is the owner merging PR #106 so Vercel deploys. Live
-verification follows that deploy. Continuing meanwhile on independent work: the
-UI/mobile/performance passes, security hardening, wiring E2E into CI, and the
-profile/dashboard gaps.
