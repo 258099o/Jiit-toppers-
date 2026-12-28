@@ -1222,6 +1222,10 @@ export async function createFortWorld(
   let renderedLook = lookFor(initialSky.weather);
   let skyAnim: { fromEl: number; toEl: number; fromAz: number; toAz: number; fromLook: Look; toLook: Look; elapsed: number; duration: number } | null = null;
 
+  /** Where the sun was when the shadows were last drawn. */
+  let shadowEl = Infinity;
+  let shadowAz = Infinity;
+
   /** wx is the weather to show, which may be part way between two; settled is false while it still changes. */
   function applySky(state: SkyState, elevation: number, azimuth: number, wx: Look, settled = true) {
     // The sun's direction in the scene: north is -z, east is +x.
@@ -1238,7 +1242,12 @@ export async function createFortWorld(
     mobs.setDaylight(day);
     mobs.setHour(hour);
     villagers.setActivity(townActivity(hour));
-    renderer.shadowMap.needsUpdate = true;
+    // Weather drifting in moves no shadow, and drawing them all again each frame is what a slow graphics chip feels most.
+    if (settled || Math.abs(elevation - shadowEl) > 0.25 || Math.abs(azimuth - shadowAz) > 0.25) {
+      shadowEl = elevation;
+      shadowAz = azimuth;
+      renderer.shadowMap.needsUpdate = true;
+    }
     const { day: D, night: N } = LOOK;
 
     // Sky domes: the physical sky by day, the starry dome laid over it as it gets dark.
@@ -1502,17 +1511,21 @@ export async function createFortWorld(
       camLook.lerp(wantLook, k);
     }
     const festivalAnimated = Boolean(targetSky.festival) && !isStill;
-    const settled = !flight && !skyAnim && camPos.distanceToSquared(wantPos) < 1e-4 && camLook.distanceToSquared(wantLook) < 1e-4;
+    const cameraRests = !flight && camPos.distanceToSquared(wantPos) < 1e-4 && camLook.distanceToSquared(wantLook) < 1e-4;
+    const settled = cameraRests && !skyAnim;
     if (alive() || festivalAnimated) {
       // Gentle animation rate once the camera has settled.
       const now = clock.getElapsed();
-      if (settled && now - lastFrame < 1 / lifeFps) return;
+      if (cameraRests && now - lastFrame < 1 / lifeFps) return;
       lastFrame = now;
       if (alive()) mobs.update(now);
       if (festivalAnimated) decor.update(now, renderedDay);
       draw();
       return;
     }
+    // Only the sky is changing: it needs no more than the fort's usual rate.
+    if (skyAnim && cameraRests && clock.getElapsed() - lastFrame < 1 / lifeFps) return;
+    lastFrame = clock.getElapsed();
     draw();
     // Settled: stop drawing until something changes.
     if (settled) {
