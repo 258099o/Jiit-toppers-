@@ -46,11 +46,14 @@ This file tracks the autonomous engineering run. It is updated after each milest
 
 ## Needs the owner (authorization boundaries)
 
-1. **Push / PR / deploy / production migration.** The commit is staged; pushing a
-   branch, opening the PR, deploying and applying the two additive migrations
-   (`drive_vault`, `idempotency_records`) to production all need approval through
-   the authorised workflow. A Neon snapshot is taken before any production
-   migration.
+1. **Deploy to production (merge).** DONE so far: commit `8f875f0` pushed to
+   `origin/feat/launch-finish`; PR [#106](https://github.com/Jiit-toppers/web/pull/106)
+   open against `main`; both additive migrations (`drive_vault`,
+   `idempotency_records`) applied to the production Neon branch
+   `br-patient-dew-bi0ehexy` and verified (5 new tables, RLS on) — snapshot
+   `snap-dark-bird-biwbs0tn` taken beforehand. REMAINING (owner): review and
+   merge PR #106 so Vercel deploys the code; I do not merge PRs or push to `main`.
+   Schema is already ahead of code (expand phase), so the deploy is safe.
 2. **One-click Google account sign-in.** Today the site signs in with the Neon
    redirect flow (blocked on some Jio DNS, so students are steered to the email
    code, which works on every network). A true one-tap Google button needs our
@@ -78,5 +81,8 @@ This file tracks the autonomous engineering run. It is updated after each milest
 
 ## Next
 
-Open the PR, snapshot + migrate production, deploy, verify live, then continue
-the UI/mobile/performance and security-hardening passes.
+Push, PR and the production migration are done (see "Needs the owner" #1); the
+only remaining gate there is the owner merging PR #106 so Vercel deploys. Live
+verification follows that deploy. Continuing meanwhile on independent work: the
+UI/mobile/performance passes, security hardening, wiring E2E into CI, and the
+profile/dashboard gaps.

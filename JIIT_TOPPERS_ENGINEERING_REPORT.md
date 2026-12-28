@@ -42,6 +42,9 @@ protocol — a no-bookmark pull would need JIIT to allowlist our domain.
 
 ## Awaiting the owner
 
-Push + PR + deploy + production migration (approval); Google Cloud + Neon OAuth
-setup for one-tap sign-in and the Drive vault consent. A Neon snapshot is taken
-before any production migration; both migrations are additive.
+Push, PR and the production migration are **done**: commit `8f875f0` is pushed,
+PR [#106](https://github.com/Jiit-toppers/web/pull/106) is open against `main`,
+and both additive migrations are applied and verified on the prod Neon branch
+(snapshot `snap-dark-bird-biwbs0tn` taken first). Remaining for the owner: merge
+PR #106 so Vercel deploys the code (I do not merge PRs); and the Google Cloud +
+Neon OAuth setup for one-tap sign-in and the Drive vault consent.

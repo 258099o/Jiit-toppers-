@@ -16,8 +16,11 @@ production runs on the in-memory cache (confirmed live: `/api/health` →
 `"cache":"memory"`, and `POST /api/hackathons` → 503). It is now backed by
 Postgres, so these features work without Redis.
 
-Nothing has been pushed or deployed yet — the commit is staged and awaiting
-approval through the authorised GitHub/Vercel workflow.
+Commit `8f875f0` is pushed to `origin/feat/launch-finish`; PR
+[#106](https://github.com/Jiit-toppers/web/pull/106) is open against `main`; and
+the two additive migrations are applied and verified on the production Neon
+branch. The only remaining step is the owner merging PR #106 so Vercel deploys
+the code — I do not merge PRs or push to `main`.
 
 ## 2. Bugs fixed  [Completed] [Tested]
 
@@ -92,16 +95,23 @@ concurrent first requests → one account; shared link → moderator approval �
 credited listing; community ask → answer; career submission saved once on double
 send; attendance planner; 31-route no-side-scroll / no-console-error sweep.
 
-## 7. Deployment  [Awaiting]
+## 7. Deployment  [Deployed: schema] · [Awaiting: code merge]
 
-Staged commit (reliability + posting + Drive vault base). Remaining, all needing
-owner approval through the authorised workflow:
+Done this run:
 
-1. Push `feat/launch-finish`, open/update the PR, verify CI.
-2. **Take a Neon snapshot**, then apply the two additive migrations to production
-   (`drive_vault`, `idempotency_records`) with the existing migrate helper.
-3. Deploy, then verify `/api/health`, sign-in, a community post (should no longer
-   503), and mobile layouts; check logs.
+1. **Pushed** commit `8f875f0` → `origin/feat/launch-finish` (`78e700f..8f875f0`).
+2. **Opened PR** [#106](https://github.com/Jiit-toppers/web/pull/106) → `main`
+   (5 commits, 69 files).
+3. **Snapshot** `snap-dark-bird-biwbs0tn` ("before-migrations-2026-12-28") on
+   prod branch `br-patient-dew-bi0ehexy`, then applied both additive migrations
+   (`drive_vault`, `idempotency_records`) with `prisma migrate deploy`. Verified:
+   `DriveAccount`, `DriveFolder`, `DriveFile`, `VaultVote`, `IdempotencyRecord`
+   all present with RLS enabled. Schema is now ahead of code (safe expand phase).
+
+Remaining (owner): merge PR #106 so Vercel deploys the code; then verify
+`/api/health`, sign-in, a community post (should no longer 503), and mobile
+layouts, and check logs. CI check status could not be read from this session
+(`gh` is not installed, so the app could not bind the PR for auto-watch).
 
 Production facts observed this run: project `jiit-toppers` (Vercel team
 `jyc-website`), domain `https://jiit-toppers.vercel.app`, Neon project
@@ -110,7 +120,7 @@ trusted domain = the production origin.
 
 ## 8. Remaining blockers / required manual authorisations
 
-- Approve the commit, push, PR, deploy and production migration.
+- Merge PR #106 so Vercel deploys the code (push, PR and the production migration are done).
 - Google Cloud + Neon: own OAuth client for one-tap sign-in; Drive API + consent
   for the two vault accounts.
 - JIIT domain allowlisting for a no-bookmark My JIIT pull (external to us).
