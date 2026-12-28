@@ -7,7 +7,6 @@ import { Dialog } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/toast';
 import { Pagination, usePaged } from '@/components/ui/interactive';
 import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
-import { STUDY_CATALOG } from '@/lib/study/catalog.mjs';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { messageFor, request } from '@/lib/client/request';
@@ -39,6 +38,8 @@ type Submission = {
   resources: ResourceFile[];
 };
 type CatalogueEntry = { id: string; title: string; subject: string; semester: number; category: string; driveUrl: string; uploaderName: string };
+/** The subjects suggested while sharing a resource; the server passes these so the full link list stays out of the browser bundle. */
+export type SubjectOption = { code: string; name: string; semester: number };
 type Snapshot = { submissions: Submission[]; isAdmin: boolean; pendingReports: number; pagination?: { page: number; limit: number; hasMore: boolean } };
 
 const CATEGORIES = [
@@ -59,7 +60,7 @@ function isGoogleDriveUrl(value: string) {
 }
 
 /** view="browse" lists approved resources (and admin queues); view="submit" shows the submission form. */
-export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', initialQuery = '' }: { view?: 'browse' | 'submit'; initialCategory?: string; initialQuery?: string }) {
+export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', initialQuery = '', subjects = [] }: { view?: 'browse' | 'submit'; initialCategory?: string; initialQuery?: string; subjects?: SubjectOption[] }) {
   const confirm = useConfirm();
   const toast = useToast();
   const [snapshot, setSnapshot] = useState<Snapshot>({ submissions: [], isAdmin: false, pendingReports: 0 });
@@ -156,36 +157,15 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     }
   }
 
-  const catalogEntries = useMemo(() => {
-    const out: CatalogueEntry[] = [...catalogue];
-    const seenUrls = new Set(out.map(item => item.driveUrl));
-    for (const subject of STUDY_CATALOG) {
-      for (const link of subject.links ?? []) {
-        if (seenUrls.has(link.url)) continue;
-        seenUrls.add(link.url);
-        out.push({
-          id: `${subject.code}-${out.length}`,
-          title: link.title,
-          subject: subject.name,
-          semester: subject.semester,
-          category: link.kind,
-          driveUrl: link.url,
-          uploaderName: link.credit || 'JIIT Toppers',
-        });
-      }
-    }
-    return out;
-  }, [catalogue]);
-
   const filteredCatalogEntries = useMemo(() => {
     const query = debouncedResourceQuery.trim().toLowerCase();
-    return catalogEntries.filter(item =>
+    return catalogue.filter(item =>
       (semesterFilter === 'ALL' || String(item.semester) === semesterFilter)
       && (categoryFilter === 'ALL' || item.category === categoryFilter)
       && (!savedOnly || saved.includes('catalogue:' + item.id))
       && (!query || (item.subject + ' ' + item.title + ' ' + item.category).toLowerCase().includes(query)),
     );
-  }, [catalogEntries, semesterFilter, categoryFilter, savedOnly, saved, debouncedResourceQuery]);
+  }, [catalogue, semesterFilter, categoryFilter, savedOnly, saved, debouncedResourceQuery]);
 
   const visibleSubmissions = useMemo(() => {
     const query = debouncedResourceQuery.trim().toLowerCase();
@@ -373,7 +353,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       <div className="jt-resource-form-grid">
         <label>Semester<select value={semester} onChange={event => { submissionKey.current = null; setSemester(event.target.value); }}>{Array.from({ length: 8 }, (_, index) => <option key={index + 1} value={index + 1}>Semester {index + 1}</option>)}</select></label>
         <label>Subject<input value={subjectName} onChange={event => { submissionKey.current = null; setSubjectName(event.target.value); }} maxLength={100} placeholder="Subject name or code" list="study-subjects" required /></label>
-        <datalist id="study-subjects">{STUDY_CATALOG.filter(s => String(s.semester) === semester).map(s => <option key={s.code} value={s.name}>{s.code}</option>)}</datalist>
+        <datalist id="study-subjects">{subjects.filter(s => String(s.semester) === semester).map(s => <option key={s.code} value={s.name}>{s.code}</option>)}</datalist>
         <label>Category<select value={category} onChange={event => { submissionKey.current = null; setCategory(event.target.value); }}>{CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
 
@@ -411,8 +391,9 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
 
     <div className="jt-card">
       <h3>Published Study Vault catalogue ({filteredCatalogEntries.length} {filteredCatalogEntries.length === 1 ? 'material' : 'materials'})</h3>
-      {catalogueStatus === 'loading' && catalogEntries.length === 0 && <p role="status">Loading published materials…</p>}
-      {filteredCatalogEntries.length === 0 && <p>No curated materials match the active filters.</p>}
+      {catalogueStatus === 'loading' && <p role="status">Loading published materials…</p>}
+      {catalogueStatus === 'error' && <p role="status">Published materials could not be loaded. Check your connection and reload the page.</p>}
+      {catalogueStatus === 'ready' && filteredCatalogEntries.length === 0 && <p>No curated materials match the active filters.</p>}
       {filteredCatalogEntries
         .slice(0, 100).map(item => <article className="jt-resource-file" key={item.id}>
           <div className="jt-resource-file-info"><strong>{item.title}</strong><span>Semester {item.semester} · {item.subject} · {item.category}</span><span>Shared by {item.uploaderName}</span></div>
