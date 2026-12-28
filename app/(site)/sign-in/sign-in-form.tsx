@@ -6,6 +6,7 @@ import { GraduationCap, KeyRound, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/interactive';
 import { isCollegeEmail } from '@/lib/auth/college-email.mjs';
 import { neonAuthClient } from '@/lib/auth/neon-client';
+import { wrongHostMessage } from '@/components/shell/canonical-host-guard';
 
 /**
  * Passwordless email sign-in. One email carries both a sign-in link and a
@@ -67,14 +68,15 @@ export function SignInForm({ next, domains, collegeOnly }: { next: string; domai
       // Neon Auth emails a 6-digit code; the account is created on first sign-in.
       // The request goes through our own /api/auth relay, so it works on every network.
       const { error } = await neonAuthClient().emailOtp.sendVerificationOtp({ email: cleanEmail, type: 'sign-in' });
-      if (error) setMessage(error.status === 429 ? 'Sign-in emails are busy right now. Use Continue with Google above, which needs no email, or try again in a few minutes.' : 'We could not send a sign-in email. Use Continue with Google above, or try again later.');
+      if (error?.status === 403 && wrongHostMessage()) setMessage(wrongHostMessage()!);
+      else if (error) setMessage(error.status === 429 ? 'Sign-in emails are busy right now. Use Continue with Google above, which needs no email, or try again in a few minutes.' : 'We could not send a sign-in email. Use Continue with Google above, or try again later.');
       else {
         const at = Date.now();
         setSent(true); setCode(''); setSentAt(at);
         try { window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ email: cleanEmail, at })); } catch { /* storage blocked */ }
       }
     } catch {
-      setMessage('Sign-in is temporarily unavailable. Please try again later.');
+      setMessage(wrongHostMessage() ?? 'Sign-in is temporarily unavailable. Please try again later.');
     } finally {
       setBusy(false);
     }
@@ -93,7 +95,7 @@ export function SignInForm({ next, domains, collegeOnly }: { next: string; domai
       router.replace(next);
       router.refresh();
     } catch {
-      setMessage('Sign-in is temporarily unavailable. Please try again later.');
+      setMessage(wrongHostMessage() ?? 'Sign-in is temporarily unavailable. Please try again later.');
     } finally {
       setBusy(false);
     }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { WifiOff } from 'lucide-react';
 import { neonAuthClient } from '@/lib/auth/neon-client';
+import { wrongHostMessage } from '@/components/shell/canonical-host-guard';
 
 function GoogleMark() {
   return (
@@ -111,9 +112,9 @@ export function GoogleSignInButton({ next, authOrigins, googleClientId }: { next
     }
     try {
       const { error } = await neonAuthClient().signIn.social({ provider: 'google', callbackURL: callbackURL() });
-      if (error) { setMessage('Google sign-in could not start. Use the email code instead.'); setBusy(false); }
+      if (error) { setMessage(wrongHostMessage() ?? 'Google sign-in could not start. Use the email code instead.'); setBusy(false); }
     } catch {
-      setMessage('Google sign-in is temporarily unavailable. Use the email code instead.');
+      setMessage(wrongHostMessage() ?? 'Google sign-in is temporarily unavailable. Use the email code instead.');
       setBusy(false);
     }
   }

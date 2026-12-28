@@ -11,6 +11,7 @@ import { SyncAgent } from '@/components/shell/sync-agent';
 import { IntroScreen } from '@/components/shell/intro-screen';
 import { IdleSignOut } from '@/components/shell/idle-sign-out';
 import { ServiceWorkerSetup } from '@/components/shell/app-install';
+import { CanonicalHostGuard } from '@/components/shell/canonical-host-guard';
 import { KeyboardShortcuts } from '@/components/shell/keyboard-shortcuts';
 import { PortalAutoSync } from '@/components/portal/portal-auto-sync';
 import { ReminderAgent } from '@/components/automation/reminder-agent';
@@ -35,6 +36,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <SiteAssistant firstName={firstName} />
         <SignInNudge state={viewer.state} />
         <ServiceWorkerSetup />
+        <CanonicalHostGuard env={process.env.VERCEL_ENV} />
         <KeyboardShortcuts />
         <PortalAutoSync />
         <ReminderAgent />
