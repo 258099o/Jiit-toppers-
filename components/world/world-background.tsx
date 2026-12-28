@@ -6,7 +6,8 @@ import { festivalOn, istYmd } from '@/lib/calendar/festivals.mjs';
 import { JIIT_NOIDA, moonPosition, phaseFor, solarAzimuth, solarElevation, type Weather } from '@/lib/world/sky.mjs';
 import { stationFor } from '@/lib/world/stations';
 import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs } from '@/lib/world/world-prefs';
-import type { FortWorld, SkyState } from './fort-world';
+import { startFort, type Fort } from './fort-host';
+import type { SkyState } from './fort-world';
 
 /** Set for the rest of the visit once this device proved too slow to animate the fort. */
 const SLOW_KEY = 'jt-world-slow';
@@ -47,12 +48,14 @@ function markSky(sky: SkyState) {
 /**
  * The 3D fort behind every page. three.js and the scene code are fetched
  * only after the page is interactive and idle, so they never delay the first
- * paint. Without WebGL (or with Save-Data on) the painted sky stays instead.
+ * paint, and run in a worker where the browser allows it (see fort-host.ts).
+ * The painted sky shows until the fort is ready, and stays without WebGL (or
+ * with Save-Data on).
  */
 export function WorldBackground() {
   const pathname = usePathname() ?? '/';
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const worldRef = useRef<FortWorld | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const worldRef = useRef<Fort | null>(null);
   const stationRef = useRef(stationFor(pathname));
   const [ready, setReady] = useState(false);
   const station = stationFor(pathname);
@@ -63,8 +66,8 @@ export function WorldBackground() {
   }, [station]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const stage = stageRef.current;
+    if (!stage) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (connection?.saveData || document.documentElement.classList.contains('lite')) return;
 
@@ -85,20 +88,15 @@ export function WorldBackground() {
     const lowPower = (navigator.hardwareConcurrency ?? 8) <= 4 || memory <= 4 || window.matchMedia('(max-width: 720px)').matches || knownSlow();
     let tooSlow = false;
 
-    const start = async () => {
-      const { createFortWorld } = await import('./fort-world');
+    const start = () => {
       if (cancelled) return;
-      try {
-        worldRef.current = createFortWorld({ canvas, sky: skyNow(liveWeather), still: motion.matches || lowPower, station: stationRef.current, lowPower, life: readWorldPrefs().life === 'on', onReady: () => setReady(true), onTooSlow: () => { tooSlow = true; rememberSlow(); } });
-        loadWeather();
-      } catch {
-        worldRef.current = null;
-      }
+      worldRef.current = startFort({ stage, sky: skyNow(liveWeather), still: motion.matches || lowPower, station: stationRef.current, lowPower, life: readWorldPrefs().life === 'on', onReady: () => setReady(true), onTooSlow: () => { tooSlow = true; rememberSlow(); } });
+      loadWeather();
     };
     const idleDelay = lowPower ? 1400 : 350;
     const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, idleDelay));
     const cancelIdle = window.cancelIdleCallback ?? window.clearTimeout;
-    const handle = idle(() => { void start(); }, { timeout: lowPower ? 3600 : 2500 });
+    const handle = idle(start, { timeout: lowPower ? 3600 : 2500 });
 
     const onMotion = () => worldRef.current?.setStill(motion.matches || lowPower || tooSlow);
     motion.addEventListener('change', onMotion);
@@ -132,7 +130,8 @@ export function WorldBackground() {
 
   return (
     <div className="world" data-ready={ready || undefined} data-station={station} aria-hidden="true">
-      <canvas ref={canvasRef} className="world-canvas" />
+      {/* The canvas is put in here by fort-host.ts: a canvas handed to a worker cannot be reused. */}
+      <div ref={stageRef} />
       <div className="world-veil" />
     </div>
   );

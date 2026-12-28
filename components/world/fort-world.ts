@@ -7,7 +7,7 @@ import { istHour, lampShare, townActivity } from '@/lib/world/town-clock.mjs';
 import { buildCityDetails, buildFestivals, buildRain, buildVillagers, inHouse, type HouseSpot } from './life';
 import { buildMobs } from './mobs';
 import { createPace } from '@/lib/world/pace.mjs';
-import { facadeTexture, paintTextures, plasterTexture, prng, puffTexture, rockTexture, roofTexture, sandTexture, sandstoneTexture, triplanar } from './textures';
+import { createPainter, facadeTexture, plasterTexture, prng, puffTexture, rockTexture, roofTexture, sandTexture, sandstoneTexture, triplanar } from './textures';
 
 /**
  * The 3D fort behind every page: a grey-stone castle of the old kingdoms, with
@@ -22,7 +22,11 @@ import { facadeTexture, paintTextures, plasterTexture, prng, puffTexture, rockTe
  *
  * Nothing moves on its own. The camera walks a path on the landing page as you
  * scroll and flies to a part of the fort when you change page; frames are
- * drawn only while it is moving. Browser-only; load it lazily.
+ * drawn only while it is moving.
+ *
+ * This file never touches the page: it is given a canvas and told the size, the
+ * scroll and the sky, so it runs in a worker (see fort-host.ts), where waiting
+ * for the graphics driver cannot freeze the site.
  */
 
 export type SkyState = {
@@ -37,21 +41,37 @@ export type SkyState = {
   festival: FestivalLook | null;
 };
 
+/** The canvas in CSS pixels, and device pixels per CSS pixel. */
+export type FortView = { width: number; height: number; dpr: number };
+
 export type FortWorld = {
-  setStation: (key: string) => void;
+  /** Fly to another part of the fort; scroll is how far down the new page is (0 to 1). */
+  setStation: (key: string, scroll: number) => void;
+  setScroll: (scroll: number) => void;
+  setView: (view: FortView) => void;
+  /** False in a background tab: nothing is drawn. */
+  setVisible: (visible: boolean) => void;
   setSky: (sky: SkyState) => void;
-  setStill: (still: boolean) => void;
+  setStill: (still: boolean, scroll: number) => void;
   /** People and animals walking about (still if the device asks for reduced motion). */
   setLife: (on: boolean) => void;
   dispose: () => void;
 };
 
-type Options = {
-  canvas: HTMLCanvasElement; sky: SkyState; still: boolean; station: string; lowPower: boolean; life?: boolean;
+/** Everything the fort needs to start; plain data, so it can be posted to a worker. */
+export type FortSettings = { view: FortView; scroll: number; visible: boolean; sky: SkyState; still: boolean; station: string; lowPower: boolean; life: boolean };
+
+type Hooks = {
+  /** Called between the steps of the build, so the thread can do other work. */
+  pause: () => Promise<void>;
+  /** How long the textures may be painted before the next pause. */
+  sliceMs: number;
+  /** True once nobody wants the fort any more: the build stops at the next step. */
+  cancelled: () => boolean;
   /** The first picture is on the canvas. */
-  onReady?: () => void;
+  onReady: () => void;
   /** This device cannot animate the fort and keep the page smooth; it has become a still picture. */
-  onTooSlow?: () => void;
+  onTooSlow: () => void;
 };
 
 const v3 = (p: Vec3) => new THREE.Vector3(p[0], p[1], p[2]);
@@ -73,15 +93,22 @@ const LOOK = {
   night: { fog: '#162445', fogDensity: 0.0018, exposure: 1.24, env: 1.15, light: '#cadcff', intensity: 1.85, windows: 2.25, brazier: 115 },
 };
 
-export function createFortWorld({ canvas, sky: initialSky, still, station, lowPower, life = true, onReady, onTooSlow }: Options): FortWorld {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower && window.devicePixelRatio < 2, powerPreference: lowPower ? 'low-power' : 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, lowPower ? 0.85 : 1.5));
+/** Builds the fort step by step. Null if it was cancelled on the way; everything made so far is then released. */
+export async function createFortWorld(
+  canvas: HTMLCanvasElement | OffscreenCanvas,
+  { view, scroll: initialScroll, visible: initiallyVisible, sky: initialSky, still, station, lowPower, life }: FortSettings,
+  { pause, sliceMs, cancelled, onReady, onTooSlow }: Hooks,
+): Promise<FortWorld | null> {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower && view.dpr < 2, powerPreference: lowPower ? 'low-power' : 'high-performance' });
+  renderer.setPixelRatio(Math.min(view.dpr, lowPower ? 0.85 : 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // Reading each shader's log back stops the page until the graphics driver has finished with it.
   renderer.debug.checkShaderErrors = process.env.NODE_ENV !== 'production';
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = !lowPower;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Not PCFSoftShadowMap: three.js replaced it with this one and, noticing only at the first
+  // picture, compiled every shader a second time while the thread waited.
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   // Shadows only change when the sun moves or the gate swings; walkers cast none.
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
@@ -93,12 +120,42 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   const fog = new THREE.FogExp2(LOOK.day.fog, LOOK.day.fogDensity);
   scene.fog = fog;
 
+  /** Things the scene graph does not lead to, released with it. */
+  const owned: Array<{ dispose: () => void }> = [];
+  const own = <T extends { dispose: () => void }>(thing: T) => { owned.push(thing); return thing; };
+  const painter = createPainter(aniso);
+  let released = false;
+  function release() {
+    if (released) return;
+    released = true;
+    scene.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      mesh.geometry?.dispose();
+      const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
+      if (Array.isArray(material)) material.forEach(m => m.dispose());
+      else material?.dispose();
+      if (object instanceof THREE.InstancedMesh || object instanceof THREE.Light) object.dispose();
+    });
+    owned.forEach(thing => thing.dispose());
+    painter.dispose();
+    renderer.dispose();
+    // Hands the graphics memory back now rather than whenever the canvas is collected.
+    renderer.forceContextLoss();
+  }
+  /** A turn for the rest of the thread. True if the build should stop here. */
+  const stop = async () => {
+    await pause();
+    if (cancelled()) release();
+    return released;
+  };
+  if (await stop()) return null;
+
   // ---------------------------------------------------------------- textures and materials
   const T = {
-    sandstone: sandstoneTexture(aniso, texSize),
-    rock: rockTexture(aniso, texSize),
-    sand: sandTexture(aniso, texSize),
-    plaster: plasterTexture(aniso, Math.min(256, texSize)),
+    sandstone: sandstoneTexture(painter, texSize),
+    rock: rockTexture(painter, texSize),
+    sand: sandTexture(painter, texSize),
+    plaster: plasterTexture(painter, Math.min(256, texSize)),
   };
   const stdMat = (params: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, ...params });
   const M = {
@@ -116,7 +173,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     dome: triplanar(stdMat({ map: T.plaster, color: '#3e4552', roughness: 0.62 }), 4),
     house: triplanar(stdMat({ map: T.sandstone, roughness: 0.92 }), 3.2, T.plaster, TOP),
     // Lime-plastered fronts, washed in cream, ochre and faded terracotta, streaked by the rain.
-    plastered: triplanar(stdMat({ map: facadeTexture(aniso, Math.min(512, texSize)), roughness: 0.95 }), 4, T.plaster, TOP),
+    plastered: triplanar(stdMat({ map: facadeTexture(painter, Math.min(512, texSize)), roughness: 0.95 }), 4, T.plaster, TOP),
     lamp: new THREE.MeshStandardMaterial({ color: '#2a2016', roughness: 0.6, emissive: '#ffb45a', emissiveIntensity: 0 }),
     brass: stdMat({ color: '#a8863c', roughness: 0.4, metalness: 0.85 }),
     wood: stdMat({ color: '#4b3220', roughness: 0.85 }),
@@ -248,7 +305,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   }
 
   // ---------------------------------------------------------------- sky and light
-  const sky = new Sky();
+  const sky = own(new Sky());
   sky.scale.setScalar(2000);
   const skyU = sky.material.uniforms;
   skyU.rayleigh.value = 1.35;
@@ -387,7 +444,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   scene.add(sunHalo, sunDisc);
 
   // Image-based light from each sky, so shaded sides pick up the sky's colour.
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  if (await stop()) return null;
+  const pmrem = own(new THREE.PMREMGenerator(renderer));
   const dayEnvScene = new THREE.Scene();
   const envSky = new Sky();
   envSky.scale.setScalar(50);
@@ -400,13 +458,14 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   }
   envSky.material.uniforms.showSunDisc.value = 0;
   dayEnvScene.add(envSky);
-  const dayEnv = pmrem.fromScene(dayEnvScene, 0.04, 0.1, 200);
+  const dayEnv = own(pmrem.fromScene(dayEnvScene, 0.04, 0.1, 200));
+  if (await stop()) return null;
   const nightEnvScene = new THREE.Scene();
   const nightEnvMat = (nightSky.material as THREE.ShaderMaterial).clone();
   nightEnvMat.transparent = false;
   const nightEnvSphere = new THREE.Mesh(new THREE.SphereGeometry(50, 16, 8), nightEnvMat);
   nightEnvScene.add(nightEnvSphere);
-  const nightEnv = pmrem.fromScene(nightEnvScene, 0.04, 0.1, 200);
+  const nightEnv = own(pmrem.fromScene(nightEnvScene, 0.04, 0.1, 200));
   // Dispose baking-only helper scenes immediately to free mobile GPU/JS RAM.
   envSky.dispose();
   nightEnvSphere.geometry.dispose();
@@ -423,6 +482,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   sun.target.position.set(0, 8, 10);
   const moonHemi = new THREE.HemisphereLight('#8aa8de', '#1e2b48', 0);
   scene.add(sun, sun.target, moonHemi);
+
+  if (await stop()) return null;
 
   // ---------------------------------------------------------------- desert floor and the rock plateau
   {
@@ -508,6 +569,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     floorMesh.receiveShadow = true;
     world.add(floorMesh);
   }
+
+  if (await stop()) return null;
 
   // ---------------------------------------------------------------- walls, bastions, battlements
   {
@@ -640,6 +703,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     instanced(G.box, M.trim, corbels);
     instanced(G.box, new THREE.MeshStandardMaterial({ color: '#1d150e', roughness: 1 }), slits, false);
   }
+
+  if (await stop()) return null;
 
   // ---------------------------------------------------------------- the parts of the fort
   const brazierLights: THREE.PointLight[] = [];
@@ -848,6 +913,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     }
   }
 
+  if (await stop()) return null;
+
   // ---------------------------------------------------------------- the town below the castle
   const houseSpots: HouseSpot[] = [];
   let lampPool: THREE.MeshBasicMaterial | null = null;
@@ -944,6 +1011,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       world.add(houses);
     }
 
+    if (await stop()) return null;
     // Street lamps: iron posts with lanterns along the road and round the two squares,
     // each throwing a warm pool of light on the paving after dark.
     const lampSpots: Array<[number, number]> = [];
@@ -964,7 +1032,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     const fill = (mesh: THREE.InstancedMesh, list: THREE.Matrix4[]) => { list.forEach((m, i) => mesh.setMatrixAt(i, m)); mesh.instanceMatrix.needsUpdate = true; world.add(mesh); return mesh; };
     fill(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.6, 1, 1, 6), M.iron, Math.max(1, postM.length)), postM).castShadow = true;
     fill(new THREE.InstancedMesh(G.box, M.lamp, Math.max(1, lanternM.length)), lanternM);
-    const glowTex = puffTexture();
+    const glowTex = own(puffTexture());
     lampPool = new THREE.MeshBasicMaterial({ map: glowTex, color: '#ffae55', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
     fill(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), lampPool, Math.max(1, poolM.length)), poolM).renderOrder = 2;
     // A soft halo round each lantern, seen from afar.
@@ -974,7 +1042,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     // Gable roofs: a triangular prism one unit wide, high and deep, standing on its base.
     const prism = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 1)]), { depth: 1, bevelEnabled: false });
     prism.translate(0, 0, -0.5);
-    const roofMesh = new THREE.InstancedMesh(prism, triplanar(stdMat({ map: roofTexture(aniso, Math.min(256, texSize)), roughness: 0.8 }), 3), Math.max(1, gables.length));
+    const roofMesh = new THREE.InstancedMesh(prism, triplanar(stdMat({ map: roofTexture(painter, Math.min(256, texSize)), roughness: 0.8 }), 3), Math.max(1, gables.length));
     gables.forEach(({ m, c }, i) => {
       roofMesh.setMatrixAt(i, m);
       roofMesh.setColorAt(i, c);
@@ -1036,13 +1104,18 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     world.add(treeMesh);
   }
 
+  if (await stop()) return null;
+
   // ---------------------------------------------------------------- people, festivals, weather
   const lifeCtx = { world, lowPower, top: TOP, wall: WALL, wallHeight: 5.5, houses: houseSpots };
   const villagers = buildVillagers(lifeCtx);
+  if (await stop()) return null;
   const city = buildCityDetails(lifeCtx);
-  const decor = buildFestivals(lifeCtx);
+  if (await stop()) return null;
+  const decor = own(buildFestivals(lifeCtx));
   let rain: THREE.LineSegments | null = null;
   const mobs = buildMobs(lifeCtx);
+  if (await stop()) return null;
 
   // Surfaces that darken and shine when wet.
   const wettable = [M.paving, M.stone, M.stoneDark, M.trim, M.house, M.sand, M.ground, M.rock, M.dome].map(m => ({ m, rough: m.roughness, color: m.color.clone() }));
@@ -1208,32 +1281,14 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   let lastGate = -1;
   const lifeFps = lowPower ? 20 : 30;
   const alive = () => lifeOn && !isStill;
-  let scroll = 0;
-  let scrollMoved = false;
+  // A still fort is one picture per page: scrolling does not redraw it.
+  let scroll = still ? 0 : initialScroll;
+  let visible = initiallyVisible;
   const camPos = new THREE.Vector3();
   const camLook = new THREE.Vector3();
   const wantPos = new THREE.Vector3();
   const wantLook = new THREE.Vector3();
   let flight: { from: THREE.Vector3; fromLook: THREE.Vector3; start: number; duration: number } | null = null;
-
-  /** Measures the page, so it runs once per scroll or height change, not on every frame. */
-  function readScroll() {
-    scrollMoved = false;
-    // A still fort is one picture per page: scrolling does not redraw it.
-    if (isStill) { scroll = 0; return; }
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    scroll = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
-    if (currentStation !== 'home') return;
-    // On the landing page each chapter lines up with one stop on the camera path.
-    const chapters = Array.from(document.querySelectorAll<HTMLElement>('[data-fort-stop]'));
-    if (chapters.length < 2) return;
-    const y = window.scrollY + window.innerHeight * 0.25;
-    const tops = chapters.map(el => el.getBoundingClientRect().top + window.scrollY);
-    let index = 0;
-    while (index < tops.length - 2 && y >= tops[index + 1]) index += 1;
-    const frac = Math.min(1, Math.max(0, (y - tops[index]) / Math.max(1, tops[index + 1] - tops[index])));
-    scroll = Math.min(1, (index + frac) / (chapters.length - 1));
-  }
 
   function target(out: THREE.Vector3, outLook: THREE.Vector3) {
     if (currentStation === 'home') {
@@ -1258,22 +1313,18 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
 
   target(camPos, camLook);
 
-  function resize() {
-    const w = canvas.clientWidth || window.innerWidth;
-    const h = canvas.clientHeight || window.innerHeight;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
+  function resize({ width, height }: FortView) {
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
     camera.fov = camera.aspect < 0.8 ? 58 : camera.aspect < 1.2 ? 48 : 38;
     camera.updateProjectionMatrix();
   }
-  resize();
+  resize(view);
 
   // ---------------------------------------------------------------- drawing on demand
   const clock = new THREE.Timer();
-  clock.connect(document);
   let running = false;
   let compiled = false;
-  let disposed = false;
   // The first frame after load jumps straight to the right spot instead of flying there.
   let snap = true;
 
@@ -1304,7 +1355,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   function tick() {
     if (!isStill && pace.tooSlow(performance.now())) {
       isStill = true;
-      onTooSlow?.();
+      scroll = 0;
+      onTooSlow();
     }
     clock.update();
     const dt = Math.min(clock.getDelta(), 0.1);
@@ -1319,7 +1371,6 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       applySky(targetSky, curEl, curAz);
       if (t >= 1) skyAnim = null;
     }
-    if (scrollMoved || isStill) readScroll();
     target(wantPos, wantLook);
     if (isStill || snap) {
       snap = false;
@@ -1362,52 +1413,46 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   }
 
   function wake() {
-    if (running || disposed || !compiled || document.hidden) return;
+    if (running || released || !compiled || !visible) return;
     running = true;
     pace.rest();
     clock.reset();
     renderer.setAnimationLoop(tick);
   }
 
-  // ---------------------------------------------------------------- events
-  const onScroll = () => {
-    if (isStill) return;
-    scrollMoved = true;
-    wake();
-  };
-  const onVisibility = () => {
-    if (document.hidden) {
-      renderer.setAnimationLoop(null);
-      running = false;
-    } else wake();
-  };
-  const observer = new ResizeObserver(() => { resize(); draw(); wake(); });
-  observer.observe(canvas);
-  // Page content can change height after load (lazy sections, data arriving).
-  const layoutObserver = new ResizeObserver(onScroll);
-  layoutObserver.observe(document.body);
-  window.addEventListener('scroll', onScroll, { passive: true });
-  document.addEventListener('visibilitychange', onVisibility);
-
-  readScroll();
-  target(camPos, camLook);
-  // Shaders are prepared off the main thread where the browser can; the painted sky shows until then.
-  const show = () => {
-    if (disposed) return;
-    compiled = true;
-    draw();
-    wake();
-    onReady?.();
-  };
-  void Promise.allSettled([renderer.compileAsync(scene, camera), paintTextures(() => disposed)]).then(show);
+  // The rest of the build: shaders are prepared off this thread where the browser can.
+  await Promise.all([renderer.compileAsync(scene, camera), painter.paint(sliceMs, pause, cancelled)]);
+  if (await stop()) return null;
+  compiled = true;
+  draw();
+  wake();
+  onReady();
 
   return {
-    setStation(key) {
+    setStation(key, at) {
       if (key === currentStation) return;
       currentStation = key;
-      readScroll();
+      scroll = isStill ? 0 : at;
       if (!isStill) flight = { from: camPos.clone(), fromLook: camLook.clone(), start: clock.getElapsed(), duration: 1.8 };
       wake();
+    },
+    setScroll(at) {
+      if (isStill || at === scroll) return;
+      scroll = at;
+      wake();
+    },
+    setView(next) {
+      resize(next);
+      draw();
+      wake();
+    },
+    setVisible(value) {
+      visible = value;
+      if (visible) wake();
+      else {
+        renderer.setAnimationLoop(null);
+        running = false;
+      }
     },
     setSky(state) {
       targetSky = state;
@@ -1425,33 +1470,15 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       lifeOn = on;
       wake();
     },
-    setStill(value) {
+    setStill(value, at) {
       isStill = value;
-      readScroll();
+      scroll = value ? 0 : at;
       wake();
     },
     dispose() {
-      disposed = true;
       renderer.setAnimationLoop(null);
       clock.dispose();
-      observer.disconnect();
-      layoutObserver.disconnect();
-      window.removeEventListener('scroll', onScroll);
-      document.removeEventListener('visibilitychange', onVisibility);
-      decor.dispose();
-      scene.traverse(object => {
-        const mesh = object as THREE.Mesh;
-        mesh.geometry?.dispose();
-        const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
-        if (Array.isArray(material)) material.forEach(m => m.dispose());
-        else material?.dispose();
-      });
-      sky.dispose();
-      Object.values(T).forEach(t => t.dispose());
-      dayEnv.dispose();
-      nightEnv.dispose();
-      pmrem.dispose();
-      renderer.dispose();
+      release();
     },
   };
 }

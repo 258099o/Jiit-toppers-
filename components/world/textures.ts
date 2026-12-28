@@ -62,60 +62,72 @@ const hex = (value: string) => {
 };
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
 
-/** Pictures still to be painted, each as a function that paints one row and says whether more remain. */
-let toPaint: Array<() => boolean> = [];
-const SLICE_MS = 6;
-
-/**
- * Paints every waiting texture in short slices, giving the page a turn in
- * between: all of them in one go would freeze a slow laptop for seconds.
- */
-export async function paintTextures(cancelled: () => boolean) {
-  const jobs = toPaint;
-  toPaint = [];
-  for (const paintRow of jobs) {
-    let more = true;
-    while (more) {
-      const until = performance.now() + SLICE_MS;
-      while (more && performance.now() < until) more = paintRow();
-      await new Promise(resolve => window.setTimeout(resolve, 0));
-      if (cancelled()) return;
-    }
-  }
-}
-
-/** The texture is blank until `paintTextures` has run. */
-function paint(size: number, pixel: (x: number, y: number) => number[], maxAnisotropy: number) {
-  const canvas = document.createElement('canvas');
+/** A canvas that also works in a worker, where there is no document. */
+function blankCanvas(size: number) {
+  const canvas = typeof OffscreenCanvas === 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(size, size);
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!ctx) throw new Error('2D canvas unavailable');
-  const image = ctx.createImageData(size, size);
-  let y = 0;
-  const paintRow = () => {
-    for (let x = 0; x < size; x += 1) {
-      const [r, g, b] = pixel(x, y);
-      const i = (y * size + x) * 4;
-      image.data[i] = Math.max(0, Math.min(255, r));
-      image.data[i + 1] = Math.max(0, Math.min(255, g));
-      image.data[i + 2] = Math.max(0, Math.min(255, b));
-      image.data[i + 3] = 255;
-    }
-    y += 1;
-    if (y < size) return true;
-    ctx.putImageData(image, 0, 0);
-    texture.needsUpdate = true;
-    return false;
+  return { canvas, ctx };
+}
+
+export type Painter = ReturnType<typeof createPainter>;
+
+/**
+ * Collects the pictures one fort needs and paints them in short slices, giving
+ * the thread a turn in between: all of them in one go would hold it for seconds
+ * on a slow laptop. A texture is blank until `paint` has reached it.
+ */
+export function createPainter(maxAnisotropy: number) {
+  /** Each paints one row and says whether more remain. */
+  const jobs: Array<() => boolean> = [];
+  const textures: THREE.Texture[] = [];
+  return {
+    add(size: number, pixel: (x: number, y: number) => number[]) {
+      const { canvas, ctx } = blankCanvas(size);
+      const image = ctx.createImageData(size, size);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = Math.min(8, maxAnisotropy);
+      texture.generateMipmaps = true;
+      let y = 0;
+      jobs.push(() => {
+        for (let x = 0; x < size; x += 1) {
+          const [r, g, b] = pixel(x, y);
+          const i = (y * size + x) * 4;
+          image.data[i] = Math.max(0, Math.min(255, r));
+          image.data[i + 1] = Math.max(0, Math.min(255, g));
+          image.data[i + 2] = Math.max(0, Math.min(255, b));
+          image.data[i + 3] = 255;
+        }
+        y += 1;
+        if (y < size) return true;
+        ctx.putImageData(image, 0, 0);
+        texture.needsUpdate = true;
+        return false;
+      });
+      textures.push(texture);
+      return texture;
+    },
+    async paint(sliceMs: number, pause: () => Promise<void>, cancelled: () => boolean) {
+      for (const paintRow of jobs.splice(0)) {
+        let more = true;
+        while (more) {
+          const until = performance.now() + sliceMs;
+          while (more && performance.now() < until) more = paintRow();
+          await pause();
+          if (cancelled()) return;
+        }
+      }
+    },
+    dispose() {
+      jobs.length = 0;
+      textures.forEach(texture => texture.dispose());
+    },
   };
-  toPaint.push(paintRow);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = Math.min(8, maxAnisotropy);
-  texture.generateMipmaps = true;
-  return texture;
 }
 
 /**
@@ -123,7 +135,7 @@ function paint(size: number, pixel: (x: number, y: number) => number[], maxAniso
  * in rows of varying height, each stone its own shade of grey, buff or brown,
  * deep shadowed mortar joints, lichen patches and rain-washed grime. Spans 4 m.
  */
-export function sandstoneTexture(aniso: number, size = 512) {
+export function sandstoneTexture(painter: Painter, size = 512) {
   const fbm = makeFbm(11, size);
   const grain = makeFbm(12, size);
   const rand = prng(13);
@@ -152,7 +164,7 @@ export function sandstoneTexture(aniso: number, size = 512) {
   const lichen = hex('#8f9168');
   const moss = hex('#5d6a45');
   const grime = hex('#5a5650');
-  return paint(size, (x, y) => {
+  return painter.add(size, (x, y) => {
     // Wobble the joints so the stones read as rough-cut, not sawn.
     const wob = (fbm(x, y, 12, 2) - 0.5) * 6;
     const yy = Math.min(size - 1, Math.max(0, y + wob));
@@ -182,7 +194,7 @@ export function sandstoneTexture(aniso: number, size = 512) {
     const streak = fbm(x * 0.9, y * 0.05, 20, 2);
     if (streak > 0.58) color = mix(color, grime, (streak - 0.58) * 1.1);
     return color.map(v => v * (0.94 + n * 0.12));
-  }, aniso);
+  });
 }
 
 /**
@@ -190,13 +202,13 @@ export function sandstoneTexture(aniso: number, size = 512) {
  * staggered joints, each a slightly different shade, with lichen and soot.
  * Neutral grey so the instance colour gives slate, tile or thatch. Spans 3 m.
  */
-export function roofTexture(aniso: number, size = 256) {
+export function roofTexture(painter: Painter, size = 256) {
   const fbm = makeFbm(61, size);
   const rand = prng(62);
   const rows = 14;
   const rowH = size / rows;
   const shades = Array.from({ length: rows * 12 }, () => 0.84 + rand() * 0.22);
-  return paint(size, (x, y) => {
+  return painter.add(size, (x, y) => {
     const r = Math.floor(y / rowH);
     const w = rowH * 1.3;
     const offset = r % 2 ? w / 2 : 0;
@@ -210,16 +222,16 @@ export function roofTexture(aniso: number, size = 256) {
     const base = 178 * shades[(r * 12 + c) % shades.length] * shadow * joint * (0.9 + n * 0.18);
     const l = fbm(x + 200, y, 4);
     return l > 0.7 ? [base * 1.0, base * 1.02, base * 0.82] : [base, base, base * 1.02];
-  }, aniso);
+  });
 }
 
 /** Stratified cliff rock with cracks. Spans 12 m. */
-export function rockTexture(aniso: number, size = 512) {
+export function rockTexture(painter: Painter, size = 512) {
   const fbm = makeFbm(21, size);
   const crack = makeFbm(22, size);
   const light = hex('#8f8b84');
   const dark = hex('#57544f');
-  return paint(size, (x, y) => {
+  return painter.add(size, (x, y) => {
     const warp = fbm(x, y, 3) * 60;
     const band = 0.5 + 0.5 * Math.sin(((y + warp) / size) * Math.PI * 2 * 9);
     const n = fbm(x, y, 8);
@@ -227,21 +239,21 @@ export function rockTexture(aniso: number, size = 512) {
     const c = crack(x, y, 6, 3);
     if (Math.abs(c - 0.5) < 0.012) color = color.map(v => v * 0.62);
     return color.map(v => v * (0.9 + fbm(x, y, 64, 2) * 0.2));
-  }, aniso);
+  });
 }
 
 /** Wind-rippled desert sand. Spans 20 m. */
-export function sandTexture(aniso: number, size = 512) {
+export function sandTexture(painter: Painter, size = 512) {
   const fbm = makeFbm(31, size);
   const base = hex('#a3a08f');
   const lightC = hex('#bdb9a6');
-  return paint(size, (x, y) => {
+  return painter.add(size, (x, y) => {
     const warp = fbm(x, y, 3) * 50;
     const ripple = 0.5 + 0.5 * Math.sin(((x + y * 0.3 + warp) / size) * Math.PI * 2 * 24);
     const n = fbm(x, y, 6);
     const color = mix(base, lightC, n * 0.7 + ripple * 0.18);
     return color.map(v => v * (0.93 + fbm(x, y, 128, 2) * 0.14));
-  }, aniso);
+  });
 }
 
 /**
@@ -250,13 +262,13 @@ export function sandTexture(aniso: number, size = 512) {
  * only weathering: patchy wash, rain streaks running down from each floor ledge,
  * and grime splashed up at the foot.
  */
-export function facadeTexture(aniso: number, size = 512) {
+export function facadeTexture(painter: Painter, size = 512) {
   const fbm = makeFbm(41, size);
   const streaks = makeFbm(42, size);
   const white = hex('#f2f0ea');
   const stain = hex('#bdb6a6');
   const grime = hex('#9d9282');
-  return paint(size, (x, y) => {
+  return painter.add(size, (x, y) => {
     const n = fbm(x, y, 5);
     let color = mix(stain, white, Math.min(1, 0.4 + n * 0.85));
     // Rain streaks: thin vertical runs that fade as they fall from the ledge above.
@@ -268,25 +280,21 @@ export function facadeTexture(aniso: number, size = 512) {
     if (worn > 0.72) color = mix(color, stain, (worn - 0.72) * 2.2);
     const foot = y > size * 0.88 ? 1 - ((y - size * 0.88) / (size * 0.12)) * 0.12 : 1;
     return color.map(v => v * foot * (0.95 + fbm(x, y, 96, 2) * 0.1));
-  }, aniso);
+  });
 }
 
 /** Plain plaster for roofs and domes. Spans 4 m. */
-export function plasterTexture(aniso: number, size = 256) {
+export function plasterTexture(painter: Painter, size = 256) {
   const fbm = makeFbm(51, size);
   const white = hex('#f4efe4');
   const stain = hex('#c9bfa9');
-  return paint(size, (x, y) => mix(stain, white, Math.min(1, 0.3 + fbm(x, y, 4) * 0.95)), aniso);
+  return painter.add(size, (x, y) => mix(stain, white, Math.min(1, 0.3 + fbm(x, y, 4) * 0.95)));
 }
 
 /** Soft round puff for smoke and glow sprites. */
 export function puffTexture() {
   const size = 64;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('2D canvas unavailable');
+  const { canvas, ctx } = blankCanvas(size);
   const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
   g.addColorStop(0, 'rgba(255,255,255,1)');
   g.addColorStop(0.45, 'rgba(255,255,255,0.45)');
