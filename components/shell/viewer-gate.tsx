@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import { AlertTriangle, Lock, LogIn, Settings2 } from 'lucide-react';
+import { AlertTriangle, Lock, Settings2 } from 'lucide-react';
 import type { Viewer } from '@/lib/auth/viewer';
+import { GoogleLink } from './google-link';
 import { TwoFactorChallenge } from './two-factor-challenge';
 
 /**
@@ -40,7 +41,10 @@ export function ViewerGate({ viewer, next, feature, action }: { viewer: Viewer; 
             <p className="small muted">Your records are private to your account and are never shared with other students.</p>
           </div>
         </div>
-        <Link href={`/sign-in?next=${encodeURIComponent(next)}`} className="btn btn-brand"><LogIn size={16} aria-hidden="true" /> Sign in</Link>
+        <div className="gate-actions">
+          <GoogleLink next={next} />
+          <Link href={`/sign-in?next=${encodeURIComponent(next)}`} className="link small">Use an email code</Link>
+        </div>
       </div>
     );
   }

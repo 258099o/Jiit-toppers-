@@ -7,6 +7,15 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-28',
+    title: 'A royal look, and quicker sign-in',
+    items: [
+      'The whole site has a new look: ivory and brass in the light theme, navy and gold in the dark one, with clearer buttons and tabs.',
+      'Continue with Google is now the first thing you see when a page needs you to sign in, and it brings you back to that page.',
+      'If your network blocks Google sign-in, the site tells you before you press the button. The email code works everywhere.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     title: 'A new Study Vault, and a faster site',
     items: [
       'Pick your branch and semester and go straight to a subject, or type its name, code or initials ("DAA") to find it in any semester. No sign-in needed for the shared Drive files.',

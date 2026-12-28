@@ -38,7 +38,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
   const provider = activeAuthProvider();
-  const [identity, params] = await Promise.all([getIdentity(), searchParams]);
+  const [identity, params, direct] = await Promise.all([getIdentity(), searchParams, directGoogleSignIn()]);
   const auth = {
     configured: provider !== null,
     reachable: identity.kind !== 'unavailable',
@@ -54,12 +54,10 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <div className="container auth-wrap">
       <section className="card auth-card stack" aria-labelledby="signin-title">
-        <RegionBanner region="portal" />
-        <CampusNow note="The gate above follows it." />
+        <div className="auth-art"><RegionBanner region="portal" /></div>
         <div className="stack stack-sm">
           <h1 id="signin-title" className="h2">Start your semester</h1>
-          <p className="muted">Use the same Google account you use for the JIIT portal and Classroom (ending in {domains[0]}) to get the verified badge{collegeOnly ? '' : ', or any Gmail'}. Or get a one-time code by email; no password to remember.</p>
-          <p className="small muted">Once you&apos;re in, your timetable, plans and settings follow you to every device, and the site opens on your branch and semester.</p>
+          <p className="muted">Your timetable, plans and saved files on every device. Use your college Google account (ending in {domains[0]}) for the verified badge{collegeOnly ? '' : ', or any Gmail'}.</p>
         </div>
         {problem && !auth.email && <div className="notice notice-danger" role="alert"><AlertTriangle size={16} aria-hidden="true" /><div><strong>{problem[0]}</strong><p className="small">{problem[1]}</p></div></div>}
         {!auth.configured ? (
@@ -76,7 +74,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           </div>
         ) : (
           <div className="stack">
-            <GoogleSignInButton next={next} authOrigins={authOrigins} googleClientId={googleClientId} direct={directGoogleSignIn()} />
+            <GoogleSignInButton next={next} authOrigins={authOrigins} googleClientId={googleClientId} direct={direct} />
             <div className="auth-divider" role="separator"><span>or</span></div>
             <SignInForm next={next} domains={domains} collegeOnly={collegeOnly} />
           </div>
@@ -85,6 +83,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           <ShieldCheck size={14} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
           <span>An account doesn&apos;t imply JIIT affiliation or give access to university records. Your data stays private to you; see <Link href="/settings#data">data &amp; privacy</Link>.</span>
         </p>
+        {/* Last, because it arrives late: anything it pushed down could move a button from under a tap. */}
+        <CampusNow />
       </section>
     </div>
   );

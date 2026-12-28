@@ -1,13 +1,20 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { googleAuthUrl, idTokenProblem, isFreshAttempt, isPasswordPath, isSignInState, newAttempt } from '../lib/auth/google-flow.mjs';
+import { clientIdInGoogleUrl, googleAuthUrl, idTokenProblem, isFreshAttempt, isPasswordPath, isSignInState, newAttempt } from '../lib/auth/google-flow.mjs';
 
 const clientId = 'client.apps.googleusercontent.com';
 const now = Date.UTC(2026, 11, 28);
 const good = { iss: 'https://accounts.google.com', aud: clientId, nonce: 'n1', exp: now / 1000 + 600, email: 'a@mail.jiit.ac.in', email_verified: true };
 const token = claims => `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`;
 const check = changes => idTokenProblem(token({ ...good, ...changes }), { clientId, nonce: 'n1', now });
+
+test('only Google\'s own address can name the client Neon uses', () => {
+  assert.equal(clientIdInGoogleUrl(`https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}`), clientId);
+  for (const other of [`https://accounts.google.com.evil.example/?client_id=${clientId}`, `http://accounts.google.com/?client_id=${clientId}`, 'https://accounts.google.com/', '/sign-in', '', null, undefined]) {
+    assert.equal(clientIdInGoogleUrl(other), null);
+  }
+});
 
 test('the Google address asks only for identity and carries the one-time values', () => {
   const attempt = newAttempt('/vault');

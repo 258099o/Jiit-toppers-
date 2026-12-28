@@ -31,12 +31,13 @@ const databaseStore: IdempotencyStore = {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + ttl * 1000);
     // One statement, so two requests at the same moment cannot both win. Clears a used-up key on the way.
+    // The column holds UTC without a zone, so convert: a bare parameter would be read in the database's own zone.
     const claimed = await prisma.$executeRaw`
       INSERT INTO "IdempotencyRecord" ("key", "token", "requestHash", "status", "body", "expiresAt")
-      VALUES (${key}, ${token}, ${requestHash}, NULL, NULL, ${expiresAt})
+      VALUES (${key}, ${token}, ${requestHash}, NULL, NULL, ${expiresAt}::timestamptz AT TIME ZONE 'UTC')
       ON CONFLICT ("key") DO UPDATE
       SET "token" = EXCLUDED."token", "requestHash" = EXCLUDED."requestHash", "status" = NULL, "body" = NULL, "expiresAt" = EXCLUDED."expiresAt"
-      WHERE "IdempotencyRecord"."expiresAt" < ${now}`;
+      WHERE "IdempotencyRecord"."expiresAt" < ${now}::timestamptz AT TIME ZONE 'UTC'`;
     return claimed === 1;
   },
   read: key => prisma.idempotencyRecord.findUnique({ where: { key }, select: { requestHash: true, status: true, body: true } }),

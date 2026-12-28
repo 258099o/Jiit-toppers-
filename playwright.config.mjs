@@ -38,7 +38,7 @@ export default defineConfig({
       DATABASE_URL: database,
       NEON_AUTH_BASE_URL: 'https://auth.e2e.test/neondb/auth',
       NEON_AUTH_COOKIE_SECRET: secret,
-      GOOGLE_SIGNIN_DIRECT: 'true', GOOGLE_SIGNIN_CLIENT_ID: 'e2e-signin-client', GOOGLE_SIGNIN_CLIENT_SECRET: 'e2e-client',
+      GOOGLE_SIGNIN_DIRECT: '', GOOGLE_SIGNIN_CLIENT_ID: 'e2e-signin-client', GOOGLE_SIGNIN_CLIENT_SECRET: 'e2e-client',
       DRIVE_VAULT_CLIENT_ID: 'e2e-client', DRIVE_VAULT_CLIENT_SECRET: 'e2e-client', DRIVE_VAULT_TOKEN_SECRET: secret,
       GOOGLE_CLASSROOM_CLIENT_ID: '', GOOGLE_CLASSROOM_CLIENT_SECRET: '', CLASSROOM_TOKEN_SECRET: '',
       UPSTASH_REDIS_REST_URL: '', UPSTASH_REDIS_REST_TOKEN: '', VERCEL_OIDC_TOKEN: '',

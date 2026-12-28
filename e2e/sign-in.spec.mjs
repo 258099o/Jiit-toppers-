@@ -8,6 +8,11 @@ test.afterAll(() => db.$disconnect());
 async function goToGoogle(page, next) {
   await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
   await expectNoSideScroll(page);
+  // Nothing, such as the bottom bar, may cover any part of the button.
+  expect(await page.getByRole('link', { name: 'Continue with Google' }).evaluate(link => {
+    const { left, width, top, bottom } = link.getBoundingClientRect();
+    return [top + 3, bottom - 3].every(y => link.contains(document.elementFromPoint(left + width / 2, y)));
+  })).toBe(true);
   let sent;
   await page.route('**/api/sign-in/google?*', async route => {
     const response = await route.fetch({ maxRedirects: 0 });
