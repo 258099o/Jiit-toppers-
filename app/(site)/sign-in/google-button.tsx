@@ -52,6 +52,10 @@ function focusEmail() {
 /**
  * Google sign-in through Neon Auth.
  *
+ * `direct` (GOOGLE_SIGNIN_DIRECT) is the usual way: our server talks to Google
+ * and Neon, so the browser only visits Google and this site, and it needs no
+ * script from Google. It wins over the two older ways below.
+ *
  * With NEXT_PUBLIC_GOOGLE_CLIENT_ID set (the project's own Google OAuth client,
  * also added to Neon Auth as the Google provider), Google's button returns a
  * signed ID token here and our /api/auth relay exchanges it for a session, so
@@ -62,7 +66,27 @@ function focusEmail() {
  * up, so the address is checked first and students are pointed to the email
  * code instead of a "site can't be reached" page.
  */
-export function GoogleSignInButton({ next, authOrigins, googleClientId }: { next: string; authOrigins: string[]; googleClientId: string | null }) {
+export function GoogleSignInButton({ direct, ...rest }: { next: string; authOrigins: string[]; googleClientId: string | null; direct: boolean }) {
+  return direct ? <DirectButton next={rest.next} /> : <BrowserButton {...rest} />;
+}
+
+function DirectButton({ next }: { next: string }) {
+  const [opening, setOpening] = useState(false);
+  // Coming back with the browser's Back button restores this page as it was left.
+  useEffect(() => {
+    const reset = () => setOpening(false);
+    window.addEventListener('pageshow', reset);
+    return () => window.removeEventListener('pageshow', reset);
+  }, []);
+  return (
+    <a className="btn btn-google btn-lg" href={`/api/sign-in/google?next=${encodeURIComponent(next)}`} aria-busy={opening || undefined}
+      onClick={event => { if (opening) event.preventDefault(); else if (!event.ctrlKey && !event.metaKey && !event.shiftKey) setOpening(true); }}>
+      <GoogleMark /> {opening ? 'Opening Google…' : 'Continue with Google'}
+    </a>
+  );
+}
+
+function BrowserButton({ next, authOrigins, googleClientId }: { next: string; authOrigins: string[]; googleClientId: string | null }) {
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [message, setMessage] = useState('');

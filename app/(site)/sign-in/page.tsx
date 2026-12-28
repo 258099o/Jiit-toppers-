@@ -6,6 +6,7 @@ import { RegionBanner } from '@/components/landing/region-banner';
 import { parseDomains } from '@/lib/auth/college-email.mjs';
 import { safeRelativePath } from '@/lib/security/safe-redirect.mjs';
 import { activeAuthProvider, getIdentity } from '@/lib/auth/identity';
+import { directGoogleSignIn } from '@/lib/server/google-sign-in';
 import { GoogleSignInButton } from './google-button';
 import { SignInForm } from './sign-in-form';
 
@@ -23,6 +24,15 @@ function neonAuthOrigins(baseUrl: string | undefined) {
   }
 }
 
+/** What went wrong with the last attempt, and what to do about it. */
+const PROBLEMS: Record<string, [title: string, detail: string]> = {
+  auth_callback_failed: ['That link didn’t work.', 'It may have expired or already been used. Request a new one below.'],
+  google_denied: ['Google sign-in was cancelled.', 'Nothing was shared. Try again, or get a code by email.'],
+  google_expired: ['That sign-in took too long.', 'Google’s answer didn’t match an attempt from this browser. Press Continue with Google again.'],
+  google_failed: ['Google sign-in didn’t go through.', 'Try again, or get a code by email. Both open the same account.'],
+  google_unavailable: ['Google sign-in is unavailable right now.', 'Get a code by email instead. It opens the same account.'],
+};
+
 export const metadata: Metadata = { title: 'Sign in', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +47,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() || null;
   const authOrigins = neonAuthOrigins(process.env.NEON_AUTH_BASE_URL);
   const next = safeRelativePath(params.next, '/dashboard');
-  const callbackFailed = params.error === 'auth_callback_failed';
+  const problem = typeof params.error === 'string' && Object.hasOwn(PROBLEMS, params.error) ? PROBLEMS[params.error] : null;
   const domains = parseDomains(process.env.NEXT_PUBLIC_COLLEGE_EMAIL_DOMAINS);
   const collegeOnly = process.env.NEXT_PUBLIC_COLLEGE_EMAIL_ONLY === 'true';
 
@@ -51,7 +61,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           <p className="muted">Use the same Google account you use for the JIIT portal and Classroom (ending in {domains[0]}) to get the verified badge{collegeOnly ? '' : ', or any Gmail'}. Or get a one-time code by email; no password to remember.</p>
           <p className="small muted">Once you&apos;re in, your timetable, plans and settings follow you to every device, and the site opens on your branch and semester.</p>
         </div>
-        {callbackFailed && <div className="notice notice-danger" role="alert"><AlertTriangle size={16} aria-hidden="true" /><div><strong>That link didn&apos;t work.</strong><p className="small">It may have expired or already been used. Request a new one below.</p></div></div>}
+        {problem && !auth.email && <div className="notice notice-danger" role="alert"><AlertTriangle size={16} aria-hidden="true" /><div><strong>{problem[0]}</strong><p className="small">{problem[1]}</p></div></div>}
         {!auth.configured ? (
           <div className="notice notice-warning" role="status"><Settings2 size={16} aria-hidden="true" /><div><strong>Sign-in is not configured on this deployment.</strong><p className="small">Sign-in is unavailable here right now. No email has been sent.</p></div></div>
         ) : !auth.reachable ? (
@@ -66,7 +76,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           </div>
         ) : (
           <div className="stack">
-            <GoogleSignInButton next={next} authOrigins={authOrigins} googleClientId={googleClientId} />
+            <GoogleSignInButton next={next} authOrigins={authOrigins} googleClientId={googleClientId} direct={directGoogleSignIn()} />
             <div className="auth-divider" role="separator"><span>or</span></div>
             <SignInForm next={next} domains={domains} collegeOnly={collegeOnly} />
           </div>
