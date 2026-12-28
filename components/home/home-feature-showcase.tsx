@@ -101,9 +101,9 @@ export function HomeFeatureShowcase() {
 
     const layoutCards = (orbitAngle: number, pointerX: number, hovering: boolean) => {
       const stageWidth = stageRef.current?.clientWidth || 1040;
-      const isCompact = stageWidth < 640;
-      const radiusX = isCompact ? Math.min(stageWidth * 0.34, 175) : Math.min(stageWidth * 0.33, 355);
-      const radiusZ = isCompact ? 110 : 190;
+      const isCompact = stageWidth < 680;
+      const radiusX = isCompact ? Math.max(stageWidth * 0.78, 285) : Math.min(stageWidth * 0.44, 465);
+      const radiusZ = isCompact ? 180 : 270;
 
       let bestIdx = 0;
       let bestCos = -2;
@@ -123,12 +123,16 @@ export function HomeFeatureShowcase() {
         const depthNorm = (cosT + 1) / 2; // 0 (back) .. 1 (front)
         const x = sinT * radiusX;
         const z = (cosT - 1) * radiusZ;
-        const scale = (isCompact ? 0.78 : 0.82) + (isCompact ? 0.22 : 0.2) * depthNorm;
-        const rotateY = -sinT * (isCompact ? 16 : 24) + (hovering && cosT > 0.6 ? pointerX * 4 : 0);
-        const opacity = 0.56 + 0.44 * depthNorm;
+        const scale = (isCompact ? 0.74 : 0.78) + (isCompact ? 0.26 : 0.24) * depthNorm;
+        const rotateY = -sinT * (isCompact ? 22 : 26) + (hovering && cosT > 0.6 ? pointerX * 4 : 0);
+        const opacity = isCompact
+          ? (cosT <= 0.2 ? 0 : Math.pow(Math.max(0, (cosT - 0.2) / 0.8), 1.8))
+          : (cosT < -0.35 ? 0.16 : 0.24 + 0.76 * Math.pow(depthNorm, 1.35));
 
         el.style.transform = `translate3d(${x.toFixed(2)}px, 0, ${z.toFixed(2)}px) scale(${scale.toFixed(4)}) rotateY(${rotateY.toFixed(2)}deg)`;
         el.style.opacity = opacity.toFixed(3);
+        el.style.visibility = opacity < 0.02 ? 'hidden' : 'visible';
+        el.style.pointerEvents = isCompact && cosT < 0.45 ? 'none' : 'auto';
         el.style.zIndex = String(Math.round(10 + depthNorm * 20));
         el.dataset.front = cosT > 0.75 ? 'true' : 'false';
       }
@@ -144,9 +148,13 @@ export function HomeFeatureShowcase() {
       return;
     }
 
+    let lastStepAt = performance.now();
+
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
+      const stageWidth = stageRef.current?.clientWidth || 1040;
+      const isCompact = stageWidth < 680;
 
       if (manualTargetAngleRef.current !== null) {
         const diff = shortestDeltaRad(angleRef.current, manualTargetAngleRef.current);
@@ -154,12 +162,26 @@ export function HomeFeatureShowcase() {
         if (Math.abs(diff) < 0.004) {
           angleRef.current = manualTargetAngleRef.current;
           manualTargetAngleRef.current = null;
+          lastStepAt = now;
         }
-      } else if (pointerActiveRef.current) {
+      } else if (pointerActiveRef.current && !isCompact) {
         // Cursor steers smoothly across the circular orbit without harsh snapping.
         const steerTarget = -pointerNormXRef.current * Math.PI * 0.9;
         const diff = shortestDeltaRad(angleRef.current, steerTarget);
         angleRef.current += diff * Math.min(1, dt * 5.2);
+      } else if (isCompact) {
+        // Hold active card centered on mobile and glide briskly between cards every 4.5s.
+        const restAngle = -activeRef.current * STEP_RAD;
+        const restDiff = shortestDeltaRad(angleRef.current, restAngle);
+        if (Math.abs(restDiff) > 0.004) {
+          angleRef.current += restDiff * Math.min(1, dt * 8.5);
+        } else if (now - lastStepAt > 4500) {
+          const next = wrapIndex(activeRef.current + 1);
+          activeRef.current = next;
+          setActive(next);
+          manualTargetAngleRef.current = -next * STEP_RAD;
+          lastStepAt = now;
+        }
       } else {
         angleRef.current -= ORBIT_SPEED_RAD_PER_SEC * dt;
       }

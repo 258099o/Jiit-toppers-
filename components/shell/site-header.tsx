@@ -6,11 +6,11 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { ShellViewer } from '@/lib/auth/viewer';
-import { dashboardNav, primaryNav, navGroups } from '@/lib/site/nav';
+import { dashboardNav, navGroups, type NavItem } from '@/lib/site/nav';
 import { Menu } from '@/components/ui/interactive';
 import { initials } from '@/components/ui/display';
 import dynamic from 'next/dynamic';
-import { NavGroups } from '@/components/shell/nav-groups';
+import { DockIcon } from './dock-icon';
 import { NavIcon } from './nav-icon';
 import { ThemeSelector, ThemeToggle } from './theme';
 import { HeaderGetApp } from './app-install';
@@ -21,8 +21,29 @@ const loadPalette = () => import('./command-palette').then(mod => mod.CommandPal
 const CommandPalette = dynamic(loadPalette);
 
 function isActive(pathname: string, href: string) {
+  if (href === '/') return pathname === '/';
   return pathname === href || pathname.startsWith(`${href}/`);
 }
+
+type DockEntry = {
+  href: string;
+  label: string;
+  icon: NavItem['icon'] | 'home';
+  desktopOnly?: boolean;
+};
+
+const BOTTOM_DOCK: DockEntry[] = [
+  { href: '/', label: 'Home', icon: 'home', desktopOnly: true },
+  { href: '/dashboard', label: 'Today', icon: 'dashboard' },
+  { href: '/timetable', label: 'Timetable', icon: 'timetable' },
+  { href: '/portal', label: 'Portal', icon: 'portal' },
+  { href: '/mess', label: 'Mess', icon: 'mess' },
+  { href: '/vault', label: 'Vault', icon: 'vault', desktopOnly: true },
+  { href: '/rooms', label: 'Rooms', icon: 'rooms', desktopOnly: true },
+  { href: '/calendar', label: 'Calendar', icon: 'calendar', desktopOnly: true },
+  { href: '/campus', label: 'Campus', icon: 'campus', desktopOnly: true },
+  { href: '/community', label: 'Community', icon: 'community', desktopOnly: true },
+];
 
 function useUnreadCount(enabled: boolean) {
   const [count, setCount] = useState(0);
@@ -145,24 +166,39 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
                     <stop offset="0%" stopColor="#f7d76a" />
                     <stop offset="100%" stopColor="#c99512" />
                   </linearGradient>
+                  <linearGradient id="jtLiveBeam" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#fef08a" stopOpacity="0" />
+                    <stop offset="45%" stopColor="#fff7c2" stopOpacity="1" />
+                    <stop offset="55%" stopColor="#fde047" stopOpacity="1" />
+                    <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
+                  </linearGradient>
                 </defs>
                 <path d="M4 3 H96 V50 C96 78 74 96 50 109 C26 96 4 78 4 50 Z" fill="url(#jtNavRim)" />
                 <path d="M12 11 H88 V50 C88 72 71 87 50 98 C29 87 12 72 12 50 Z" fill="url(#jtNavField)" />
                 <path d="M17 16 H83 V50 C83 69 68 82 50 92 C32 82 17 69 17 50 Z" stroke="#f4c84a" strokeOpacity="0.45" strokeWidth="1.5" />
                 <path d="M24 32 H46 V60 C46 69 40 72 34 72 C28 72 23 68 22 62 L30 60 C31 63 32 64 34 64 C36 64 37 63 37 60 V40 H24 Z" fill="#f7d76a" />
                 <path d="M52 32 H78 V40 H69.5 V72 H60.5 V40 H52 Z" fill="#f7d76a" />
+                <path
+                  className="jt-rim-trace"
+                  pathLength="100"
+                  d="M4.5 3.5 H95.5 V50 C95.5 77.5 74 95.5 50 108.5 C26 95.5 4.5 77.5 4.5 50 Z"
+                  stroke="url(#jtLiveBeam)"
+                  strokeWidth="4.2"
+                  strokeLinecap="round"
+                  strokeDasharray="24 76"
+                />
               </svg>
             </span>
             <span className="brand-name">JIIT Toppers<small>Student workspace</small></span>
           </Link>
 
-          <NavGroups pathname={pathname} />
+          <button type="button" className="search-trigger header-search-capsule" onClick={() => setPaletteOpen(true)} onPointerEnter={() => void loadPalette()} onFocus={() => void loadPalette()} aria-label="Search pages and actions" title="Search (Press /)">
+            <Search size={16} aria-hidden="true" />
+            <span className="search-label">Search courses, exams, rooms, mess…</span>
+            <kbd className="kbd header-search-kbd">/</kbd>
+          </button>
 
           <div className="header-actions">
-            <button type="button" className="search-trigger" onClick={() => setPaletteOpen(true)} onPointerEnter={() => void loadPalette()} onFocus={() => void loadPalette()} aria-label="Search pages and actions" title="Search">
-              <Search size={16} aria-hidden="true" />
-              <span className="search-label">Search</span>
-            </button>
             <HeaderGetApp />
             <Link href="/contact" className="icon-btn header-support" aria-label="Report a problem or get help" title="Report a problem">
               <LifeBuoy size={17} aria-hidden="true" />
@@ -285,19 +321,24 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
         )}
       </AnimatePresence>
 
-      <nav className="tabbar" aria-label="Quick navigation">
-        {[dashboardNav, ...primaryNav.filter(item => ['/portal', '/timetable', '/mess'].includes(item.href))].map(item => {
+      <nav className="tabbar" aria-label="Main dock navigation">
+        {BOTTOM_DOCK.map(item => {
           const active = isActive(pathname, item.href);
           return (
-            <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}>
+            <Link
+              key={item.href}
+              href={item.href}
+              className={item.desktopOnly ? 'dock-desktop-only' : undefined}
+              aria-current={active ? 'page' : undefined}
+            >
               {active && <motion.span layoutId="tabbar-indicator" className="tabbar-indicator" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
-              <NavIcon name={item.icon} size={19} />
-              <span>{item.label === 'Mess menu' ? 'Mess' : item.label === 'Study Vault' ? 'Vault' : item.label}</span>
+              <DockIcon name={item.icon} active={active} />
+              <span>{item.label}</span>
             </Link>
           );
         })}
         <a href="#mobile-drawer" onClick={event => { event.preventDefault(); setDrawerOpen(true); }} aria-label="More sections">
-          <MenuIcon size={19} aria-hidden="true" />
+          <DockIcon name="more" />
           <span>More</span>
         </a>
       </nav>
