@@ -269,7 +269,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
       submissionKey.current = null;
       setLinks([{ title: '', url: '' }]);
       setSubjectName('');
-      showNotice('Google Drive links submitted. They will appear after admin approval.');
+      showNotice(data.listed ? 'Shared. Your links are in the Study Vault now.' : 'Google Drive links submitted. They will appear after admin approval.');
       await refresh();
     } catch (caught) {
       showError(caught instanceof Error ? caught.message : 'Submission failed.');

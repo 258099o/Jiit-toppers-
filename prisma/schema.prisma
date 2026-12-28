@@ -16,6 +16,7 @@ enum DataTrust {
 
 enum UserRole {
   STUDENT
+  CONTRIBUTOR
   MODERATOR
   ADMIN
 }

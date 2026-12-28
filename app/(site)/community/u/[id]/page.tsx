@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { ROLE_INFO } from '@/lib/auth/roles.mjs';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, MessagesSquare } from 'lucide-react';
@@ -20,14 +21,14 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="container container-narrow stack stack-lg">
-      <Link href="/community" className="link-arrow small"><ArrowLeft size={14} aria-hidden="true" /> Back to community</Link>
+      <Link href="/community" className="link-arrow small on-sky"><ArrowLeft size={14} aria-hidden="true" /> Back to community</Link>
       <header className="card row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start', gap: 16 }}>
         <Avatar name={profile.name} size="lg" />
         <div className="stack stack-sm">
           <h1 className="h3">{profile.name ?? 'JIIT student'}</h1>
           {profile.college && <VerifiedBadge />}
           <p className="small muted">
-            {profile.role === 'ADMIN' ? 'Admin · ' : profile.role === 'MODERATOR' ? 'Moderator · ' : ''}
+            {profile.role !== 'STUDENT' && `${ROLE_INFO[profile.role].label} · `}
             {profile.admissionYear ? `Batch of ${profile.admissionYear} · ` : ''}joined {formatDate(profile.createdAt, { month: 'long', year: 'numeric' })}
           </p>
           {profile.bio && <p className="small" style={{ whiteSpace: 'pre-line' }}>{profile.bio}</p>}
