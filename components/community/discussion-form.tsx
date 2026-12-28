@@ -12,13 +12,13 @@ type Category = keyof typeof CATEGORY_LABEL;
 type Initial = { id: string; title: string; body: string; category: Category; tags: string[] };
 
 /** Create a thread, or edit one you wrote (pass `initial`). */
-export function DiscussionForm({ initial, onDone }: { initial?: Initial; onDone?: () => void }) {
+export function DiscussionForm({ initial, startTags = [], onDone }: { initial?: Initial; startTags?: string[]; onDone?: () => void }) {
   const router = useRouter();
   const toast = useToast();
   const [title, setTitle] = useState(initial?.title ?? '');
   const [body, setBody] = useState(initial?.body ?? '');
   const [category, setCategory] = useState<Category>(initial?.category ?? 'QUESTION');
-  const [tags, setTags] = useState(initial?.tags.join(', ') ?? '');
+  const [tags, setTags] = useState((initial?.tags ?? startTags).join(', '));
   const [saving, setSaving] = useState(false);
   const createIdempotencyKey = useRef<string | null>(null);
   const [error, setError] = useState('');
