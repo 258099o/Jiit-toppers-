@@ -70,3 +70,50 @@ jobs:
           if [[ -f /tmp/jiit-toppers-next.pid ]]; then
             kill "$(cat /tmp/jiit-toppers-next.pid)" 2>/dev/null || true
           fi
+
+  # Browser journeys, in parallel with `check` so it takes no longer than before.
+  # Everything here is made up for the run: the database is thrown away with the
+  # job, and playwright.config.mjs stands in for the sign-in service and Google.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: jiit_toppers_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/jiit_toppers_e2e?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/jiit_toppers_e2e?schema=public
+      E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/jiit_toppers_e2e?schema=public
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Keep the report when a journey fails
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
