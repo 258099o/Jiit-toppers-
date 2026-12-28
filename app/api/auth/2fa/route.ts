@@ -7,19 +7,18 @@ import {
   hashSecretArgon2id,
   verifyTotpCode,
 } from '@/lib/auth/crypto-hardening.mjs';
+import { checkSecondCode, givePass, mayGuessCode } from '@/lib/auth/two-factor';
+import { readSetup, TWO_FACTOR_COOKIE, TWO_FACTOR_KEY as ACTIVE_KEY, TWO_FACTOR_PENDING_KEY as PENDING_KEY } from '@/lib/auth/two-factor-pass.mjs';
 import { databaseUnavailable, guard, jsonNoStore, parseBody, trackApiTiming, withTimeout } from '@/lib/http/api';
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const ACTIVE_KEY = 'security:2fa';
-const PENDING_KEY = 'security:2fa:pending';
-
 const TwoFactorActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('enroll') }),
   z.object({ action: z.literal('verify'), code: z.string().trim().regex(/^\d{6}$/, 'Enter a 6-digit authenticator code') }),
-  z.object({ action: z.literal('disable'), code: z.string().trim().regex(/^\d{6}$/, 'Enter a 6-digit authenticator code') }),
+  z.object({ action: z.literal('disable'), code: z.string().trim().min(6).max(32) }),
 ]);
 
 type StoredTwoFactor = {
@@ -65,6 +64,7 @@ export async function POST(request: NextRequest) {
 
     const userId = checked.user.id;
     const now = new Date();
+    if (body.data.action !== 'enroll' && !(await mayGuessCode(userId))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
 
     if (body.data.action === 'enroll') {
       const secret = generateTotpSecret();
@@ -124,7 +124,9 @@ export async function POST(request: NextRequest) {
         '2fa.activate',
       );
 
-      return jsonNoStore({ ok: true, enabled: true, enrolledAt: record.enrolledAt, recoveryCode });
+      const response = jsonNoStore({ ok: true, enabled: true, enrolledAt: record.enrolledAt, recoveryCode });
+      givePass(request, response, userId, record.enrolledAt);
+      return response;
     }
 
     // Disable 2FA
@@ -138,22 +140,17 @@ export async function POST(request: NextRequest) {
     );
     if (!existing) return jsonNoStore({ error: 'TWO_FACTOR_NOT_ENABLED' }, 400);
 
-    let secret = '';
-    try {
-      secret = (JSON.parse(existing.value) as Partial<StoredTwoFactor>).secret ?? '';
-    } catch {
-      return jsonNoStore({ error: 'INVALID_2FA_STATE' }, 400);
-    }
-
-    if (!verifyTotpCode(secret, body.data.code)) {
-      return jsonNoStore({ error: 'INVALID_TOTP_CODE' }, 400);
-    }
+    const setup = readSetup(existing.value);
+    if (typeof setup === 'string') return jsonNoStore({ error: 'INVALID_2FA_STATE' }, 409);
+    if (!checkSecondCode(setup, body.data.code)) return jsonNoStore({ error: 'INVALID_TOTP_CODE' }, 400);
 
     await withTimeout(
       prisma.userSyncItem.deleteMany({ where: { userId, key: { in: [ACTIVE_KEY, PENDING_KEY] } } }),
       4000,
       '2fa.disable',
     );
-    return jsonNoStore({ ok: true, enabled: false });
+    const response = jsonNoStore({ ok: true, enabled: false });
+    response.cookies.delete(TWO_FACTOR_COOKIE);
+    return response;
   });
 }

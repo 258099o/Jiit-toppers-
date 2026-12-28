@@ -32,6 +32,51 @@ export function useRecentFiles() {
   return { recentIds, remember, clear };
 }
 
+const SHELF_KEY = 'jiit-toppers:vault-shelf:v1';
+const DONE_KEY = 'jiit-toppers:vault-done:v1';
+/** Kept on this device only: a convenience, not something to carry around. */
+const RECENT_SUBJECTS_KEY = 'jiit-toppers:vault-recent-subjects:v1';
+const NOTHING_DONE: Record<string, string[]> = {};
+const isDoneMap = (value: unknown): value is Record<string, string[]> => typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every(isIdList);
+
+/** Subjects the student keeps at the top of the vault. */
+export function useShelf() {
+  const [shelf, setShelf] = useLocalStorageState<string[]>(SHELF_KEY, NONE, isIdList);
+  const toggle = useCallback((slug: string) => setShelf(prev => (prev.includes(slug) ? prev.filter(entry => entry !== slug) : [...prev, slug].slice(-24))), [setShelf]);
+  return { shelf, isPinned: (slug: string) => shelf.includes(slug), toggle };
+}
+
+/** Subjects visited lately, newest first. */
+export function useRecentSubjects() {
+  const [recentSubjects, setRecent] = useLocalStorageState<string[]>(RECENT_SUBJECTS_KEY, NONE, isIdList);
+  const visit = useCallback((slug: string) => setRecent(prev => [slug, ...prev.filter(entry => entry !== slug)].slice(0, 8)), [setRecent]);
+  return { recentSubjects, visit };
+}
+
+/** Files the student has ticked off, by subject. */
+export function useDoneFiles() {
+  const [done, setDone] = useLocalStorageState<Record<string, string[]>>(DONE_KEY, NOTHING_DONE, isDoneMap);
+  const doneIn = (slug: string) => (Object.hasOwn(done, slug) ? done[slug] : NONE);
+  const toggle = useCallback((slug: string, id: string) => setDone(prev => {
+    const list = Object.hasOwn(prev, slug) ? prev[slug] : NONE;
+    const next = list.includes(id) ? list.filter(entry => entry !== id) : [...list, id].slice(-500);
+    const { [slug]: _old, ...rest } = prev;
+    return next.length ? { ...rest, [slug]: next } : rest;
+  }), [setDone]);
+  return { doneIn, toggle };
+}
+
+/** Counts towards "Popular this week": once per subject per visit, and without saying who. */
+export function countOpen(slug: string) {
+  if (!slug) return;
+  try {
+    const key = `jt-open:${slug}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+    navigator.sendBeacon('/api/vault/opens', new Blob([JSON.stringify({ slug })], { type: 'application/json' }));
+  } catch { /* Private browsing: not counted. */ }
+}
+
 export const fileSize = (bytes: number | null) => (bytes === null ? null : bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB`);
 
 /** What the browser can show in a frame here, or null when the file should open in its own tab. */

@@ -2,14 +2,14 @@ import 'server-only';
 
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
 import { loadCatalogue } from '@/lib/resources/catalogue.mjs';
-import { STUDY_CATALOG } from '@/lib/study/catalog.mjs';
+import { STUDY_CATALOG, publicCode } from '@/lib/study/catalog.mjs';
 import { VAULT_KINDS, type VaultExam, type VaultKind } from '@/lib/vault/classify.mjs';
 import { subjectSlug, type VaultItem } from '@/lib/vault/query.mjs';
 
 const TTL_MS = 60_000;
 let cached: { at: number; value: Promise<VaultIndex> } | null = null;
 
-export type VaultIndex = { items: VaultItem[]; /** False when part of the library could not be read. */ complete: boolean };
+export type VaultIndex = { items: VaultItem[]; /** Curated, link-shared files anyone may browse without signing in. */ open: VaultItem[]; /** False when part of the library could not be read. */ complete: boolean };
 
 export function clearVaultIndex() { cached = null; }
 
@@ -21,6 +21,8 @@ export function driveIdIn(link: string | null) {
 }
 
 const base = { year: null, exam: null, campus: null, size: null, mime: null, credit: null, download: null, helpful: 0 } as const;
+/** Link-shared Drive files can be saved directly; Google Docs and folders cannot. */
+const downloadOf = (link: string) => { const id = link.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,})/)?.[1]; return id ? `https://drive.google.com/uc?export=download&id=${id}` : null; };
 const yearIn = (title: string) => { const match = title.match(/(?<!\d)(20[0-3]\d)(?!\d)/); return match ? Number(match[1]) : null; };
 
 async function driveItems(): Promise<{ item: VaultItem; driveId: string }[]> {
@@ -53,15 +55,15 @@ async function studentItems(): Promise<VaultItem[]> {
 
 function curatedItems(): VaultItem[] {
   return STUDY_CATALOG.flatMap(entry => (entry.links ?? []).map((link, index): VaultItem => ({
-    ...base, id: `c_${driveIdIn(link.url) ?? `${entry.code}-${index}`}`, source: 'catalogue', title: link.title, kind: kindOf(link.kind), subject: entry.name, subjectSlug: subjectSlug(entry.name), code: entry.code,
-    semester: entry.semester, branches: entry.branches ?? [], year: yearIn(link.title), addedAt: 0, credit: link.credit ?? null, href: link.url,
+    ...base, id: `c_${driveIdIn(link.url) ?? `${entry.code}-${index}`}`, source: 'catalogue', title: link.title, kind: kindOf(link.kind), subject: entry.name, subjectSlug: subjectSlug(entry.name), code: publicCode(entry.code),
+    semester: entry.semester, branches: entry.branches ?? [], year: yearIn(link.title), addedAt: 0, credit: link.credit ?? null, href: link.url, download: downloadOf(link.url),
   })));
 }
 
 async function publishedItems(): Promise<VaultItem[]> {
   return (await loadCatalogue()).map(entry => ({
     ...base, id: `p_${entry.id}`, source: 'catalogue', title: entry.title, kind: kindOf(entry.category), subject: entry.subject, subjectSlug: subjectSlug(entry.subject), code: null,
-    semester: entry.semester, branches: [], year: yearIn(entry.title), addedAt: 0, credit: entry.uploaderName, href: entry.driveUrl,
+    semester: entry.semester, branches: [], year: yearIn(entry.title), addedAt: 0, credit: entry.uploaderName, href: entry.driveUrl, download: downloadOf(entry.driveUrl),
   }));
 }
 
@@ -76,17 +78,19 @@ async function build(): Promise<VaultIndex> {
     db ? read(() => prisma.vaultVote.groupBy({ by: ['itemId'], _count: { _all: true } }), []) : [],
   ]);
   const helpful = new Map(votes.map(vote => [vote.itemId, vote._count._all]));
-  const seen = new Set<string>();
-  const items: VaultItem[] = [];
   // Student uploads first, so whoever shared a file keeps the credit for it.
-  const linked = [...student, ...published, ...curatedItems()].map(item => ({ item, driveId: driveIdIn(item.href) }));
-  for (const { item, driveId } of [...linked, ...drive]) {
-    const key = driveId ?? item.id;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    items.push({ ...item, helpful: helpful.get(item.id) ?? 0 });
-  }
-  return { items, complete };
+  const withId = (item: VaultItem) => ({ item, driveId: driveIdIn(item.href) });
+  const once = (entries: { item: VaultItem; driveId: string | null }[]) => {
+    const seen = new Set<string>();
+    return entries.flatMap(({ item, driveId }) => {
+      const key = driveId ?? item.id;
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [{ ...item, helpful: helpful.get(item.id) ?? 0 }];
+    });
+  };
+  const listed = [...published, ...curatedItems()].map(withId);
+  return { items: once([...student.map(withId), ...listed, ...drive]), open: once(listed), complete };
 }
 
 /** Every file students may see, from Drive, the curated list and approved uploads. Shared by all requests for a minute. */

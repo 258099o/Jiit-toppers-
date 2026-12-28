@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     if (!parsed.ok) return parsed.response;
     try {
       const application = await prisma.$transaction(async tx => {
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`application-quota:${auth.user.id}`}))`;
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`application-quota:${auth.user.id}`})) IS NOT NULL AS locked`;
         const count = await tx.jobApplication.count({ where: { userId: auth.user.id } });
         if (count >= 300) return null;
         return tx.jobApplication.create({ data: { ...parsed.data, userId: auth.user.id }, select: applicationSelect });

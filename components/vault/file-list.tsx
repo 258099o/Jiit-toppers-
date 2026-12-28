@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Bookmark, BookmarkCheck, Download, ExternalLink, FileText, ThumbsUp } from 'lucide-react';
+import { Bookmark, BookmarkCheck, CircleCheck, Circle, Download, ExternalLink, FileText, ThumbsUp } from 'lucide-react';
 import { useState } from 'react';
 import { Dialog } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/toast';
@@ -10,7 +10,7 @@ import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
 import { branchByCode } from '@/lib/study/branches.mjs';
 import { EXAM_LABEL, VAULT_KIND_LABEL } from '@/lib/vault/classify.mjs';
 import type { VaultItem } from '@/lib/vault/query.mjs';
-import { fileSize, previewSource, useRecentFiles, useSavedFiles } from './use-vault';
+import { countOpen, fileSize, previewSource, useDoneFiles, useRecentFiles, useSavedFiles } from './use-vault';
 
 /** One line describing a file. Only says what is known. */
 function describe(item: VaultItem, hideSubject: boolean) {
@@ -22,20 +22,22 @@ function describe(item: VaultItem, hideSubject: boolean) {
     item.exam ? EXAM_LABEL[item.exam] : null,
     item.year ? String(item.year) : null,
     fileSize(item.size),
-    item.credit ? `Shared by ${item.credit}` : null,
+    item.credit && item.credit !== 'JIIT Toppers' ? `Shared by ${item.credit}` : null,
   ].filter(Boolean).join(', ');
 }
 
 /** Files with open, save, download and helpful actions. Used by the library and the subject pages. */
-export function VaultFileList({ items, voted, hideSubject = false, label }: { items: VaultItem[]; voted: string[]; hideSubject?: boolean; label: string }) {
+export function VaultFileList({ items, voted, canVote = true, hideSubject = false, label }: { items: VaultItem[]; voted: string[]; /** Off for visitors, whose vote could not be counted once. */ canVote?: boolean; hideSubject?: boolean; label: string }) {
   const toast = useToast();
   const { isSaved, toggle } = useSavedFiles();
   const { remember } = useRecentFiles();
+  const { doneIn, toggle: toggleDone } = useDoneFiles();
   const [preview, setPreview] = useState<{ item: VaultItem; src: string } | null>(null);
   const [votes, setVotes] = useState<Record<string, { helpful: number; voted: boolean }>>({});
 
+  const used = (item: VaultItem) => { remember(item.id); countOpen(item.subjectSlug); };
   const open = (event: React.MouseEvent, item: VaultItem) => {
-    remember(item.id);
+    used(item);
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
     const src = previewSource(item, toDrivePreviewUrl(item.href));
     if (!src) return;
@@ -59,25 +61,31 @@ export function VaultFileList({ items, voted, hideSubject = false, label }: { it
           const saved = isSaved(item.id);
           const mark = votes[item.id] ?? { helpful: item.helpful, voted: voted.includes(item.id) };
           const meta = describe(item, hideSubject);
+          const done = doneIn(item.subjectSlug).includes(item.id);
           return (
-            <li key={item.id} className="list-item vault-file">
+            <li key={item.id} className="list-item vault-file" data-done={done || undefined}>
               <span className="icon-tile icon-tile-sm" aria-hidden="true"><FileText size={16} /></span>
               <div className="list-item-body">
                 <a className="list-item-title vault-file-title" href={item.href} target="_blank" rel="noopener noreferrer" onClick={event => open(event, item)}>{item.title}</a>
                 {!hideSubject && item.subject && (
                   <Link className="small vault-file-subject" href={`/vault/subject/${item.subjectSlug}`}>{item.subject}{item.code ? ` (${item.code})` : ''}</Link>
                 )}
-                <span className="list-item-meta">{VAULT_KIND_LABEL[item.kind]}{meta ? `, ${meta}` : ''}</span>
+                {(!hideSubject || meta) && <span className="list-item-meta">{[hideSubject ? null : VAULT_KIND_LABEL[item.kind], meta].filter(Boolean).join(', ')}</span>}
               </div>
               <div className="vault-file-actions">
-                <button type="button" className="btn btn-ghost btn-sm" aria-pressed={mark.voted} aria-label={`Helpful: ${item.title}${mark.helpful ? `, ${mark.helpful} so far` : ''}`} title="Mark as helpful" onClick={() => void vote(item)}>
+                {canVote && <button type="button" className="btn btn-ghost btn-sm" aria-pressed={mark.voted} aria-label={`Helpful: ${item.title}${mark.helpful ? `, ${mark.helpful} so far` : ''}`} title="Mark as helpful" onClick={() => void vote(item)}>
                   <ThumbsUp size={16} fill={mark.voted ? 'currentColor' : 'none'} aria-hidden="true" />{mark.helpful > 0 ? mark.helpful : null}
-                </button>
+                </button>}
+                {hideSubject && item.subjectSlug && (
+                  <button type="button" className="icon-btn" aria-pressed={done} aria-label={`${done ? 'Mark as not done' : 'Mark as done'}: ${item.title}`} title={done ? 'Mark as not done' : 'Mark as done'} onClick={() => toggleDone(item.subjectSlug, item.id)}>
+                    {done ? <CircleCheck size={17} aria-hidden="true" /> : <Circle size={17} aria-hidden="true" />}
+                  </button>
+                )}
                 <button type="button" className="icon-btn" aria-pressed={saved} aria-label={`${saved ? 'Remove from saved' : 'Save'}: ${item.title}`} title={saved ? 'Remove from saved' : 'Save for later'} onClick={() => toggle(item.id)}>
                   {saved ? <BookmarkCheck size={17} aria-hidden="true" /> : <Bookmark size={17} aria-hidden="true" />}
                 </button>
                 {item.download && (
-                  <a className="icon-btn" href={item.download} target="_blank" rel="noopener noreferrer" aria-label={`Download: ${item.title}`} title="Download" onClick={() => remember(item.id)}><Download size={17} aria-hidden="true" /></a>
+                  <a className="icon-btn" href={item.download} target="_blank" rel="noopener noreferrer" aria-label={`Download: ${item.title}`} title="Download" onClick={() => used(item)}><Download size={17} aria-hidden="true" /></a>
                 )}
               </div>
             </li>

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { isPasswordPath } from '@/lib/auth/google-flow.mjs';
 import { getNeonAuth } from '@/lib/auth/neon';
 import { allowAsync } from '@/lib/server/ip-throttle';
 
@@ -11,6 +12,7 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
 /** Same-origin proxy to Neon Auth, so session cookies stay first-party with rate limits. */
 function forward(method: Method) {
   return async (request: Request, context: Context) => {
+    if (isPasswordPath((await context.params).path)) return NextResponse.json({ error: 'PASSWORD_SIGN_IN_OFF' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
     if (method !== 'GET') {
       const nextReq = request as unknown as NextRequest;
       if (!(await allowAsync(`auth:${method}`, nextReq, 40, 60_000))) {

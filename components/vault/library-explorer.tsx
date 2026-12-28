@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { BookOpen, SearchX } from 'lucide-react';
+import { BookOpen, SearchX, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { EmptyState, Skeleton } from '@/components/ui/display';
 import { Button, Pagination, SearchInput } from '@/components/ui/interactive';
@@ -28,6 +28,7 @@ export function LibraryExplorer({ initialQuery = '', kind, mySemester = null }: 
   const [view, setView] = useState<View>('all');
   const [paging, setPaging] = useState({ page: 1, key: '' });
   const [retry, setRetry] = useState(0);
+  const [more, setMore] = useState(false);
   const [answer, setAnswer] = useState<{ key: string; data?: Response; error?: string }>({ key: '' });
   const topRef = useRef<HTMLDivElement | null>(null);
   const { savedIds } = useSavedFiles();
@@ -73,6 +74,7 @@ export function LibraryExplorer({ initialQuery = '', kind, mySemester = null }: 
   const count = (group: 'semester' | 'branch' | 'campus' | 'year' | 'kind', value: string | number) => facets?.[group][value];
   const option = (text: string, amount: number | undefined) => (amount ? `${text} (${amount})` : text);
   const empty = data?.libraryTotal === 0;
+  const narrowed = (['semester', 'branch', 'campus', 'year'] as const).filter(name => filters[name] !== '').length;
 
   return (
     <div className="stack vault-library" aria-busy={loading} ref={topRef}>
@@ -92,34 +94,35 @@ export function LibraryExplorer({ initialQuery = '', kind, mySemester = null }: 
                   {VAULT_KINDS.filter(value => count('kind', value) || filters.kind === value).map(value => <option key={value} value={value}>{option(VAULT_KIND_LABEL[value], count('kind', value))}</option>)}
                 </select>
               )}
-              {has('semester') && (
+              {more && has('semester') && (
                 <select className="select select-sm" aria-label="Semester" value={filters.semester} onChange={event => set('semester', event.target.value)}>
                   <option value="">Every semester</option>
                   {[1, 2, 3, 4, 5, 6, 7, 8].map(value => <option key={value} value={value}>{option(`Semester ${value}${value === mySemester ? ' (yours)' : ''}`, count('semester', value))}</option>)}
                 </select>
               )}
-              {has('branch') && (
+              {more && has('branch') && (
                 <select className="select select-sm" aria-label="Branch" value={filters.branch} onChange={event => set('branch', event.target.value)}>
                   <option value="">Every branch</option>
                   {BRANCHES.map(branch => <option key={branch.code} value={branch.code}>{option(branch.short, count('branch', branch.code))}</option>)}
                 </select>
               )}
-              {has('campus') && (
+              {more && has('campus') && (
                 <select className="select select-sm" aria-label="Campus" value={filters.campus} onChange={event => set('campus', event.target.value)}>
                   <option value="">Both campuses</option>
                   {['62', '128'].map(value => <option key={value} value={value}>{option(`Sector ${value}`, count('campus', value))}</option>)}
                 </select>
               )}
-              {has('year') && (
+              {more && has('year') && (
                 <select className="select select-sm" aria-label="Year" value={filters.year} onChange={event => set('year', event.target.value)}>
                   <option value="">Every year</option>
                   {[...new Set([...Object.keys(facets?.year ?? {}), ...(filters.year ? [filters.year] : [])])].sort((a, b) => Number(b) - Number(a)).map(value => <option key={value} value={value}>{option(value, count('year', value))}</option>)}
                 </select>
               )}
-              <select className="select select-sm" aria-label="Sort by" value={filters.sort} onChange={event => set('sort', event.target.value)}>
+              <Button variant="ghost" size="sm" aria-expanded={more} onClick={() => setMore(value => !value)}><SlidersHorizontal size={15} aria-hidden="true" /> {more ? 'Fewer filters' : `More filters${narrowed ? ` (${narrowed} on)` : ''}`}</Button>
+              {more && <select className="select select-sm" aria-label="Sort by" value={filters.sort} onChange={event => set('sort', event.target.value)}>
                 <option value="">{search ? 'Best match' : view === 'all' ? 'Newest first' : 'Latest first'}</option>
                 {Object.entries(SORT_LABEL).filter(([value]) => value !== 'newest' || search || view !== 'all').map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-              </select>
+              </select>}
         </div>
       )}
 

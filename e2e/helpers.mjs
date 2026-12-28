@@ -24,7 +24,11 @@ export async function signIn(page, email, next = '/dashboard') {
 /** Collects anything that would show up as broken in the browser console. */
 export function watchForErrors(page) {
   const problems = [];
-  page.on('pageerror', error => problems.push(`Uncaught: ${error.message}`));
+  page.on('pageerror', error => {
+    // Chrome reports this when a journey leaves a page while its fade is still running; the page itself is fine.
+    if (/^Transition was (aborted|skipped)/.test(error.message)) return;
+    problems.push(`Uncaught: ${error.message}`);
+  });
   page.on('response', response => {
     if (response.status() >= 500 && new URL(response.url()).hostname === 'localhost') problems.push(`${response.status()} ${new URL(response.url()).pathname}`);
   });

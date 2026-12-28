@@ -1,7 +1,9 @@
 import 'server-only';
 
 import { cookies } from 'next/headers';
+import type { NextRequest, NextResponse } from 'next/server';
 import { getNeonAuth, neonAuthConfigured } from './neon';
+import { TWO_FACTOR_COOKIE } from './two-factor-pass.mjs';
 
 export type AuthProvider = 'neon';
 
@@ -98,4 +100,15 @@ export function isAuthCookie(name: string) {
     name.includes('neon-auth') ||
     name.includes('neon_auth')
   );
+}
+
+/**
+ * Removes every sign-in cookie from this browser. Browsers ignore changes to a
+ * `__Secure-` cookie that do not say Secure themselves, so a bare delete would
+ * leave the student signed in.
+ */
+export function clearSignInCookies(request: NextRequest, response: NextResponse) {
+  for (const { name } of request.cookies.getAll()) {
+    if (isAuthCookie(name) || name === TWO_FACTOR_COOKIE) response.cookies.set(name, '', { path: '/', maxAge: 0, httpOnly: true, secure: true, sameSite: 'lax' });
+  }
 }

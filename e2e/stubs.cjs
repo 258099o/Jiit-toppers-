@@ -5,7 +5,7 @@
  * Drive) and answers every other outside request with an outage, so the run is repeatable
  * and never touches a real account. The app itself has no test mode.
  */
-const { randomUUID } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 
 const AUTH_HOST = 'auth.e2e.test';
 const CODE = '424242';
@@ -15,6 +15,23 @@ const sessions = new Map();
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 const cookieOf = headers => new Headers(headers).get('cookie')?.match(new RegExp(`${TOKEN_COOKIE.replace(/\./g, '\\.')}=([^;]+)`))?.[1];
 
+function startSession(email, name = '') {
+  const now = new Date().toISOString();
+  const user = { id: `e2e-${createHash('sha256').update(email).digest('hex').slice(0, 40)}`, email, emailVerified: true, name, image: null, createdAt: now, updatedAt: now };
+  const token = randomUUID();
+  const session = { id: randomUUID(), userId: user.id, token, expiresAt: new Date(Date.now() + 7 * 864e5).toISOString(), createdAt: now, updatedAt: now, ipAddress: '', userAgent: '' };
+  sessions.set(token, { session, user });
+  return json({ token, user }, 200, { 'set-cookie': `${TOKEN_COOKIE}=${token}; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=Lax` });
+}
+
+/** Google's answer to a sign-in code. The journey packs what Google would know about the attempt into the code. */
+function signInToken(form) {
+  const attempt = JSON.parse(Buffer.from(form.get('code').slice('signin-'.length), 'base64url').toString());
+  if (createHash('sha256').update(form.get('code_verifier') ?? '').digest('base64url') !== attempt.challenge) return json({ error: 'invalid_grant' }, 400);
+  const claims = { iss: 'https://accounts.google.com', aud: form.get('client_id'), exp: Math.floor(Date.now() / 1000) + 3600, email_verified: true, email: attempt.email, name: attempt.name, nonce: attempt.nonce };
+  return json({ access_token: 'unused', expires_in: 3600, id_token: `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s` });
+}
+
 function auth(url, method, headers, body) {
   const path = url.pathname.replace(/^\/neondb\/auth/, '');
   const id = cookieOf(headers);
@@ -22,12 +39,15 @@ function auth(url, method, headers, body) {
   if (path === '/sign-in/email-otp' && method === 'POST') {
     const { email, otp } = JSON.parse(body);
     if (otp !== CODE) return json({ code: 'INVALID_OTP', message: 'Invalid OTP' }, 400);
-    const now = new Date().toISOString();
-    const user = { id: `e2e-${Buffer.from(email).toString('hex').slice(0, 40)}`, email, emailVerified: true, name: '', image: null, createdAt: now, updatedAt: now };
-    const token = randomUUID();
-    const session = { id: randomUUID(), userId: user.id, token, expiresAt: new Date(Date.now() + 7 * 864e5).toISOString(), createdAt: now, updatedAt: now, ipAddress: '', userAgent: '' };
-    sessions.set(token, { session, user });
-    return json({ token, user }, 200, { 'set-cookie': `${TOKEN_COOKIE}=${token}; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=Lax` });
+    return startSession(email);
+  }
+  // Like the real service: only this site may ask, and only with a Google token made for its client.
+  if (path === '/sign-in/social' && method === 'POST') {
+    const { provider, idToken } = JSON.parse(body);
+    if (!/^http:\/\/localhost:\d+$/.test(new Headers(headers).get('origin') ?? '')) return json({ code: 'INVALID_ORIGIN' }, 403);
+    const claims = JSON.parse(Buffer.from(idToken.token.split('.')[1], 'base64url').toString());
+    if (provider !== 'google' || claims.aud !== 'e2e-signin-client') return json({ code: 'INVALID_TOKEN' }, 401);
+    return startSession(claims.email, claims.name);
   }
   if (path === '/get-session') return json(sessions.get(id) ?? null);
   if (path === '/sign-out') {
@@ -104,8 +124,13 @@ globalThis.fetch = async function e2eFetch(input, init = {}) {
   const method = (init.method ?? request?.method ?? 'GET').toUpperCase();
   const headers = init.headers ?? request?.headers;
   if (url.hostname === AUTH_HOST) return auth(url, method, headers, init.body ? await new Response(init.body).text() : request ? await request.text() : '');
+  if (url.hostname === 'oauth2.googleapis.com' && url.pathname === '/token') {
+    const form = new URLSearchParams(String(init.body));
+    if (form.get('code')?.startsWith('signin-')) return signInToken(form);
+  }
   if (url.hostname === 'oauth2.googleapis.com' || (url.hostname === 'www.googleapis.com' && url.pathname.startsWith('/drive/v3'))) return google(url, headers);
   if (['127.0.0.1', 'localhost'].includes(url.hostname)) return realFetch(input, init);
+  if (url.hostname === 'api.open-meteo.com') return json({ current: { time: '2026-01-15T12:00', temperature_2m: 18, weather_code: 0, cloud_cover: 5, is_day: 1, visibility: 9000, precipitation: 0, wind_speed_10m: 6 }, daily: { sunrise: ['2026-01-15T07:15'], sunset: ['2026-01-15T17:45'] } });
   if (url.hostname === 'raw.githubusercontent.com') return json({ schemaVersion: 1, resources: [] });
   return json({ error: 'Outside services are off during the end-to-end run.' }, 503);
 };

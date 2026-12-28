@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { AlertTriangle, Lock, LogIn, Settings2 } from 'lucide-react';
 import type { Viewer } from '@/lib/auth/viewer';
+import { TwoFactorChallenge } from './two-factor-challenge';
 
 /**
  * Explains why personal data is not shown: signed out, auth not configured,
@@ -43,6 +44,7 @@ export function ViewerGate({ viewer, next, feature, action }: { viewer: Viewer; 
       </div>
     );
   }
+  if (viewer.problem === 'TWO_FACTOR_REQUIRED') return <TwoFactorChallenge />;
   if (!viewer.user) {
     const copy = viewer.problem === 'VERIFIED_EMAIL_REQUIRED'
       ? 'Verify your email address to use personal features.'

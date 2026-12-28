@@ -6,7 +6,8 @@ import { daylightFor, type Weather } from '@/lib/world/sky.mjs';
 import { istHour, lampShare, townActivity } from '@/lib/world/town-clock.mjs';
 import { buildCityDetails, buildFestivals, buildRain, buildVillagers, inHouse, type HouseSpot } from './life';
 import { buildMobs } from './mobs';
-import { facadeTexture, plasterTexture, prng, puffTexture, rockTexture, roofTexture, sandTexture, sandstoneTexture, triplanar } from './textures';
+import { createPace } from '@/lib/world/pace.mjs';
+import { facadeTexture, paintTextures, plasterTexture, prng, puffTexture, rockTexture, roofTexture, sandTexture, sandstoneTexture, triplanar } from './textures';
 
 /**
  * The 3D fort behind every page: a grey-stone castle of the old kingdoms, with
@@ -45,7 +46,13 @@ export type FortWorld = {
   dispose: () => void;
 };
 
-type Options = { canvas: HTMLCanvasElement; sky: SkyState; still: boolean; station: string; lowPower: boolean; life?: boolean };
+type Options = {
+  canvas: HTMLCanvasElement; sky: SkyState; still: boolean; station: string; lowPower: boolean; life?: boolean;
+  /** The first picture is on the canvas. */
+  onReady?: () => void;
+  /** This device cannot animate the fort and keep the page smooth; it has become a still picture. */
+  onTooSlow?: () => void;
+};
 
 const v3 = (p: Vec3) => new THREE.Vector3(p[0], p[1], p[2]);
 
@@ -66,10 +73,12 @@ const LOOK = {
   night: { fog: '#162445', fogDensity: 0.0018, exposure: 1.24, env: 1.15, light: '#cadcff', intensity: 1.85, windows: 2.25, brazier: 115 },
 };
 
-export function createFortWorld({ canvas, sky: initialSky, still, station, lowPower, life = true }: Options): FortWorld {
+export function createFortWorld({ canvas, sky: initialSky, still, station, lowPower, life = true, onReady, onTooSlow }: Options): FortWorld {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower && window.devicePixelRatio < 2, powerPreference: lowPower ? 'low-power' : 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, lowPower ? 0.85 : 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // Reading each shader's log back stops the page until the graphics driver has finished with it.
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== 'production';
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = !lowPower;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1200,13 +1209,18 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   const lifeFps = lowPower ? 20 : 30;
   const alive = () => lifeOn && !isStill;
   let scroll = 0;
+  let scrollMoved = false;
   const camPos = new THREE.Vector3();
   const camLook = new THREE.Vector3();
   const wantPos = new THREE.Vector3();
   const wantLook = new THREE.Vector3();
   let flight: { from: THREE.Vector3; fromLook: THREE.Vector3; start: number; duration: number } | null = null;
 
+  /** Measures the page, so it runs once per scroll or height change, not on every frame. */
   function readScroll() {
+    scrollMoved = false;
+    // A still fort is one picture per page: scrolling does not redraw it.
+    if (isStill) { scroll = 0; return; }
     const max = document.documentElement.scrollHeight - window.innerHeight;
     scroll = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
     if (currentStation !== 'home') return;
@@ -1258,6 +1272,8 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   const clock = new THREE.Timer();
   clock.connect(document);
   let running = false;
+  let compiled = false;
+  let disposed = false;
   // The first frame after load jumps straight to the right spot instead of flying there.
   let snap = true;
 
@@ -1268,7 +1284,10 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     return t * t * (3 - 2 * t);
   }
 
+  const pace = createPace();
+
   function draw() {
+    if (!compiled) return;
     const angle = gateOpen() * 1.55;
     if (angle !== lastGate) {
       lastGate = angle;
@@ -1277,10 +1296,16 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     for (const hinge of gateLeaves) hinge.rotation.y = hinge.userData.side * angle;
     camera.position.copy(camPos);
     camera.lookAt(camLook);
+    const started = performance.now();
     renderer.render(scene, camera);
+    pace.drew(performance.now() - started);
   }
 
   function tick() {
+    if (!isStill && pace.tooSlow(performance.now())) {
+      isStill = true;
+      onTooSlow?.();
+    }
     clock.update();
     const dt = Math.min(clock.getDelta(), 0.1);
     if (skyAnim) {
@@ -1294,7 +1319,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
       applySky(targetSky, curEl, curAz);
       if (t >= 1) skyAnim = null;
     }
-    readScroll();
+    if (scrollMoved || isStill) readScroll();
     target(wantPos, wantLook);
     if (isStill || snap) {
       snap = false;
@@ -1337,14 +1362,19 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   }
 
   function wake() {
-    if (running || document.hidden) return;
+    if (running || disposed || !compiled || document.hidden) return;
     running = true;
+    pace.rest();
     clock.reset();
     renderer.setAnimationLoop(tick);
   }
 
   // ---------------------------------------------------------------- events
-  const onScroll = () => { readScroll(); wake(); };
+  const onScroll = () => {
+    if (isStill) return;
+    scrollMoved = true;
+    wake();
+  };
   const onVisibility = () => {
     if (document.hidden) {
       renderer.setAnimationLoop(null);
@@ -1354,15 +1384,22 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
   const observer = new ResizeObserver(() => { resize(); draw(); wake(); });
   observer.observe(canvas);
   // Page content can change height after load (lazy sections, data arriving).
-  const layoutObserver = new ResizeObserver(() => { readScroll(); wake(); });
+  const layoutObserver = new ResizeObserver(onScroll);
   layoutObserver.observe(document.body);
   window.addEventListener('scroll', onScroll, { passive: true });
   document.addEventListener('visibilitychange', onVisibility);
 
   readScroll();
   target(camPos, camLook);
-  draw();
-  wake();
+  // Shaders are prepared off the main thread where the browser can; the painted sky shows until then.
+  const show = () => {
+    if (disposed) return;
+    compiled = true;
+    draw();
+    wake();
+    onReady?.();
+  };
+  void Promise.allSettled([renderer.compileAsync(scene, camera), paintTextures(() => disposed)]).then(show);
 
   return {
     setStation(key) {
@@ -1390,9 +1427,11 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     },
     setStill(value) {
       isStill = value;
+      readScroll();
       wake();
     },
     dispose() {
+      disposed = true;
       renderer.setAnimationLoop(null);
       clock.dispose();
       observer.disconnect();

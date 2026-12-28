@@ -62,6 +62,29 @@ const hex = (value: string) => {
 };
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
 
+/** Pictures still to be painted, each as a function that paints one row and says whether more remain. */
+let toPaint: Array<() => boolean> = [];
+const SLICE_MS = 6;
+
+/**
+ * Paints every waiting texture in short slices, giving the page a turn in
+ * between: all of them in one go would freeze a slow laptop for seconds.
+ */
+export async function paintTextures(cancelled: () => boolean) {
+  const jobs = toPaint;
+  toPaint = [];
+  for (const paintRow of jobs) {
+    let more = true;
+    while (more) {
+      const until = performance.now() + SLICE_MS;
+      while (more && performance.now() < until) more = paintRow();
+      await new Promise(resolve => window.setTimeout(resolve, 0));
+      if (cancelled()) return;
+    }
+  }
+}
+
+/** The texture is blank until `paintTextures` has run. */
 function paint(size: number, pixel: (x: number, y: number) => number[], maxAnisotropy: number) {
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -69,7 +92,8 @@ function paint(size: number, pixel: (x: number, y: number) => number[], maxAniso
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('2D canvas unavailable');
   const image = ctx.createImageData(size, size);
-  for (let y = 0; y < size; y += 1) {
+  let y = 0;
+  const paintRow = () => {
     for (let x = 0; x < size; x += 1) {
       const [r, g, b] = pixel(x, y);
       const i = (y * size + x) * 4;
@@ -78,8 +102,13 @@ function paint(size: number, pixel: (x: number, y: number) => number[], maxAniso
       image.data[i + 2] = Math.max(0, Math.min(255, b));
       image.data[i + 3] = 255;
     }
-  }
-  ctx.putImageData(image, 0, 0);
+    y += 1;
+    if (y < size) return true;
+    ctx.putImageData(image, 0, 0);
+    texture.needsUpdate = true;
+    return false;
+  };
+  toPaint.push(paintRow);
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
