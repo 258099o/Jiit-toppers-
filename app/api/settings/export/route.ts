@@ -1,5 +1,4 @@
 import { type NextRequest } from 'next/server';
-import { allowAsync } from '@/lib/server/ip-throttle';
 import { NextResponse } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore } from '@/lib/http/api';
 import { PRIVATE_KEY_PREFIX } from '@/lib/auth/two-factor-pass.mjs';
@@ -12,8 +11,7 @@ const json = (value: unknown) => JSON.stringify(value, (_key, v) => (typeof v ==
 
 /** Every record this student owns or authored, as one JSON download. */
 export async function GET(request: NextRequest) {
-  if (!(await allowAsync('settings:export', request, 5, 600000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  const auth = await guard(request);
+  const auth = await guard(request, { rateLimit: { scope: 'settings:export', max: 5, windowMs: 600_000 } });
   if (!auth.ok) return auth.response;
   const userId = auth.user.id;
 

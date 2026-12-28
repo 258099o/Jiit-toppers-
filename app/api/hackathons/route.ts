@@ -14,7 +14,7 @@ import { verifyHackathonUrlServer } from '@/lib/hackathon-url-check';
 import { validateHackathonSubmission } from '@/lib/hackathon-validation';
 import { withIdempotency } from '@/lib/http/idempotency';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { allowAsync, clientIp } from '@/lib/server/ip-throttle';
+import { clientIp, limitAddress, limitCaller } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,9 +27,8 @@ function jsonNoStore(body: unknown, status = 200) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!(await allowAsync('hackathons:get', request, 60, 60_000))) {
-    return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  }
+  const limited = await limitAddress('hackathons:get', request, 600, 60_000);
+  if (limited) return limited;
 
   try {
     const isAdmin = await isCurrentRequestAdmin();
@@ -68,11 +67,12 @@ export async function POST(request: NextRequest) {
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
-  if (!(await allowAsync('hackathons:submit', request, 8, 15 * 60_000))) {
-    return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  }
+  const crowded = await limitAddress('hackathons:submit', request, 160, 15 * 60_000);
+  if (crowded) return crowded;
 
   const appUser = await requireAppUser();
+  const over = await limitCaller('hackathons:submit', request, appUser.ok ? appUser.user.id : null, { account: 8, visitors: 24, windowMs: 15 * 60_000 });
+  if (over) return over;
   const actorKey = appUser.ok ? appUser.user.id : `ip:${clientIp(request)}`;
 
   return withIdempotency(request, actorKey, async () => {

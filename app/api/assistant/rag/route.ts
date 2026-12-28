@@ -1,8 +1,9 @@
 
 import { NextResponse, type NextRequest } from 'next/server';
+import { getViewer } from '@/lib/auth/viewer';
 import { sameOrigin } from '@/lib/http/api';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { allowAsync } from '@/lib/server/ip-throttle'
+import { limitAddress, limitCaller } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,12 +23,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!(await allowAsync('assistant', request, 20, 60_000))) {
-    return NextResponse.json(
-      { error: 'RATE_LIMITED', reply: 'Too many questions. Please try again shortly.' },
-      { status: 429 }
-    );
-  }
+  const busy = { reply: 'Too many questions at once. Please try again in a minute.' };
+  const limited = await limitAddress('assistant', request, 400, 60_000, busy)
+    ?? await limitCaller('assistant', request, (await getViewer()).user?.id, { account: 20, visitors: 60, windowMs: 60_000 }, busy);
+  if (limited) return limited;
 
   if (!RAG_API_URL) {
     return NextResponse.json(

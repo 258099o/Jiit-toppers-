@@ -5,7 +5,7 @@ import { removeHackathonByAdmin, reviewOrUpdateHackathon } from '@/lib/hackathon
 import { verifyHackathonUrlServer } from '@/lib/hackathon-url-check';
 import { validateHackathonSubmission } from '@/lib/hackathon-validation';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { limitAddress } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,7 +33,8 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  if (!(await allowAsync('hackathons:admin-update', request, 30, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  const limited = await limitAddress('hackathons:admin-update', request, 30, 60_000);
+  if (limited) return limited;
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
@@ -99,7 +100,8 @@ export async function DELETE(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  if (!(await allowAsync('hackathons:admin-delete', request, 10, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  const limited = await limitAddress('hackathons:admin-delete', request, 10, 60_000);
+  if (limited) return limited;
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }

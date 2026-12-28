@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ResourceStatus, ResourceType } from '@prisma/client';
 import { z } from 'zod';
-import { isModerator, requireAppUser } from '@/lib/auth/current-user';
+import { isModerator } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { prisma } from '@/lib/prisma';
 import { parseResourcesPagination } from '@/lib/resources/pagination.mjs';
 import { hashResourceSubmission, isGoogleDriveUrl, isPrismaUniqueConstraintError, isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { guard } from '@/lib/http/api';
+import { tooManyRequests } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,9 +27,8 @@ function json(body: unknown, status = 200) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!(await allowAsync('resources:get', request, 90, 60_000))) return json({ error: 'RATE_LIMITED' }, 429);
-  const appUser = await requireAppUser();
-  if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
+  const appUser = await guard(request, { rateLimit: { scope: 'resources:get', max: 90, windowMs: 60_000 } });
+  if (!appUser.ok) return appUser.response;
   const canModerate = isModerator(appUser.user);
   const isAdmin = appUser.user.role === 'ADMIN';
 
@@ -99,10 +99,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (request.headers.get('origin') !== request.nextUrl.origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  if (!(await allowAsync('resources:post', request, 15, 60_000))) return json({ error: 'RATE_LIMITED' }, 429);
-  const appUser = await requireAppUser();
-  if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
+  const appUser = await guard(request, { mutate: true, rateLimit: { scope: 'resources:post', max: 15, windowMs: 60_000 } });
+  if (!appUser.ok) return appUser.response;
 
   const bounded = await readJsonBounded(request, 128_000);
   if (!bounded.ok) return json(
@@ -165,7 +163,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (result.kind === 'conflict') return json({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
-    if (result.kind === 'limited') return json({ error: 'RATE_LIMITED', message: 'Please wait before submitting more resource groups.' }, 429);
+    if (result.kind === 'limited') return tooManyRequests(15 * 60, { message: 'You have submitted several groups just now. Please wait up to 15 minutes before submitting more.' });
     if (result.kind === 'replay') return json({ submission: result.submission, message: 'This submission was already received.' }, 200);
     return json({ submission: result.submission, message: 'Google Drive links submitted for admin review.' }, 201);
   } catch (error) {

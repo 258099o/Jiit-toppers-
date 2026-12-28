@@ -29,7 +29,15 @@ Preview deployments are not promoted automatically by this workflow. Database mi
 
 ## Distributed rate limiting
 
-Set both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to enable shared fixed-window counters across serverless instances. When Redis is configured but unavailable, API requests using `allowAsync` fail closed. If Redis is not configured, the application uses a per-instance in-memory fallback; that fallback is not globally consistent and must not be treated as production-grade distributed protection.
+Set both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to enable shared fixed-window counters across serverless instances. When Redis is configured but unavailable, rate-limited API requests are refused. If Redis is not configured, the application uses a per-instance in-memory fallback; that fallback is not globally consistent and must not be treated as production-grade distributed protection.
+
+A whole hostel can share one address, so:
+
+- **Signed-in routes** use `guard` with `rateLimit: { scope, max, windowMs }`. `max` applies to each account. The address gets 20 times that (at most 1,200 a minute), checked before sign-in is looked up.
+- **Open routes** use `limitAddress` with a generous number. Add `limitCaller` to give each signed-in student a limit of their own.
+- **Anything that checks a code, password or key** stays strict per address (`strictAddress: true`, or a low `limitAddress`) and is also counted per account or email, so changing networks buys no more guesses. The limits for sign-in codes are in `lib/auth/relay-limits.mjs`.
+
+A refused request gets status 429, a `Retry-After` header, and `{ "error": "RATE_LIMITED", "message": "…" }`. Show `message`: `messageFor` and `rateLimitText` do this.
 
 ## Production schema release gate
 

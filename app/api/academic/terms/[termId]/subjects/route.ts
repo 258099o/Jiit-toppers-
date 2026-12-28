@@ -1,11 +1,10 @@
 import { Prisma } from '@prisma/client';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
 import { createWithinUserQuota } from '@/lib/academic/create-within-user-quota.mjs';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { guard } from '@/lib/http/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,10 +18,8 @@ async function ownedTerm(userId: string, termId: string) {
 }
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic-subjects:get', request, 120, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { rateLimit: { scope: 'academic-subjects:get', max: 120, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
 
   try {
@@ -48,12 +45,8 @@ const subjectSchema = z.object({
 }).strict();
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic-subjects:write', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  if (request.headers.get('origin') !== request.nextUrl.origin) {
-    return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  }
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'academic-subjects:write', max: 30, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
 
   const boundedBody = await readJsonBounded(request, 32_000);
@@ -105,10 +98,8 @@ const subjectUpdateSchema = z.object({
 }).strict();
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic-subjects:update', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  if (request.headers.get('origin') !== request.nextUrl.origin) return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'academic-subjects:update', max: 30, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
 
   const boundedBody = await readJsonBounded(request, 32_000);
@@ -141,12 +132,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic-subjects:delete', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  if (request.headers.get('origin') !== request.nextUrl.origin) {
-    return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  }
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'academic-subjects:delete', max: 20, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
   const subjectId = request.nextUrl.searchParams.get('subjectId')?.trim();
   if (!subjectId || subjectId.length > 100) return jsonNoStore({ error: 'INVALID_SUBJECT' }, 400);

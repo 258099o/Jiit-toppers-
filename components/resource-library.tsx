@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { failureText, rateLimitText } from '@/lib/client/api-errors.mjs';
 import Link from 'next/link';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
@@ -111,7 +112,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
           setError('');
           return;
         }
-        throw new Error(data.error === 'AUTH_REQUIRED' ? 'Sign in to access the resource library.' : data.error || 'Could not load resources.');
+        throw new Error(rateLimitText(data) ? rateLimitText(data)! : data.error === 'AUTH_REQUIRED' ? 'Sign in to access the resource library.' : data.error || 'Could not load resources.');
       }
       setSnapshot(data as Snapshot);
       setError('');
@@ -137,7 +138,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     try {
       const response = await fetch(`/api/resources?page=${nextPage}&limit=${limit}`, { cache: 'no-store' });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Could not load more resources.');
+      if (!response.ok) throw new Error(rateLimitText(data) || data.error || 'Could not load more resources.');
       setSnapshot(current => {
         const existingIds = new Set(current.submissions.map(group => group.id));
         return {
@@ -224,12 +225,12 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
           setProgress('Uploading ' + (i + 1) + ' of ' + files.length);
           const init = await fetch('/api/resources/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ semester: Number(semester), subjectName: subjectName.trim(), category, name: file.name, size: file.size }) });
           const data = await init.json();
-          if (!init.ok) throw new Error(data.error || 'Could not start upload');
+          if (!init.ok) throw new Error(rateLimitText(data) || data.error || 'Could not start upload');
           try {
             const uploaded = await fetch(data.url, { method: 'PUT', headers: { 'Content-Type': data.mime }, body: file });
             if (!uploaded.ok) throw new Error('Upload failed: ' + file.name);
             const finalized = await fetch('/api/resources/upload/' + encodeURIComponent(data.id), { method: 'POST' });
-            if (!finalized.ok) throw new Error('Could not verify upload: ' + file.name);
+            if (!finalized.ok) throw new Error(await failureText(finalized, 'Could not verify upload: ' + file.name));
           } catch (error) {
             await fetch('/api/resources/' + encodeURIComponent(data.id), { method: 'DELETE' }).catch(() => null);
             throw error;
@@ -264,7 +265,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
         }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Submission failed.');
+      if (!response.ok) throw new Error(rateLimitText(data) || data.error || 'Submission failed.');
       submissionKey.current = null;
       setLinks([{ title: '', url: '' }]);
       setSubjectName('');
@@ -308,7 +309,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     const title = answer.reason.trim();
     if (!answer.confirmed || !title || title === resource.title) return;
     const response = await request('/api/resources/' + encodeURIComponent(resource.id), { method: 'PATCH', body: { action: 'UPDATE_TITLE', title } });
-    if (!response.ok) { showError(response.status ? 'Could not update resource title.' : messageFor(response)); return; }
+    if (!response.ok) { showError(response.status && response.status !== 429 ? 'Could not update resource title.' : messageFor(response)); return; }
     showNotice('Resource title updated.');
     await refresh();
   }
@@ -317,7 +318,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
     const answer = await confirm({ title: 'Delete this resource link?', description: 'This permanently removes it from the vault. This cannot be undone.', confirmLabel: 'Delete', tone: 'danger' });
     if (!answer.confirmed) return;
     const response = await request('/api/resources/' + encodeURIComponent(resource.id), { method: 'DELETE' });
-    if (!response.ok) { showError(response.status ? 'Could not delete resource.' : messageFor(response)); return; }
+    if (!response.ok) { showError(response.status && response.status !== 429 ? 'Could not delete resource.' : messageFor(response)); return; }
     showNotice('Resource deleted.');
     await refresh();
   }
@@ -333,7 +334,7 @@ export function ResourceLibrary({ view = 'browse', initialCategory = 'ALL', init
 
   async function resolveReport(resourceId: string, reportId: string) {
     const response = await request('/api/resources/' + encodeURIComponent(resourceId), { method: 'PATCH', body: { action: 'RESOLVE_REPORT', reportId } });
-    if (!response.ok) { showError(response.status ? 'Could not resolve report.' : messageFor(response)); return; }
+    if (!response.ok) { showError(response.status && response.status !== 429 ? 'Could not resolve report.' : messageFor(response)); return; }
     showNotice('Report marked as reviewed.');
     await refresh();
   }

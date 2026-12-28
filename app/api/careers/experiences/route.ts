@@ -1,5 +1,6 @@
 import { type NextRequest } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
+import { tooManyRequests } from '@/lib/server/ip-throttle';
 import { createPlacementExperience } from '@/lib/careers/create-placement-experience.mjs';
 import { withIdempotency } from '@/lib/http/idempotency';
 import { prisma } from '@/lib/prisma';
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
         experience: rest,
         maxPerHour: 3,
       }));
-      if (result.kind === 'limited') return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+      if (result.kind === 'limited') return tooManyRequests(60 * 60, { message: 'You have shared several experiences this hour. Please try again later.' });
       return jsonNoStore({ experience: result.experience, status: 'PENDING_REVIEW' }, 201);
     } catch {
       return databaseUnavailable();

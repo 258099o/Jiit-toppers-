@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { fetchOfficialPlacements, type PlacementsApiResponse } from '@/lib/placements-data';
 import { recordRouteLatency } from '@/lib/observability/telemetry.mjs';
 import { cacheGetJson, cacheSetJson } from '@/lib/server/cache';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { limitAddress } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,10 +14,8 @@ export async function GET(request: NextRequest) {
   const start = performance.now();
   const forceRefresh = request.nextUrl.searchParams.get('refresh') === '1';
 
-  const allowed = await allowAsync(forceRefresh ? 'placements:refresh' : 'placements:get', request, forceRefresh ? 5 : 60, 60_000);
-  if (!allowed) {
-    return NextResponse.json({ error: 'RATE_LIMITED' }, { status: 429, headers: { 'Cache-Control': 'no-store' } });
-  }
+  const limited = await limitAddress(forceRefresh ? 'placements:refresh' : 'placements:get', request, forceRefresh ? 20 : 600, 60_000);
+  if (limited) return limited;
 
   if (!forceRefresh) {
     const cached = await cacheGetJson<PlacementsApiResponse>(CACHE_KEY);

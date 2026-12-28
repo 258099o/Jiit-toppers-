@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { failureText, rateLimitText } from '@/lib/client/api-errors.mjs';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, DoorOpen, MapPin, Share2, UserRound } from 'lucide-react';
 import { EmptyState, SkeletonCard } from '@/components/ui/display';
@@ -35,7 +36,7 @@ function useCampusRooms(campus: Campus): Load {
       .then(async res => {
         const body = await res.json().catch(() => null);
         if (!live) return;
-        if (!res.ok || !body) setResult({ campus, load: { state: 'error', message: res.status === 503 ? 'Room data is unavailable right now. Try again in a minute.' : 'Could not load rooms. Check your connection and try again.' } });
+        if (!res.ok || !body) setResult({ campus, load: { state: 'error', message: rateLimitText(body) ? rateLimitText(body)! : res.status === 503 ? 'Room data is unavailable right now. Try again in a minute.' : 'Could not load rooms. Check your connection and try again.' } });
         else setResult({ campus, load: { state: 'ready', data: body as Data } });
       })
       .catch(() => live && setResult({ campus, load: { state: 'error', message: 'Could not load rooms. Check your connection and try again.' } }));
@@ -421,7 +422,7 @@ export function ShareRoomsCard({ signedIn }: { signedIn: boolean }) {
     setBusy(true); setMessage(null);
     const res = await fetch('/api/rooms/mine', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campus, slots: shareable }) }).catch(() => null);
     setBusy(false);
-    if (!res?.ok) { setMessage('Could not share right now. Try again in a minute.'); return; }
+    if (!res?.ok) { setMessage(await failureText(res, 'Could not share right now. Try again in a minute.')); return; }
     setShare(campus);
     window.localStorage.setItem(SHARED_HASH_KEY, JSON.stringify([campus, shareable]));
     setMessage('Shared. Thank you: free rooms and teachers now include your timetable, and it updates when you edit it.');
@@ -430,7 +431,7 @@ export function ShareRoomsCard({ signedIn }: { signedIn: boolean }) {
     setBusy(true); setMessage(null);
     const res = await fetch('/api/rooms/mine', { method: 'DELETE' }).catch(() => null);
     setBusy(false);
-    if (!res?.ok) { setMessage('Could not stop sharing right now. Try again in a minute.'); return; }
+    if (!res?.ok) { setMessage(await failureText(res, 'Could not stop sharing right now. Try again in a minute.')); return; }
     setShare('');
     window.localStorage.removeItem(SHARED_HASH_KEY);
     setMessage('Stopped. What you shared has been deleted.');

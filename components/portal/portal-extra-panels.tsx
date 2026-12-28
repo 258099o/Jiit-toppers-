@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { failureText } from '@/lib/client/api-errors.mjs';
 import { BedDouble, BookOpen, ClipboardList, IndianRupee, TriangleAlert, Users } from 'lucide-react';
 import { EmptyState, SkeletonCard, formatDate } from '@/components/ui/display';
 import type { ExamMarkRow, FeeSummary, GradeCardRow, HostelDetail, PortalSemester, Registration, SubjectFaculty } from '@/lib/portal/protocol.mjs';
@@ -185,7 +186,11 @@ export function MarksPanel({ session, onExpired }: PanelProps) {
       if (cancelled) return;
       if (!response) { setPdf({ state: 'error', message: 'The JIIT portal is not responding right now.' }); return; }
       if (response.status === 401) { onExpired(); setPdf({ state: 'error', message: 'Your portal session has ended. Connect again to see marks.' }); return; }
-      if (!response.ok) { setPdf({ state: 'error', message: 'JIIT has no marks sheet for this semester yet.' }); return; }
+      if (!response.ok) {
+        const message = await failureText(response, 'JIIT has no marks sheet for this semester yet.');
+        if (!cancelled) setPdf({ state: 'error', message });
+        return;
+      }
       url = URL.createObjectURL(await response.blob());
       if (cancelled) { URL.revokeObjectURL(url); return; }
       setPdf({ state: 'ready', data: url });
