@@ -76,13 +76,17 @@ export async function upsertAppUser(identity: AuthIdentity): Promise<UpsertResul
   const name = identity.name;
 
   try {
-    const user = await prisma.user.upsert({
-      where: { authProviderId: identity.id },
-      create: { authProviderId: identity.id, email, name },
-      // Do not overwrite a student's chosen display name with provider metadata.
-      update: { email },
-      select: appUserSelect,
-    });
+    const byProvider = { where: { authProviderId: identity.id }, select: appUserSelect };
+    let user = await prisma.user.findUnique(byProvider);
+    if (!user) {
+      // A first visit sends several requests at once; one creates the row and the rest find it.
+      await prisma.user.createMany({ data: [{ authProviderId: identity.id, email, name }], skipDuplicates: true });
+      user = await prisma.user.findUnique(byProvider);
+      // Still missing: the address belongs to an account from another provider id.
+      if (!user) return { ok: false, status: 409, code: 'ACCOUNT_LINK_CONFLICT' };
+    } else if (user.email !== email) {
+      user = await prisma.user.update({ ...byProvider, data: { email } });
+    }
     // An account made with an email code has no name; take it from a later
     // Google sign-in, but never replace one the student chose.
     if (!user.name && name) {

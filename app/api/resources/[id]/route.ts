@@ -6,6 +6,7 @@ import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { prisma } from '@/lib/prisma';
 import { verifyDriveUpload, deleteDriveUpload } from '@/lib/drive-upload';
 
+import { clearVaultIndex } from '@/lib/server/vault-index';
 import { allowAsync } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
@@ -55,6 +56,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     if (parsed.data.action === 'UPDATE_TITLE') {
       if (!parsed.data.title) return json({ error: 'TITLE_REQUIRED' }, 400);
       const updated = await prisma.resource.update({ where: { id }, data: { title: parsed.data.title } });
+      clearVaultIndex();
       return json({ resource: { id: updated.id, title: updated.title } });
     }
 
@@ -86,6 +88,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       },
       select: { id: true, status: true, title: true, rejectionNote: true },
     });
+    clearVaultIndex();
     return json({ resource });
   } catch {
     return json({ error: 'RESOURCE_UPDATE_FAILED' }, 503);
@@ -108,6 +111,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     if (resource.storageKey && appUser.user.role !== 'ADMIN' && (resource.uploaderId !== appUser.user.id || resource.status !== ResourceStatus.PENDING)) return json({ error: 'ADMIN_ONLY' }, 403);
     if (resource.storageKey && resource.status === ResourceStatus.PENDING) await deleteDriveUpload(resource.storageKey);
     await prisma.resource.delete({ where: { id } });
+    clearVaultIndex();
     return json({ deleted: true });
   } catch {
     return json({ error: 'RESOURCE_DELETE_FAILED' }, 503);

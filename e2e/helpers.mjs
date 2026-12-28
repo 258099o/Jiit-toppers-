@@ -1,0 +1,38 @@
+import { expect, test as base } from '@playwright/test';
+import { PrismaClient } from '@prisma/client';
+
+export const db = new PrismaClient({ datasources: { db: { url: process.env.E2E_DATABASE_URL } } });
+
+/** The browser may only talk to the site under test. */
+export const test = base.extend({
+  context: async ({ context }, provide) => {
+    await context.route(url => !['localhost', '127.0.0.1'].includes(url.hostname) && url.protocol.startsWith('http'), route => route.abort());
+    await provide(context);
+  },
+});
+
+/** Signs in the way a student does: email address, then the code. */
+export async function signIn(page, email, next = '/dashboard') {
+  await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
+  await page.getByLabel(/email/i).first().fill(email);
+  await page.getByRole('button', { name: 'Email me a sign-in code' }).click();
+  await page.getByLabel(/code from the email/i).fill('424242');
+  await page.getByRole('button', { name: 'Sign in with code' }).click();
+  await page.waitForURL(url => url.pathname === next.split('?')[0]);
+}
+
+/** Collects anything that would show up as broken in the browser console. */
+export function watchForErrors(page) {
+  const problems = [];
+  page.on('pageerror', error => problems.push(`Uncaught: ${error.message}`));
+  page.on('response', response => {
+    if (response.status() >= 500 && new URL(response.url()).hostname === 'localhost') problems.push(`${response.status()} ${new URL(response.url()).pathname}`);
+  });
+  return problems;
+}
+
+/** Nothing may stick out sideways. */
+export async function expectNoSideScroll(page) {
+  const { wide, view } = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, view: document.documentElement.clientWidth }));
+  expect(wide, `${page.url()} is wider than the screen`).toBeLessThanOrEqual(view + 1);
+}

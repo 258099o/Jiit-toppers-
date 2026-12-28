@@ -10,9 +10,9 @@ export const VAULT_RECENT_KEY = 'jiit-toppers:vault-recent:v1';
 const NONE: string[] = [];
 const isIdList = (value: unknown): value is string[] => Array.isArray(value) && value.length <= 500 && value.every(id => typeof id === 'string');
 
-/** Student uploads were saved under their plain id before the library existed; both forms mean the same file. */
-const storedId = (id: string) => (id.startsWith('s_') ? id.slice(2) : id);
-const vaultId = (id: string) => (/^[a-z]_/.test(id) ? id : `s_${id}`);
+/** The student-uploads tab stores plain ids and "catalogue:" ids; both forms mean the same file. */
+const storedId = (id: string) => (id.startsWith('s_') ? id.slice(2) : id.startsWith('p_') ? `catalogue:${id.slice(2)}` : id);
+const vaultId = (id: string) => (/^[a-z]_/.test(id) ? id : id.startsWith('catalogue:') ? `p_${id.slice(10)}` : `s_${id}`);
 
 /** Files the student saved for later. */
 export function useSavedFiles() {
