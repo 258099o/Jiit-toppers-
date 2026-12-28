@@ -8,6 +8,11 @@ import { stationFor } from '@/lib/world/stations';
 import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs } from '@/lib/world/world-prefs';
 import type { FortWorld, SkyState } from './fort-world';
 
+/** Set for the rest of the visit once this device proved too slow to animate the fort. */
+const SLOW_KEY = 'jt-world-slow';
+const knownSlow = () => { try { return window.sessionStorage.getItem(SLOW_KEY) === '1'; } catch { return false; } };
+const rememberSlow = () => { try { window.sessionStorage.setItem(SLOW_KEY, '1'); } catch { /* storage blocked */ } };
+
 /**
  * What the sky should show now: the sun, moon, and stars always follow the real
  * day/night cycle over JIIT Noida regardless of whether the foreground UI theme
@@ -77,14 +82,14 @@ export function WorldBackground() {
       });
     };
     const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
-    const lowPower = (navigator.hardwareConcurrency ?? 8) <= 4 || memory <= 4 || window.matchMedia('(max-width: 720px)').matches;
+    const lowPower = (navigator.hardwareConcurrency ?? 8) <= 4 || memory <= 4 || window.matchMedia('(max-width: 720px)').matches || knownSlow();
+    let tooSlow = false;
 
     const start = async () => {
       const { createFortWorld } = await import('./fort-world');
       if (cancelled) return;
       try {
-        worldRef.current = createFortWorld({ canvas, sky: skyNow(liveWeather), still: motion.matches || lowPower, station: stationRef.current, lowPower, life: readWorldPrefs().life === 'on' });
-        setReady(true);
+        worldRef.current = createFortWorld({ canvas, sky: skyNow(liveWeather), still: motion.matches || lowPower, station: stationRef.current, lowPower, life: readWorldPrefs().life === 'on', onReady: () => setReady(true), onTooSlow: () => { tooSlow = true; rememberSlow(); } });
         loadWeather();
       } catch {
         worldRef.current = null;
@@ -95,7 +100,7 @@ export function WorldBackground() {
     const cancelIdle = window.cancelIdleCallback ?? window.clearTimeout;
     const handle = idle(() => { void start(); }, { timeout: lowPower ? 3600 : 2500 });
 
-    const onMotion = () => worldRef.current?.setStill(motion.matches || lowPower);
+    const onMotion = () => worldRef.current?.setStill(motion.matches || lowPower || tooSlow);
     motion.addEventListener('change', onMotion);
     const unsubscribe = subscribeWorldPrefs(() => {
       worldRef.current?.setLife(readWorldPrefs().life === 'on');
