@@ -2,6 +2,7 @@ import { type NextRequest } from 'next/server';
 import { allowAsync } from '@/lib/server/ip-throttle';
 import { NextResponse } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore } from '@/lib/http/api';
+import { PRIVATE_KEY_PREFIX } from '@/lib/auth/two-factor-pass.mjs';
 import { prisma } from '@/lib/prisma';
 
 export const runtime = 'nodejs';
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
       prisma.placementExperience.findMany({ where: { authorId: userId }, orderBy: { createdAt: 'asc' }, include: { company: { select: { name: true } } } }),
       prisma.resource.findMany({ where: { uploaderId: userId }, orderBy: { createdAt: 'asc' } }),
       prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } }),
-      prisma.userSyncItem.findMany({ where: { userId }, orderBy: { key: 'asc' } }),
+      prisma.userSyncItem.findMany({ where: { userId, NOT: { key: { startsWith: PRIVATE_KEY_PREFIX } } }, orderBy: { key: 'asc' } }),
       prisma.roomShare.findUnique({ where: { userId } }),
     ]);
 

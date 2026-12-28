@@ -64,6 +64,7 @@ export async function loadCampusWeather(): Promise<CampusWeather | null> {
       source: SOURCE,
     };
   } catch {
+    weatherBreaker.recordFailure();
     return null;
   }
 }

@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   const auth = await guard(request, { rateLimit: false });
   if (!auth.ok) return auth.response;
   try {
-    const rows = await prisma.userSyncItem.findMany({ where: { userId: auth.user.id }, select: { key: true, value: true, updatedAt: true } });
+    const rows = await prisma.userSyncItem.findMany({ where: { userId: auth.user.id, key: { in: SYNC_KEYS } }, select: { key: true, value: true, updatedAt: true } });
     return jsonNoStore({ items: rows.map(row => ({ key: row.key, value: row.value === '\u0000' ? null : row.value, updatedAt: row.updatedAt.getTime() })) });
   } catch {
     return databaseUnavailable();

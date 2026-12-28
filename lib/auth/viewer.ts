@@ -4,9 +4,10 @@ import { cache } from 'react';
 import { getIdentity } from './identity';
 import { isCollegeEmail, parseDomains } from './college-email.mjs';
 import { upsertAppUser, type AppUserSummary } from './current-user';
+import { twoFactorPending } from './two-factor';
 
 export type ViewerState = 'unconfigured' | 'unavailable' | 'signed-out' | 'signed-in';
-export type ViewerProblem = null | 'VERIFIED_EMAIL_REQUIRED' | 'COLLEGE_EMAIL_REQUIRED' | 'DATABASE_UNAVAILABLE' | 'ACCOUNT_LINK_CONFLICT' | 'SESSION_EXPIRED';
+export type ViewerProblem = null | 'VERIFIED_EMAIL_REQUIRED' | 'COLLEGE_EMAIL_REQUIRED' | 'DATABASE_UNAVAILABLE' | 'ACCOUNT_LINK_CONFLICT' | 'SESSION_EXPIRED' | 'TWO_FACTOR_REQUIRED';
 
 export type Viewer = {
   state: ViewerState;
@@ -29,6 +30,11 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   const email = result.identity.email;
   const linked = await upsertAppUser(result.identity);
   if (!linked.ok) return { state: 'signed-in', email, user: null, problem: linked.code };
+  try {
+    if (await twoFactorPending(linked.user.id)) return { state: 'signed-in', email, user: null, problem: 'TWO_FACTOR_REQUIRED' };
+  } catch {
+    return { state: 'signed-in', email, user: null, problem: 'DATABASE_UNAVAILABLE' };
+  }
   return { state: 'signed-in', email, user: linked.user, problem: null };
 });
 

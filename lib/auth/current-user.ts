@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { isCollegeEmail, parseDomains } from '@/lib/auth/college-email.mjs';
 import { prisma } from '@/lib/prisma';
 import { getIdentity, type AuthIdentity } from '@/lib/auth/identity';
+import { twoFactorPending } from '@/lib/auth/two-factor';
 
 export type AppUserSummary = {
   id: string;
@@ -27,6 +28,7 @@ export type CurrentAppUserErrorCode =
   | 'AUTH_NOT_CONFIGURED'
   | 'AUTH_UNAVAILABLE'
   | 'DATABASE_UNAVAILABLE'
+  | 'TWO_FACTOR_REQUIRED'
   | 'FORBIDDEN';
 
 export type CurrentAppUserResult =
@@ -102,13 +104,21 @@ export async function upsertAppUser(identity: AuthIdentity): Promise<UpsertResul
   }
 }
 
-export async function requireAppUser(): Promise<CurrentAppUserResult> {
+/** `beforeSecondStep` lets in an account that still owes its two-factor code: only for the route that checks it. */
+export async function requireAppUser({ beforeSecondStep = false } = {}): Promise<CurrentAppUserResult> {
   const result = await getIdentity();
   if (result.kind === 'unconfigured') return { ok: false, status: 503, code: 'AUTH_NOT_CONFIGURED' };
   if (result.kind === 'unavailable') return { ok: false, status: 503, code: 'AUTH_UNAVAILABLE' };
   // Missing, expired or revoked sessions are all "sign in again" states.
   if (result.kind === 'signed-out') return { ok: false, status: 401, code: 'AUTH_REQUIRED' };
-  return upsertAppUser(result.identity);
+  const linked = await upsertAppUser(result.identity);
+  if (!linked.ok || beforeSecondStep) return linked;
+  try {
+    if (await twoFactorPending(linked.user.id)) return { ok: false, status: 403, code: 'TWO_FACTOR_REQUIRED' };
+  } catch {
+    return { ok: false, status: 503, code: 'DATABASE_UNAVAILABLE' };
+  }
+  return linked;
 }
 
 /** Admins manage published content; moderators may additionally moderate community content. */

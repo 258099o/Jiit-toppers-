@@ -79,7 +79,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const result = await prisma.$transaction(async tx => {
       // Serialize the per-user quota check with the insert so concurrent imports
       // cannot all pass the same stale count.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`academic-imports:${auth.user.id}`}, 0))`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`academic-imports:${auth.user.id}`}, 0)) IS NOT NULL AS locked`;
       const importCount = await tx.academicImport.count({ where: { userId: auth.user.id } });
       if (importCount >= 200) return null;
 

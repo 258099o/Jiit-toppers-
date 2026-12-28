@@ -53,7 +53,7 @@ type Guarded =
  */
 export async function guard(
   request: NextRequest,
-  options: { mutate?: boolean; role?: 'ADMIN' | 'MODERATOR'; rateLimit?: { max: number; windowMs: number } | false } = {},
+  options: { mutate?: boolean; role?: 'ADMIN' | 'MODERATOR'; rateLimit?: { max: number; windowMs: number } | false; beforeSecondStep?: boolean } = {},
 ): Promise<Guarded> {
   if (options.mutate && !sameOrigin(request)) {
     return { ok: false, response: jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403) };
@@ -67,7 +67,7 @@ export async function guard(
     }
   }
 
-  const auth = await requireAppUser();
+  const auth = await requireAppUser({ beforeSecondStep: options.beforeSecondStep });
   if (!auth.ok) return { ok: false, response: jsonNoStore({ error: auth.code }, auth.status) };
   if (options.role === 'ADMIN' && auth.user.role !== 'ADMIN') {
     return { ok: false, response: jsonNoStore({ error: 'FORBIDDEN' }, 403) };

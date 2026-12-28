@@ -3,7 +3,7 @@ import { allowAsync } from '@/lib/server/ip-throttle';
 import { NextResponse } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
-import { activeAuthProvider, isAuthCookie, signOutCurrent } from '@/lib/auth/identity';
+import { activeAuthProvider, clearSignInCookies, signOutCurrent } from '@/lib/auth/identity';
 import { getNeonAuth } from '@/lib/auth/neon';
 import { deleteAccountSchema } from '@/lib/validation/platform.mjs';
 
@@ -47,8 +47,6 @@ export async function DELETE(request: NextRequest) {
     { deleted: true, authIdentityDeleted: authDeleted },
     { headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
   );
-  for (const cookie of request.cookies.getAll()) {
-    if (isAuthCookie(cookie.name)) response.cookies.delete(cookie.name);
-  }
+  clearSignInCookies(request, response);
   return response;
 }

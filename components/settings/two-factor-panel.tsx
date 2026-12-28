@@ -63,8 +63,9 @@ export function TwoFactorPanel() {
   async function handleVerify(event: FormEvent) {
     event.preventDefault();
     const clean = code.trim();
-    if (!/^\d{6}$/.test(clean)) {
-      setError('Enter the 6-digit code from your authenticator app.');
+    // Turning it off also takes the recovery code, for a lost phone.
+    if (enabled ? clean.length < 6 : !/^\d{6}$/.test(clean)) {
+      setError(enabled ? 'Enter the 6-digit code from your authenticator app, or your recovery code.' : 'Enter the 6-digit code from your authenticator app.');
       return;
     }
     setError('');
@@ -155,10 +156,10 @@ export function TwoFactorPanel() {
             <span className="small strong">{enabled ? 'Enter 6-digit code to disable 2FA' : 'Enter 6-digit verification code'}</span>
             <input
               type="text"
-              inputMode="numeric"
-              maxLength={6}
+              inputMode={enabled ? 'text' : 'numeric'}
+              maxLength={enabled ? 32 : 6}
               value={code}
-              onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              onChange={e => setCode(enabled ? e.target.value.trim() : e.target.value.replace(/\D/g, '').slice(0, 6))}
               placeholder="000000"
               aria-invalid={Boolean(error)}
               className="input"

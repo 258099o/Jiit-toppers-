@@ -71,7 +71,8 @@ test('a student signs in, sets up a profile, studies from the vault and signs ou
   await page.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect.poll(async () => (await page.request.get('/api/vault')).status()).toBe(401);
-  expect(await page.evaluate(() => localStorage.getItem('jiit-toppers:vault-saved:v1'))).toBeNull();
+  // The page clears this browser's copy once it has loaded signed out.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('jiit-toppers:vault-saved:v1')).catch(() => 'page is loading')).toBeNull();
   expect(problems).toEqual([]);
 });
 
@@ -131,7 +132,7 @@ test('a shared link is checked by a moderator, then listed with credit', async (
 
   await page.reload();
   await page.getByLabel('Search the library').fill(title);
-  await expect(page.getByRole('list', { name: 'Files', exact: true }).getByText(/Shared by/)).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Files', exact: true }).getByRole('listitem').filter({ hasText: title }).getByText(/Shared by/)).toBeVisible();
 });
 
 test('community: ask, answer and accept', async ({ page, browser }, info) => {

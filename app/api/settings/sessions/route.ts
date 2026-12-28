@@ -1,7 +1,7 @@
 import { type NextRequest } from 'next/server';
 import { allowAsync } from '@/lib/server/ip-throttle';
 import { NextResponse } from 'next/server';
-import { activeAuthProvider, isAuthCookie, signOutEverywhere } from '@/lib/auth/identity';
+import { activeAuthProvider, clearSignInCookies, signOutEverywhere } from '@/lib/auth/identity';
 import { guard, jsonNoStore } from '@/lib/http/api';
 
 export const runtime = 'nodejs';
@@ -16,8 +16,6 @@ export async function DELETE(request: NextRequest) {
   if (!(await signOutEverywhere())) return jsonNoStore({ error: 'AUTH_UNAVAILABLE' }, 503);
 
   const response = NextResponse.json({ signedOut: true }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
-  for (const cookie of request.cookies.getAll()) {
-    if (isAuthCookie(cookie.name)) response.cookies.delete(cookie.name);
-  }
+  clearSignInCookies(request, response);
   return response;
 }
