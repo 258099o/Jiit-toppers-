@@ -1,9 +1,13 @@
 import * as THREE from 'three';
+import type { AirUniforms } from './atmosphere';
 
 /**
  * Surface textures for the fort, painted in code (no downloaded images):
  * dressed sandstone blocks, stratified cliff rock, rippled sand and the lime
  * plaster of the blue city. Every texture tiles seamlessly.
+ *
+ * Alpha holds the height of the surface (0 deep in a joint, 1 proud), which the
+ * triplanar shader turns into relief and shine without reading another picture.
  */
 
 export function prng(seed: number) {
@@ -84,10 +88,13 @@ export function createPainter(maxAnisotropy: number) {
   const jobs: Array<() => boolean> = [];
   const textures: THREE.Texture[] = [];
   return {
+    /** pixel: red, green and blue from 0 to 255, then the height from 0 to 1. */
     add(size: number, pixel: (x: number, y: number) => number[]) {
-      const { canvas, ctx } = blankCanvas(size);
-      const image = ctx.createImageData(size, size);
-      const texture = new THREE.CanvasTexture(canvas);
+      // Not a canvas, which would blend the colours with the height in alpha.
+      const image = new Uint8ClampedArray(size * size * 4);
+      const texture = new THREE.DataTexture(image, size, size, THREE.RGBAFormat);
+      texture.magFilter = THREE.LinearFilter;
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
       texture.wrapS = THREE.RepeatWrapping;
       texture.wrapT = THREE.RepeatWrapping;
       texture.colorSpace = THREE.SRGBColorSpace;
@@ -96,16 +103,16 @@ export function createPainter(maxAnisotropy: number) {
       let y = 0;
       jobs.push(() => {
         for (let x = 0; x < size; x += 1) {
-          const [r, g, b] = pixel(x, y);
-          const i = (y * size + x) * 4;
-          image.data[i] = Math.max(0, Math.min(255, r));
-          image.data[i + 1] = Math.max(0, Math.min(255, g));
-          image.data[i + 2] = Math.max(0, Math.min(255, b));
-          image.data[i + 3] = 255;
+          const [r, g, b, height] = pixel(x, y);
+          // The first row is the top of the picture, which is the last one in a texture.
+          const i = ((size - 1 - y) * size + x) * 4;
+          image[i] = r;
+          image[i + 1] = g;
+          image[i + 2] = b;
+          image[i + 3] = height * 255;
         }
         y += 1;
         if (y < size) return true;
-        ctx.putImageData(image, 0, 0);
         texture.needsUpdate = true;
         return false;
       });
@@ -183,7 +190,7 @@ export function sandstoneTexture(painter: Painter, size = 512) {
     const edgeDist = Math.min(gap, inRow, row.h - inRow);
     const n = fbm(x, y, 4);
     const g = grain(x, y, 64, 3); // periods up to 256: the noise grid's size
-    if (edgeDist < 1.6) return mortar.map(v => v * (0.85 + g * 0.25));
+    if (edgeDist < 1.6) return [...mortar.map(v => v * (0.85 + g * 0.25)), 0.12 + g * 0.1];
     // Each stone: its own tone, pitted grain, darker towards its joints and lower edge.
     let color = row.tone[k].map(v => v * (0.9 + g * 0.16));
     const ao = Math.min(1, 0.84 + (edgeDist / 7) * 0.16) * (inRow > row.h * 0.75 ? 0.96 : 1);
@@ -193,7 +200,9 @@ export function sandstoneTexture(painter: Painter, size = 512) {
     if (l > 0.68) color = mix(color, l > 0.76 ? moss : lichen, Math.min(0.35, (l - 0.68) * 2));
     const streak = fbm(x * 0.9, y * 0.05, 20, 2);
     if (streak > 0.58) color = mix(color, grime, (streak - 0.58) * 1.1);
-    return color.map(v => v * (0.94 + n * 0.12));
+    // Each stone bulges from its joints, and stands a little prouder or shyer than its neighbours.
+    const bulge = Math.min(1, (edgeDist - 1.6) / 6);
+    return [...color.map(v => v * (0.94 + n * 0.12)), 0.3 + bulge * (0.32 + ((k * 7 + r * 5) % 9) * 0.02) + g * 0.2];
   });
 }
 
@@ -221,7 +230,9 @@ export function roofTexture(painter: Painter, size = 256) {
     const n = fbm(x, y, 5);
     const base = 178 * shades[(r * 12 + c) % shades.length] * shadow * joint * (0.9 + n * 0.18);
     const l = fbm(x + 200, y, 4);
-    return l > 0.7 ? [base * 1.0, base * 1.02, base * 0.82] : [base, base, base * 1.02];
+    // Each course lifts towards its lower edge, where it lies over the one below.
+    const height = inX < 1.2 ? 0.1 : 0.2 + (inY / rowH) * 0.6 + n * 0.15;
+    return l > 0.7 ? [base * 1.0, base * 1.02, base * 0.82, height] : [base, base, base * 1.02, height];
   });
 }
 
@@ -237,8 +248,10 @@ export function rockTexture(painter: Painter, size = 512) {
     const n = fbm(x, y, 8);
     let color = mix(dark, light, band * 0.55 + n * 0.45);
     const c = crack(x, y, 6, 3);
-    if (Math.abs(c - 0.5) < 0.012) color = color.map(v => v * 0.62);
-    return color.map(v => v * (0.9 + fbm(x, y, 64, 2) * 0.2));
+    const cracked = Math.abs(c - 0.5) < 0.012;
+    if (cracked) color = color.map(v => v * 0.62);
+    const grit = fbm(x, y, 64, 2);
+    return [...color.map(v => v * (0.9 + grit * 0.2)), cracked ? 0.1 : band * 0.45 + n * 0.35 + grit * 0.2];
   });
 }
 
@@ -252,7 +265,7 @@ export function sandTexture(painter: Painter, size = 512) {
     const ripple = 0.5 + 0.5 * Math.sin(((x + y * 0.3 + warp) / size) * Math.PI * 2 * 24);
     const n = fbm(x, y, 6);
     const color = mix(base, lightC, n * 0.7 + ripple * 0.18);
-    return color.map(v => v * (0.93 + fbm(x, y, 128, 2) * 0.14));
+    return [...color.map(v => v * (0.93 + fbm(x, y, 128, 2) * 0.14)), ripple * 0.5 + n * 0.5];
   });
 }
 
@@ -279,7 +292,8 @@ export function facadeTexture(painter: Painter, size = 512) {
     const worn = streaks(x, y, 3, 2);
     if (worn > 0.72) color = mix(color, stain, (worn - 0.72) * 2.2);
     const foot = y > size * 0.88 ? 1 - ((y - size * 0.88) / (size * 0.12)) * 0.12 : 1;
-    return color.map(v => v * foot * (0.95 + fbm(x, y, 96, 2) * 0.1));
+    const trowel = fbm(x, y, 96, 2);
+    return [...color.map(v => v * foot * (0.95 + trowel * 0.1)), 0.4 + n * 0.35 + trowel * 0.15 - Math.max(0, worn - 0.72)];
   });
 }
 
@@ -288,7 +302,24 @@ export function plasterTexture(painter: Painter, size = 256) {
   const fbm = makeFbm(51, size);
   const white = hex('#f4efe4');
   const stain = hex('#c9bfa9');
-  return painter.add(size, (x, y) => mix(stain, white, Math.min(1, 0.3 + fbm(x, y, 4) * 0.95)));
+  return painter.add(size, (x, y) => {
+    const n = fbm(x, y, 4);
+    return [...mix(stain, white, Math.min(1, 0.3 + n * 0.95)), 0.3 + n * 0.4];
+  });
+}
+
+/** Soft tiling noise in one channel, read at a large scale to weather whole walls and fields. */
+export function noiseTexture(size = 128) {
+  const fbm = makeFbm(71, size);
+  const data = new Uint8Array(size * size);
+  for (let i = 0; i < data.length; i += 1) data[i] = Math.min(255, Math.max(0, (fbm(i % size, Math.floor(i / size), 4) - 0.5) * 1.7 + 0.5) * 255);
+  const texture = new THREE.DataTexture(data, size, size, THREE.RedFormat);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /** Soft round puff for smoke and glow sprites. */
@@ -306,59 +337,107 @@ export function puffTexture() {
   return texture;
 }
 
+/** The square of ground that the picture of building footprints covers, in metres (see bakeFootprints). */
+export const FOOTPRINT = { left: -200, back: -150, span: 400, pixels: 512 };
+
+type TriplanarOptions = {
+  /** Replaces the picture on upward-facing surfaces (roofs). */
+  top?: THREE.Texture;
+  /** Height of the fort's plateau: walls darken and gather damp near the ground, on it and in the town. */
+  shadeBelow?: number;
+  /** Ground: darkened where buildings stand on it. */
+  ground?: boolean;
+  /** How deep the relief is, in metres. */
+  relief?: number;
+};
+
+const f1 = (value: number) => value.toFixed(5);
+
 /**
  * Projects a material's texture from world space along x, y and z
- * (triplanar mapping), so stretched boxes keep true-scale stone blocks.
- * `top` replaces the map on upward-facing surfaces (roofs).
+ * (triplanar mapping), so stretched boxes keep true-scale stone blocks, and
+ * finishes the surface from the same three reads: relief from the height in
+ * alpha, smoother stone than mortar, large-scale weathering, soft contact shade
+ * where walls meet the ground, puddles in the rain and lying snow.
  */
-/**
- * shadeBelow: darken vertical faces near the ground (the city floor at 0 and
- * the fort's plateau at this height), the soft contact shadow where walls meet
- * the ground. It keeps buildings from looking pasted on.
- */
-export function triplanar(material: THREE.MeshStandardMaterial, metresPerTile: number, top?: THREE.Texture, shadeBelow?: number) {
-  material.onBeforeCompile = shader => {
-    shader.uniforms.triScale = { value: 1 / metresPerTile };
-    shader.uniforms.aoTop = { value: shadeBelow ?? -1 };
-    shader.uniforms.topMap = { value: top ?? material.map };
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNormal;')
-      .replace(
-        '#include <fog_vertex>',
-        [
-          '#include <fog_vertex>',
-          'vec4 triP = vec4(transformed, 1.0);',
-          'vec3 triN = objectNormal;',
-          '#ifdef USE_INSTANCING',
-          '  triP = instanceMatrix * triP;',
-          '  triN = mat3(instanceMatrix) * triN;',
-          '#endif',
-          'vTriPos = (modelMatrix * triP).xyz;',
-          'vTriNormal = normalize(mat3(modelMatrix) * triN);',
-        ].join('\n'),
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float triScale;\nuniform float aoTop;\nuniform sampler2D topMap;\nvarying vec3 vTriPos;\nvarying vec3 vTriNormal;')
-      .replace(
-        '#include <map_fragment>',
-        [
-          '#ifdef USE_MAP',
-          '  vec3 triW = pow(abs(normalize(vTriNormal)), vec3(6.0));',
-          '  triW /= (triW.x + triW.y + triW.z);',
-          '  vec4 triX = texture2D(map, vec2(vTriPos.z, -vTriPos.y) * triScale);',
-          '  vec4 triZ = texture2D(map, vec2(vTriPos.x, -vTriPos.y) * triScale);',
-          '  vec4 triY = texture2D(topMap, vTriPos.xz * triScale);',
-          '  diffuseColor *= triX * triW.x + triY * triW.y + triZ * triW.z;',
-          '  if (aoTop >= 0.0) {',
-          '    bool onPlateau = (vTriPos.x / 64.0) * (vTriPos.x / 64.0) + ((vTriPos.z + 8.0) / 54.0) * ((vTriPos.z + 8.0) / 54.0) < 1.3;',
-          '    float gy = (onPlateau && vTriPos.y > aoTop - 0.6) ? vTriPos.y - aoTop : vTriPos.y;',
-          '    float ao = mix(0.58, 1.0, smoothstep(0.0, 2.6, gy));',
-          '    diffuseColor.rgb *= mix(ao, 1.0, triW.y);',
-          '  }',
-          '#endif',
-        ].join('\n'),
-      );
+export function createTriplanar(air: AirUniforms) {
+  return function triplanar(material: THREE.MeshStandardMaterial, metresPerTile: number, { top, shadeBelow, ground = false, relief = 0.028 }: TriplanarOptions = {}) {
+    const walls = shadeBelow !== undefined;
+    material.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, { uSnow: air.uSnow, uWet: air.uWet, uFootprints: air.uFootprints, uNoise: air.uNoise });
+      shader.uniforms.topMap = { value: top ?? material.map };
+      const after = (source: string, chunk: string, code: string[]) => source.replace(`#include <${chunk}>`, [`#include <${chunk}>`, ...code].join('\n'));
+      shader.vertexShader = after(shader.vertexShader, 'common', ['varying vec3 vTriPos;', 'varying vec3 vTriNormal;']);
+      shader.vertexShader = after(shader.vertexShader, 'fog_vertex', [
+        'vec4 triP = vec4(transformed, 1.0);',
+        'vec3 triN = objectNormal;',
+        '#ifdef USE_INSTANCING',
+        '  triP = instanceMatrix * triP;',
+        '  mat3 triI = mat3(instanceMatrix);',
+        // Divided by the squared scale: a normal leans the other way from a stretch.
+        '  triN = triI * (triN / vec3(dot(triI[0], triI[0]), dot(triI[1], triI[1]), dot(triI[2], triI[2])));',
+        '#endif',
+        'vTriPos = (modelMatrix * triP).xyz;',
+        'mat3 triM = mat3(modelMatrix);',
+        'vTriNormal = normalize(triM * (triN / vec3(dot(triM[0], triM[0]), dot(triM[1], triM[1]), dot(triM[2], triM[2]))));',
+      ]);
+      let fragment = after(shader.fragmentShader, 'common', [
+        'uniform sampler2D topMap; uniform sampler2D uFootprints; uniform sampler2D uNoise;',
+        'uniform float uSnow; uniform float uWet;',
+        'varying vec3 vTriPos; varying vec3 vTriNormal;',
+      ]);
+      fragment = fragment.replace('#include <map_fragment>', [
+        'vec3 triN = normalize(vTriNormal);',
+        'vec3 triW = pow(abs(triN), vec3(6.0));',
+        'triW /= (triW.x + triW.y + triW.z);',
+        `vec3 triUv = vTriPos * ${f1(1 / metresPerTile)};`,
+        'vec4 tri = texture2D(map, vec2(triUv.z, -triUv.y)) * triW.x + texture2D(topMap, triUv.xz) * triW.y + texture2D(map, vec2(triUv.x, -triUv.y)) * triW.z;',
+        'diffuseColor.rgb *= tri.rgb;',
+        // Weathering: broad lighter and darker areas, larger than the picture's own tile, so walls do not look papered.
+        'vec2 wallAt = abs(triN.x) > abs(triN.z) ? vTriPos.zy : vTriPos.xy;',
+        'float broad = texture2D(uNoise, (triN.y > 0.6 ? vTriPos.xz : wallAt) * 0.021).r;',
+        'diffuseColor.rgb *= mix(0.84, 1.14, broad);',
+        ...(walls ? [
+          'bool onPlateau = (vTriPos.x / 64.0) * (vTriPos.x / 64.0) + ((vTriPos.z + 8.0) / 54.0) * ((vTriPos.z + 8.0) / 54.0) < 1.3;',
+          `float gy = (onPlateau && vTriPos.y > ${f1(shadeBelow - 0.6)}) ? vTriPos.y - ${f1(shadeBelow)} : vTriPos.y;`,
+          'diffuseColor.rgb *= mix(mix(0.58, 1.0, smoothstep(0.0, 2.6, gy)), 1.0, triW.y);',
+          // Rain runs down the face in streaks; damp and moss creep up from the foot.
+          'float upright = 1.0 - triW.y;',
+          'float runs = texture2D(uNoise, vec2(wallAt.x * 0.11, wallAt.y * 0.009)).r;',
+          'diffuseColor.rgb *= 1.0 - 0.3 * upright * smoothstep(0.56, 0.85, runs);',
+          'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.84, 0.6), upright * smoothstep(3.4, 0.0, gy) * smoothstep(0.35, 0.7, broad) * 0.8);',
+        ] : []),
+        ...(ground ? [
+          `float beside = texture2D(uFootprints, (vTriPos.xz - vec2(${f1(FOOTPRINT.left)}, ${f1(FOOTPRINT.back)})) * ${f1(1 / FOOTPRINT.span)}).r;`,
+          'diffuseColor.rgb *= 1.0 - 0.5 * beside * triW.y;',
+        ] : []),
+      ].join('\n'));
+      // After the instance colours, or a red house would have pink snow.
+      fragment = after(fragment, 'color_fragment', [
+        'float snowed = uSnow * smoothstep(0.42, 0.68, triN.y + (broad - 0.5) * 0.35 + (tri.a - 0.5) * 0.2);',
+        `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.84, 0.9)${ground ? ' * (1.0 - 0.3 * beside)' : ''}, snowed * 0.93);`,
+      ]);
+      fragment = after(fragment, 'roughnessmap_fragment', [
+        // The worn faces of the stones shine a little; joints and dust do not. Rain gathers in the hollows.
+        'roughnessFactor = clamp(roughnessFactor - (tri.a - 0.4) * 0.3, 0.05, 1.0);',
+        'float puddle = uWet * smoothstep(0.85, 0.97, triN.y) * smoothstep(0.5, 0.32, broad + (tri.a - 0.5) * 0.25);',
+        'diffuseColor.rgb *= 1.0 - 0.35 * puddle;',
+        'roughnessFactor = mix(mix(roughnessFactor, 0.2, puddle), 0.85, snowed);',
+      ]);
+      // Relief from how the height changes between neighbouring pixels. It fades with distance, where it would only shimmer.
+      fragment = after(fragment, 'normal_fragment_maps', [
+        `float reliefAt = ${f1(relief)} * clamp(1.15 - length(vViewPosition) / 95.0, 0.0, 1.0) * (1.0 - 0.8 * max(snowed, puddle))${top ? ' * (1.0 - 0.9 * triW.y)' : ''};`,
+        'vec2 slope = vec2(dFdx(tri.a), dFdy(tri.a)) * reliefAt;',
+        'vec3 alongX = dFdx(-vViewPosition);',
+        'vec3 alongY = dFdy(-vViewPosition);',
+        'vec3 towardsX = cross(alongY, normal);',
+        'vec3 towardsY = cross(normal, alongX);',
+        'float turn = dot(alongX, towardsX) * faceDirection;',
+        'normal = normalize(abs(turn) * normal - sign(turn) * (slope.x * towardsX + slope.y * towardsY));',
+      ]);
+      shader.fragmentShader = fragment;
+    };
+    material.customProgramCacheKey = () => `triplanar-${metresPerTile}-${shadeBelow ?? 'flat'}-${ground}-${relief}`;
+    return material;
   };
-  material.customProgramCacheKey = () => `triplanar-${metresPerTile}-${top ? top.uuid : 'same'}-${shadeBelow ?? 'flat'}`;
-  return material;
 }
