@@ -24,6 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 function RoleBadge({ role }: { role: string }) {
   if (role === 'ADMIN') return <span className="badge badge-ink">Admin</span>;
   if (role === 'MODERATOR') return <span className="badge badge-info">Moderator</span>;
+  if (role === 'CONTRIBUTOR') return <span className="badge badge-success">Contributor</span>;
   return null;
 }
 
@@ -46,7 +47,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="container container-narrow stack stack-lg">
-      <Link href="/community" className="link-arrow small"><ArrowLeft size={14} aria-hidden="true" /> Back to community</Link>
+      <Link href="/community" className="link-arrow small on-sky"><ArrowLeft size={14} aria-hidden="true" /> Back to community</Link>
 
       <article className="card stack" aria-labelledby="thread-title">
         {discussion.isHidden && (
