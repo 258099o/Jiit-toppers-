@@ -7,6 +7,16 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-28',
+    title: 'Festivals come to life',
+    items: [
+      'The site dresses up on festival days: make-believe snow for Christmas and New Year, bonfires for Lohri, kites for Makar Sankranti, tricolour kites for Republic Day and Independence Day, diyas and fireworks for Diwali, and flying colours for Holi.',
+      'Eid, Basant Panchami, Ram Navami, Raksha Bandhan, Engineer’s Day and more have looks of their own, each with a short wish. Eid depends on the moon, so its day may move.',
+      'It works without the 3D fort too, with a lighter version on phones and a still picture if you have asked your device for less motion.',
+      'In Settings you can preview any festival for the day, or turn the effects off on this device.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     title: 'A new Study Vault, and a faster site',
     items: [
       'Pick your branch and semester and go straight to a subject, or type its name, code or initials ("DAA") to find it in any semester. No sign-in needed for the shared Drive files.',

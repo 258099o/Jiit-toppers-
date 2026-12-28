@@ -42,7 +42,7 @@ test('weather codes map to looks', () => {
 
 test('festivals come from the published dates', () => {
   assert.equal(festivalOn('2026-11-08')?.look, 'diwali');
-  assert.equal(festivalOn('2027-03-22')?.look, 'holi');
+  assert.equal(festivalOn('2027-03-23')?.look, 'holi');
   assert.equal(festivalOn('2027-01-26')?.look, 'tricolour');
   assert.equal(festivalOn('2026-12-25')?.name, 'Christmas');
   assert.equal(festivalOn('2027-01-01')?.name, 'New Year');

@@ -4,7 +4,7 @@ import { HOME_PATH, STATIONS, TOP, type Station, type Vec3 } from '@/lib/world/s
 import type { FestivalLook } from '@/lib/calendar/festivals.mjs';
 import { daylightFor, type Weather } from '@/lib/world/sky.mjs';
 import { istHour, lampShare, townActivity } from '@/lib/world/town-clock.mjs';
-import { buildCityDetails, buildFestivals, buildRain, buildVillagers, inHouse, type HouseSpot } from './life';
+import { buildCityDetails, buildFestivals, buildRain, buildVillagers, inHouse, type FestivalScene, type HouseSpot } from './life';
 import { buildMobs } from './mobs';
 import { createPace } from '@/lib/world/pace.mjs';
 import { facadeTexture, paintTextures, plasterTexture, prng, puffTexture, rockTexture, roofTexture, sandTexture, sandstoneTexture, triplanar } from './textures';
@@ -35,6 +35,8 @@ export type SkyState = {
   moon?: { elevation: number; azimuth: number; illumination: number; waxing: boolean };
   weather: Weather;
   festival: FestivalLook | null;
+  /** Builders for the festival looks, loaded only when one is on, and whether the fort is a still picture. */
+  festivalScene?: FestivalScene;
 };
 
 export type FortWorld = {
@@ -1192,7 +1194,7 @@ export function createFortWorld({ canvas, sky: initialSky, still, station, lowPo
     }
 
     // Lazy festival decorations (zero unused GPU memory) + twilight/night lighting.
-    decor.setFestival(state.festival);
+    decor.setFestival(state.festival, state.festivalScene);
     decor.applyDaylight(day, dusk);
   }
   applySky(initialSky, renderedEl, renderedAz);
