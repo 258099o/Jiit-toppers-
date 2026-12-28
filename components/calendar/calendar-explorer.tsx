@@ -128,10 +128,12 @@ export function CalendarExplorer({
   source: { label: string; url: string; page: string; checked: string };
   festival: { name: string; wish: string } | null;
 }) {
-  const allMonths = useMemo(
-    () => Array.from(new Set(entries.flatMap(monthsOfEntry))).sort(),
-    [entries],
-  );
+  const allMonths = useMemo(() => {
+    const activeYm = today.slice(0, 7);
+    const months = Array.from(new Set(entries.flatMap(monthsOfEntry))).sort();
+    const currentAndUpcoming = months.filter(m => m >= activeYm);
+    return currentAndUpcoming.length > 0 ? currentAndUpcoming : months;
+  }, [entries, today]);
 
   const currentYm = today.slice(0, 7);
   const defaultMonth = allMonths.includes(currentYm)
@@ -392,19 +394,28 @@ export function CalendarExplorer({
           </div>
 
           <div className="cal-toolbar-right">
-            <div className="seg" role="group" aria-label="Term filter">
-              {TERM_OPTIONS.map(t => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className="seg-item"
-                  aria-pressed={termFilter === t.id}
-                  onClick={() => setTermFilter(t.id)}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
+            <label className="place-batch-wrap">
+              <span className="sr-only">Academic term</span>
+              <select
+                className="select place-batch-select"
+                value={termFilter}
+                onChange={e => setTermFilter(e.target.value as FilterTerm)}
+              >
+                {TERM_OPTIONS.map(t => (
+                  <option key={t.id} value={t.id}>{t.label}</option>
+                ))}
+              </select>
+            </label>
+
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={hidePast}
+              onClick={() => setHidePast(v => !v)}
+            >
+              <Clock size={14} aria-hidden="true" />
+              {hidePast ? 'Upcoming only' : 'Hide past dates'}
+            </button>
 
             <div className="seg" role="group" aria-label="Calendar view">
               <button
@@ -444,16 +455,6 @@ export function CalendarExplorer({
               </button>
             ))}
           </div>
-
-          <button
-            type="button"
-            className="chip"
-            aria-pressed={hidePast}
-            onClick={() => setHidePast(v => !v)}
-          >
-            <Clock size={14} aria-hidden="true" />
-            {hidePast ? 'Upcoming only' : 'Hide past dates'}
-          </button>
         </div>
 
         {viewMode === 'grid' ? (

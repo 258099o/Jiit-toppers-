@@ -404,23 +404,25 @@ export function PlacementsAnalytics() {
       {/* Toolbar */}
       <div className="place-toolbar">
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-          <div role="radiogroup" aria-label="Graduating batch" className="place-batches">
-            {payload.officialBatches.map(b => (
-              <button
-                key={b.graduatingBatchYear}
-                type="button"
-                role="radio"
-                aria-checked={b.graduatingBatchYear === batch?.graduatingBatchYear}
-                className="place-batch"
-                onClick={() => {
-                  setBatchYear(b.graduatingBatchYear);
-                  if (b.averagePackageLpa) setEstimatorCtc(b.averagePackageLpa);
-                }}
-              >
-                Batch {b.graduatingBatchYear}
-              </button>
-            ))}
-          </div>
+          <label className="place-batch-wrap">
+            <span className="sr-only">Graduating batch</span>
+            <select
+              className="select place-batch-select"
+              value={batch?.graduatingBatchYear ?? ''}
+              onChange={e => {
+                const nextYear = Number(e.target.value);
+                setBatchYear(nextYear);
+                const nextBatch = payload.officialBatches.find(b => b.graduatingBatchYear === nextYear);
+                if (nextBatch?.averagePackageLpa) setEstimatorCtc(nextBatch.averagePackageLpa);
+              }}
+            >
+              {payload.officialBatches.map(b => (
+                <option key={b.graduatingBatchYear} value={b.graduatingBatchYear}>
+                  Batch {b.graduatingBatchYear}
+                </option>
+              ))}
+            </select>
+          </label>
 
           <span className={`place-status-pill${payload.officialStatus === 'LIVE' ? ' is-live' : ''}`}>
             <span className="place-status-dot" aria-hidden="true" />
