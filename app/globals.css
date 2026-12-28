@@ -916,6 +916,8 @@ mark,
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  /* Keep a 24px tap target (WCAG 2.5.8) for these standalone action links. */
+  min-height: 24px;
   font-weight: 700;
   font-size: 0.88rem;
   color: var(--accent-text);
@@ -3523,8 +3525,10 @@ kbd { font: 600 0.72rem/1 var(--font-sans, system-ui); padding: 2px 5px; border-
   --ink-2: #ded1b4;
   --muted: #b9aa8b;
   --subtle: #958869;
-  --accent: #c4505e;
+  --accent: #b23644;
   --accent-text: #eab94d;
+  /* The crimson fill needs light text on it — the honey-accent default (dark ink) fails AA here. */
+  --on-accent: #fde7e1;
   --accent-soft: #2c1a1d;
   --stone: #2b2d33;
   --stone-light: #24262c;
