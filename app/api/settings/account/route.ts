@@ -1,4 +1,5 @@
 import { type NextRequest } from 'next/server';
+import { allowAsync } from '@/lib/server/ip-throttle';
 import { NextResponse } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
@@ -15,6 +16,7 @@ export const dynamic = 'force-dynamic';
  * remain but lose their author link.
  */
 export async function DELETE(request: NextRequest) {
+  if (!(await allowAsync('settings:account-delete', request, 3, 3600000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const auth = await guard(request, { mutate: true });
   if (!auth.ok) return auth.response;
   const parsed = await parseBody(request, deleteAccountSchema, 2_000, 'CONFIRMATION_REQUIRED');

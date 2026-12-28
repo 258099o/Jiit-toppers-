@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AcademicCsvImport } from './academic-csv-import';
 import { AcademicImportHistory } from './academic-import-history';
 import { useConfirm } from '@/components/ui/confirm';
+import { SkeletonCard } from '@/components/ui/display';
 
 type Grade = { id: string; gradePoint: string | number; letterGrade: string | null; marksObtained: string | number | null; maxMarks: string | number | null; source: string; sourceLabel: string | null; observedAt: string };
 type AttendanceSnapshot = { id: string; classesHeld: number; classesAttended: number; targetPercent: string | number; source: string; sourceLabel: string | null; observedAt: string };
@@ -261,7 +262,7 @@ export function AcademicRecordsManager() {
     <span className="jt-kicker">YOUR PRIVATE ACADEMIC RECORDS</span>
     <h2 id="jt-record-manager-title">Build your academic history.</h2>
     <p className="jt-lead">Records are tied to your signed-in account. Manual entries are student-provided, not official JIIT data. You can update grades and add new attendance snapshots as your counts change.</p>
-    {loading && <p role="status">Loading your records…</p>}
+    {loading && <div role="status" aria-label="Loading your records"><SkeletonCard lines={3} /></div>}
     {error && <p className="jt-record-error" role="alert">{error}</p>}
     {message && <p className="jt-record-message" role="status">{message}</p>}
 

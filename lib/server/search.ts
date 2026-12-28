@@ -1,5 +1,7 @@
 import 'server-only';
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
+import { cacheGetJson, cacheSetJson } from '@/lib/server/cache';
+import { searchCacheKey } from './search-cache-key.mjs';
 
 export type SearchHit = { id: string; kind: 'note' | 'discussion' | 'hackathon' | 'club' | 'event' | 'announcement' | 'company'; title: string; hint: string; href: string };
 
@@ -14,7 +16,10 @@ const clip = (text: string | null | undefined, n = 90) => (text ? (text.length >
  */
 export async function searchContent(q: string, signedIn: boolean): Promise<SearchHit[] | null> {
   if (!isDatabaseConfigured()) return null;
+  const cacheKey = searchCacheKey(q, signedIn);
   try {
+    const cached = await cacheGetJson<SearchHit[]>(cacheKey);
+    if (cached) return cached;
     const [notes, threads, hackathons, clubs, events, news, companies] = await Promise.all([
       !signedIn ? Promise.resolve([]) : prisma.resource.findMany({
         where: { status: 'APPROVED', OR: [{ title: contains(q) }, { description: contains(q) }, { subject: { OR: [{ name: contains(q) }, { code: contains(q) }] } }] },
@@ -48,6 +53,7 @@ export async function searchContent(q: string, signedIn: boolean): Promise<Searc
       ...news.map(a => ({ id: `news-${a.id}`, kind: 'announcement' as const, title: a.title, hint: 'Announcement', href: '/campus' })),
       ...companies.map(c => ({ id: `company-${c.id}`, kind: 'company' as const, title: c.name, hint: 'Company · placement experiences', href: '/careers' })),
     ];
+    await cacheSetJson(cacheKey, hits, 30).catch(() => undefined);
     return hits;
   } catch {
     return null;

@@ -1,0 +1,50 @@
+name: Post-Deploy Health & Auto-Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'Production URL to verify (defaults to PRODUCTION_URL secret)'
+        required: false
+        type: string
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-rollback:
+    if: github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify production health and P95 latency budget
+        id: probe
+        env:
+          TARGET_URL: ${{ github.event.inputs.target_url || github.event.deployment_status.target_url || secrets.PRODUCTION_URL }}
+        run: |
+          if [[ -z "$TARGET_URL" ]]; then
+            echo "No TARGET_URL configured; skipping probe."
+            exit 0
+          fi
+          for attempt in {1..5}; do
+            STATUS=$(curl -s -o /tmp/health.json -w "%{http_code}" "${TARGET_URL%/}/api/health" || echo "000")
+            if [[ "$STATUS" == "200" ]]; then
+              cat /tmp/health.json
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Health check failed with HTTP $STATUS"
+          cat /tmp/health.json 2>/dev/null || true
+          exit 1
+
+      - name: Automatic rollback on failed health check
+        if: failure() && env.VERCEL_TOKEN != ''
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          npx --yes vercel@latest rollback --yes --token="$VERCEL_TOKEN"

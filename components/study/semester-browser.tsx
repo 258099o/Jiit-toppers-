@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Award, BookOpen, ExternalLink, FolderOpen, Upload, UserRound } from 'lucide-react';
 import { KIND_LABEL, SEMESTERS, subjectsFor, type LinkKind } from '@/lib/study/catalog.mjs';
 
+import type { CatalogueEntry } from '@/lib/resources/catalogue.mjs';
+
 type Upload = {
   id: string;
   semester: number;
@@ -32,6 +34,22 @@ export function SemesterBrowser({ initialSemester = 1, mySemester = null, branch
   const [onlyMine, setOnlyMine] = useState(Boolean(branch));
   const branchFilter = onlyMine && branch ? branch.code : null;
   const [open, setOpen] = useState<string | null>(null);
+  const [published, setPublished] = useState<Upload[]>([]);
+  const [publishedError, setPublishedError] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/resources/catalogue', { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error('Catalogue unavailable');
+        const data: { resources: CatalogueEntry[] } = await response.json();
+        if (!controller.signal.aborted) setPublished(data.resources.map(item => ({
+          id: 'catalogue:' + item.id, semester: item.semester, subjectName: item.subject,
+          category: item.category as LinkKind, createdAt: '', uploader: { name: item.uploaderName },
+          resources: [{ id: 'catalogue:' + item.id, title: item.title, status: 'APPROVED', sourceUrl: item.driveUrl }],
+        })));
+      }).catch(() => { if (!controller.signal.aborted) setPublishedError(true); });
+    return () => controller.abort();
+  }, []);
   const [state, setState] = useState<State>({ status: 'loading' });
 
   useEffect(() => {
@@ -52,7 +70,7 @@ export function SemesterBrowser({ initialSemester = 1, mySemester = null, branch
     };
   }, []);
 
-  const uploads = useMemo(() => (state.status === 'ok' ? state.uploads : []), [state]);
+  const uploads = useMemo(() => [...published, ...(state.status === 'ok' ? state.uploads.filter(group => !group.resources.every(resource => published.some(item => item.resources[0].sourceUrl === resource.sourceUrl))) : [])], [state, published]);
   const subjects = useMemo(() => subjectsFor(semester, uploads, undefined, branchFilter), [semester, uploads, branchFilter]);
   const counts = useMemo(() => new Map(SEMESTERS.map(s => [s, subjectsFor(s, uploads, undefined, branchFilter).length])), [uploads, branchFilter]);
   const current = subjects.find(s => s.key === open) ?? null;
@@ -86,12 +104,13 @@ export function SemesterBrowser({ initialSemester = 1, mySemester = null, branch
           <p className="tiny muted"><Link href="/account">Add your branch and semester</Link> to open your own subjects here every time.</p>
         ) : null}
 
+        {publishedError && <p role="alert" className="small muted">Published catalogue is temporarily unavailable.</p>}
         {state.status === 'loading' && <p className="muted small" role="status">Loading subjects…</p>}
         {state.status === 'error' && (
           <div className="notice notice-warning" role="status">
             <div>
               <strong>Shared material could not be loaded.</strong>
-              <p className="small">Subjects and curated links still show below; student uploads will appear when the library is reachable again.</p>
+              <p className="small">Published catalogue materials remain available separately; community submissions will return when the library is reachable again.</p>
             </div>
           </div>
         )}

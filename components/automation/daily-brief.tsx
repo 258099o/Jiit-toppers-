@@ -56,7 +56,7 @@ export function DailyBrief({ compact = false }: { compact?: boolean }) {
 
 /** The revision plan built from the synced datesheet: preview and one tap to add. */
 export function AutoRevisionCard() {
-  const { ready } = useDailyBrief();
+  const { ready } = useDailyBrief(false);
   const [added, setAdded] = useState<number | null>(null);
   if (!ready) return null;
   const plan = revisionPlanNow();

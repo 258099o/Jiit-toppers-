@@ -1,4 +1,5 @@
 import { type NextRequest } from 'next/server';
+import { allowAsync } from '@/lib/server/ip-throttle';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
 import { audit } from '@/lib/server/notify';
@@ -9,6 +10,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await allowAsync('community:report-resolution', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const auth = await guard(request, { mutate: true, role: 'MODERATOR' });
   if (!auth.ok) return auth.response;
   const { id } = await params;

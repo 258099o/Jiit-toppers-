@@ -492,7 +492,13 @@ export function buildVerifiedSnapshotCandidates(now = new Date()): DiscoveredHac
   );
 }
 
+import { getCircuitBreaker } from '@/lib/http/circuit-breaker.mjs';
+
+const devfolioBreaker = getCircuitBreaker('devfolio-api', { failureThreshold: 3, cooldownMs: 120_000 });
+const unstopBreaker = getCircuitBreaker('unstop-api', { failureThreshold: 3, cooldownMs: 120_000 });
+
 async function fetchDevfolioHackathons(now: Date): Promise<DiscoveredHackathonCandidate[]> {
+  if (!devfolioBreaker.canAttempt()) return [];
   try {
     const res = await fetch(DEVFOLIO_API_URL, {
       method: 'POST',
@@ -504,7 +510,11 @@ async function fetchDevfolioHackathons(now: Date): Promise<DiscoveredHackathonCa
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       cache: 'no-store',
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      devfolioBreaker.recordFailure();
+      return [];
+    }
+    devfolioBreaker.recordSuccess();
     const payload = (await res.json()) as { hits?: { hits?: Array<{ _source?: Record<string, unknown> }> } };
     const hits = payload?.hits?.hits ?? [];
     const mapped: DiscoveredHackathonCandidate[] = [];
@@ -516,11 +526,13 @@ async function fetchDevfolioHackathons(now: Date): Promise<DiscoveredHackathonCa
     }
     return mapped;
   } catch {
+    devfolioBreaker.recordFailure();
     return [];
   }
 }
 
 async function fetchUnstopHackathons(now: Date): Promise<DiscoveredHackathonCandidate[]> {
+  if (!unstopBreaker.canAttempt()) return [];
   try {
     const res = await fetch(UNSTOP_API_URL, {
       method: 'GET',
@@ -531,7 +543,11 @@ async function fetchUnstopHackathons(now: Date): Promise<DiscoveredHackathonCand
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       cache: 'no-store',
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      unstopBreaker.recordFailure();
+      return [];
+    }
+    unstopBreaker.recordSuccess();
     const payload = (await res.json()) as { data?: { data?: Array<Record<string, unknown>> } };
     const rows = payload?.data?.data ?? [];
     const mapped: DiscoveredHackathonCandidate[] = [];
@@ -543,6 +559,7 @@ async function fetchUnstopHackathons(now: Date): Promise<DiscoveredHackathonCand
     }
     return mapped;
   } catch {
+    unstopBreaker.recordFailure();
     return [];
   }
 }

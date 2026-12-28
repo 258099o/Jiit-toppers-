@@ -9,18 +9,18 @@ import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs } from '@/lib/w
 import type { FortWorld, SkyState } from './fort-world';
 
 /**
- * What the sky should show now: by default the sun is placed where it really
- * is over JIIT Noida (morning, noon, evening, night) with the live campus
- * weather and today's festival. Fort world settings can pin any of them.
+ * What the sky should show now: the sun, moon, and stars always follow the real
+ * day/night cycle over JIIT Noida regardless of whether the foreground UI theme
+ * is set to Light (creamish) or Dark.
  */
 function skyNow(liveWeather: Weather | null): SkyState {
   const now = Date.now();
   const prefs = readWorldPrefs();
-  const mode = prefs.sky;
-  const festival = prefs.festival === 'auto' ? (festivalOn(istYmd(now))?.look ?? null) : prefs.festival === 'none' ? null : prefs.festival;
+  const elevation = solarElevation(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon);
+  const festival = festivalOn(istYmd(now))?.look ?? null;
   return {
-    mode,
-    elevation: solarElevation(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon),
+    mode: 'live',
+    elevation,
     azimuth: solarAzimuth(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon),
     moon: moonPosition(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon),
     weather: prefs.weather === 'live' ? (liveWeather ?? 'clear') : prefs.weather,
@@ -29,12 +29,14 @@ function skyNow(liveWeather: Weather | null): SkyState {
 }
 
 /**
- * Tells the page how dark the sky behind it is (day, twilight or night), so
- * the light theme can lay a stronger veil over a night sky and keep text readable.
+ * Tells the page how dark the sky behind it is (day, twilight or night) and
+ * stamps any active festival look so UI surfaces match the atmosphere cleanly.
  */
 function markSky(sky: SkyState) {
   const phase = sky.mode === 'day' ? 'day' : sky.mode === 'night' ? 'night' : phaseFor(sky.elevation);
   if (document.documentElement.dataset.sky !== phase) document.documentElement.dataset.sky = phase;
+  const festival = sky.festival ?? '';
+  if ((document.documentElement.dataset.festival ?? '') !== festival) document.documentElement.dataset.festival = festival;
 }
 
 /**
@@ -60,8 +62,6 @@ export function WorldBackground() {
     if (!canvas) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (connection?.saveData || document.documentElement.classList.contains('lite')) return;
-    const probe = document.createElement('canvas');
-    if (!probe.getContext('webgl2') && !probe.getContext('webgl')) return;
 
     let cancelled = false;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -83,7 +83,7 @@ export function WorldBackground() {
       const { createFortWorld } = await import('./fort-world');
       if (cancelled) return;
       try {
-        worldRef.current = createFortWorld({ canvas, sky: skyNow(liveWeather), still: motion.matches, station: stationRef.current, lowPower, life: readWorldPrefs().life === 'on' });
+        worldRef.current = createFortWorld({ canvas, sky: skyNow(liveWeather), still: motion.matches || lowPower, station: stationRef.current, lowPower, life: readWorldPrefs().life === 'on' });
         setReady(true);
         loadWeather();
       } catch {
@@ -95,28 +95,30 @@ export function WorldBackground() {
     const cancelIdle = window.cancelIdleCallback ?? window.clearTimeout;
     const handle = idle(() => { void start(); }, { timeout: lowPower ? 3600 : 2500 });
 
-    const themeObserver = new MutationObserver(refresh);
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    const onMotion = () => worldRef.current?.setStill(motion.matches);
+    const onMotion = () => worldRef.current?.setStill(motion.matches || lowPower);
     motion.addEventListener('change', onMotion);
     const unsubscribe = subscribeWorldPrefs(() => {
       worldRef.current?.setLife(readWorldPrefs().life === 'on');
       refresh();
       loadWeather();
     });
-    // The sun moves: update the sky every minute, and the weather every 15.
-    window.addEventListener('jt-theme-change', refresh);
-    const minute = window.setInterval(refresh, 60000);
+    // Pause periodic work in background tabs; refresh once when the tab returns.
+    const onVisibility = () => {
+      if (document.hidden) return;
+      refresh();
+      loadWeather();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const minute = window.setInterval(() => { if (!document.hidden) refresh(); }, 60000);
     const quarter = window.setInterval(loadWeather, 15 * 60000);
 
     return () => {
       unsubscribe();
-      window.removeEventListener('jt-theme-change', refresh);
+      document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(minute);
       window.clearInterval(quarter);
       cancelled = true;
       cancelIdle(handle);
-      themeObserver.disconnect();
       motion.removeEventListener('change', onMotion);
       worldRef.current?.dispose();
       worldRef.current = null;

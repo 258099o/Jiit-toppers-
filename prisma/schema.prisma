@@ -408,23 +408,27 @@ model Resource {
   @@index([campusId, createdAt])
   @@index([uploaderId, createdAt])
   @@index([reviewerId])
-  @@index([submissionId])
+  @@index([submissionId, status, createdAt])
   @@index([checksum])
   @@index([status, duplicateFlag, createdAt])
 }
 
 model ResourceSubmission {
-  id          String       @id @default(cuid())
-  uploaderId  String
-  subjectName String
-  semester    Int
-  category    ResourceType
-  createdAt   DateTime     @default(now())
+  id              String       @id @default(cuid())
+  uploaderId      String
+  subjectName     String
+  semester        Int
+  category        ResourceType
+  idempotencyKey  String?      @db.VarChar(80)
+  requestHash     String?      @db.Char(64)
+  createdAt       DateTime     @default(now())
 
   uploader  User       @relation("ResourceSubmissionUploader", fields: [uploaderId], references: [id], onDelete: Cascade)
   resources Resource[]
 
+  @@unique([uploaderId, idempotencyKey])
   @@index([uploaderId, createdAt])
+  @@index([createdAt(sort: Desc)])
   @@index([semester, subjectName, category])
 }
 
@@ -441,6 +445,7 @@ model ResourceReport {
   reporter User     @relation("ResourceReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
 
   @@index([resourceId, createdAt])
+  @@index([resourceId, resolvedAt, reporterId])
   @@index([reporterId, createdAt])
   @@index([resolvedAt, createdAt])
 }

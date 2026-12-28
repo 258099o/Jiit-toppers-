@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { NextResponse, type NextRequest } from 'next/server';
+import { allowAsync } from '@/lib/server/ip-throttle';
 import { z } from 'zod';
 import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
@@ -54,6 +55,7 @@ const importSchema = z.discriminatedUnion('kind', [
 });
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic-import:write', request, 10, 600000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   const contentLength = Number(request.headers.get('content-length') ?? 0);
   if (Number.isFinite(contentLength) && contentLength > 256_000) return jsonNoStore({ error: 'IMPORT_TOO_LARGE' }, 413);
@@ -74,10 +76,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     const term = await prisma.academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
-    const importCount = await prisma.academicImport.count({ where: { userId: auth.user.id } });
-    if (importCount >= 200) return jsonNoStore({ error: 'IMPORT_LIMIT_REACHED' }, 429);
-
     const result = await prisma.$transaction(async tx => {
+      // Serialize the per-user quota check with the insert so concurrent imports
+      // cannot all pass the same stale count.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`academic-imports:${auth.user.id}`}, 0))`;
+      const importCount = await tx.academicImport.count({ where: { userId: auth.user.id } });
+      if (importCount >= 200) return null;
+
       const importRecord = await tx.academicImport.create({
         data: {
           userId: auth.user.id,
@@ -95,39 +100,63 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         select: { id: true, kind: true, status: true, originalName: true, createdAt: true },
       });
 
+      const uniqueCodes = [...new Set(importInput.rows.map(row => row.code.toUpperCase()))];
+      const existingSubjects = await tx.studentSubject.findMany({
+        where: { termId, code: { in: uniqueCodes } },
+      });
+      const subjectByCode = new Map(existingSubjects.map(s => [s.code.toUpperCase(), s]));
+
+      const missingSubjects: Array<{ userId: string; termId: string; code: string; name: string; credits: number }> = [];
       for (const row of importInput.rows) {
         const code = row.code.toUpperCase();
-        const existingSubject = await tx.studentSubject.findUnique({ where: { termId_code: { termId, code } } });
-        if (existingSubject && existingSubject.userId !== auth.user.id) throw new Error('ACADEMIC_OWNERSHIP_CONFLICT');
-        if (existingSubject && (existingSubject.name.trim().toLocaleLowerCase() !== row.name.trim().toLocaleLowerCase() || Math.abs(Number(existingSubject.credits) - row.credits) > 1e-8)) {
-          throw new Error('ACADEMIC_SUBJECT_CONFLICT');
+        const existingSubject = subjectByCode.get(code);
+        if (existingSubject) {
+          if (existingSubject.userId !== auth.user.id) throw new Error('ACADEMIC_OWNERSHIP_CONFLICT');
+          if (existingSubject.name.trim().toLocaleLowerCase() !== row.name.trim().toLocaleLowerCase() || Math.abs(Number(existingSubject.credits) - row.credits) > 1e-8) {
+            throw new Error('ACADEMIC_SUBJECT_CONFLICT');
+          }
+        } else if (!missingSubjects.some(item => item.code === code)) {
+          missingSubjects.push({ userId: auth.user.id, termId, code, name: row.name, credits: row.credits });
         }
+      }
 
-        const subject = existingSubject ?? await tx.studentSubject.create({
-          data: { userId: auth.user.id, termId, code, name: row.name, credits: row.credits },
+      if (missingSubjects.length > 0) {
+        await tx.studentSubject.createMany({ data: missingSubjects, skipDuplicates: true });
+        const createdSubjects = await tx.studentSubject.findMany({
+          where: { termId, code: { in: missingSubjects.map(m => m.code) } },
         });
+        for (const s of createdSubjects) subjectByCode.set(s.code.toUpperCase(), s);
+      }
 
-        if (importInput.kind === 'GRADE_CARD') {
-          const grade = row as z.infer<typeof gradeRow>;
-          const values = {
-            gradePoint: grade.gradePoint,
-            letterGrade: grade.letterGrade,
-            marksObtained: grade.marksObtained,
-            maxMarks: grade.maxMarks,
-            source: 'CSV_IMPORT' as const,
-            sourceLabel: safeName,
-            observedAt: new Date(),
-            importId: importRecord.id,
-          };
-          await tx.gradeRecord.upsert({
-            where: { userId_termId_studentSubjectId: { userId: auth.user.id, termId, studentSubjectId: subject.id } },
-            create: { ...values, userId: auth.user.id, termId, studentSubjectId: subject.id },
-            update: values,
-          });
-        } else {
-          const attendance = row as z.infer<typeof attendanceRow>;
-          await tx.attendanceSnapshot.create({
-            data: {
+      const observedAt = new Date();
+      if (importInput.kind === 'GRADE_CARD') {
+        await Promise.all(
+          importInput.rows.map(row => {
+            const subject = subjectByCode.get(row.code.toUpperCase())!;
+            const grade = row as z.infer<typeof gradeRow>;
+            const values = {
+              gradePoint: grade.gradePoint,
+              letterGrade: grade.letterGrade,
+              marksObtained: grade.marksObtained,
+              maxMarks: grade.maxMarks,
+              source: 'CSV_IMPORT' as const,
+              sourceLabel: safeName,
+              observedAt,
+              importId: importRecord.id,
+            };
+            return tx.gradeRecord.upsert({
+              where: { userId_termId_studentSubjectId: { userId: auth.user.id, termId, studentSubjectId: subject.id } },
+              create: { ...values, userId: auth.user.id, termId, studentSubjectId: subject.id },
+              update: values,
+            });
+          }),
+        );
+      } else {
+        await tx.attendanceSnapshot.createMany({
+          data: importInput.rows.map(row => {
+            const subject = subjectByCode.get(row.code.toUpperCase())!;
+            const attendance = row as z.infer<typeof attendanceRow>;
+            return {
               userId: auth.user.id,
               termId,
               studentSubjectId: subject.id,
@@ -136,16 +165,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
               targetPercent: attendance.targetPercent,
               source: 'CSV_IMPORT',
               sourceLabel: safeName,
-              observedAt: new Date(),
+              observedAt,
               importId: importRecord.id,
-            },
-          });
-        }
+            };
+          }),
+        });
       }
 
       return { import: importRecord, importedRows: importInput.rows.length };
     }, { timeout: 15_000 });
 
+    if (!result) return jsonNoStore({ error: 'IMPORT_LIMIT_REACHED' }, 429);
     return jsonNoStore(result, 201);
   } catch (error) {
     if (error instanceof Error && error.message === 'ACADEMIC_OWNERSHIP_CONFLICT') return jsonNoStore({ error: 'SUBJECT_OWNERSHIP_CONFLICT' }, 409);
@@ -156,7 +186,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 }
 
 
-export async function GET(_request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic-import:get', request, 60, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+
   const auth = await requireAppUser();
   if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
   const { termId } = await params;
@@ -200,6 +232,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic-import:delete', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   const auth = await requireAppUser();
   if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);

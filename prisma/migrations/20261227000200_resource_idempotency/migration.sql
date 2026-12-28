@@ -1,0 +1,3 @@
+-- Resource idempotency columns and the unique index are created by
+-- 20261225000300_resource_idempotency. Keep this migration as a no-op so
+-- databases that already recorded this migration sequence remain consistent.

@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronDown } from 'lucide-react';
 import { NavIcon } from '@/components/shell/nav-icon';
@@ -15,6 +16,7 @@ const isActive = (pathname: string, href: string) => pathname === href || pathna
  * on a click outside, on Escape and whenever the page changes.
  */
 export function NavGroups({ pathname }: { pathname: string }) {
+  const router = useRouter();
   const [open, setOpen] = useState<string | null>(null);
   const [lastPath, setLastPath] = useState(pathname);
   if (lastPath !== pathname) {
@@ -22,6 +24,29 @@ export function NavGroups({ pathname }: { pathname: string }) {
     setOpen(null);
   }
   const ref = useRef<HTMLDivElement | null>(null);
+  const prefetchedRef = useRef<Set<string>>(new Set());
+
+  const warmHref = useCallback(
+    (href: string) => {
+      const clean = href.split('?')[0];
+      if (!clean || prefetchedRef.current.has(clean)) return;
+      prefetchedRef.current.add(clean);
+      try {
+        router.prefetch(clean);
+      } catch {
+        // Ignore prefetch failures while offline.
+      }
+    },
+    [router],
+  );
+
+  // Lazily warm high-traffic sibling routes after initial hydration so tab switches stay crisp.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      ['/dashboard', '/campus', '/academics', '/calendar', '/hackathons', '/timetable'].forEach(warmHref);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [warmHref]);
 
   useEffect(() => {
     if (!open) return;
@@ -46,13 +71,20 @@ export function NavGroups({ pathname }: { pathname: string }) {
         <span>Today</span>
       </Link>
       {navGroups.map(group => (
-        <Group key={group.id} group={group} pathname={pathname} open={open === group.id} onToggle={() => setOpen(current => (current === group.id ? null : group.id))} />
+        <Group
+          key={group.id}
+          group={group}
+          pathname={pathname}
+          open={open === group.id}
+          onWarm={() => group.items.forEach(item => warmHref(item.href))}
+          onToggle={() => setOpen(current => (current === group.id ? null : group.id))}
+        />
       ))}
     </nav>
   );
 }
 
-function Group({ group, pathname, open, onToggle }: { group: NavGroup; pathname: string; open: boolean; onToggle: () => void }) {
+function Group({ group, pathname, open, onWarm, onToggle }: { group: NavGroup; pathname: string; open: boolean; onWarm: () => void; onToggle: () => void }) {
   const panelId = useId();
   const current = group.items.find(item => isActive(pathname, item.href));
   return (
@@ -64,7 +96,12 @@ function Group({ group, pathname, open, onToggle }: { group: NavGroup; pathname:
         data-current={current ? true : undefined}
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={onToggle}
+        onMouseEnter={onWarm}
+        onFocus={onWarm}
+        onClick={() => {
+          onWarm();
+          onToggle();
+        }}
       >
         {current && <motion.span layoutId="nav-group-indicator" className="nav-group-indicator" transition={{ type: 'spring', stiffness: 380, damping: 34 }} />}
         <span>{group.label}</span>

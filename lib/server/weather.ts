@@ -1,5 +1,8 @@
 import 'server-only';
+import { getCircuitBreaker } from '@/lib/http/circuit-breaker.mjs';
 import { JIIT_NOIDA, weatherFromCode, type Weather } from '@/lib/world/sky.mjs';
+
+const weatherBreaker = getCircuitBreaker('open-meteo', { failureThreshold: 4, cooldownMs: 60_000 });
 
 const SOURCE = 'https://open-meteo.com/';
 const URL_NOW =
@@ -33,9 +36,14 @@ export type CampusWeather = {
 
 /** Current weather at the JIIT Noida campus from Open-Meteo (no key, nothing about the user is sent). Cached 15 minutes. */
 export async function loadCampusWeather(): Promise<CampusWeather | null> {
+  if (!weatherBreaker.canAttempt()) return null;
   try {
     const response = await fetch(URL_NOW, { next: { revalidate: 900 }, signal: AbortSignal.timeout(6000) });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      weatherBreaker.recordFailure();
+      return null;
+    }
+    weatherBreaker.recordSuccess();
     const data = (await response.json()) as OpenMeteo;
     const c = data.current ?? {};
     const code = num(c.weather_code);

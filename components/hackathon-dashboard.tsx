@@ -26,7 +26,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { buildHackathonsIcs } from '@/lib/hackathon-ics';
 import { dedupeHackathons, type StoredHackathonRecord } from '@/lib/hackathon-moderation';
 import type { ValidatedHackathonPayload } from '@/lib/hackathon-validation';
@@ -47,6 +47,8 @@ import {
   type ParticipationStatus,
   type StudentLocationPrefs,
 } from '@/lib/hackathons';
+import { SkeletonCard } from './ui/display';
+import { useDebouncedValue } from './ui/use-debounced-value';
 import { HackathonCard } from './hackathon-card';
 import { messageFor, request } from '@/lib/client/request';
 import dynamic from 'next/dynamic';
@@ -114,6 +116,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
   const [adminLoginError, setAdminLoginError] = useState('');
   const [notice, setNotice] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const submissionIdempotency = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const showNotice = useCallback((text: string) => {
     setNotice(text);
@@ -196,21 +199,25 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
     [serverItems, personalMap],
   );
 
+  const debouncedLocalQuery = useDebouncedValue(filters.query, 200);
+  const debouncedCityFilter = useDebouncedValue(filters.cityFilter, 200);
+
   const combinedQuery = useMemo(() => {
-    const localQ = filters.query.trim();
+    const localQ = debouncedLocalQuery.trim();
     const navQ = externalQuery.trim();
     if (localQ && navQ && localQ.toLowerCase() !== navQ.toLowerCase()) {
       return `${localQ} ${navQ}`;
     }
     return localQ || navQ;
-  }, [filters.query, externalQuery]);
+  }, [debouncedLocalQuery, externalQuery]);
 
   const effectiveFilters = useMemo<HackathonFilters>(
     () => ({
       ...filters,
       query: combinedQuery,
+      cityFilter: debouncedCityFilter,
     }),
-    [filters, combinedQuery],
+    [filters, combinedQuery, debouncedCityFilter],
   );
 
   const tabCounts = useMemo(
@@ -274,10 +281,19 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
     payload: ValidatedHackathonPayload,
   ): Promise<{ ok: boolean; error?: string }> {
     if (modalMode === 'STUDENT_REQUEST') {
-      const res = await request<{ message?: string }>('/api/hackathons', { method: 'POST', body: payload });
+      const fingerprint = JSON.stringify(payload);
+      if (submissionIdempotency.current?.fingerprint !== fingerprint) {
+        submissionIdempotency.current = { fingerprint, key: crypto.randomUUID() };
+      }
+      const res = await request<{ message?: string }>('/api/hackathons', {
+        method: 'POST',
+        body: payload,
+        idempotencyKey: submissionIdempotency.current.key,
+      });
       if (!res.ok) {
         return { ok: false, error: res.message ?? messageFor(res) };
       }
+      submissionIdempotency.current = null;
       setModalMode(null);
       setEditingItem(null);
       showNotice(
@@ -438,16 +454,18 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
           </div>
 
           <div className="jt-hack-hero-actions">
-            <button
-              type="button"
-              onClick={() => void handleSyncFeeds()}
-              disabled={syncing}
-              className="jt-hack-btn-glass"
-              title="Fetch latest upcoming Devfolio & Unstop hackathons and auto-classify them"
-            >
-              <RefreshCw size={15} className={syncing ? 'spin' : undefined} />
-              {syncing ? 'Syncing…' : 'Sync Major Feeds'}
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => void handleSyncFeeds()}
+                disabled={syncing}
+                className="jt-hack-btn-glass"
+                title="Fetch latest upcoming Devfolio & Unstop hackathons and auto-classify them"
+              >
+                <RefreshCw size={15} className={syncing ? 'spin' : undefined} />
+                {syncing ? 'Syncing…' : 'Sync Major Feeds'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -873,8 +891,9 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
       </section>
 
       {loading ? (
-        <div className="jt-hack-empty">
-          <p>Loading verified hackathons...</p>
+        <div className="grid grid-2" role="status" aria-label="Loading verified hackathons">
+          <SkeletonCard lines={4} />
+          <SkeletonCard lines={4} />
         </div>
       ) : visibleItems.length > 0 ? (
         <section aria-label="Hackathon cards" className="jt-hack-cards-grid">

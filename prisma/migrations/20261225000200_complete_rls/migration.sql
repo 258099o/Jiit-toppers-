@@ -1,0 +1,21 @@
+-- Extend deny-by-default RLS to every application table not covered by the
+-- initial core-table migration. Server-side Prisma remains the only intended
+-- access path; no direct browser role receives table access through this change.
+ALTER TABLE "AcademicTerm" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "StudentSubject" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AcademicImport" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "GradeRecord" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AttendanceSnapshot" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ResourceSubmission" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ResourceReport" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Club" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Opportunity" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "DiscussionReport" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Notification" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "UserPreference" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "JobApplication" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ResumeVersion" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Hackathon" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "MessMenu" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "UserSyncItem" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "RoomShare" ENABLE ROW LEVEL SECURITY;

@@ -1,4 +1,5 @@
 import { type NextRequest } from 'next/server';
+import { allowAsync } from '@/lib/server/ip-throttle';
 import type { ZodType } from 'zod';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { broadcastAnnouncement, createContent, isContentKind } from '@/lib/server/admin-content';
@@ -9,6 +10,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ kind: string }> }) {
+  if (!(await allowAsync('admin-content:create', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const { kind } = await params;
   if (!isContentKind(kind)) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
   const auth = await guard(request, { mutate: true, role: 'ADMIN' });

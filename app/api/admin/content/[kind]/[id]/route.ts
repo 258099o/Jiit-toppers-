@@ -1,4 +1,5 @@
 import { type NextRequest } from 'next/server';
+import { allowAsync } from '@/lib/server/ip-throttle';
 import type { ZodType } from 'zod';
 import { databaseUnavailable, guard, isRecordNotFound, jsonNoStore, parseBody } from '@/lib/http/api';
 import { deleteContent, isContentKind, updateContent } from '@/lib/server/admin-content';
@@ -12,6 +13,7 @@ export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ kind: string; id: string }> };
 
 export async function PATCH(request: NextRequest, { params }: Context) {
+  if (!(await allowAsync('admin-content:update', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const { kind, id } = await params;
   if (!isContentKind(kind) || !isId(id)) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
   const auth = await guard(request, { mutate: true, role: 'ADMIN' });
@@ -30,6 +32,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
 }
 
 export async function DELETE(request: NextRequest, { params }: Context) {
+  if (!(await allowAsync('admin-content:delete', request, 10, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const { kind, id } = await params;
   if (!isContentKind(kind) || !isId(id)) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
   const auth = await guard(request, { mutate: true, role: 'ADMIN' });

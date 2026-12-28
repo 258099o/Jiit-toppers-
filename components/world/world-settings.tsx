@@ -2,17 +2,9 @@
 
 import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
-import { festivalOn, istYmd, nextFestival, type FestivalLook } from '@/lib/calendar/festivals.mjs';
+import { festivalOn, istYmd, nextFestival } from '@/lib/calendar/festivals.mjs';
 import { JIIT_NOIDA, timeOfDay, WEATHER_LABEL, WEATHERS } from '@/lib/world/sky.mjs';
 import { useCampusWeather, useWorldPrefs, type WorldPrefs } from '@/lib/world/world-prefs';
-
-const FESTIVAL_LABEL: Record<FestivalLook, string> = {
-  diwali: 'Diwali lamps',
-  holi: 'Holi colours',
-  tricolour: 'Tricolour',
-  lights: 'Fairy lights',
-  eid: 'Eid lanterns',
-};
 
 const clock = (iso: string | null) => {
   if (!iso) return null;
@@ -90,22 +82,10 @@ export function WorldSettings() {
       </p>
 
       <Choice
-        label="Time of day"
-        value={prefs.sky}
-        onChange={sky => update({ sky })}
-        options={[['live', 'Real time at JIIT'], ['day', 'Always day'], ['night', 'Always night']]}
-      />
-      <Choice
         label="Weather"
         value={prefs.weather}
         onChange={weather => update({ weather })}
         options={[['live', liveLabel], ...WEATHERS.map(w => [w, WEATHER_LABEL[w]] as [WorldPrefs['weather'], string])]}
-      />
-      <Choice
-        label="Festival decorations"
-        value={prefs.festival}
-        onChange={festival => update({ festival })}
-        options={[['auto', 'From the calendar'], ['none', 'None'], ...(Object.keys(FESTIVAL_LABEL) as FestivalLook[]).map(k => [k, FESTIVAL_LABEL[k]] as [WorldPrefs['festival'], string])]}
       />
       <Choice
         label="People and animals"
@@ -114,7 +94,8 @@ export function WorldSettings() {
         options={[['on', 'Walking about'], ['off', 'Standing still']]}
       />
       <p className="small muted">
-        Real time places the sun where it is over JIIT right now, so the fort has its morning light, midday sun, evening glow and night sky. The page colours follow the theme above. People, animals and birds stay still if your device asks for reduced motion. Festival dates come from the{' '}
+        The sky follows real time at JIIT Noida and the Light or Dark theme above, while festival decorations appear automatically on campus festival days from the{' '}
+        <Link href="/calendar">JIIT academic calendar</Link>. Weather data by{' '}
         <Link href="/calendar">JIIT academic calendar</Link>. Weather data by{' '}
         <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
           Open-Meteo

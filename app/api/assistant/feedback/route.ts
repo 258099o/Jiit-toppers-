@@ -1,7 +1,7 @@
 import { type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
-import { allow } from '@/lib/server/ip-throttle';
+import { allowAsync } from '@/lib/server/ip-throttle'
 import { prisma } from '@/lib/prisma';
 
 export const runtime = 'nodejs';
@@ -18,7 +18,7 @@ const feedbackSchema = z.object({
 export async function POST(request: NextRequest) {
   const auth = await guard(request, { mutate: true });
   if (!auth.ok) return auth.response;
-  if (!allow('assistant-feedback', request, 30, 10 * 60_000)) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  if (!(await allowAsync('assistant-feedback', request, 30, 10 * 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const parsed = await parseBody(request, feedbackSchema, 2_000, 'INVALID_FEEDBACK');
   if (!parsed.ok) return parsed.response;
   try {

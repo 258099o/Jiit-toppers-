@@ -1,7 +1,7 @@
 import { type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { jsonNoStore, parseBody, sameOrigin } from '@/lib/http/api';
-import { allow } from '@/lib/server/ip-throttle';
+import { allowAsync } from '@/lib/server/ip-throttle'
 import { llmProvider } from '@/lib/server/llm';
 import { MAX_NOTES } from '@/lib/study/quiz.mjs';
 
@@ -24,7 +24,7 @@ const questionSchema = z.object({
  */
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  if (!allow('quiz', request, 6, 60_000)) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  if (!(await allowAsync('quiz', request, 6, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   const parsed = await parseBody(request, bodySchema, MAX_NOTES * 2 + 2_000, 'INVALID_NOTES');
   if (!parsed.ok) return parsed.response;
   const provider = llmProvider();

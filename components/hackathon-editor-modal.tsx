@@ -138,7 +138,7 @@ export function HackathonEditorModal({
         </div>
 
         <form onSubmit={handleSubmit} className="jt-hack-modal-form">
-          {error && <p className="jt-hack-modal-error">{error}</p>}
+          {error && <p className="jt-hack-modal-error" role="alert">{error}</p>}
 
           {isStudentRequest && (
             <p className="jt-hack-modal-hint">

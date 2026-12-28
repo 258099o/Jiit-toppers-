@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useClassroomData } from '@/components/classroom/classroom-provider';
 import { autoRevisionPlan, dailyBrief, type BriefItem } from '@/lib/assistant/brief.mjs';
 import type { TopperAction } from '@/lib/assistant/actions.mjs';
 import { ATTENDANCE_HISTORY_KEY } from '@/lib/attendance/history.mjs';
@@ -55,30 +56,17 @@ function subscribeLocal(callback: () => void) {
 }
 const snapshot = () => `${window.localStorage.getItem(TASKS_KEY) ?? ''}|${window.localStorage.getItem(TIMETABLE_KEY) ?? ''}|${window.localStorage.getItem(ATTENDANCE_HISTORY_KEY)?.length ?? 0}`;
 
-type ClassroomWork = { title: string; due: string | null; course: string; state: string };
-
-/** Live Classroom work, when Classroom is connected; quietly empty otherwise. */
-function useClassroomWork() {
-  const [work, setWork] = useState<ClassroomWork[]>([]);
-  useEffect(() => {
-    let alive = true;
-    fetch('/api/classroom', { cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : null))
-      .then((body: { status?: string; work?: ClassroomWork[] } | null) => {
-        if (alive && body?.status === 'ok' && Array.isArray(body.work)) setWork(body.work.filter(w => w.state !== 'done'));
-      })
-      .catch(() => undefined);
-    return () => { alive = false; };
-  }, []);
-  return work;
+function useClassroomWork(enabled: boolean) {
+  const { data } = useClassroomData(enabled);
+  return enabled && data.status === 'ok' ? data.work.filter(w => w.state !== 'done') : [];
 }
 
 /** Today's brief, recomputed whenever the record, tasks or timetable change and every minute. */
-export function useDailyBrief(): { items: BriefItem[]; ready: boolean; planSize: number } {
+export function useDailyBrief(includeClassroom = true): { items: BriefItem[]; ready: boolean; planSize: number } {
   const record = useJiitRecord();
   const history = useAttendanceHistory();
   const local = useSyncExternalStore(subscribeLocal, snapshot, () => '');
-  const classroom = useClassroomWork();
+  const classroom = useClassroomWork(includeClassroom);
   // The clock, read after mount and every minute (never during render).
   const [nowMs, setNowMs] = useState(0);
   useEffect(() => {

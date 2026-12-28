@@ -1,115 +1,160 @@
-import type { Metadata } from 'next';
-import { pageMetadata } from '@/lib/site/seo';
-import { CalendarDays, ExternalLink, PartyPopper } from 'lucide-react';
-import { PageHeader } from '@/components/ui/display';
-import { dateRange, KIND, monthLabel, weekday } from '@/lib/calendar/format';
-import { festivalOn, istYmd, nextFestival } from '@/lib/calendar/festivals.mjs';
-import { calendarEntries, daysBetween, entriesOn, JIIT_CALENDAR_SOURCE, type CalendarEntry } from '@/lib/calendar/jiit-calendar.mjs';
+import { CalendarClock, Clock, ExternalLink, Sparkles } from 'lucide-react';
+import { CalendarExplorer } from '@/components/calendar/calendar-explorer';
 import { LongWeekends } from '@/components/calendar/long-weekends';
+import { PageHeader } from '@/components/ui/display';
+import { festivalOn, istYmd, nextFestival } from '@/lib/calendar/festivals.mjs';
+import { dateRange, fullDate, KIND, TERM_LABEL } from '@/lib/calendar/format';
+import {
+  calendarEntries,
+  daysBetween,
+  entriesOn,
+  JIIT_CALENDAR_SOURCE,
+  upcomingEntries,
+} from '@/lib/calendar/jiit-calendar.mjs';
+import { pageMetadata } from '@/lib/site/seo';
 
-export const metadata: Metadata = {
-  ...pageMetadata({
-    path: '/calendar',
-    title: 'JIIT Noida Academic Calendar 2026-27',
-    description: 'The JIIT Noida academic calendar for 2026-27: when classes start, tests, end-semester exams, breaks, results and holidays.',
-  }),
-};
 export const dynamic = 'force-dynamic';
 
-function Entry({ entry, today }: { entry: CalendarEntry; today: string }) {
-  const past = (entry.end ?? entry.start) < today;
-  const now = entry.start <= today && (entry.end ?? entry.start) >= today;
-  const kind = KIND[entry.kind];
-  return (
-    <li className={`list-item cal-item${past ? ' is-past' : ''}${now ? ' is-now' : ''}`}>
-      <span className="cal-date">
-        <strong>{dateRange(entry)}</strong>
-        <span className="tiny muted">{weekday(entry.start)}</span>
-      </span>
-      <span className="list-item-body">
-        <span className="list-item-title">{entry.title}</span>
-        {now && <span className="list-item-meta">Happening now</span>}
-      </span>
-      <span className={`badge ${kind.badge}`}>{kind.label}</span>
-    </li>
-  );
-}
+export const metadata = pageMetadata({
+  path: '/calendar',
+  title: 'Academic Calendar 2026–27',
+  description:
+    'JIIT Noida academic calendar 2026–27: exam windows, holidays, long weekends, registration deadlines and instant .ics calendar export.',
+});
 
-export default function CalendarPage() {
+export default function AcademicCalendarPage() {
   const today = istYmd();
   const entries = calendarEntries();
-  const onNow = entriesOn(today);
-  const next = entries.filter(e => e.start > today).slice(0, 4);
-  const festival = festivalOn(today);
-  const upcomingFestival = nextFestival(today);
-  const months = new Map<string, CalendarEntry[]>();
-  for (const e of entries) {
-    const key = e.start.slice(0, 7);
-    months.set(key, [...(months.get(key) ?? []), e]);
-  }
-  const thisMonth = today.slice(0, 7);
+  const nowList = entriesOn(today);
+  const nextList = upcomingEntries(today, 6).filter(
+    e => !nowList.some(n => n.start === e.start && n.title === e.title),
+  );
+  const activeFest = festivalOn(today);
+  const nextFest = nextFestival(today);
 
   return (
     <div className="container stack stack-lg">
       <PageHeader
-        title="Academic calendar"
-        lead="JIIT Noida 2026-27: classes, exams, breaks and holidays."
+        eyebrow="Academic Year 2026–27"
+        title="Academic Calendar"
+        lead="Every JIIT Noida exam window, holiday, registration deadline and semester milestone in one clean view."
       />
 
-      <div className="grid grid-2 cal-top">
-        <section className="card stack" aria-labelledby="cal-now">
-          <h2 id="cal-now" className="h4 row"><CalendarDays size={18} aria-hidden="true" /> Right now</h2>
-          {onNow.length ? (
-            <ul className="list">{onNow.map(e => <Entry key={`${e.start}-${e.title}`} entry={e} today={today} />)}</ul>
-          ) : (
-            <p className="small muted">Nothing on the calendar today: a regular teaching day, or a weekend.</p>
+      <CalendarExplorer
+        today={today}
+        entries={entries}
+        source={JIIT_CALENDAR_SOURCE}
+        festival={activeFest ? { name: activeFest.name, wish: activeFest.greeting } : null}
+      />
+
+      {/* Highlights: Right now / Coming up + Long weekends */}
+      <div className="cal-bottom-grid">
+        <section id="cal-now" className="card stack" aria-labelledby="cal-now-title">
+          <div className="cal-card-head">
+            <h2 id="cal-now-title" className="h4 row" style={{ margin: 0 }}>
+              <CalendarClock size={18} aria-hidden="true" /> Right now &amp; coming up
+            </h2>
+            <span className="tiny muted">{fullDate(today)}</span>
+          </div>
+
+          {nowList.length > 0 && (
+            <div className="cal-now-box stack stack-sm">
+              <span className="cal-subhead">Happening today</span>
+              <ul className="cal-event-list">
+                {nowList.map(entry => {
+                  const end = entry.end ?? entry.start;
+                  const totalDays = Math.max(1, daysBetween(entry.start, end) + 1);
+                  const elapsed = Math.min(totalDays, Math.max(1, daysBetween(entry.start, today) + 1));
+                  const pct = Math.round((elapsed / totalDays) * 100);
+                  return (
+                    <li key={`now-${entry.start}-${entry.title}`} className={`cal-event cal-kind-${entry.kind} is-now`}>
+                      <div className="cal-date-pill">
+                        <strong>{dateRange(entry)}</strong>
+                        <span className="tiny muted">
+                          {totalDays > 1 ? `Day ${elapsed} of ${totalDays}` : 'Today'}
+                        </span>
+                      </div>
+                      <div className="cal-event-body">
+                        <div className="cal-event-head">
+                          <span className="cal-event-title">{entry.title}</span>
+                          <span className="cal-live-dot">Ongoing</span>
+                        </div>
+                        <div className="cal-event-meta">
+                          <span className={`badge ${KIND[entry.kind].badge}`}>{KIND[entry.kind].label}</span>
+                          <span className="cal-term-tag">{TERM_LABEL[entry.term]}</span>
+                        </div>
+                        {totalDays > 1 && (
+                          <div className="cal-progress" aria-hidden="true">
+                            <span style={{ width: `${pct}%` }} />
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
-          {(festival || upcomingFestival) && (
-            <p className="small row"><PartyPopper size={16} aria-hidden="true" />
-              {festival ? `${festival.greeting}! The fort is decorated for ${festival.name}.` : `Next festival: ${upcomingFestival!.festival.name}, ${dateRange({ start: upcomingFestival!.date })}.`}
-            </p>
+
+          <div className="stack stack-sm">
+            <span className="cal-subhead">Next milestones</span>
+            {nextList.length === 0 ? (
+              <p className="small muted" style={{ margin: 0 }}>No remaining entries on this year&apos;s official calendar.</p>
+            ) : (
+              <ul className="list">
+                {nextList.slice(0, 5).map(entry => {
+                  const days = Math.max(0, daysBetween(today, entry.start));
+                  const urgent = days <= 10;
+                  return (
+                    <li key={`next-${entry.start}-${entry.kind}-${entry.title}`} className="list-item cal-upcoming-row">
+                      <span className={`countdown-chip${urgent ? ' is-urgent' : ''}`} aria-label={days === 0 ? 'Today' : `In ${days} days`}>
+                        <strong>{days === 0 ? 'Now' : `${days}d`}</strong>
+                      </span>
+                      <span className="list-item-body">
+                        <span className="list-item-title">{entry.title}</span>
+                        <span className="list-item-meta">{dateRange(entry)} · {TERM_LABEL[entry.term]}</span>
+                      </span>
+                      <span className={`badge ${KIND[entry.kind].badge}`}>{KIND[entry.kind].label}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          {nextFest && (
+            <div className="cal-fest-note">
+              <Sparkles size={15} aria-hidden="true" />
+              <span>
+                Next campus celebration: <strong>{nextFest.festival.name}</strong> on {fullDate(nextFest.date)} (in{' '}
+                {daysBetween(today, nextFest.date)} days)
+              </span>
+            </div>
           )}
         </section>
-        <section className="card stack" aria-labelledby="cal-next">
-          <h2 id="cal-next" className="h4">Coming up</h2>
-          <ul className="list">
-            {next.map(e => {
-              const days = daysBetween(today, e.start);
-              return (
-                <li key={`${e.start}-${e.title}`} className="list-item">
-                  <span className={`countdown-chip${days <= 7 ? ' is-urgent' : ''}`} aria-label={`in ${days} days`}>
-                    <strong>{days}</strong><span className="tiny">{days === 1 ? 'day' : 'days'}</span>
-                  </span>
-                  <span className="list-item-body">
-                    <span className="list-item-title">{e.title}</span>
-                    <span className="list-item-meta">{dateRange(e)} · {KIND[e.kind].label}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+
+        <LongWeekends today={today} />
       </div>
 
-      <LongWeekends today={today} />
-
-      <nav className="chip-group cal-months" aria-label="Months">
-        {[...months.keys()].map(m => (
-          <a key={m} className={`chip${m === thisMonth ? ' is-active' : ''}`} href={`#m-${m}`} aria-current={m === thisMonth ? 'date' : undefined}>
-            {monthLabel(m).replace(/ \d{4}$/, '')}
+      {/* Official source strip */}
+      <footer className="card card-tight card-muted cal-source-foot">
+        <div className="cal-source-info">
+          <Clock size={16} aria-hidden="true" />
+          <span className="small">
+            Transcribed from <strong>{JIIT_CALENDAR_SOURCE.label}</strong> (last verified {fullDate(JIIT_CALENDAR_SOURCE.checked)}).
+          </span>
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <a href={JIIT_CALENDAR_SOURCE.page} target="_blank" rel="noreferrer" className="btn btn-sm">
+            JIIT Calendar Page
+            <ExternalLink size={13} aria-hidden="true" />
           </a>
-        ))}
-      </nav>
-
-      <div className="grid grid-auto cal-grid">
-        {[...months.entries()].map(([m, list]) => (
-          <section key={m} id={`m-${m}`} className={`card stack cal-month${m < thisMonth ? ' is-past' : ''}`} aria-labelledby={`m-${m}-title`}>
-            <h2 id={`m-${m}-title`} className="h5">{monthLabel(m)}</h2>
-            <ul className="list">{list.map(e => <Entry key={`${e.start}-${e.title}`} entry={e} today={today} />)}</ul>
-          </section>
-        ))}
-      </div>
-
+          <a href={JIIT_CALENDAR_SOURCE.url} target="_blank" rel="noreferrer" className="btn btn-sm">
+            Download PDF
+            <ExternalLink size={13} aria-hidden="true" />
+          </a>
+        </div>
+      </footer>
     </div>
   );
 }

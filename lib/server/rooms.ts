@@ -2,28 +2,38 @@ import 'server-only';
 
 import { prisma } from '@/lib/prisma';
 import { buildRoomIndex, buildTeachers, serialiseIndex, type RoomUse, type Teacher } from '@/lib/rooms/free-rooms.mjs';
+import { cacheDelete, cacheGetJson, cacheSetJson } from '@/lib/server/cache';
 
 export type CampusRooms = { rooms: RoomUse[]; teachers: Teacher[]; contributors: number };
 
-const cache = new Map<string, { at: number; body: CampusRooms }>();
-const FRESH_MS = 60_000;
+const FRESH_SECONDS = 60;
+const keyFor = (campus: string) => `rooms:v1:${campus}`;
 
 /**
  * Room use and teachers on a campus, from the timetables students chose to
- * share. Built from room, weekday, time and teacher only; who shared what
- * never leaves this function.
+ * share. Cached via Redis/memory so all horizontal instances share updates.
  */
 export async function loadCampusRooms(campus: string): Promise<CampusRooms> {
-  const hit = cache.get(campus);
-  if (hit && Date.now() - hit.at < FRESH_MS) return hit.body;
-  const shares = await prisma.roomShare.findMany({ where: { campus }, select: { slots: true } });
+  const hit = await cacheGetJson<CampusRooms>(keyFor(campus));
+  if (hit) return hit;
+
+  const shares = await prisma.roomShare.findMany({
+    where: { campus },
+    select: { slots: true },
+    orderBy: { updatedAt: 'desc' },
+    take: 1000,
+  });
   const lists = shares.map(share => (Array.isArray(share.slots) ? (share.slots as unknown[]) : []));
-  const body = { rooms: serialiseIndex(buildRoomIndex(lists)), teachers: buildTeachers(lists), contributors: shares.length };
-  cache.set(campus, { at: Date.now(), body });
+  const body: CampusRooms = {
+    rooms: serialiseIndex(buildRoomIndex(lists)),
+    teachers: buildTeachers(lists),
+    contributors: shares.length,
+  };
+  await cacheSetJson(keyFor(campus), body, FRESH_SECONDS);
   return body;
 }
 
-/** A student's own change shows up straight away instead of after the cache expires. */
-export function forgetCampusRooms() {
-  cache.clear();
+/** A student's own change shows up straight away across Redis & local cache. */
+export async function forgetCampusRooms() {
+  await Promise.all([cacheDelete(keyFor('SECTOR_62')), cacheDelete(keyFor('SECTOR_128'))]);
 }

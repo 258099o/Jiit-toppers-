@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, DoorOpen, MapPin, Share2, UserRound } from 'lucide-react';
-import { EmptyState } from '@/components/ui/display';
+import { EmptyState, SkeletonCard } from '@/components/ui/display';
+import { useDebouncedValue } from '@/components/ui/use-debounced-value';
 import { useTimetable, useNow, format12 } from '@/components/timetable/use-timetable';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { messageFor, request } from '@/lib/client/request';
@@ -165,6 +166,7 @@ export function FreeRoomsView() {
   const [pickTime, setPickTime] = useState('10:00');
   const [need, setNeed] = useState(0);
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebouncedValue(query, 200);
 
   const day = when === 'now' ? (now ? isoDay(now) : 1) : pickDay || (now ? isoDay(now) : 1);
   const minute = when === 'now' ? (now ? now.getHours() * 60 + now.getMinutes() : DAY_START) : (Number(pickTime.slice(0, 2)) * 60 + Number(pickTime.slice(3, 5)));
@@ -172,11 +174,11 @@ export function FreeRoomsView() {
 
   const list = useMemo(() => {
     if (load.state !== 'ready') return null;
-    const q = query.trim().toUpperCase();
+    const q = debouncedQuery.trim().toUpperCase();
     const all = roomsAt(load.data.rooms, day, minute).filter(r => !q || r.room.includes(q.replace(/\s+/g, '-')));
     const free = need ? freeFor(load.data.rooms, day, minute, need).filter(r => !q || r.room.includes(q.replace(/\s+/g, '-'))) : all.filter(r => r.free);
     return { free, busy: all.filter(r => !r.free) };
-  }, [load, day, minute, need, query]);
+  }, [load, day, minute, need, debouncedQuery]);
 
   return (
     <div className="stack">
@@ -262,9 +264,10 @@ export function TeacherFinder() {
   const load = useCampusRooms(campus);
   const now = useNow();
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebouncedValue(query, 200);
   const day = now ? isoDay(now) : 1;
   const minute = now ? now.getHours() * 60 + now.getMinutes() : DAY_START;
-  const matches = load.state === 'ready' ? searchTeachers(load.data.teachers, query).slice(0, 8) : [];
+  const matches = load.state === 'ready' ? searchTeachers(load.data.teachers, debouncedQuery).slice(0, 8) : [];
   const cabins = useCabins(campus);
 
   return (

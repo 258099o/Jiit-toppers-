@@ -1,11 +1,13 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { requireAppUser } from '@/lib/auth/current-user';
+import { allowAsync } from '@/lib/server/ip-throttle';
 import { prisma } from '@/lib/prisma';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  if (!(await allowAsync('academic:export', request, 10, 60000))) return NextResponse.json({ error: 'RATE_LIMITED' }, { status: 429, headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
   const auth = await requireAppUser();
   if (!auth.ok) return NextResponse.json({ error: auth.code }, { status: auth.status, headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
 

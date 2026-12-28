@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { BriefcaseBusiness, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
@@ -34,6 +34,7 @@ export function ApplicationBoard() {
   const [loadError, setLoadError] = useState('');
   const [editing, setEditing] = useState<{ id: string | null; draft: Draft } | null>(null);
   const [saving, setSaving] = useState(false);
+  const createIdempotencyKey = useRef<string | null>(null);
   const [formError, setFormError] = useState('');
   const [showClosed, setShowClosed] = useState(false);
 
@@ -62,9 +63,14 @@ export function ApplicationBoard() {
     };
     const result = editing.id
       ? await request<{ application: Application }>(`/api/careers/applications/${editing.id}`, { method: 'PATCH', body })
-      : await request<{ application: Application }>('/api/careers/applications', { method: 'POST', body });
+      : await request<{ application: Application }>('/api/careers/applications', {
+        method: 'POST',
+        body,
+        idempotencyKey: createIdempotencyKey.current ?? (createIdempotencyKey.current = crypto.randomUUID()),
+      });
     setSaving(false);
     if (!result.ok) { setFormError(messageFor(result)); return; }
+    if (!editing.id) createIdempotencyKey.current = null;
     const saved = result.data.application;
     setItems(current => editing.id ? (current ?? []).map(item => (item.id === saved.id ? saved : item)) : [saved, ...(current ?? [])]);
     toast.success(editing.id ? 'Application updated' : 'Application added');
@@ -89,12 +95,16 @@ export function ApplicationBoard() {
     toast.success('Application deleted');
   };
 
-  const openNew = (status: Status = 'APPLIED') => { setFormError(''); setEditing({ id: null, draft: { ...emptyDraft, status } }); };
+  const openNew = (status: Status = 'APPLIED') => { createIdempotencyKey.current = null; setFormError(''); setEditing({ id: null, draft: { ...emptyDraft, status } }); };
   const openEdit = (item: Application) => {
+    createIdempotencyKey.current = null;
     setFormError('');
     setEditing({ id: item.id, draft: { company: item.company, role: item.role, kind: item.kind, status: item.status, location: item.location ?? '', url: item.url ?? '', deadline: toInput(item.deadline), appliedAt: toInput(item.appliedAt), notes: item.notes ?? '' } });
   };
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setEditing(current => (current ? { ...current, draft: { ...current.draft, [key]: value } } : current));
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
+    createIdempotencyKey.current = null;
+    setEditing(current => (current ? { ...current, draft: { ...current.draft, [key]: value } } : current));
+  };
 
   if (loadError) return <div className="notice notice-danger" role="alert"><div><strong>Could not load your applications.</strong><p className="small">{loadError}</p><Button size="sm" onClick={() => void load()}>Try again</Button></div></div>;
   if (!items) return <div className="grid grid-3"><SkeletonCard /><SkeletonCard /><SkeletonCard /></div>;

@@ -8,6 +8,7 @@ import {
   dedupeHackathons,
   deleteHackathonRecord,
   findDuplicateHackathon,
+  hackathonRequestLockKeys,
   isDuplicateHackathon,
   purgeCompletedRecords,
   toPublicHackathonView,
@@ -182,6 +183,10 @@ function toCuratedStoreRecord(candidate: DiscoveredHackathonCandidate, now: Date
   };
 }
 
+export function shouldSyncAutoDiscoveredHackathons(now = new Date()): boolean {
+  return lastAutoSyncAt === 0 || now.getTime() - lastAutoSyncAt >= SYNC_TTL_MS;
+}
+
 export async function syncAutoDiscoveredHackathons(options: { force?: boolean } = {}) {
   const now = new Date();
   const elapsed = now.getTime() - lastAutoSyncAt;
@@ -202,7 +207,7 @@ export async function syncAutoDiscoveredHackathons(options: { force?: boolean } 
   if (isDatabaseConfigured()) {
     const { prisma } = await import('@/lib/prisma');
     purgedCount = await ensurePrismaSeededAndPurged(now);
-    const existingRows = await prisma.hackathon.findMany({ where: hideLegacySamples });
+    const existingRows = await prisma.hackathon.findMany({ where: hideLegacySamples, take: 500 });
     const existingRecords = existingRows.map(mapPrismaRow);
 
     const toCreate: DiscoveredHackathonCandidate[] = [];
@@ -294,7 +299,6 @@ export async function syncAutoDiscoveredHackathons(options: { force?: boolean } 
 
 export async function listHackathonsForDashboard(isAdmin: boolean) {
   const now = new Date();
-  await syncAutoDiscoveredHackathons({ force: false }).catch(() => undefined);
 
   if (isDatabaseConfigured()) {
     const { prisma } = await import('@/lib/prisma');
@@ -302,11 +306,13 @@ export async function listHackathonsForDashboard(isAdmin: boolean) {
     const approvedRows = await prisma.hackathon.findMany({
       where: { moderationStatus: 'APPROVED', ...hideLegacySamples },
       orderBy: { registrationDeadline: 'asc' },
+      take: 500,
     });
     const pendingRows = isAdmin
       ? await prisma.hackathon.findMany({
           where: { moderationStatus: 'PENDING' },
           orderBy: { createdAt: 'desc' },
+          take: 200,
         })
       : [];
 
@@ -344,63 +350,73 @@ export async function submitHackathonRequest(
     const { prisma } = await import('@/lib/prisma');
     await ensurePrismaSeededAndPurged(now);
 
-    const existingActive = await prisma.hackathon.findMany({
-      where: { moderationStatus: { in: ['APPROVED', 'PENDING'] }, ...hideLegacySamples },
-    });
-    const duplicate = findDuplicateHackathon(existingActive.map(mapPrismaRow), payload);
-    if (duplicate) {
-      const isApproved = duplicate.moderationStatus === 'APPROVED';
-      return {
-        ok: false,
-        code: isApproved ? 'DUPLICATE_HACKATHON' : 'DUPLICATE_REQUEST',
-        error: isApproved
-          ? `"${duplicate.title}" is already verified and listed on the dashboard.`
-          : `"${duplicate.title}" has already been submitted and is waiting for Admin verification.`,
-      };
-    }
+    // Lock by normalized title and URL identity in a stable order. Any two
+    // submissions that the duplicate detector could consider equivalent share
+    // at least one lock, preventing concurrent webhook retries from racing.
+    return prisma.$transaction(async tx => {
+      for (const key of hackathonRequestLockKeys(payload)) {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`hackathon-request:${key}`}, 0)) IS NOT NULL AS locked`;
+      }
 
-    const created = await prisma.hackathon.create({
-      data: {
-        title: payload.title,
-        organizer: payload.organizer,
-        level: payload.level,
-        mode: payload.mode,
-        scope: payload.scope,
-        city: payload.city,
-        state: payload.state,
-        venue: payload.venue,
-        registrationDeadline: payload.registrationDeadline,
-        eventStartDate: payload.eventStartDate,
-        eventEndDate: payload.eventEndDate,
-        teamMin: payload.teamMin,
-        teamMax: payload.teamMax,
-        prizePool: payload.prizePool,
-        tracks: payload.tracks,
-        url: payload.url,
-        description: payload.description,
-        notes: payload.notes,
-        moderationStatus: 'PENDING',
-        sourceKind: meta.sourceKind,
-        urlCheckStatus: meta.urlCheckStatus,
-        submittedById: meta.submittedById ?? null,
-        submittedByName:
-          payload.submittedByName ||
-          (meta.sourceKind === 'SYSTEM_REQUEST' ? 'Automated Feed' : 'JIIT Student'),
-        submittedByEmail: meta.submittedByEmail ?? null,
-      },
-    });
+      const existingActive = await tx.hackathon.findMany({
+        where: { moderationStatus: { in: ['APPROVED', 'PENDING'] }, ...hideLegacySamples },
+        take: 500,
+      });
+      const duplicate = findDuplicateHackathon(existingActive.map(mapPrismaRow), payload);
+      if (duplicate) {
+        const isApproved = duplicate.moderationStatus === 'APPROVED';
+        return {
+          ok: false as const,
+          code: isApproved ? 'DUPLICATE_HACKATHON' as const : 'DUPLICATE_REQUEST' as const,
+          error: isApproved
+            ? `"${duplicate.title}" is already verified and listed on the dashboard.`
+            : `"${duplicate.title}" has already been submitted and is waiting for Admin verification.`,
+        };
+      }
 
-    await prisma.auditEvent.create({
-      data: {
-        actorId: meta.submittedById ?? null,
-        action: `HACKATHON_REQUEST_${meta.sourceKind}`,
-        entityType: 'Hackathon',
-        entityId: created.id,
-        metadata: { urlCheckStatus: meta.urlCheckStatus },
-      },
-    });
+      const created = await tx.hackathon.create({
+        data: {
+          title: payload.title,
+          organizer: payload.organizer,
+          level: payload.level,
+          mode: payload.mode,
+          scope: payload.scope,
+          city: payload.city,
+          state: payload.state,
+          venue: payload.venue,
+          registrationDeadline: payload.registrationDeadline,
+          eventStartDate: payload.eventStartDate,
+          eventEndDate: payload.eventEndDate,
+          teamMin: payload.teamMin,
+          teamMax: payload.teamMax,
+          prizePool: payload.prizePool,
+          tracks: payload.tracks,
+          url: payload.url,
+          description: payload.description,
+          notes: payload.notes,
+          moderationStatus: 'PENDING',
+          sourceKind: meta.sourceKind,
+          urlCheckStatus: meta.urlCheckStatus,
+          submittedById: meta.submittedById ?? null,
+          submittedByName:
+            payload.submittedByName ||
+            (meta.sourceKind === 'SYSTEM_REQUEST' ? 'Automated Feed' : 'JIIT Student'),
+          submittedByEmail: meta.submittedByEmail ?? null,
+        },
+      });
 
-    return { ok: true, record: mapPrismaRow(created) };
+      await tx.auditEvent.create({
+        data: {
+          actorId: meta.submittedById ?? null,
+          action: `HACKATHON_REQUEST_${meta.sourceKind}`,
+          entityType: 'Hackathon',
+          entityId: created.id,
+          metadata: { urlCheckStatus: meta.urlCheckStatus },
+        },
+      });
+
+      return { ok: true as const, record: mapPrismaRow(created) };
+    });
   }
 
   const records = await readFileRecords(now);
@@ -449,6 +465,7 @@ export async function reviewOrUpdateHackathon(
     if (input.action === 'APPROVE') {
       const approvedRows = await prisma.hackathon.findMany({
         where: { moderationStatus: 'APPROVED', id: { not: id }, ...hideLegacySamples },
+        take: 500,
       });
       const candidate = input.updates ? { ...mapPrismaRow(existing), ...input.updates } : mapPrismaRow(existing);
       const dup = findDuplicateHackathon(approvedRows.map(mapPrismaRow), candidate, id);

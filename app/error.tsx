@@ -2,10 +2,24 @@
 
 import { useEffect } from 'react';
 
-export default function Error({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
-    // Keep the error boundary intentionally quiet; do not expose internal details.
-  }, []);
+    try {
+      void fetch('/api/telemetry/error', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: (error?.message || 'Route render error').slice(0, 300),
+          digest: error?.digest,
+          path: typeof window !== 'undefined' ? window.location.pathname : '/',
+          boundary: 'route',
+        }),
+        keepalive: true,
+      }).catch(() => undefined);
+    } catch {
+      // Never cascade from error reporting.
+    }
+  }, [error]);
 
   return (
     <main className="jt-container jt-error" role="alert">

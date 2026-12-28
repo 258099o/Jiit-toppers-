@@ -1,6 +1,11 @@
 import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { requireAppUser } from '@/lib/auth/current-user';
+import {
+  constantTimeEqual,
+  verifySecretScrypt,
+  verifyTotpCode,
+} from '@/lib/auth/crypto-hardening.mjs';
 
 export const ADMIN_SESSION_COOKIE = 'jt_hackathon_admin';
 const SESSION_TTL_SECONDS = 60 * 60 * 6; // 6 hours
@@ -11,17 +16,31 @@ function getConfiguredAdminKey(): string | null {
   return key;
 }
 
-function getConfiguredSyncSecret(): string | null {
-  const secret = process.env.HACKATHON_SYNC_SECRET?.trim();
+function getConfiguredAdminKeyHash(): string | null {
+  const hash = process.env.HACKATHON_ADMIN_KEY_HASH?.trim();
+  if (!hash || !hash.startsWith('scrypt$')) return null;
+  return hash;
+}
+
+function getSessionSigningSecret(): string | null {
+  return (
+    process.env.NEON_AUTH_COOKIE_SECRET?.trim() ||
+    getConfiguredAdminKey() ||
+    getConfiguredAdminKeyHash() ||
+    null
+  );
+}
+
+function getConfiguredAdminTotpSecret(): string | null {
+  const secret = process.env.ADMIN_TOTP_SECRET?.trim();
   if (!secret || secret.length < 16) return null;
   return secret;
 }
 
-function timingSafeStringEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
+function getConfiguredSyncSecret(): string | null {
+  const secret = process.env.HACKATHON_SYNC_SECRET?.trim();
+  if (!secret || secret.length < 16) return null;
+  return secret;
 }
 
 function signTokenPayload(payloadB64: string, secret: string): string {
@@ -29,17 +48,36 @@ function signTokenPayload(payloadB64: string, secret: string): string {
 }
 
 export function isLocalAdminAuthConfigured(): boolean {
-  return getConfiguredAdminKey() !== null;
+  return getConfiguredAdminKey() !== null || getConfiguredAdminKeyHash() !== null;
 }
 
-export function verifyAdminKey(candidate: string): boolean {
-  const configured = getConfiguredAdminKey();
-  if (!configured || typeof candidate !== 'string') return false;
-  return timingSafeStringEqual(candidate.trim(), configured);
+export function isAdminTotpRequired(): boolean {
+  return getConfiguredAdminTotpSecret() !== null;
+}
+
+export function verifyAdminKey(candidate: string, totpCode?: string): boolean {
+  if (typeof candidate !== 'string') return false;
+  const trimmed = candidate.trim();
+  if (!trimmed) return false;
+
+  const hash = getConfiguredAdminKeyHash();
+  const plain = getConfiguredAdminKey();
+  const keyValid = hash
+    ? verifySecretScrypt(trimmed, hash)
+    : plain
+      ? constantTimeEqual(trimmed, plain)
+      : false;
+  if (!keyValid) return false;
+
+  const totpSecret = getConfiguredAdminTotpSecret();
+  if (totpSecret) {
+    return verifyTotpCode(totpSecret, totpCode ?? '');
+  }
+  return true;
 }
 
 export function createAdminSessionToken(nowMs = Date.now()): string | null {
-  const secret = getConfiguredAdminKey();
+  const secret = getSessionSigningSecret();
   if (!secret) return null;
   const exp = Math.floor(nowMs / 1000) + SESSION_TTL_SECONDS;
   const payload = JSON.stringify({ role: 'ADMIN', exp, nonce: crypto.randomBytes(12).toString('hex') });
@@ -49,7 +87,7 @@ export function createAdminSessionToken(nowMs = Date.now()): string | null {
 }
 
 export function verifyAdminSessionToken(token: string | undefined, nowMs = Date.now()): boolean {
-  const secret = getConfiguredAdminKey();
+  const secret = getSessionSigningSecret();
   if (!secret || !token || typeof token !== 'string') return false;
   const parts = token.split('.');
   if (parts.length !== 2) return false;
@@ -57,7 +95,7 @@ export function verifyAdminSessionToken(token: string | undefined, nowMs = Date.
   if (!payloadB64 || !sig) return false;
 
   const expectedSig = signTokenPayload(payloadB64, secret);
-  if (!timingSafeStringEqual(sig, expectedSig)) return false;
+  if (!constantTimeEqual(sig, expectedSig)) return false;
 
   try {
     const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
@@ -77,7 +115,7 @@ export function verifySystemSyncBearer(authHeader: string | null): boolean {
   if (!authHeader.startsWith('Bearer ')) return false;
   const candidate = authHeader.slice(7).trim();
   if (!candidate) return false;
-  return timingSafeStringEqual(candidate, secret);
+  return constantTimeEqual(candidate, secret);
 }
 
 export type HackathonAdminResult =
@@ -97,7 +135,7 @@ export async function requireHackathonAdmin(): Promise<HackathonAdminResult> {
     return { ok: false, status: 403, code: 'ADMIN_ONLY' };
   }
 
-  // 2. Check HMAC-signed HttpOnly admin session cookie (only active when HACKATHON_ADMIN_KEY is configured)
+  // 2. Check HMAC-signed HttpOnly admin session cookie (only active when HACKATHON_ADMIN_KEY or HASH is configured)
   const cookieStore = await cookies();
   const sessionToken = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
   if (verifyAdminSessionToken(sessionToken)) {

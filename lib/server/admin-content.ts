@@ -66,7 +66,7 @@ export async function deleteContent(kind: ContentKind, id: string) {
 /** Fan out a published announcement to students who have not opted out (bounded). */
 export async function broadcastAnnouncement(id: string, title: string) {
   try {
-    const optedOut = await prisma.userPreference.findMany({ where: { notifyAnnouncements: false }, select: { userId: true } });
+    const optedOut = await prisma.userPreference.findMany({ where: { notifyAnnouncements: false }, take: 2_000, select: { userId: true } });
     const exclude = optedOut.map(row => row.userId);
     const users = await prisma.user.findMany({ where: exclude.length ? { id: { notIn: exclude } } : {}, select: { id: true }, take: 5_000 });
     if (!users.length) return;

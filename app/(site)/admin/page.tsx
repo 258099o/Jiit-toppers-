@@ -42,7 +42,7 @@ async function loadQueues() {
       take: 50,
       select: { id: true, campus: true, teacherKey: true, teacherName: true, cabin: true, createdAt: true, showCredit: true, submitter: { select: { name: true } } },
     }),
-    prisma.teacherCabin.findMany({ where: { status: 'APPROVED' }, select: { campus: true, teacherKey: true, cabin: true } }),
+    prisma.teacherCabin.findMany({ where: { status: 'APPROVED' }, take: 500, select: { campus: true, teacherKey: true, cabin: true } }),
   ]);
   const shown = new Map(liveCabins.map(c => [`${c.campus}|${c.teacherKey}`, c.cabin]));
   const cabinRows: CabinRow[] = cabins.map(c => ({ id: c.id, campus: c.campus, teacherName: c.teacherName, cabin: c.cabin, current: shown.get(`${c.campus}|${c.teacherKey}`) ?? null, createdAt: c.createdAt.toISOString(), submitterName: c.submitter.name, showCredit: c.showCredit }));

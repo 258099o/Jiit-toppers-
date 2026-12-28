@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { allowAsync } from '@/lib/server/ip-throttle';
 import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
 
@@ -10,6 +11,7 @@ function jsonNoStore(body: unknown, status = 200) {
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
+  if (!(await allowAsync('academic-term:delete', request, 10, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }

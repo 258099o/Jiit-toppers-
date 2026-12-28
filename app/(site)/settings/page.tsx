@@ -8,6 +8,7 @@ import { SyncStatus } from '@/components/settings/sync-status';
 import Link from 'next/link';
 import { Bell, CloudSun, Database, LayoutDashboard, Palette, ShieldCheck, UserRound, RefreshCw, Cpu } from 'lucide-react';
 import { DataActions, NotificationPreferences, ResetDashboard } from '@/components/settings/settings-panels';
+import { TwoFactorPanel } from '@/components/settings/two-factor-panel';
 import { ThemeSelector } from '@/components/shell/theme';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { WorldSettings } from '@/components/world/world-settings';
@@ -85,6 +86,9 @@ export default async function SettingsPage() {
           <Section id="sync" icon={<RefreshCw size={18} aria-hidden="true" />} title="Synced to your account" description="Your timetable, planners, trackers and settings follow you to every device you sign in on.">
             <SyncStatus />
             <IdleSetting />
+          </Section>
+          <Section id="security" icon={<ShieldCheck size={18} aria-hidden="true" />} title="Two-factor login" description="Protect your account with a 6-digit TOTP authenticator code and an Argon2id-hashed recovery code.">
+            <TwoFactorPanel />
           </Section>
           <Section id="notifications" icon={<Bell size={18} aria-hidden="true" />} title="Notifications" description="In-app notifications, shown under the bell. We don't send email or push notifications.">
             <NotificationPreferences initial={{ notifyReplies: prefs?.notifyReplies ?? true, notifyModeration: prefs?.notifyModeration ?? true, notifyAnnouncements: prefs?.notifyAnnouncements ?? true }} />

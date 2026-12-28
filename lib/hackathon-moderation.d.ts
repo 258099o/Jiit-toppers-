@@ -18,6 +18,7 @@ export interface StoredHackathonRecord extends HackathonItem {
 
 export function normalizeHackathonKeyPart(value: string): string;
 export function normalizeEventUrlIdentity(rawUrl: string): string | null;
+export function hackathonRequestLockKeys(payload: Pick<ValidatedHackathonPayload, 'title' | 'url'>): string[];
 export function isDuplicateHackathon(
   existing: Pick<HackathonItem, 'id' | 'title' | 'organizer' | 'eventStartDate' | 'url'>,
   candidate: Pick<HackathonItem, 'title' | 'organizer' | 'eventStartDate' | 'url'>,

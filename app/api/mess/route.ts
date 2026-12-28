@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { messMenuSchema, weekStartOf } from '@/lib/mess/mess.mjs';
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
+import { allowAsync } from '@/lib/server/ip-throttle';
 import { loadMessMenus } from '@/lib/server/mess';
 import { audit } from '@/lib/server/notify';
 
@@ -11,6 +12,9 @@ export const dynamic = 'force-dynamic';
 
 /** Public: the latest published menu of each mess for a week (default: this week, India time). */
 export async function GET(request: NextRequest) {
+  if (!(await allowAsync('mess:get', request, 120, 60_000))) {
+    return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  }
   const week = request.nextUrl.searchParams.get('week');
   const weekStart = week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : weekStartOf();
   const menus = await loadMessMenus(weekStart);

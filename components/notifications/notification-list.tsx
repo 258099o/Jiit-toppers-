@@ -26,17 +26,27 @@ export function NotificationList() {
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
   const markRead = async (ids: string[] | 'all') => {
-    const result = await request('/api/notifications', { method: 'PATCH', body: ids === 'all' ? { all: true } : { ids } });
-    if (!result.ok) { toast.error(messageFor(result)); return; }
+    const previous = items;
     const now = new Date().toISOString();
     setItems(current => (current ?? []).map(item => (ids === 'all' || ids.includes(item.id) ? { ...item, readAt: item.readAt ?? now } : item)));
     changed();
+    const result = await request('/api/notifications', { method: 'PATCH', body: ids === 'all' ? { all: true } : { ids } });
+    if (!result.ok) {
+      setItems(previous);
+      changed();
+      toast.error(messageFor(result));
+    }
   };
 
   const clearRead = async () => {
-    const result = await request('/api/notifications', { method: 'DELETE' });
-    if (!result.ok) { toast.error(messageFor(result)); return; }
+    const previous = items;
     setItems(current => (current ?? []).filter(item => !item.readAt));
+    const result = await request('/api/notifications', { method: 'DELETE' });
+    if (!result.ok) {
+      setItems(previous);
+      toast.error(messageFor(result));
+      return;
+    }
     toast.success('Read notifications cleared');
   };
 

@@ -1,6 +1,26 @@
 'use client';
 
-export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+import { useEffect } from 'react';
+
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => {
+    try {
+      void fetch('/api/telemetry/error', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: (error?.message || 'Global render error').slice(0, 300),
+          digest: error?.digest,
+          path: typeof window !== 'undefined' ? window.location.pathname : '/',
+          boundary: 'global',
+        }),
+        keepalive: true,
+      }).catch(() => undefined);
+    } catch {
+      // Quiet fallback.
+    }
+  }, [error]);
+
   return (
     <html lang="en">
       <body>

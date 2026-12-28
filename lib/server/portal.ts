@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { CircuitOpenError, getCircuitBreaker } from '@/lib/http/circuit-breaker.mjs';
 import {
   PORTAL_API, countClasses, localName, normalizeAttendance, subjectComponentIds, normalizeAttendanceMeta, normalizeExamEvents, normalizeExamSchedule,
   normalizeExamMarks, normalizeExamSemesters, normalizeFaculties, normalizeMarksSemesters, normalizeFeeSummary, normalizeGradeCard, normalizeHostel, normalizeRegistrations,
@@ -19,10 +20,14 @@ export type PortalFailure = { ok: false; code: 'PORTAL_REJECTED' | 'SESSION_EXPI
 export type PortalResult<T> = { ok: true; data: T } | PortalFailure;
 
 const TIMEOUT_MS = 15_000;
+const portalBreaker = getCircuitBreaker('jiit-portal', { failureThreshold: 5, cooldownMs: 30_000 });
 
 type Body = { kind: 'raw'; value: string } | { kind: 'json'; value: unknown };
 
 async function call(path: string, options: { method?: 'GET' | 'POST'; body?: Body; token?: string } = {}): Promise<PortalResult<Record<string, unknown>>> {
+  if (!portalBreaker.canAttempt()) {
+    return { ok: false, code: 'PORTAL_UNAVAILABLE', message: 'JIIT WebKiosk is temporarily unavailable. Retrying automatically shortly.' };
+  }
   const headers: Record<string, string> = { 'Content-Type': 'application/json', LocalName: await localName() };
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
   let response: Response;
@@ -35,16 +40,22 @@ async function call(path: string, options: { method?: 'GET' | 'POST'; body?: Bod
       redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
+  } catch (err) {
+    if (!(err instanceof CircuitOpenError)) portalBreaker.recordFailure();
     return { ok: false, code: 'PORTAL_UNREACHABLE', message: null };
   }
-  if (response.status === 401) return { ok: false, code: 'SESSION_EXPIRED', message: null };
+  if (response.status === 401) {
+    portalBreaker.recordSuccess();
+    return { ok: false, code: 'SESSION_EXPIRED', message: null };
+  }
   if (response.status === 513 || response.status >= 500) {
+    portalBreaker.recordFailure();
     // Keep the portal's own explanation when it sends one (never request data).
     let message: string | null = null;
     try { message = portalErrorMessage(await response.json()); } catch { /* not JSON */ }
     return { ok: false, code: 'PORTAL_UNAVAILABLE', message };
   }
+  portalBreaker.recordSuccess();
 
   let json: Record<string, unknown>;
   try {

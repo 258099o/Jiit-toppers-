@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireAppUser } from '@/lib/auth/current-user';
+import { allowAsync } from '@/lib/server/ip-throttle';
 import { finishAuthorization, stateMatches } from '@/lib/server/classroom';
 
 export const runtime = 'nodejs';
@@ -7,6 +8,7 @@ export const dynamic = 'force-dynamic';
 
 /** Google redirects here after the student allows (or refuses) Classroom access. */
 export async function GET(request: NextRequest) {
+  if (!(await allowAsync('classroom:oauth-callback', request, 20, 60000))) return NextResponse.json({ error: 'RATE_LIMITED' }, { status: 429 });
   const back = new URL('/classroom', request.nextUrl.origin);
   const params = request.nextUrl.searchParams;
   const auth = await requireAppUser();

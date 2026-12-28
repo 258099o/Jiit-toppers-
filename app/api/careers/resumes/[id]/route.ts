@@ -1,6 +1,7 @@
 import { type NextRequest } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
+import { updateResumeVersion } from '@/lib/careers/update-resume-version.mjs';
 import { isId } from '@/lib/server/params';
 import { resumeSelect } from '@/lib/server/selects';
 import { resumeUpdateSchema } from '@/lib/validation/platform.mjs';
@@ -20,12 +21,12 @@ export async function PATCH(request: NextRequest, { params }: Context) {
   const data = Object.fromEntries(Object.entries(parsed.data).filter(([, value]) => value !== undefined));
 
   try {
-    const resume = await prisma.$transaction(async tx => {
-      const owned = await tx.resumeVersion.findFirst({ where: { id, userId: auth.user.id }, select: { id: true } });
-      if (!owned) return null;
-      if (data.isPrimary === true) await tx.resumeVersion.updateMany({ where: { userId: auth.user.id, isPrimary: true }, data: { isPrimary: false } });
-      return tx.resumeVersion.update({ where: { id }, data, select: resumeSelect });
-    });
+    const resume = await prisma.$transaction(tx => updateResumeVersion(tx, {
+      userId: auth.user.id,
+      resumeId: id,
+      data,
+      select: resumeSelect,
+    }));
     if (!resume) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
     return jsonNoStore({ resume });
   } catch {

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireAppUser } from '@/lib/auth/current-user';
+import { allowAsync } from '@/lib/server/ip-throttle';
 import { classroomConfig, startAuthorization } from '@/lib/server/classroom';
 
 export const runtime = 'nodejs';
@@ -7,6 +8,7 @@ export const dynamic = 'force-dynamic';
 
 /** Sends the signed-in student to Google to allow read-only Classroom access. */
 export async function GET(request: NextRequest) {
+  if (!(await allowAsync('classroom:oauth-connect', request, 10, 60000))) return NextResponse.json({ error: 'RATE_LIMITED' }, { status: 429 });
   const back = new URL('/classroom', request.nextUrl.origin);
   if (!classroomConfig()) {
     back.searchParams.set('classroom', 'unconfigured');

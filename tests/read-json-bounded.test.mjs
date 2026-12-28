@@ -28,3 +28,11 @@ test('rejects requests without a body and invalid byte limits', async () => {
   const bodyRequest = new Request('https://example.test/api', { method: 'POST', body: '{}' });
   assert.deepEqual(await readJsonBounded(bodyRequest, 0), { ok: false, reason: 'INVALID_JSON' });
 });
+
+
+test('enforces the limit using UTF-8 bytes rather than character count', async () => {
+  const body = JSON.stringify({ value: 'é' });
+  const byteLength = new TextEncoder().encode(body).byteLength;
+  const request = new Request('https://example.test/api', { method: 'POST', body });
+  assert.deepEqual(await readJsonBounded(request, byteLength - 1), { ok: false, reason: 'TOO_LARGE' });
+});

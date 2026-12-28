@@ -24,8 +24,10 @@ export function useNow() {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     const first = window.setTimeout(() => setNow(new Date()), 0);
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => { window.clearTimeout(first); window.clearInterval(timer); };
+    const refresh = () => { if (!document.hidden) setNow(new Date()); };
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { window.clearTimeout(first); window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
   }, []);
   return now;
 }
