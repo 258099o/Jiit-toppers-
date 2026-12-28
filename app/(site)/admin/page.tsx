@@ -115,7 +115,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <div className="container stack stack-lg">
       {header}
-      <p className="small muted">Shared study resources are reviewed in the <Link href="/vault?tab=browse">Study Vault</Link> moderation view.{role !== 'ADMIN' && ' Publishing campus content requires an admin account.'}</p>
+      <p className="small muted">Shared study resources are reviewed in the <Link href="/vault?tab=browse">Study Vault</Link> moderation view. Files from Google Drive are checked in <Link href="/admin/drive">Drive library</Link>.{role !== 'ADMIN' && ' Publishing campus content requires an admin account.'}</p>
       <UrlTabs<Tab> idPrefix="admin" label="Moderation sections" initial={initial} options={options} panels={panels} />
     </div>
   );

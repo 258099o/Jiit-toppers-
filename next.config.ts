@@ -7,7 +7,7 @@ const CSP = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "connect-src 'self' https://www.googleapis.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com https://accounts.google.com/gsi/ https://*.neon.tech",
-  "frame-src https://accounts.google.com/gsi/",
+  "frame-src 'self' https://accounts.google.com/gsi/ https://drive.google.com https://docs.google.com",
   "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "object-src 'none'",
@@ -37,6 +37,14 @@ const nextConfig: NextConfig = {
           // Report-only for now: it logs what a strict policy would block without breaking sign-in or the on-device AI download.
           { key: 'Content-Security-Policy-Report-Only', value: CSP },
           { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+        ],
+      },
+      {
+        // Study Vault files are shown in a preview on this site's own pages.
+        source: '/api/vault/files/:id',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy-Report-Only', value: CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") },
         ],
       },
       {

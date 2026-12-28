@@ -2,13 +2,19 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { requireAppUser } from '@/lib/auth/current-user';
 import { allowAsync } from '@/lib/server/ip-throttle';
 import { finishAuthorization, stateMatches } from '@/lib/server/classroom';
+import { finishDriveConnect, isDriveState } from '@/lib/server/vault-drive';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Google redirects here after the student allows (or refuses) Classroom access. */
+/**
+ * Google redirects here after the student allows (or refuses) Classroom
+ * access, and after an admin connects a Drive account for the Study Vault:
+ * both use this one address so only one has to be registered with Google.
+ */
 export async function GET(request: NextRequest) {
   if (!(await allowAsync('classroom:oauth-callback', request, 20, 60000))) return NextResponse.json({ error: 'RATE_LIMITED' }, { status: 429 });
+  if (isDriveState(request.nextUrl.searchParams.get('state'))) return finishDriveConnect(request);
   const back = new URL('/classroom', request.nextUrl.origin);
   const params = request.nextUrl.searchParams;
   const auth = await requireAppUser();

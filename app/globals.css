@@ -5346,3 +5346,18 @@ body:not(.lite) :is(.mess-meal, .mess-week-scroll, .cafe-section-card, .cafe-met
   .cuisine-meals-grid { grid-template-columns: minmax(0, 1fr); }
   .cuisine-top-header { align-items: flex-start; }
 }
+
+/* ---------- Study Vault library ---------- */
+.vault-library { scroll-margin-top: 90px; }
+.vault-file-title { overflow-wrap: anywhere; }
+.vault-file-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.vault-file-subject { justify-self: start; }
+.vault-file-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.vault-file-actions .btn { padding-inline: 10px; }
+.vault-file-actions [aria-pressed='true'] { color: var(--accent-text); }
+.vault-preview { display: block; width: 100%; height: min(72svh, 860px); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+.vault-year { scroll-margin-top: 90px; }
+@media (max-width: 560px) {
+  .vault-file { flex-wrap: wrap; align-items: flex-start; }
+  .vault-file-actions { width: 100%; padding-left: 46px; }
+}
