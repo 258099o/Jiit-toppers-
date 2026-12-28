@@ -20,7 +20,7 @@ const SESSION_EXACT = new Set(['/', '/sign-in', '/api/me']);
 const SESSION_PREFIXES = [
   '/auth', '/dashboard', '/academics', '/vault', '/exams', '/careers', '/campus', '/community', '/hackathons',
   '/notifications', '/settings', '/account', '/admin',
-  '/api/academic', '/api/resources', '/api/notifications', '/api/settings', '/api/community', '/api/careers', '/api/admin',
+  '/api/academic', '/api/resources', '/api/vault', '/api/notifications', '/api/settings', '/api/community', '/api/careers', '/api/admin',
 ];
 const refreshesSession = (path: string) =>
   SESSION_EXACT.has(path) || SESSION_PREFIXES.some(prefix => path === prefix || path.startsWith(`${prefix}/`));

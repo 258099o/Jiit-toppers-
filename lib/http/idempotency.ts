@@ -1,40 +1,62 @@
 import 'server-only';
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { Prisma } from '@prisma/client';
 import { NextResponse, type NextRequest } from 'next/server';
-import { cacheDeleteIfTokenStrict, cacheGetJsonStrict, cacheSetJsonIfAbsent, cacheSetJsonIfTokenStrict, getCacheDriver } from '@/lib/server/cache';
+import { prisma } from '@/lib/prisma';
 import { isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
+import { cacheDeleteIfTokenStrict, cacheGetJsonStrict, cacheSetJsonIfAbsent, cacheSetJsonIfTokenStrict, getCacheDriver } from '@/lib/server/cache';
+import { runOnce, type IdempotencyStore } from './idempotency-core.mjs';
 import { fingerprintRequestBody } from './idempotency-fingerprint.mjs';
 
-const REPLAY_TTL_SECONDS = 600;
-const LOCK_TTL_SECONDS = 300;
-
-type StoredIdempotency =
-  | { state: 'PENDING'; requestHash: string; token: string }
-  | { state: 'DONE'; requestHash: string; status: number; body: unknown };
-
 function response(body: unknown, status: number, headers: Record<string, string> = {}) {
-  return NextResponse.json(body, {
-    status,
-    headers: { 'Cache-Control': 'private, no-store, max-age=0', ...headers },
-  });
+  return NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store, max-age=0', ...headers } });
 }
 
+type RedisRecord = { state: 'PENDING'; requestHash: string; token: string } | { state: 'DONE'; requestHash: string; status: number; body: unknown };
+
+const redisStore: IdempotencyStore = {
+  claim: (key, claim, ttl) => cacheSetJsonIfAbsent(key, { state: 'PENDING', ...claim } satisfies RedisRecord, ttl),
+  read: async key => {
+    const record = await cacheGetJsonStrict<RedisRecord>(key);
+    return record && { requestHash: record.requestHash, status: record.state === 'DONE' ? record.status : null, body: record.state === 'DONE' ? record.body : null };
+  },
+  finish: (key, token, answer, ttl) => cacheSetJsonIfTokenStrict(key, token, { state: 'DONE', ...answer } satisfies RedisRecord, ttl),
+  release: async (key, token) => { await cacheDeleteIfTokenStrict(key, token); },
+};
+
+/** Used when Redis is not set up: every deployment has the database. */
+const databaseStore: IdempotencyStore = {
+  claim: async (key, { token, requestHash }, ttl) => {
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + ttl * 1000);
+    // One statement, so two requests at the same moment cannot both win. Clears a used-up key on the way.
+    const claimed = await prisma.$executeRaw`
+      INSERT INTO "IdempotencyRecord" ("key", "token", "requestHash", "status", "body", "expiresAt")
+      VALUES (${key}, ${token}, ${requestHash}, NULL, NULL, ${expiresAt})
+      ON CONFLICT ("key") DO UPDATE
+      SET "token" = EXCLUDED."token", "requestHash" = EXCLUDED."requestHash", "status" = NULL, "body" = NULL, "expiresAt" = EXCLUDED."expiresAt"
+      WHERE "IdempotencyRecord"."expiresAt" < ${now}`;
+    return claimed === 1;
+  },
+  read: key => prisma.idempotencyRecord.findUnique({ where: { key }, select: { requestHash: true, status: true, body: true } }),
+  finish: async (key, token, { status, body }, ttl) => {
+    const now = Date.now();
+    const saved = await prisma.idempotencyRecord.updateMany({ where: { key, token }, data: { status, body: body as Prisma.InputJsonValue, expiresAt: new Date(now + ttl * 1000) } });
+    if (Math.random() < 0.05) await prisma.idempotencyRecord.deleteMany({ where: { expiresAt: { lt: new Date(now) } } });
+    return saved.count === 1;
+  },
+  release: async (key, token) => { await prisma.idempotencyRecord.deleteMany({ where: { key, token } }); },
+};
+
 /**
- * Wraps a mutating route handler with atomic Idempotency-Key claim/replay.
- * Reusing a key with a different body is rejected; concurrent identical requests
- * cannot both enter the handler when shared Redis is configured.
+ * Makes a submission safe to retry: the same Idempotency-Key runs once and
+ * later copies get the first answer. The key cannot be reused for something else.
  */
-export async function withIdempotency(
-  request: NextRequest,
-  actorKey: string,
-  handler: () => Promise<NextResponse>,
-): Promise<NextResponse> {
+export async function withIdempotency(request: NextRequest, actorKey: string, handler: () => Promise<NextResponse>): Promise<NextResponse> {
   const rawKey = request.headers.get('idempotency-key')?.trim();
   if (!rawKey) return handler();
   if (!isValidIdempotencyKey(rawKey, 128)) return response({ error: 'INVALID_IDEMPOTENCY_KEY' }, 400);
-
-  if (getCacheDriver() !== 'redis') return response({ error: 'IDEMPOTENCY_REQUIRES_SHARED_REDIS' }, 503);
 
   let requestHash: string;
   try {
@@ -43,68 +65,18 @@ export async function withIdempotency(
     return response({ error: 'INVALID_REQUEST_BODY' }, 400);
   }
 
-  const cacheKey = `idemp:${actorKey}:${request.method}:${request.nextUrl.pathname}:${rawKey}`;
-  const claimToken = randomUUID();
-  let claimed = false;
-  try {
-    const existing = await cacheGetJsonStrict<StoredIdempotency>(cacheKey);
-    if (existing) {
-      if (existing.requestHash !== requestHash) return response({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
-      if (existing.state === 'PENDING') return response({ error: 'IDEMPOTENCY_IN_PROGRESS' }, 409);
-      return response(existing.body, existing.status, { 'X-Idempotent-Replay': 'true' });
-    }
-
-    claimed = await cacheSetJsonIfAbsent(
-      cacheKey,
-      { state: 'PENDING', requestHash, token: claimToken } satisfies StoredIdempotency,
-      LOCK_TTL_SECONDS,
-    );
-  } catch {
-    return response({ error: 'IDEMPOTENCY_STORE_UNAVAILABLE' }, 503);
-  }
-
-  if (!claimed) {
-    try {
-      const raced = await cacheGetJsonStrict<StoredIdempotency>(cacheKey);
-      if (raced?.requestHash !== requestHash) return response({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
-      if (raced.state === 'DONE') {
-        return response(raced.body, raced.status, { 'X-Idempotent-Replay': 'true' });
-      }
-      return response({ error: 'IDEMPOTENCY_IN_PROGRESS' }, 409);
-    } catch {
-      return response({ error: 'IDEMPOTENCY_STORE_UNAVAILABLE' }, 503);
-    }
-  }
-
-  let result: NextResponse;
-  try {
-    result = await handler();
-  } catch (error) {
-    await cacheDeleteIfTokenStrict(cacheKey, claimToken).catch(() => undefined);
-    throw error;
-  }
-
-  try {
-    if (result.status < 500) {
-      const body = await result.clone().json().catch(() => undefined);
-      if (body !== undefined) {
-        const stored = await cacheSetJsonIfTokenStrict(
-          cacheKey,
-          claimToken,
-          { state: 'DONE', requestHash, status: result.status, body } satisfies StoredIdempotency,
-          REPLAY_TTL_SECONDS,
-        );
-        if (!stored) return response({ error: 'IDEMPOTENCY_CLAIM_EXPIRED' }, 503);
-      } else {
-        await cacheDeleteIfTokenStrict(cacheKey, claimToken);
-      }
-    } else {
-      await cacheDeleteIfTokenStrict(cacheKey, claimToken);
-    }
-  } catch {
-    // Keep the PENDING claim until its short TTL so retries cannot duplicate a
-    // mutation whose response could not be durably recorded.
-    return response({ error: 'IDEMPOTENCY_STORE_UNAVAILABLE' }, 503);
-  }
-  return result;
+  const redis = getCacheDriver() === 'redis';
+  const scope = `${actorKey}:${request.method}:${request.nextUrl.pathname}:${rawKey}`;
+  let original: NextResponse | null = null;
+  const answer = await runOnce({
+    store: redis ? redisStore : databaseStore,
+    key: redis ? `idemp:${scope}` : createHash('sha256').update(scope).digest('hex'),
+    token: randomUUID(),
+    requestHash,
+    run: async () => {
+      original = await handler();
+      return { status: original.status, body: await original.clone().json().catch(() => null) };
+    },
+  });
+  return original ?? response(answer.body, answer.status, answer.replay ? { 'X-Idempotent-Replay': 'true' } : {});
 }

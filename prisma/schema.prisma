@@ -935,3 +935,17 @@ model VaultVote {
   @@id([userId, itemId])
   @@index([itemId])
 }
+
+/// Remembers a submission for a few minutes so a retry cannot post it twice.
+model IdempotencyRecord {
+  /// SHA-256 of the student, address and key; none of them is stored as text.
+  key         String   @id @db.VarChar(64)
+  token       String   @db.VarChar(36)
+  requestHash String   @db.VarChar(128)
+  /// Empty until the first attempt has finished.
+  status      Int?
+  body        Json?
+  expiresAt   DateTime
+
+  @@index([expiresAt])
+}
