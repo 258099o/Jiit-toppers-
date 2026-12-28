@@ -3424,9 +3424,16 @@ kbd { font: 600 0.72rem/1 var(--font-sans, system-ui); padding: 2px 5px; border-
 .portal-home-connect .portal-connect { margin-top: 8px; }
 
 /* My JIIT: connect with the JIIT Google sign-in */
-.portal-handoff-steps { margin: 0; padding-left: 1.4rem; display: grid; gap: 14px; }
-.portal-handoff-steps > li { display: grid; gap: 6px; justify-items: start; }
-.portal-handoff-steps > li::marker { font-weight: 700; color: var(--honey-600, #b8860b); }
+.portal-handoff-steps { margin: 0; padding-left: 0; list-style: none; counter-reset: handoff; display: grid; gap: 14px; }
+.portal-handoff-steps > li { position: relative; padding-left: 1.6rem; counter-increment: handoff; display: grid; gap: 6px; justify-items: start; }
+.portal-handoff-steps > li::before { content: counter(handoff) '.'; position: absolute; left: 0; top: 0; font-weight: 700; color: var(--accent-text, #8a6508); }
+.portal-addon-offer summary { cursor: pointer; }
+.portal-addon-offer .portal-handoff-steps { margin-top: 10px; }
+.portal-phone-note { display: none; margin: 0; }
+@media (hover: none) and (pointer: coarse) {
+  .portal-addon-offer { display: none; }
+  .portal-phone-note { display: block; }
+}
 .portal-bookmarklet { cursor: grab; }
 .portal-bookmarklet:active { cursor: grabbing; }
 
