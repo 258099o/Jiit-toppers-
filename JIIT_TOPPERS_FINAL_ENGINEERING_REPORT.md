@@ -63,12 +63,16 @@ Built on base `81aebf0`:
   (authorised origin `jiit-toppers.vercel.app`) registered with Neon Auth as the
   Google provider (currently the shared provider). Button code already supports
   it when `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is set.
-- **My JIIT (live attendance / marks / datesheet):** JIIT's portal now uses
-  plain request bodies and a Google-token login bound to JIIT's own OAuth client;
-  the old password/captcha protocol is dead (verified from the portal's current
-  build). A no-bookmark pull would require JIIT to allowlist our domain on their
-  Google client — not ours to configure — so the one-tap **bookmark** remains the
-  safe cross-origin path. **[Not implemented — external dependency]**
+- **My JIIT (live attendance / marks / datesheet) without the bookmark:** the
+  Connect browser add-on (`extension/`, see `docs/connect-add-on.md`). The student
+  presses Connect, signs in with Google on JIIT's own portal, and comes back
+  connected; later portal sign-ins reconnect by themselves. **[Completed]
+  [Tested]** against a stand-in for JIIT's portal; **[Awaiting]** a try with a real
+  JIIT account and a store listing, which needs the owner's developer account.
+  The bookmark stays for browsers without the add-on.
+- **Signing out now forgets the JIIT portal session too.** Before, the next person
+  on a shared computer could open the last student's live My JIIT. **[Completed]
+  [Tested]**
 
 ## 5. Security
 
@@ -123,7 +127,7 @@ trusted domain = the production origin.
 - Merge PR #106 so Vercel deploys the code (push, PR and the production migration are done).
 - Google Cloud + Neon: own OAuth client for one-tap sign-in; Drive API + consent
   for the two vault accounts.
-- JIIT domain allowlisting for a no-bookmark My JIIT pull (external to us).
+- Publish the Connect add-on in a browser store and set `NEXT_PUBLIC_CONNECT_ADDON_URL`.
 - A real JIIT test account to verify live attendance/marks (never stored).
 
 ## 9. Next recommended improvements
