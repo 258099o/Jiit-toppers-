@@ -1,5 +1,5 @@
-export type EventKind = 'classes' | 'exam' | 'break' | 'holiday' | 'deadline' | 'event' | 'results';
-export type CalendarEntry = { start: string; end?: string; title: string; kind: EventKind; term: 'ODD' | 'EVEN' | 'SUMMER' };
+export type EventKind = 'classes' | 'exam' | 'break' | 'holiday' | 'deadline' | 'event' | 'results' | 'festival';
+export type CalendarEntry = { start: string; end?: string; title: string; kind: EventKind; term: 'ODD' | 'EVEN' | 'SUMMER'; href?: string };
 export declare const JIIT_CALENDAR_SOURCE: { label: string; url: string; page: string; checked: string };
 export declare const ACADEMIC_EVENTS: CalendarEntry[];
 export declare const JIIT_HOLIDAYS: Array<{ start: string; end?: string; title: string }>;

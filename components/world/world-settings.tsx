@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
-import { festivalOn, istYmd, nextFestival } from '@/lib/calendar/festivals.mjs';
+import { festivalOn, festivalsToPreview, istYmd, nextFestival, previewedFestival } from '@/lib/calendar/festivals.mjs';
 import { JIIT_NOIDA, timeOfDay, WEATHER_LABEL, WEATHERS } from '@/lib/world/sky.mjs';
 import { useCampusWeather, useWorldPrefs, type WorldPrefs } from '@/lib/world/world-prefs';
 
@@ -50,6 +50,8 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
   );
 }
 
+const PREVIEWS = festivalsToPreview();
+
 /** Settings for the fort behind every page: weather and festival decorations. */
 export function WorldSettings() {
   const [prefs, setPrefs] = useWorldPrefs();
@@ -58,6 +60,8 @@ export function WorldSettings() {
   const partOfDay = usePartOfDay();
   const festival = today ? festivalOn(today) : null;
   const upcoming = today ? nextFestival(today) : null;
+  const off = prefs.festival === 'none';
+  const preview = today ? previewedFestival(prefs, today) : null;
   const update = (patch: Partial<WorldPrefs>) => setPrefs({ ...prefs, ...patch });
 
   const liveLabel =
@@ -78,7 +82,7 @@ export function WorldSettings() {
             {clock(live.data.sunrise) && clock(live.data.sunset) && `. Sunrise ${clock(live.data.sunrise)}, sunset ${clock(live.data.sunset)}`}.
           </>
         )}{' '}
-        {festival ? `${festival.greeting}! The fort is decorated today.` : upcoming ? `Next festival: ${upcoming.festival.name} on ${shortDate(upcoming.date)}.` : null}
+        {festival ? `${festival.greeting}!${off ? '' : ' The fort is decorated today.'}` : upcoming ? `Next festival: ${upcoming.festival.name} on ${shortDate(upcoming.date)}.` : null}
       </p>
 
       <Choice
@@ -93,10 +97,33 @@ export function WorldSettings() {
         onChange={life => update({ life })}
         options={[['on', 'Walking about'], ['off', 'Standing still']]}
       />
+      <Choice
+        label="Festival effects"
+        value={off ? 'off' : 'on'}
+        onChange={next => update({ festival: next === 'off' ? 'none' : 'auto', previewDay: null })}
+        options={[['on', 'On festival days'], ['off', 'Off']]}
+      />
+      {!off && (
+        <div className="stack stack-sm">
+          <label className="small strong" htmlFor="festival-preview">Preview a festival</label>
+          <select
+            id="festival-preview"
+            className="select"
+            style={{ maxWidth: 340 }}
+            value={preview?.key ?? ''}
+            onChange={event => update(event.target.value ? { festival: event.target.value, previewDay: istYmd() } : { festival: 'auto', previewDay: null })}
+          >
+            <option value="">No preview</option>
+            {PREVIEWS.map(f => <option key={f.key} value={f.key}>{f.name}</option>)}
+          </select>
+          <p className="small muted" aria-live="polite">
+            {preview ? `Showing ${preview.name} on this device until midnight. Fireworks and lamps glow best after dark.` : 'See snow, kites, bonfires and the rest on any day. A preview ends at midnight.'}
+          </p>
+        </div>
+      )}
       <p className="small muted">
-        The sky follows real time at JIIT Noida and the Light or Dark theme above, while festival decorations appear automatically on campus festival days from the{' '}
-        <Link href="/calendar">JIIT academic calendar</Link>. Weather data by{' '}
-        <Link href="/calendar">JIIT academic calendar</Link>. Weather data by{' '}
+        The sky follows real time at JIIT Noida and the Light or Dark theme above, while festival effects appear by themselves on dates from the{' '}
+        <Link href="/calendar">JIIT academic calendar</Link> and the Government of India holiday list. Snow and petals are decoration, not weather. Eid follows the moon, so its day can shift. Weather data by{' '}
         <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
           Open-Meteo
         </a>

@@ -19,11 +19,11 @@ import {
 import { QuickSetup } from '@/components/dashboard/quick-setup';
 import { StudyDesk } from '@/components/dashboard/study-desk';
 import { PersonAvatar } from '@/components/ui/person-avatar';
+import { GetAndroidApp } from '@/components/shell/app-install';
 import { CustomizeDashboard, type WidgetMeta } from '@/components/dashboard/customize-dashboard';
 import { LocalExamsWidget, LocalTasksWidget } from '@/components/dashboard/local-widgets';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { TodayBoard } from '@/components/today/today-board';
-import { GetAndroidApp } from '@/components/shell/app-install';
 import { loadMessMenus } from '@/lib/server/mess';
 import { weekStartOf } from '@/lib/mess/mess.mjs';
 import { DailyBrief } from '@/components/automation/daily-brief';
@@ -275,7 +275,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               </p>
             </div>
           </div>
-        ) : <p className="tb-hello-text"><span className="muted">{greeting()}</span></p>}
+        ) : <p className="tb-hello-text"><strong>{greeting()}</strong></p>}
         {!user && <div className="row tb-hello-actions" style={{ gap: 8 }}><GetAndroidApp compact /></div>}
       </div>
 

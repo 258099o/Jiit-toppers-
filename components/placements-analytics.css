@@ -27,7 +27,7 @@
 .place-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--brass-2); }
 .place-status-pill.is-live {
   background: color-mix(in srgb, var(--success) 15%, var(--surface));
-  border-color: var(--success); color: var(--success);
+  border-color: var(--success); color: var(--ink);
 }
 .place-status-pill.is-live .place-status-dot { background: var(--success); }
 
@@ -121,7 +121,7 @@
 .place-vbar-col.is-active {
   background: var(--surface-2); border-color: var(--brass-edge);
 }
-.place-vbar-val { font-size: 0.7rem; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.place-vbar-val { font-size: 0.75rem; font-weight: 800; color: var(--muted); white-space: nowrap; }
 .place-vbar-col.is-active .place-vbar-val { color: var(--ink); }
 .place-vbar-track {
   width: min(30px, 72%); height: 100%; display: flex; align-items: flex-end;
@@ -186,5 +186,6 @@
 @media (max-width: 600px) {
   .place-donut-wrap { grid-template-columns: 1fr; }
   .place-vbars { gap: 4px; }
-  .place-vbar-val { font-size: 0.64rem; }
+  .place-vbar-val { font-size: 0.7rem; letter-spacing: -0.02em; }
+  .place-slider { height: 36px; }
 }
