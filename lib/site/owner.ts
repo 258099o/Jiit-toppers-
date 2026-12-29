@@ -15,11 +15,8 @@ export const OWNER_LINKS = [
   { key: 'portfolio', label: 'Portfolio', value: 'kaustubhdua.vercel.app', href: OWNER.portfolio },
 ] as const;
 
-/**
- * Our Discord server. This invite stops working on 28 January 2027: make one in
- * Discord with "Expire after: Never" and replace the link here before then.
- */
-export const DISCORD_INVITE = 'https://discord.gg/PzBTYE7du';
+/** Our Discord server. This invite never expires. */
+export const DISCORD_INVITE = 'https://discord.gg/9VvHSc4K6M';
 
 /** The project's own accounts, separate from the builder's personal ones. */
 export const PROJECT_LINKS = [

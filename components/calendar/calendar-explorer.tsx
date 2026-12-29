@@ -14,6 +14,7 @@ import {
   LayoutGrid,
   List,
   Search,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -35,18 +36,19 @@ import { layoutWeek } from '@/lib/calendar/month-layout.mjs';
 import './fests.css';
 import './almanac.css';
 
-type FilterKind = 'all' | 'exam' | 'off' | 'deadline' | 'classes_results' | 'event' | 'festival';
 type FilterTerm = 'ALL' | CalendarEntry['term'];
 type ViewMode = 'grid' | 'timeline';
 
-const FILTER_OPTIONS: Array<{ id: FilterKind; label: string }> = [
-  { id: 'all', label: 'All' },
+/** One filter for each kind of date, in the order students look for them. */
+const KIND_OPTIONS: Array<{ id: EventKind; label: string }> = [
   { id: 'exam', label: 'Exams' },
-  { id: 'off', label: 'Holidays' },
-  { id: 'deadline', label: 'Deadlines' },
-  { id: 'classes_results', label: 'Classes & results' },
-  { id: 'event', label: 'Campus events' },
+  { id: 'holiday', label: 'Holidays' },
+  { id: 'break', label: 'Breaks' },
+  { id: 'event', label: 'Events' },
   { id: 'festival', label: 'Festivals' },
+  { id: 'deadline', label: 'Deadlines' },
+  { id: 'results', label: 'Results' },
+  { id: 'classes', label: 'Classes' },
 ];
 
 const TERM_OPTIONS: Array<{ id: FilterTerm; label: string }> = [
@@ -58,13 +60,6 @@ const TERM_OPTIONS: Array<{ id: FilterTerm; label: string }> = [
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-
-function matchesKind(kind: EventKind, filter: FilterKind): boolean {
-  if (filter === 'all') return true;
-  if (filter === 'off') return kind === 'holiday' || kind === 'break';
-  if (filter === 'classes_results') return kind === 'classes' || kind === 'results';
-  return kind === filter;
-}
 
 /** Whether any day of the entry is that weekday (0 is Sunday). */
 function fallsOn(entry: CalendarEntry, dow: number): boolean {
@@ -160,7 +155,8 @@ export function CalendarExplorer({
     ? currentYm
     : allMonths.find(m => m >= currentYm) ?? allMonths[allMonths.length - 1];
 
-  const [kindFilter, setKindFilter] = useState<FilterKind>('all');
+  /** The kinds to show. Empty means every kind. */
+  const [kinds, setKinds] = useState<EventKind[]>([]);
   const [termFilter, setTermFilter] = useState<FilterTerm>('ALL');
   /** Weekday to show, 0 for Sunday, or null for any. */
   const [dow, setDow] = useState<number | null>(null);
@@ -172,6 +168,8 @@ export function CalendarExplorer({
   const [selectedDay, setSelectedDay] = useState<string | null>(
     today.slice(0, 7) === defaultMonth ? today : null,
   );
+  /** On phones the pickers stay folded until asked for. */
+  const [showFilters, setShowFilters] = useState(false);
   const [exported, setExported] = useState(false);
 
   const normalizedQuery = query.trim().toLowerCase();
@@ -179,7 +177,7 @@ export function CalendarExplorer({
   const filteredEntries = useMemo(
     () =>
       everything.filter(entry => {
-        if (!matchesKind(entry.kind, kindFilter)) return false;
+        if (kinds.length > 0 && !kinds.includes(entry.kind)) return false;
         if (termFilter !== 'ALL' && entry.term !== termFilter) return false;
         if (dow !== null && !fallsOn(entry, dow)) return false;
         if (hidePast && (entry.end ?? entry.start) < today) return false;
@@ -189,7 +187,7 @@ export function CalendarExplorer({
         }
         return true;
       }),
-    [everything, kindFilter, termFilter, dow, hidePast, today, normalizedQuery],
+    [everything, kinds, termFilter, dow, hidePast, today, normalizedQuery],
   );
 
   const kindCounts = useMemo(() => {
@@ -199,15 +197,9 @@ export function CalendarExplorer({
       if (hidePast && (e.end ?? e.start) < today) return false;
       return true;
     });
-    return {
-      all: base.length,
-      exam: base.filter(e => matchesKind(e.kind, 'exam')).length,
-      off: base.filter(e => matchesKind(e.kind, 'off')).length,
-      deadline: base.filter(e => matchesKind(e.kind, 'deadline')).length,
-      classes_results: base.filter(e => matchesKind(e.kind, 'classes_results')).length,
-      event: base.filter(e => matchesKind(e.kind, 'event')).length,
-      festival: base.filter(e => matchesKind(e.kind, 'festival')).length,
-    };
+    const counts = new Map<EventKind, number>();
+    for (const e of base) counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
+    return { all: base.length, of: (kind: EventKind) => counts.get(kind) ?? 0 };
   }, [everything, termFilter, dow, hidePast, today]);
 
   const nowEntries = useMemo(
@@ -254,6 +246,16 @@ export function CalendarExplorer({
     return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   }, [filteredEntries]);
 
+  /** The first later month with something to show, for when this one has nothing. */
+  const nextMatch = activeMonthEntries.length === 0
+    ? timelineGroups.find(([ym]) => ym > activeMonth && allMonths.includes(ym))?.[0] ?? null
+    : null;
+
+  function toggleKind(kind: EventKind) {
+    setKinds(list => list.includes(kind) ? list.filter(k => k !== kind) : [...list, kind]);
+    setSelectedDay(null);
+  }
+
   function handleSelectMonth(ym: string) {
     setActiveMonth(ym);
     setSelectedDay(ym === currentYm ? today : null);
@@ -285,6 +287,13 @@ export function CalendarExplorer({
   const nextExamDays = nextExam ? Math.max(0, daysBetween(today, nextExam.start)) : null;
   const nextOffDays = nextOff ? Math.max(0, daysBetween(today, nextOff.start)) : null;
   const activeIdx = allMonths.indexOf(activeMonth);
+  const filtersOn = [dow !== null, termFilter !== 'ALL', hidePast].filter(Boolean).length;
+  const exportButton = (
+    <button type="button" className="btn btn-sm" onClick={handleExportIcs}>
+      {exported ? <Check size={15} aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}
+      {exported ? 'Exported .ics' : 'Export .ics'}
+    </button>
+  );
 
   return (
     <div className="cal-shell stack stack-lg">
@@ -308,10 +317,7 @@ export function CalendarExplorer({
             )}
           </div>
           <div className="cal-hero-actions">
-            <button type="button" className="btn btn-sm" onClick={handleExportIcs}>
-              {exported ? <Check size={15} aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}
-              {exported ? 'Exported .ics' : 'Export .ics'}
-            </button>
+            {exportButton}
             <a href={source.url} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary">
               Official PDF
               <ExternalLink size={14} aria-hidden="true" />
@@ -410,16 +416,11 @@ export function CalendarExplorer({
             )}
           </div>
 
+          <button type="button" className="btn btn-sm almanac-filters" aria-expanded={showFilters} aria-controls="cal-pick" onClick={() => setShowFilters(v => !v)}>
+            <SlidersHorizontal size={15} aria-hidden="true" /> Filters{filtersOn > 0 && ` (${filtersOn})`}
+          </button>
+
           <div className="cal-toolbar-right">
-            <button
-              type="button"
-              className="chip"
-              aria-pressed={hidePast}
-              onClick={() => setHidePast(v => !v)}
-            >
-              <Clock size={14} aria-hidden="true" />
-              {hidePast ? 'Upcoming only' : 'Hide past dates'}
-            </button>
 
             <div className="seg" role="group" aria-label="Calendar view">
               <button
@@ -444,7 +445,7 @@ export function CalendarExplorer({
           </div>
         </div>
 
-        <div className="almanac-pick" role="group" aria-label="Pick a month, day or date">
+        <div id="cal-pick" className={`almanac-pick${showFilters ? ' is-open' : ''}`} role="group" aria-label="Pick a month, day or date">
           <label>
             Month
             <select aria-label="Month"
@@ -498,6 +499,15 @@ export function CalendarExplorer({
               {TERM_OPTIONS.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
             </select>
           </label>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={hidePast}
+            onClick={() => setHidePast(v => !v)}
+          >
+            <Clock size={14} aria-hidden="true" />
+            {hidePast ? 'Upcoming only' : 'Hide past dates'}
+          </button>
           {(dow !== null || (viewMode === 'grid' && selectedDay !== null) || termFilter !== 'ALL') && (
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setDow(null); setSelectedDay(null); setTermFilter('ALL'); }}>
               <X size={14} aria-hidden="true" /> Clear
@@ -505,21 +515,16 @@ export function CalendarExplorer({
           )}
         </div>
 
-        <div className="cal-filter-row">
-          <div className="chip-group" role="group" aria-label="Filter calendar categories">
-            {FILTER_OPTIONS.map(f => (
-              <button
-                key={f.id}
-                type="button"
-                className="chip"
-                aria-pressed={kindFilter === f.id}
-                onClick={() => setKindFilter(f.id)}
-              >
-                {f.label}
-                <span className="chip-count">{kindCounts[f.id]}</span>
-              </button>
-            ))}
-          </div>
+        {/* Each filter carries its colour, so the row is the calendar's colour key too. */}
+        <div className="almanac-kinds" role="group" aria-label="Show only">
+          <button type="button" className="chip" aria-pressed={kinds.length === 0} onClick={() => setKinds([])}>
+            All<span className="chip-count">{kindCounts.all}</span>
+          </button>
+          {KIND_OPTIONS.map(k => (
+            <button key={k.id} type="button" className={`chip kind-${k.id}`} aria-pressed={kinds.includes(k.id)} onClick={() => toggleKind(k.id)}>
+              <i aria-hidden="true" />{k.label}<span className="chip-count">{kindCounts.of(k.id)}</span>
+            </button>
+          ))}
         </div>
 
         {viewMode === 'grid' ? (
@@ -590,9 +595,6 @@ export function CalendarExplorer({
                     ))}
                   </div>
                 ))}
-                <p className="almanac-legend" aria-label="Colour key">
-                  {(Object.keys(KIND) as EventKind[]).map(kind => <span key={kind} className={`kind-${kind}`}><i aria-hidden="true" />{KIND[kind].label}</span>)}
-                </p>
               </div>
 
               <aside className="almanac-agenda" aria-label="Month and selected day schedule">
@@ -605,6 +607,9 @@ export function CalendarExplorer({
                         ? `${selectedDayEntries.length} on this date`
                         : 'Pick a day to see only that day.'}
                   </p>
+                  {nextMatch && (
+                    <button type="button" className="btn btn-sm" onClick={() => { handleSelectMonth(nextMatch); setSelectedDay(null); }}>Go to {monthLabel(nextMatch)}</button>
+                  )}
                   {activeMonth !== defaultMonth && (
                     <button type="button" className="btn btn-sm" onClick={() => handleSelectMonth(defaultMonth)}>Back to today</button>
                   )}
@@ -634,7 +639,7 @@ export function CalendarExplorer({
                   type="button"
                   className="btn btn-sm"
                   onClick={() => {
-                    setKindFilter('all');
+                    setKinds([]);
                     setTermFilter('ALL');
                     setDow(null);
                     setQuery('');
@@ -681,6 +686,7 @@ export function CalendarExplorer({
             )}
           </div>
         )}
+        <div className="almanac-export">{exportButton}</div>
       </section>
     </div>
   );

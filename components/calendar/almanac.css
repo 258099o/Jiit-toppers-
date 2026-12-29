@@ -78,10 +78,6 @@
 .almanac-bar.is-from { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; box-shadow: none; }
 .almanac-bar.is-to { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 
-.almanac-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 10px 14px; border-top: 1px solid var(--rule); background: var(--page-2); font-size: 0.78rem; color: var(--ink-2); }
-.almanac-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.almanac-legend i { width: 12px; height: 8px; border-radius: 2px; background: var(--kind); }
-
 .almanac-agenda { border: 1px solid var(--rule); border-radius: 14px; padding: 16px; background: var(--page); display: grid; gap: 12px; align-content: start; max-height: 720px; overflow-y: auto; scrollbar-width: thin; }
 .almanac-agenda-head { display: grid; gap: 4px; justify-items: start; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
 .almanac-agenda-head h3 { margin: 0; font-family: var(--font-head); font-size: 1.15rem; }
@@ -99,7 +95,54 @@
   .almanac-split { grid-template-columns: minmax(0, 1fr); }
   .almanac-agenda { max-height: none; }
 }
+.almanac-filters, .almanac-export { display: none; }
+.almanac-pick > .chip { min-height: 44px; }
+.cal-fest-note svg, .cal-source-info svg { flex: none; }
+.cal-bottom-grid .countdown-chip { height: auto; min-height: 36px; padding-block: 3px; line-height: 1.15; }
+
+.almanac-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+.almanac-kinds .chip { text-decoration: none; }
+.almanac-kinds i { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--kind); outline: 1px solid color-mix(in srgb, var(--surface) 80%, transparent); }
+
 @media (max-width: 720px) {
+  .almanac-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .shell .almanac-kinds .chip { justify-content: center; min-width: 0; min-height: 40px; padding: 0 4px; gap: 5px; font-size: 0.78rem; white-space: nowrap; }
+  .almanac-kinds .chip-count { margin-left: 0; padding: 0 4px; font-size: 0.68rem; }
+  /* The month comes first: the summary is one swipeable row, the pickers fold away. */
+  .cal-shell .cal-hero.card { padding: 10px 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .cal-shell .cal-hero.card::before, .cal-shell .cal-hero.card::after, .cal-hero-head { display: none; }
+  .cal-shell .cal-hero.card { padding: 0; }
+  .cal-shell .cal-kpis { display: flex; gap: 8px; margin-inline: -12px; padding: 2px 12px 6px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 12px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .cal-shell .cal-kpi { flex: 0 0 156px; scroll-snap-align: start; gap: 2px; padding: 9px 11px; }
+  .cal-shell .cal-kpi-sub { font-size: 0.75rem; }
+
+  .cal-shell .cal-workspace.card { padding: 12px; gap: 10px; }
+  .cal-shell .cal-workspace.card::before { display: none; }
+  .cal-toolbar { gap: 8px; }
+  .cal-shell .cal-search-wrap { flex: 1 1 0; min-width: 0; }
+  .almanac-filters { display: inline-flex; min-height: 46px; }
+  .cal-toolbar-right { flex: 1 0 100%; }
+  .cal-toolbar-right .seg { display: flex; width: 100%; }
+  .cal-toolbar-right .seg-item { flex: 1; justify-content: center; }
+  .almanac-pick:not(.is-open) { display: none; }
+  .almanac-export { display: grid; }
+  /* The day's list belongs to the calendar above, so it needs no box of its own. */
+  .almanac-agenda { border: 0; background: none; padding: 4px 0 0; }
+  .almanac-agenda-head { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .almanac-agenda-head :is(h3, p) { grid-column: 1; }
+  .almanac-agenda-head .btn { margin: 0; grid-column: 2; grid-row: 1 / 3; }
+  .almanac-agenda-head .btn + .btn { grid-column: 1 / -1; grid-row: 3; justify-self: start; }
+  .cal-shell .cal-year-grid { gap: 10px; }
+  .cal-shell .cal-month-card.card { padding: 12px; }
+
+  /* Already listed under the calendar. */
+  .cal-now-today { display: none; }
+  .cal-upcoming-row.list-item { display: grid; grid-template-columns: 56px minmax(0, 1fr); padding-block: 10px; }
+  .cal-upcoming-row .badge { display: none; }
+  .cal-fest-note { line-height: 1.7; }
+  .cal-fest-note a { display: inline-block; padding-block: 4px; }
+  .cal-source-foot .row { width: 100%; flex-wrap: nowrap; }
+  .cal-source-foot .btn { flex: 1; min-width: 0; padding-inline: 8px; }
   .almanac-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .almanac-pick label { max-width: none; }
   /* Too narrow for words: the bars stay as coloured lines, and a tap lists the day. */

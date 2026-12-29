@@ -15,8 +15,9 @@ type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number, t: number, nig
 /**
  * Space kept clear above and below: the site header and the phone tab bar, or nothing inside a panel.
  * `beside`: something stands in the middle of the floor (Topper, on phones), so keep to its two sides.
+ * `panel`: inside a card, where words fill the middle on a phone.
  */
-type Frame = { top: number; bottom: number; beside?: boolean };
+type Frame = { top: number; bottom: number; beside?: boolean; panel?: boolean };
 type Sprite = HTMLCanvasElement;
 
 export type FestivalCanvas = {
@@ -405,7 +406,7 @@ function garlands(frame: Frame): Draw {
 }
 
 /** Guru Nanak Jayanti falls on the full moon of Kartik. Only after dark. */
-function fullMoon(): Draw {
+function fullMoon(frame: Frame): Draw {
   const halo = soft('rgba(255,226,160,0.7)');
   const disc = sprite(120, 120, ctx => {
     ctx.fillStyle = '#fbeec4';
@@ -420,7 +421,7 @@ function fullMoon(): Draw {
     }
   });
   return (ctx, w, h, t, night) => {
-    if (!night) return;
+    if (!night || (frame.panel && w < 720)) return;
     const size = w < 720 ? 52 : 84;
     const x = w * (w < 720 ? 0.8 : 0.84);
     ctx.globalAlpha = 0.55 + 0.05 * Math.sin(t * 0.8);
@@ -716,7 +717,7 @@ function layersFor(look: FestivalLook, low: boolean, area: number, frame: Frame)
     case 'diyas': return [diyas(some(26), frame)];
     case 'eid': return [crescentLanterns(frame)];
     case 'confetti': return [balloons(low ? 5 : 9, some(70))];
-    case 'gurpurab': return [fullMoon(), petals(some(22)), diyas(some(14), frame), garlands(frame)];
+    case 'gurpurab': return [fullMoon(frame), petals(some(22)), diyas(some(14), frame), garlands(frame)];
     default: return [lightString(WARM, frame)];
   }
 }
@@ -777,7 +778,7 @@ export function startFestivalCanvas(canvas: HTMLCanvasElement, options: { look: 
     const narrow = w < 720;
     // A phone sees only the top of the panel, so its floor is where Topper stands, not the panel's foot.
     const floor = options.panel && narrow ? options.floor?.() ?? null : null;
-    const edge: Frame = options.panel ? { top: 12, bottom: floor === null ? 0 : Math.max(0, h - floor), beside: floor !== null } : { top: narrow ? 64 : 86, bottom: narrow ? 74 : 0 };
+    const edge: Frame = options.panel ? { top: 12, bottom: floor === null ? 0 : Math.max(0, h - floor), beside: floor !== null, panel: true } : { top: narrow ? 64 : 86, bottom: narrow ? 74 : 0 };
     layers = w && h ? layersFor(options.look, options.low, w * h, edge) : [];
     if (still && !paused) paint(STILL_AT);
     sync();

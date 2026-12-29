@@ -12,6 +12,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Christmas, New Year, Diwali, Holi, Eid and Guru Nanak Jayanti now dress up the site a few days before.',
       'Guru Nanak Jayanti has a look of its own: marigold garlands, lamps and the full moon.',
       'The calendar is redrawn: each event is one bar across its days with its full name, and holidays are in red. Pick a month, weekday or date to go straight to it.',
+      'Show only what you need on the calendar: exams, holidays, breaks, events, festivals, deadlines, results or classes, one or several together.',
+      'Pages use the full width of your phone. The calendar opens on the month, with its pickers behind one Filters button.',
       'We are on Discord. The link is on the Community and Contact pages.',
       'On other days a small note tells you about the next event, once for each. Turn it off with festival effects in Settings.',
     ],

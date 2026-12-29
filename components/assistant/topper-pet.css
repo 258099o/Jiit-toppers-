@@ -29,6 +29,9 @@
   border-radius: 50%;
   -webkit-tap-highlight-color: transparent;
 }
+/* On the page-not-found card Topper is a picture, not a button. */
+.gate-owl { --look-x: 0px; --look-y: 0px; cursor: default; }
+.gate-owl .topper-svg { width: 116px; height: 124px; }
 .topper-button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .topper-svg { display: block; overflow: visible; filter: drop-shadow(0 6px 10px rgba(84, 62, 24, 0.18)); }
 .topper-button[data-facing='right'] .topper-svg { transform: scaleX(-1); }

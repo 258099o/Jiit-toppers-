@@ -25,13 +25,13 @@ function seen(): string[] {
   }
 }
 
-type Card = { id: string; festival: string | null; slug: string | null; name: string; title: string; body: string; soon: boolean };
+type Card = { id: string; festival: string | null; slug: string | null; name: string; title: string; body: string; note?: string; soon: boolean };
 
 /** "Diwali is in 4 days", with the date under it. */
 function soonCard(id: string, festival: string | null, event: EventPage, date: EventDate, today: string, note = ''): Card {
   const days = daysBetween(today, date.from);
   const when = days <= 0 ? (date.from === date.to ? 'today' : 'on now') : days === 1 ? 'tomorrow' : `in ${days} days`;
-  return { id, festival, slug: event.slug, name: event.name, title: `${event.name} is ${when}`, body: `${eventDate(date)}.${note}`, soon: true };
+  return { id, festival, slug: event.slug, name: event.name, title: `${event.name} is ${when}`, body: `${eventDate(date)}.`, note, soon: true };
 }
 
 /** What to say today: the festival's wish, a big festival on its way, or simply the next event. */
@@ -90,12 +90,12 @@ export function FestivalGreeting({ firstName }: { firstName: string | null }) {
   if (!card || off || signingIn || card.festival !== (festival?.key ?? null)) return null;
   const Icon = card.soon ? CalendarHeart : PartyPopper;
   return (
-    <section className="festival-greeting" role="status" aria-live="polite" aria-label={card.title}
+    <section className={`festival-greeting${card.soon ? ' is-soon' : ''}`} role="status" aria-live="polite" aria-label={card.title}
       onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
       <Icon size={22} aria-hidden="true" className="festival-greeting-icon" />
       <div>
         <h2>{card.title}</h2>
-        <p>{card.body}</p>
+        <p>{card.body}{card.note && <span className="festival-greeting-note">{card.note}</span>}</p>
         {card.slug && <p><Link href={`/events/${card.slug}`} onClick={close}>About {card.name}</Link></p>}
       </div>
       <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="Close" onClick={close}>

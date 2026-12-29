@@ -78,3 +78,15 @@
 .event-card h3 { margin: 0; }
 .event-next { display: flex; justify-content: space-between; gap: 12px; }
 .event-next a:last-child { margin-left: auto; text-align: right; }
+
+@media (max-width: 640px) {
+  /* The corner mounts would sit on the jewel and the words of so slim a row. */
+  .shell a.event-card::before { display: none; }
+  .event-list.grid-auto { gap: 6px; }
+  .shell a.event-card { padding: 10px 14px; border-radius: 12px; }
+  .event-hero { min-height: 340px; padding: 56px 20px 72px; }
+  .event-hero-actions { gap: 8px; }
+  .event-next { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+.shell .event-next .btn { background: var(--surface); border-color: var(--border-strong); }
+@media (max-width: 640px) { .shell .event-next .btn { height: auto; min-height: 48px; padding: 8px 12px; white-space: normal; line-height: 1.25; } }
