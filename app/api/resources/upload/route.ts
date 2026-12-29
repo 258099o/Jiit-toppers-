@@ -1,11 +1,10 @@
-import { allowAsync } from '@/lib/server/ip-throttle';
 import { NextResponse, type NextRequest } from 'next/server';
 import { ResourceType, ResourceStatus } from '@prisma/client';
 import { z } from 'zod';
-import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
 import { beginDriveUpload, resourceMime, MAX_RESOURCE_BYTES } from '@/lib/drive-upload';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
+import { guard } from '@/lib/http/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,10 +19,8 @@ function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 }
 export async function POST(request: NextRequest) {
-  if (request.headers.get('origin') !== request.nextUrl.origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  if (!(await allowAsync('resources:upload:init', request, 15, 60000))) return json({ error: 'RATE_LIMITED' }, 429);
-  const user = await requireAppUser();
-  if (!user.ok) return json({ error: user.code }, user.status);
+  const user = await guard(request, { mutate: true, rateLimit: { scope: 'resources:upload:init', max: 15, windowMs: 60_000 } });
+  if (!user.ok) return user.response;
   const bounded = await readJsonBounded(request, 8192);
   if (!bounded.ok) return json({ error: 'INVALID_UPLOAD' }, 400);
   const parsed = schema.safeParse(bounded.value);

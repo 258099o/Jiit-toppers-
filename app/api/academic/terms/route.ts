@@ -1,11 +1,10 @@
 import { Prisma } from '@prisma/client';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
 import { createWithinUserQuota } from '@/lib/academic/create-within-user-quota.mjs';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { guard } from '@/lib/http/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,9 +14,8 @@ function jsonNoStore(body: unknown, status = 200) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!(await allowAsync('academic-terms:get', request, 120, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { rateLimit: { scope: 'academic-terms:get', max: 120, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
 
   try {
     const terms = await prisma.academicTerm.findMany({
@@ -48,13 +46,8 @@ const termSchema = z.object({
 }).strict();
 
 export async function POST(request: NextRequest) {
-  if (!(await allowAsync('academic-terms:write', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  if (request.headers.get('origin') !== request.nextUrl.origin) {
-    return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  }
-
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'academic-terms:write', max: 20, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
 
   const boundedBody = await readJsonBounded(request, 32_000);
   if (!boundedBody.ok) {

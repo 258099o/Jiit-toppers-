@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { rateLimitText } from '@/lib/client/api-errors.mjs';
 import { SavedWhere } from '@/components/shell/saved-where';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
@@ -311,7 +312,7 @@ function PublishForm({ weekStart, existing }: { weekStart: string; existing: Pub
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         const issue = result.issues?.[0]?.message;
-        setState({ busy: false, ok: false, message: PROBLEMS[result.error] ?? issue ?? 'The menu could not be published. Check the fields and try again.' });
+        setState({ busy: false, ok: false, message: rateLimitText(result) ?? PROBLEMS[result.error] ?? issue ?? 'The menu could not be published. Check the fields and try again.' });
         return;
       }
       setState({ busy: false, ok: true, message: response.status === 201 ? 'Published.' : 'Menu updated.' });

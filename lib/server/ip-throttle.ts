@@ -1,50 +1,65 @@
 import 'server-only';
 
-import type { NextRequest } from 'next/server';
-import { incrWindow } from '@/lib/server/cache';
+import { NextResponse, type NextRequest } from 'next/server';
+import { hitWindow } from '@/lib/server/cache';
 import { clientIpFromHeaders } from '@/lib/server/client-ip.mjs';
+import { retryMessage, secondsToWait } from '@/lib/server/rate-limit-core.mjs';
 
 /**
- * Uses Upstash Redis when configured (`UPSTASH_REDIS_REST_URL` +
- * `UPSTASH_REDIS_REST_TOKEN`). Per-instance memory is used only when Redis is not
- * configured; configured Redis failures are handled fail-closed by allowAsync.
+ * Fixed-window limits, shared across instances when Upstash Redis is configured
+ * (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`), and kept in each
+ * instance's memory otherwise. A configured Redis that fails refuses requests.
+ *
+ * A hostel can share one address. Signed-in routes should use `guard`, which
+ * limits the account; use `limitAddress` alone only where nobody is signed in.
  */
-const buckets = globalThis.__jtRateBuckets ?? new Map<string, number[]>();
-
-declare global {
-  var __jtRateBuckets: Map<string, number[]> | undefined;
-}
-
-if (!globalThis.__jtRateBuckets) globalThis.__jtRateBuckets = buckets;
 
 export function clientIp(request: NextRequest) {
   return clientIpFromHeaders(request.headers);
 }
 
-export function allow(scope: string, request: NextRequest, max: number, windowMs: number) {
-  const key = `${scope}:${clientIp(request)}`;
-  const now = Date.now();
-  const hits = (buckets.get(key) ?? []).filter(time => now - time < windowMs);
-  if (hits.length >= max) {
-    buckets.set(key, hits);
-    return false;
-  }
-  hits.push(now);
-  buckets.set(key, hits);
-  if (buckets.size > 5_000) {
-    for (const [bucketKey, times] of buckets) if (!times.some(time => now - time < windowMs)) buckets.delete(bucketKey);
-  }
-  return true;
+/** The answer when a limit is hit: a plain message, and `Retry-After` for clients that wait by themselves. */
+export function tooManyRequests(seconds: number, extra: Record<string, unknown> = {}) {
+  return NextResponse.json(
+    { error: 'RATE_LIMITED', message: retryMessage(seconds), ...extra },
+    { status: 429, headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Retry-After': String(seconds) } },
+  );
 }
 
-/** Distributed rate limit using Redis fixed-window INCR/PEXPIRE when available. */
-export async function allowAsync(scope: string, request: NextRequest, max: number, windowMs: number) {
-  const key = `rl:${scope}:${clientIp(request)}`;
-  try {
-    const count = await incrWindow(key, windowMs);
-    return count <= max;
-  } catch {
-    // Fail closed rather than accepting traffic without a distributed limit.
-    return false;
-  }
+/** Counts one hit against any key (an account, an email). Null while within the limit. */
+export async function limitKey(scope: string, key: string, max: number, windowMs: number, extra?: Record<string, unknown>) {
+  const wait = await secondsToWait(hitWindow, `rl:${scope}:${key}`, max, windowMs);
+  return wait ? tooManyRequests(wait, extra) : null;
+}
+
+/** Counts one hit against the caller's address. Null while within the limit. */
+export function limitAddress(scope: string, request: NextRequest, max: number, windowMs: number, extra?: Record<string, unknown>) {
+  return limitKey(scope, clientIp(request), max, windowMs, extra);
+}
+
+/** Like `limitAddress`, for addresses a browser opens as a page: answers in words, not JSON. */
+export async function limitPageVisit(scope: string, request: NextRequest, max: number, windowMs: number) {
+  const wait = await secondsToWait(hitWindow, `rl:${scope}:${clientIp(request)}`, max, windowMs);
+  return wait
+    ? new NextResponse(retryMessage(wait), { status: 429, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': String(wait) } })
+    : null;
+}
+
+/** Counts one hit against a signed-in account, whatever network it is on. Null while within the limit. */
+export function limitAccount(scope: string, userId: string, max: number, windowMs: number, extra?: Record<string, unknown>) {
+  return limitKey(scope, `user:${userId}`, max, windowMs, extra);
+}
+
+/**
+ * For routes open to everyone: an account has its own limit, and signed-out
+ * visitors at one address share `visitors`. Check `limitAddress` first, before
+ * looking up who is calling.
+ */
+export function limitCaller(
+  scope: string, request: NextRequest, userId: string | null | undefined,
+  limits: { account: number; visitors: number; windowMs: number }, extra?: Record<string, unknown>,
+) {
+  return userId
+    ? limitAccount(scope, userId, limits.account, limits.windowMs, extra)
+    : limitAddress(`${scope}:visitor`, request, limits.visitors, limits.windowMs, extra);
 }

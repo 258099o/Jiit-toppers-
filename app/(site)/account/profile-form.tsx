@@ -5,9 +5,11 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/interactive';
 import { useToast } from '@/components/ui/toast';
 import { fieldErrorsFor, messageFor, request } from '@/lib/client/request';
+import { useLocalStorageState } from '@/lib/use-local-storage';
 import { BRANCHES } from '@/lib/study/branches.mjs';
+import { CAMPUSES, CAMPUS_STORAGE_KEY } from '@/lib/study/campuses.mjs';
 
-type Profile = { name: string | null; bio: string | null; admissionYear: number | null; currentSemester: number | null; branchCode: string | null };
+type Profile = { name: string | null; bio: string | null; admissionYear: number | null; currentSemester: number | null; branchCode: string | null; campusCode: string | null; batch: string | null };
 
 /** Edits the fields other students can see (name, bio, batch) and the branch and semester used to tailor the site. */
 export function ProfileForm({ initial }: { initial: Profile }) {
@@ -18,6 +20,10 @@ export function ProfileForm({ initial }: { initial: Profile }) {
   const [year, setYear] = useState(initial.admissionYear ? String(initial.admissionYear) : '');
   const [semester, setSemester] = useState(initial.currentSemester ? String(initial.currentSemester) : '');
   const [branch, setBranch] = useState(initial.branchCode ?? '');
+  const [campus, setCampus] = useState(initial.campusCode ?? '');
+  const [batch, setBatch] = useState(initial.batch ?? '');
+  // Rooms and Today open on this campus.
+  const [, rememberCampus] = useLocalStorageState<string>(CAMPUS_STORAGE_KEY, '62');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -35,14 +41,19 @@ export function ProfileForm({ initial }: { initial: Profile }) {
         admissionYear: year ? Number(year) : null,
         currentSemester: semester ? Number(semester) : null,
         branchCode: branch || null,
+        campusCode: campus || null,
+        batch: batch.trim() || null,
       },
     });
     setBusy(false);
     if (!result.ok) {
-      setError(messageFor(result));
-      setFieldErrors(fieldErrorsFor(result));
+      const fields = fieldErrorsFor(result);
+      setFieldErrors(fields);
+      // A problem shown next to its field is not repeated above the button.
+      setError(fields.name || fields.batch ? '' : messageFor(result));
       return;
     }
+    if (campus) rememberCampus(campus);
     toast.success('Profile saved');
     router.refresh();
   }
@@ -53,7 +64,7 @@ export function ProfileForm({ initial }: { initial: Profile }) {
       <div className="form-grid two">
         <label className="field"><span>Display name</span><input className="input" maxLength={80} value={name} aria-invalid={Boolean(fieldErrors.name) || undefined} onChange={e => setName(e.target.value)} placeholder="How other students see you" />{fieldErrors.name && <span className="field-error" role="alert">{fieldErrors.name}</span>}</label>
         <label className="field">
-          <span>Batch (admission year)</span>
+          <span>Year you joined</span>
           <select className="input" value={year} onChange={e => setYear(e.target.value)}>
             <option value="">Prefer not to say</option>
             {Array.from({ length: 12 }, (_, index) => thisYear - index).map(value => <option key={value} value={value}>{value}</option>)}
@@ -74,6 +85,19 @@ export function ProfileForm({ initial }: { initial: Profile }) {
             {BRANCHES.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
           </select>
           <span className="field-help">Shows your branch&apos;s subjects first.</span>
+        </label>
+        <label className="field">
+          <span>Campus</span>
+          <select className="input" value={campus} onChange={e => setCampus(e.target.value)}>
+            <option value="">Not set</option>
+            {CAMPUSES.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
+          </select>
+          <span className="field-help">Free rooms and the mess menu open on this campus.</span>
+        </label>
+        <label className="field">
+          <span>Class batch</span>
+          <input className="input" maxLength={8} autoCapitalize="characters" autoComplete="off" value={batch} aria-invalid={Boolean(fieldErrors.batch) || undefined} onChange={e => setBatch(e.target.value)} placeholder="B7" />
+          {fieldErrors.batch ? <span className="field-error" role="alert">{fieldErrors.batch}</span> : <span className="field-help">The one on your timetable. It finds the timetable your classmates share.</span>}
         </label>
       </div>
       <label className="field">

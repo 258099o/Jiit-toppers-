@@ -1,5 +1,6 @@
 'use client';
 
+import { failureText } from '@/lib/client/api-errors.mjs';
 import {
   Award,
   CalendarCheck,
@@ -49,6 +50,7 @@ import {
 } from '@/lib/hackathons';
 import { SkeletonCard } from './ui/display';
 import { useDebouncedValue } from './ui/use-debounced-value';
+import { useEarlyTyping } from './ui/use-early-typing';
 import { HackathonCard } from './hackathon-card';
 import { messageFor, request } from '@/lib/client/request';
 import dynamic from 'next/dynamic';
@@ -87,6 +89,8 @@ function isPersonalMap(value: unknown): value is PersonalMap {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+const LOAD_FAILED = 'Could not load verified hackathons from server.';
+
 export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: string }) {
   const [serverItems, setServerItems] = useState<HackathonItem[]>([]);
   const [pendingRequests, setPendingRequests] = useState<StoredHackathonRecord[]>([]);
@@ -107,6 +111,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
   );
 
   const [filters, setFilters] = useState<HackathonFilters>(DEFAULT_HACKATHON_FILTERS);
+  const queryField = useEarlyTyping(filters.query, query => setFilters(f => ({ ...f, query })));
   const [modalMode, setModalMode] = useState<'STUDENT_REQUEST' | 'ADMIN_EDIT' | 'ADMIN_APPROVE' | null>(
     null,
   );
@@ -144,7 +149,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
   const fetchHackathons = useCallback(async () => {
     try {
       const response = await fetch('/api/hackathons', { cache: 'no-store' });
-      if (!response.ok) throw new Error('Failed to load hackathons');
+      if (!response.ok) { setLoadError(await failureText(response, LOAD_FAILED)); return; }
       const data = (await response.json()) as {
         hackathons: HackathonItem[];
         isAdmin: boolean;
@@ -153,7 +158,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
       };
       applySnapshot(data);
     } catch {
-      setLoadError('Could not load verified hackathons from server.');
+      setLoadError(LOAD_FAILED);
     } finally {
       setLoading(false);
     }
@@ -163,7 +168,11 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
     let active = true;
     fetch('/api/hackathons', { cache: 'no-store' })
       .then(async (response) => {
-        if (!response.ok) throw new Error('Failed to load hackathons');
+        if (!response.ok) {
+          const message = await failureText(response, LOAD_FAILED);
+          if (active) setLoadError(message);
+          return null;
+        }
         return (await response.json()) as {
           hackathons: HackathonItem[];
           isAdmin: boolean;
@@ -172,10 +181,10 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
         };
       })
       .then((data) => {
-        if (active) applySnapshot(data);
+        if (active && data) applySnapshot(data);
       })
       .catch(() => {
-        if (active) setLoadError('Could not load verified hackathons from server.');
+        if (active) setLoadError(LOAD_FAILED);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -783,6 +792,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
           <div className="jt-hack-search-wrap">
             <Search size={15} />
             <input
+              ref={queryField}
               type="search"
               aria-label="Search hackathons"
               value={filters.query}

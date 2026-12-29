@@ -15,6 +15,7 @@ import { getViewer } from '@/lib/auth/viewer';
 import { loadVaultIndex } from '@/lib/server/vault-index';
 import { popularSubjects } from '@/lib/server/vault-popular';
 import { branchByCode } from '@/lib/study/branches.mjs';
+import { STUDY_CATALOG } from '@/lib/study/catalog.mjs';
 import { subjectCards } from '@/lib/vault/query.mjs';
 
 export const metadata: Metadata = {
@@ -26,6 +27,7 @@ export const metadata: Metadata = {
 };
 export const dynamic = 'force-dynamic';
 
+const SUBJECT_OPTIONS = STUDY_CATALOG.map(({ code, name, semester }) => ({ code, name, semester }));
 const TABS = ['semesters', 'library', 'pyqs', 'browse'] as const;
 type Tab = (typeof TABS)[number];
 const ALIAS: Record<string, Tab> = { submit: 'browse', tracker: 'pyqs' };
@@ -59,7 +61,7 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
     <div className="container stack stack-lg">
       <PageHeader
         title="Study Vault"
-        lead={`${index.open.length.toLocaleString('en-IN')} notes, past papers and lab files for JIIT Noida. Pick your branch and semester; no sign-in needed.`}
+        lead={`${index.open.length.toLocaleString('en-IN')} notes, past papers and lab files for JIIT Noida.${signedIn ? '' : ' Pick your branch and semester; no sign-in needed.'}`}
         actions={<Link href="/vault?tab=submit" className="btn btn-brand"><Upload size={16} aria-hidden="true" /> Share a resource</Link>}
       />
       {file && FILE_NOTICE[file] && <div className="notice notice-warning" role="status"><div><strong>{FILE_NOTICE[file][0]}</strong><p className="small">{FILE_NOTICE[file][1]}</p></div></div>}
@@ -78,7 +80,7 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
           library: signedIn ? <LibraryExplorer initialQuery={query} mySemester={profileSem} /> : gate('/vault'),
           semesters: <div className="stack stack-lg"><SubjectFinder subjects={subjects} popular={popular.filter(entry => subjects.some(subject => subject.slug === entry.slug))} initialSemester={semester} mySemester={profileSem} myBranch={branch?.code ?? null} />{signedIn && <TopSharers />}</div>,
           browse: <div className="legacy-ui"><ResourceLibrary view="browse" initialQuery={query} /></div>,
-          submit: signedIn ? <div className="legacy-ui"><ResourceLibrary view="submit" /></div> : gate('/vault?tab=submit'),
+          submit: signedIn ? <div className="legacy-ui"><ResourceLibrary view="submit" subjects={SUBJECT_OPTIONS} /></div> : gate('/vault?tab=submit'),
           pyqs: signedIn ? <LibraryExplorer kind="PYQ" mySemester={profileSem} /> : <div className="legacy-ui"><ResourceLibrary view="browse" initialCategory="PYQ" /></div>,
           tracker: <div className="legacy-ui"><PersonalPyqTracker /></div>,
         }, tab === 'submit')}

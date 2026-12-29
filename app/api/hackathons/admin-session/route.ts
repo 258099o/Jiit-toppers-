@@ -9,7 +9,7 @@ import {
   verifyAdminKey,
 } from '@/lib/auth/hackathon-admin';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { limitAddress, limitKey } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,9 +33,10 @@ export async function POST(request: NextRequest) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }
 
-  if (!(await allowAsync('hackathons:admin-login', request, 5, 15 * 60_000))) {
-    return jsonNoStore({ error: 'RATE_LIMITED', message: 'Too many attempts. Try again later.' }, 429);
-  }
+  // One shared key, so guesses are also counted across every address.
+  const limited = await limitAddress('hackathons:admin-login', request, 5, 15 * 60_000)
+    ?? await limitKey('hackathons:admin-login', 'all', 30, 15 * 60_000);
+  if (limited) return limited;
 
   if (!isLocalAdminAuthConfigured()) {
     return jsonNoStore(
@@ -79,7 +80,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!(await allowAsync('hackathons:admin-logout', request, 30, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  const limited = await limitAddress('hackathons:admin-logout', request, 30, 60_000);
+  if (limited) return limited;
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
   }

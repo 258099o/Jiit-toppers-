@@ -14,6 +14,7 @@ import { ServiceWorkerSetup } from '@/components/shell/app-install';
 import { CanonicalHostGuard } from '@/components/shell/canonical-host-guard';
 import { KeyboardShortcuts } from '@/components/shell/keyboard-shortcuts';
 import { PortalAutoSync } from '@/components/portal/portal-auto-sync';
+import { PortalBridge } from '@/components/portal/portal-bridge';
 import { ReminderAgent } from '@/components/automation/reminder-agent';
 import { RoomShareAgent } from '@/components/rooms/rooms-board';
 import { ClassroomProvider } from '@/components/classroom/classroom-provider';
@@ -47,6 +48,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <ServiceWorkerSetup />
           <CanonicalHostGuard env={process.env.VERCEL_ENV} />
           <KeyboardShortcuts />
+          <PortalBridge />
           <PortalAutoSync />
           <ReminderAgent />
           <RoomShareAgent signedIn={viewer.state === 'signed-in'} />

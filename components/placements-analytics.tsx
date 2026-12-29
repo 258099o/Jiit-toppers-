@@ -1,5 +1,6 @@
 'use client';
 
+import { rateLimitText } from '@/lib/client/api-errors.mjs';
 import Link from 'next/link';
 import {
   Award,
@@ -313,15 +314,17 @@ export function PlacementsAnalytics() {
   );
   const [batchYear, setBatchYear] = useState<number>(INITIAL.officialBatches[0]?.graduatingBatchYear ?? 2027);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshNote, setRefreshNote] = useState('');
   const [pieMetric, setPieMetric] = useState<PieMetric>('offers');
   const [activeSlice, setActiveSlice] = useState<string | null>('podium');
   const [trendMetric, setTrendMetric] = useState<TrendMetric>('highest');
   const [showTable, setShowTable] = useState(false);
   const [estimatorCtc, setEstimatorCtc] = useState<number>(10.62);
 
-  async function fetchPayload(refresh: boolean) {
+  async function fetchPayload(refresh: boolean, onLimit?: (message: string) => void) {
     try {
       const res = await fetch(`/api/placements${refresh ? '?refresh=1' : ''}`, { cache: 'no-store' });
+      if (onLimit && res.status === 429) onLimit(rateLimitText(await res.json().catch(() => null)) ?? '');
       const json = res.ok ? ((await res.json()) as PlacementsApiResponse) : null;
       if (json?.officialBatches?.length) {
         clientCache = { payload: json, at: Date.now() };
@@ -335,7 +338,8 @@ export function PlacementsAnalytics() {
 
   async function handleRefresh() {
     setRefreshing(true);
-    const next = await fetchPayload(true);
+    setRefreshNote('');
+    const next = await fetchPayload(true, setRefreshNote);
     if (next) setPayload(next);
     setRefreshing(false);
   }
@@ -439,6 +443,7 @@ export function PlacementsAnalytics() {
             Official JIIT T&amp;P <ExternalLink size={13} aria-hidden="true" />
           </a>
         </div>
+        {refreshNote && <p className="small" role="status">{refreshNote}</p>}
       </div>
 
       {/* 4 KPI Telemetry Cards */}

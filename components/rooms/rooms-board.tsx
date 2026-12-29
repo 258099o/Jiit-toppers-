@@ -1,17 +1,19 @@
 'use client';
 
 import Link from 'next/link';
+import { failureText, rateLimitText } from '@/lib/client/api-errors.mjs';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, DoorOpen, MapPin, Share2, UserRound } from 'lucide-react';
 import { EmptyState, SkeletonCard } from '@/components/ui/display';
 import { useDebouncedValue } from '@/components/ui/use-debounced-value';
+import { useEarlyTyping } from '@/components/ui/use-early-typing';
 import { useTimetable, useNow, format12 } from '@/components/timetable/use-timetable';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { messageFor, request } from '@/lib/client/request';
 import { DAYS, isoDay } from '@/lib/timetable/timetable.mjs';
+import { CAMPUS_STORAGE_KEY } from '@/lib/study/campuses.mjs';
 import { blockOf, buildRoomIndex, DAY_END, DAY_START, freeFor, freePeriods, roomsAt, roomsForPeriod, roomsFromTimetable, searchTeachers, serialiseIndex, teacherAt, teacherKey, type Campus, type RoomUse, type Teacher } from '@/lib/rooms/free-rooms.mjs';
 
-const CAMPUS_KEY = 'jiit-toppers:rooms-campus:v1';
 /** The campus a student shares their rooms for, or '' when not sharing. */
 export const SHARE_KEY = 'jiit-toppers:rooms-share:v1';
 const SHARED_HASH_KEY = 'jiit-toppers:rooms-shared-hash:v1';
@@ -24,7 +26,7 @@ type Data = { rooms: RoomUse[]; teachers: Teacher[]; contributors: number };
 type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: Data };
 
 function useCampus() {
-  return useLocalStorageState<Campus>(CAMPUS_KEY, '62', isCampus);
+  return useLocalStorageState<Campus>(CAMPUS_STORAGE_KEY, '62', isCampus);
 }
 
 function useCampusRooms(campus: Campus): Load {
@@ -35,7 +37,7 @@ function useCampusRooms(campus: Campus): Load {
       .then(async res => {
         const body = await res.json().catch(() => null);
         if (!live) return;
-        if (!res.ok || !body) setResult({ campus, load: { state: 'error', message: res.status === 503 ? 'Room data is unavailable right now. Try again in a minute.' : 'Could not load rooms. Check your connection and try again.' } });
+        if (!res.ok || !body) setResult({ campus, load: { state: 'error', message: rateLimitText(body) ? rateLimitText(body)! : res.status === 503 ? 'Room data is unavailable right now. Try again in a minute.' : 'Could not load rooms. Check your connection and try again.' } });
         else setResult({ campus, load: { state: 'ready', data: body as Data } });
       })
       .catch(() => live && setResult({ campus, load: { state: 'error', message: 'Could not load rooms. Check your connection and try again.' } }));
@@ -169,6 +171,7 @@ export function FreeRoomsView() {
   const [blockFilter, setBlockFilter] = useState<'ALL' | 'CR_LT' | 'ABB' | 'JBS' | 'CL'>('ALL');
   const [statusFilter, setStatusFilter] = useState<'all' | 'free' | 'busy'>('all');
   const [query, setQuery] = useState('');
+  const queryField = useEarlyTyping(query, setQuery);
   const debouncedQuery = useDebouncedValue(query, 200);
 
   const day = when === 'now' ? (now ? isoDay(now) : 1) : pickDay || (now ? isoDay(now) : 1);
@@ -220,6 +223,7 @@ export function FreeRoomsView() {
         <label className="field">
           <span className="sr-only">Search rooms or blocks</span>
           <input
+            ref={queryField}
             className="input"
             type="search"
             placeholder="Search room (e.g. G-6, LT-2, ABB)…"
@@ -356,6 +360,7 @@ export function TeacherFinder() {
   const load = useCampusRooms(campus);
   const now = useNow();
   const [query, setQuery] = useState('');
+  const queryField = useEarlyTyping(query, setQuery);
   const debouncedQuery = useDebouncedValue(query, 200);
   const day = now ? isoDay(now) : 1;
   const minute = now ? now.getHours() * 60 + now.getMinutes() : DAY_START;
@@ -368,7 +373,7 @@ export function TeacherFinder() {
         <h2 id="teacher-title" className="h5">Find a teacher</h2>
         <CampusPicker campus={campus} setCampus={setCampus} />
         <label className="field"><span className="sr-only">Teacher&apos;s name</span>
-          <input className="input" type="search" placeholder="Type a teacher's name" value={query} onChange={e => setQuery(e.target.value)} autoComplete="off" />
+          <input ref={queryField} className="input" type="search" placeholder="Type a teacher's name" value={query} onChange={e => setQuery(e.target.value)} autoComplete="off" />
         </label>
         {load.state === 'ready' && <p className="small text-muted" style={{ margin: 0 }}>{load.data.teachers.length} teacher{load.data.teachers.length === 1 ? '' : 's'} known from shared timetables. Cabins are added by students and checked by a moderator. Office hours and leave are not shown.</p>}
       </section>
@@ -421,7 +426,7 @@ export function ShareRoomsCard({ signedIn }: { signedIn: boolean }) {
     setBusy(true); setMessage(null);
     const res = await fetch('/api/rooms/mine', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campus, slots: shareable }) }).catch(() => null);
     setBusy(false);
-    if (!res?.ok) { setMessage('Could not share right now. Try again in a minute.'); return; }
+    if (!res?.ok) { setMessage(await failureText(res, 'Could not share right now. Try again in a minute.')); return; }
     setShare(campus);
     window.localStorage.setItem(SHARED_HASH_KEY, JSON.stringify([campus, shareable]));
     setMessage('Shared. Thank you: free rooms and teachers now include your timetable, and it updates when you edit it.');
@@ -430,7 +435,7 @@ export function ShareRoomsCard({ signedIn }: { signedIn: boolean }) {
     setBusy(true); setMessage(null);
     const res = await fetch('/api/rooms/mine', { method: 'DELETE' }).catch(() => null);
     setBusy(false);
-    if (!res?.ok) { setMessage('Could not stop sharing right now. Try again in a minute.'); return; }
+    if (!res?.ok) { setMessage(await failureText(res, 'Could not stop sharing right now. Try again in a minute.')); return; }
     setShare('');
     window.localStorage.removeItem(SHARED_HASH_KEY);
     setMessage('Stopped. What you shared has been deleted.');

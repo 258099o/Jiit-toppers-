@@ -16,6 +16,7 @@ enum DataTrust {
 
 enum UserRole {
   STUDENT
+  CONTRIBUTOR
   MODERATOR
   ADMIN
 }
@@ -136,6 +137,8 @@ model User {
   branchId        String?
   admissionYear   Int?
   currentSemester Int?
+  /// Timetable batch, like "B7". The admission year is a separate field.
+  batch           String?  @db.VarChar(8)
   bio             String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -165,6 +168,7 @@ model User {
   messMenus            MessMenu[]            @relation("MessMenuAuthor")
   syncItems            UserSyncItem[]
   roomShare            RoomShare?
+  batchTimetable       BatchTimetable?
   teacherCabins        TeacherCabin[]        @relation("TeacherCabinSubmitter")
   vaultVotes           VaultVote[]
 
@@ -824,6 +828,20 @@ model RoomShare {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([campus])
+}
+
+/// One student's timetable, shared with their batch so classmates can use it. Never shown with a name.
+model BatchTimetable {
+  userId    String   @id
+  campus    String   @db.VarChar(8)
+  semester  Int
+  batch     String   @db.VarChar(8)
+  slots     Json
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([campus, semester, batch, updatedAt])
 }
 
 /// A teacher's cabin, suggested by a student and shown only once a moderator approves it.

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { reportServerError } from '@/lib/observability/error-reporter';
 import { getOrCreateRequestId } from '@/lib/observability/telemetry.mjs';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { limitAddress } from '@/lib/server/ip-throttle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,9 +21,8 @@ export async function POST(request: NextRequest) {
   if (request.headers.get('origin') !== request.nextUrl.origin) {
     return NextResponse.json({ error: 'ORIGIN_NOT_ALLOWED' }, { status: 403 });
   }
-  if (!(await allowAsync('telemetry:error', request, 10, 60_000))) {
-    return NextResponse.json({ error: 'RATE_LIMITED' }, { status: 429 });
-  }
+  const limited = await limitAddress('telemetry:error', request, 60, 60_000);
+  if (limited) return limited;
 
   const bounded = await readJsonBounded(request, 4_000);
   if (!bounded.ok) {

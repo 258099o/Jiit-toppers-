@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { Prisma } from '@prisma/client';
+import { atLeast, type Role } from '@/lib/auth/roles.mjs';
 import { isCollegeEmail, parseDomains } from '@/lib/auth/college-email.mjs';
 import { prisma } from '@/lib/prisma';
 import { getIdentity, type AuthIdentity } from '@/lib/auth/identity';
@@ -10,12 +11,14 @@ export type AppUserSummary = {
   id: string;
   email: string;
   name: string | null;
-  role: 'STUDENT' | 'MODERATOR' | 'ADMIN';
+  role: Role;
   campusId: string | null;
+  campus: { code: string; name: string } | null;
   branchId: string | null;
   branch: { code: string; name: string } | null;
   admissionYear: number | null;
   currentSemester: number | null;
+  batch: string | null;
   bio: string | null;
   createdAt: Date;
 };
@@ -41,10 +44,12 @@ export const appUserSelect = {
   name: true,
   role: true,
   campusId: true,
+  campus: { select: { code: true, name: true } },
   branchId: true,
   branch: { select: { code: true, name: true } },
   admissionYear: true,
   currentSemester: true,
+  batch: true,
   bio: true,
   createdAt: true,
 } as const;
@@ -130,5 +135,10 @@ export async function requireAdmin(): Promise<CurrentAppUserResult> {
 }
 
 export function isModerator(user: Pick<AppUserSummary, 'role'>) {
-  return user.role === 'ADMIN' || user.role === 'MODERATOR';
+  return atLeast(user.role, 'MODERATOR');
+}
+
+/** Links from contributors and above are listed without waiting for review. */
+export function isTrustedContributor(user: Pick<AppUserSummary, 'role'>) {
+  return atLeast(user.role, 'CONTRIBUTOR');
 }

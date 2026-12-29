@@ -57,10 +57,10 @@ export function NotificationList() {
   return (
     <div className="stack">
       <div className="row-between">
-        <p className="small muted">{unread ? `${unread} unread` : 'All caught up'}</p>
+        <p className="small muted on-sky">{unread ? `${unread} unread` : 'All caught up'}</p>
         <div className="row" style={{ gap: 8 }}>
           <Button variant="secondary" size="sm" disabled={!unread} onClick={() => void markRead('all')}><CheckCheck size={15} aria-hidden="true" /> Mark all read</Button>
-          <Button variant="ghost" size="sm" disabled={items.length === unread} onClick={() => void clearRead()}><Eraser size={15} aria-hidden="true" /> Clear read</Button>
+          <Button variant="secondary" size="sm" disabled={items.length === unread} onClick={() => void clearRead()}><Eraser size={15} aria-hidden="true" /> Clear read</Button>
         </div>
       </div>
       {items.length === 0 ? (

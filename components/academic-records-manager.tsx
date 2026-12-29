@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { failureText, rateLimitText } from '@/lib/client/api-errors.mjs';
 import { AcademicCsvImport } from './academic-csv-import';
 import { AcademicImportHistory } from './academic-import-history';
 import { useConfirm } from '@/components/ui/confirm';
@@ -34,7 +35,7 @@ export function AcademicRecordsManager() {
   async function loadTerms() {
     const response = await fetch('/api/academic/terms', { cache: 'no-store' });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error ?? 'Could not load academic terms.');
+    if (!response.ok) throw new Error(rateLimitText(data) ?? data.error ?? 'Could not load academic terms.');
     setTerms(data.terms as Term[]);
   }
 
@@ -43,7 +44,9 @@ export function AcademicRecordsManager() {
     fetch('/api/academic/terms', { cache: 'no-store' })
       .then(async response => {
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error ?? 'Could not load academic terms.');
+        const limited = rateLimitText(data);
+        if (limited) { if (active) setError(limited); return; }
+        if (!response.ok) throw new Error('Could not load academic terms.');
         if (active) setTerms(data.terms as Term[]);
       })
       .catch(() => { if (active) setError('Academic records are unavailable. The database may not be active yet.'); })
@@ -62,7 +65,7 @@ export function AcademicRecordsManager() {
         cache: 'no-store',
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error === 'TERM_ALREADY_EXISTS' ? 'That academic year and semester already exist.' : data.error === 'TERM_LIMIT_REACHED' ? 'This account has reached the 30-term limit.' : 'Could not create this term. Check the fields and try again.');
+      if (!response.ok) throw new Error(rateLimitText(data) ?? (data.error === 'TERM_ALREADY_EXISTS' ? 'That academic year and semester already exist.' : data.error === 'TERM_LIMIT_REACHED' ? 'This account has reached the 30-term limit.' : 'Could not create this term. Check the fields and try again.'));
       setTermLabel('');
       setSelectedTermId(data.term.id);
       await loadTerms();
@@ -84,7 +87,7 @@ export function AcademicRecordsManager() {
         cache: 'no-store',
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error === 'SUBJECT_ALREADY_EXISTS' ? 'This course code already exists in the selected term.' : data.error === 'SUBJECT_LIMIT_REACHED' ? 'This term has reached the 50-subject limit.' : 'Could not add the subject. Check the fields and try again.');
+      if (!response.ok) throw new Error(rateLimitText(data) ?? (data.error === 'SUBJECT_ALREADY_EXISTS' ? 'This course code already exists in the selected term.' : data.error === 'SUBJECT_LIMIT_REACHED' ? 'This term has reached the 50-subject limit.' : 'Could not add the subject. Check the fields and try again.'));
       setSubjectCode(''); setSubjectName('');
       await loadTerms();
       setMessage('Subject added. You can now add your own grade and attendance values.');
@@ -105,7 +108,7 @@ export function AcademicRecordsManager() {
         body: JSON.stringify({ id: subject.id, name: String(form.get('name') ?? '').trim(), credits: Number(form.get('credits')) }),
         cache: 'no-store',
       });
-      if (!response.ok) throw new Error('Subject details were not saved. Check the name and credits.');
+      if (!response.ok) throw new Error(await failureText(response, 'Subject details were not saved. Check the name and credits.'));
       await loadTerms();
       setMessage(`Subject details saved for ${subject.code}.`);
     } catch (err) {
@@ -133,7 +136,7 @@ export function AcademicRecordsManager() {
         cache: 'no-store',
       });
       const data = await response.json();
-      if (!response.ok) throw new Error('Grade was not saved. Check grade points and marks, then try again.');
+      if (!response.ok) throw new Error(await failureText(response, 'Grade was not saved. Check grade points and marks, then try again.'));
       await loadTerms();
       setMessage(`Grade saved for ${subject.code}.`);
     } catch (err) {
@@ -146,7 +149,7 @@ export function AcademicRecordsManager() {
     try {
       const response = await fetch('/api/academic/export', { cache: 'no-store' });
       const data = await response.json();
-      if (!response.ok) throw new Error('Your records could not be exported right now.');
+      if (!response.ok) throw new Error(await failureText(response, 'Your records could not be exported right now.'));
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -167,7 +170,7 @@ export function AcademicRecordsManager() {
     try {
       const response = await fetch(`/api/academic/terms/${selectedTerm.id}`, { method: 'DELETE', cache: 'no-store' });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error === 'STORAGE_CLEANUP_REQUIRED' ? 'This term has stored documents that need secure cleanup before deletion.' : 'The selected term could not be deleted.');
+      if (!response.ok) throw new Error(rateLimitText(data) ?? (data.error === 'STORAGE_CLEANUP_REQUIRED' ? 'This term has stored documents that need secure cleanup before deletion.' : 'The selected term could not be deleted.'));
       setSelectedTermId('');
       await loadTerms();
       setMessage(`${selectedTerm.label} and its academic records were deleted.`);
@@ -186,7 +189,7 @@ export function AcademicRecordsManager() {
         cache: 'no-store',
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error === 'SUBJECT_NOT_FOUND' ? 'This subject no longer exists.' : 'The subject and its records could not be deleted.');
+      if (!response.ok) throw new Error(rateLimitText(data) ?? (data.error === 'SUBJECT_NOT_FOUND' ? 'This subject no longer exists.' : 'The subject and its records could not be deleted.'));
       await loadTerms();
       setMessage(`Subject ${subject.code} and its grade/attendance records were deleted.`);
     } catch (err) {
@@ -205,7 +208,7 @@ export function AcademicRecordsManager() {
         body: JSON.stringify({ studentSubjectId: subject.id }),
         cache: 'no-store',
       });
-      if (!response.ok) throw new Error('The grade record could not be deleted.');
+      if (!response.ok) throw new Error(await failureText(response, 'The grade record could not be deleted.'));
       await loadTerms();
       setMessage(`Grade record for ${subject.code} was deleted.`);
     } catch (err) {
@@ -224,7 +227,7 @@ export function AcademicRecordsManager() {
         body: JSON.stringify({ snapshotId: snapshot.id }),
         cache: 'no-store',
       });
-      if (!response.ok) throw new Error('The attendance snapshot could not be deleted.');
+      if (!response.ok) throw new Error(await failureText(response, 'The attendance snapshot could not be deleted.'));
       await loadTerms();
       setMessage(`Attendance snapshot for ${subject.code} was deleted.`);
     } catch (err) {
@@ -250,7 +253,7 @@ export function AcademicRecordsManager() {
         cache: 'no-store',
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error === 'INVALID_ATTENDANCE' ? 'Attended classes cannot exceed classes held.' : data.error === 'ATTENDANCE_HISTORY_LIMIT_REACHED' ? 'This term has reached the attendance history limit.' : 'Attendance was not saved. Check the values and try again.');
+      if (!response.ok) throw new Error(rateLimitText(data) ?? (data.error === 'INVALID_ATTENDANCE' ? 'Attended classes cannot exceed classes held.' : data.error === 'ATTENDANCE_HISTORY_LIMIT_REACHED' ? 'This term has reached the attendance history limit.' : 'Attendance was not saved. Check the values and try again.'));
       await loadTerms();
       setMessage(`Attendance snapshot saved for ${subject.code}.`);
     } catch (err) {

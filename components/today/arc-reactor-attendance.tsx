@@ -6,15 +6,18 @@ import { ArrowRight, ExternalLink, RefreshCw, ShieldCheck, Wifi } from 'lucide-r
 import { Gear } from '@/components/ui/gear';
 import { attendanceRisk } from '@/lib/attendance/history.mjs';
 import type { JiitRecord } from '@/lib/client/jiit-record';
+import { usePortalSession } from '@/lib/client/portal-store';
+import { syncEverything } from '@/lib/client/portal-sync';
+import { useToast } from '@/components/ui/toast';
 
-// Heraldic jewel colours, one for each subject.
+/** Jewel tones, clear of the red, amber and green that mean attendance status. */
 const PALETTE = [
-  { stroke: '#4a6fc4', glow: 'rgba(74, 111, 196, 0.5)', soft: 'rgba(74, 111, 196, 0.16)' }, // Sapphire
-  { stroke: '#2f9a6b', glow: 'rgba(47, 154, 107, 0.5)', soft: 'rgba(47, 154, 107, 0.16)' }, // Emerald
-  { stroke: '#cf9f38', glow: 'rgba(207, 159, 56, 0.5)', soft: 'rgba(207, 159, 56, 0.18)' }, // Gold
-  { stroke: '#bf3f51', glow: 'rgba(191, 63, 81, 0.5)', soft: 'rgba(191, 63, 81, 0.16)' }, // Ruby
-  { stroke: '#2e93a0', glow: 'rgba(46, 147, 160, 0.5)', soft: 'rgba(46, 147, 160, 0.16)' }, // Turquoise
-  { stroke: '#9062b8', glow: 'rgba(144, 98, 184, 0.5)', soft: 'rgba(144, 98, 184, 0.16)' }, // Amethyst
+  { stroke: '#5b82d6', soft: 'rgba(91, 130, 214, 0.16)' }, // Sapphire
+  { stroke: '#c9a04a', soft: 'rgba(201, 160, 74, 0.18)' }, // Old gold
+  { stroke: '#9b74c9', soft: 'rgba(155, 116, 201, 0.16)' }, // Amethyst
+  { stroke: '#3a9fb0', soft: 'rgba(58, 159, 176, 0.16)' }, // Turquoise
+  { stroke: '#c56b8a', soft: 'rgba(197, 107, 138, 0.16)' }, // Rose quartz
+  { stroke: '#8f9bb8', soft: 'rgba(143, 155, 184, 0.18)' }, // Moonstone
 ] as const;
 
 type EnrichedSubject = {
@@ -109,9 +112,8 @@ const CORE_CHAMFER_TRI = shield(45);
 const CORE_INNER_GLASS = shield(51);
 
 /**
- * The attendance shield: a brass heater shield whose border holds one jewel
- * band per subject, as long as its share of classes and as full as its
- * attendance. The middle shows the overall number, or the chosen subject's.
+ * Attendance as a royal shield: a gold rim, one jewel-coloured bar per subject
+ * around the edge, and the overall percentage on the navy field in the middle.
  */
 function ArcReactor3D({
   subjects,
@@ -175,12 +177,12 @@ function ArcReactor3D({
 
   const corePalette =
     pillTone === 'idle'
-      ? { color: '#cf9f38', glow: 'rgba(207, 159, 56, 0.4)' }
+      ? { color: '#d9ab3f', glow: 'rgba(217, 171, 63, 0.4)' }
       : pillTone === 'good'
-        ? { color: '#2f9a6b', glow: 'rgba(47, 154, 107, 0.45)' }
+        ? { color: '#35a872', glow: 'rgba(53, 168, 114, 0.5)' }
         : pillTone === 'warn'
-          ? { color: '#d98a1f', glow: 'rgba(217, 138, 31, 0.45)' }
-          : { color: '#c4323f', glow: 'rgba(196, 50, 63, 0.45)' };
+          ? { color: '#e08e1b', glow: 'rgba(224, 142, 27, 0.5)' }
+          : { color: '#d04a48', glow: 'rgba(208, 74, 72, 0.5)' };
 
   const coreColor = corePalette.color;
   const coreGlow = corePalette.glow;
@@ -436,6 +438,9 @@ export function ArcReactorAttendance({ record }: { record: JiitRecord | null }) 
   const [pinnedKey, setPinnedKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [charging, setCharging] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const session = usePortalSession();
+  const toast = useToast();
 
   useEffect(() => {
     let rafId = 0;
@@ -537,6 +542,21 @@ export function ArcReactorAttendance({ record }: { record: JiitRecord | null }) 
     window.setTimeout(() => setCharging(false), 380);
   }
 
+  const refresh = async () => {
+    if (!session || syncing) return;
+    setSyncing(true);
+    try {
+      const outcome = await syncEverything(session);
+      if (outcome.expired) toast.error('Your JIIT session has ended', 'Connect My JIIT again to refresh.');
+      else if (outcome.synced.includes('attendance')) toast.success('Attendance is up to date');
+      else toast.error('JIIT’s portal did not answer', 'Your last saved attendance is still here.');
+    } catch {
+      toast.error('JIIT’s portal did not answer', 'Your last saved attendance is still here.');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   useEffect(() => {
     const onSynced = () => triggerFetchPulse();
     window.addEventListener('jiit-toppers:portal-changed', onSynced);
@@ -559,26 +579,22 @@ export function ArcReactorAttendance({ record }: { record: JiitRecord | null }) 
           <p className="reactor3d-sub">
             {isLive ? (
               <>
-                <Wifi size={13} aria-hidden="true" /> Live sync for {enriched.length} registered subjects · hover or tap any card
+                <Wifi size={13} aria-hidden="true" /> {enriched.length} subjects from JIIT. Tap one to see it on the shield
               </>
             ) : (
               <>
-                <ShieldCheck size={13} aria-hidden="true" /> Fetch your WebKiosk attendance to view your registered subjects
+                <ShieldCheck size={13} aria-hidden="true" /> Your subjects show here once My JIIT is connected
               </>
             )}
           </p>
         </div>
 
         <div className="reactor3d-header-actions">
-          <button
-            type="button"
-            className="reactor3d-action-btn"
-            onClick={triggerFetchPulse}
-            title="Replay sync pulse animation"
-            aria-label="Replay fetch animation"
-          >
-            <RefreshCw size={15} className={charging ? 'spin' : undefined} aria-hidden="true" />
-          </button>
+          {session && (
+            <button type="button" className="reactor3d-action-btn" onClick={() => void refresh()} disabled={syncing} title="Refresh from JIIT" aria-label="Refresh attendance from JIIT">
+              <RefreshCw size={15} className={syncing ? 'is-spinning' : undefined} aria-hidden="true" />
+            </button>
+          )}
           <Link href="/portal" className="reactor3d-action-btn is-primary" aria-label="Open full My JIIT portal attendance">
             <ExternalLink size={15} aria-hidden="true" />
           </Link>
@@ -662,10 +678,10 @@ export function ArcReactorAttendance({ record }: { record: JiitRecord | null }) 
             />
           </div>
           <div className="reactor3d-standby-copy">
-            <strong>Your attendance stays private until you sync</strong>
-            <p>Sign in with your JIIT WebKiosk roll number to fetch your real overall percentage and only your registered subjects.</p>
+            <strong>See where you stand in every subject</strong>
+            <p>Sign in on JIIT’s own portal with your college Google account. Your percentage, and how many classes you can miss, then show here.</p>
             <Link href="/portal" className="btn btn-brand">
-              Sign in &amp; Fetch Attendance <ArrowRight size={15} aria-hidden="true" />
+              Connect My JIIT <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </div>
         </div>

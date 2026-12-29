@@ -1,6 +1,7 @@
 import { type NextRequest } from 'next/server';
 import { isModerator } from '@/lib/auth/current-user';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
+import { tooManyRequests } from '@/lib/server/ip-throttle';
 import { createReplyWithinLimit } from '@/lib/community/create-reply.mjs';
 import { prisma } from '@/lib/prisma';
 import { notify } from '@/lib/server/notify';
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       max: 20,
       windowMinutes: 10,
     }));
-    if (!reply) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+    if (!reply) return tooManyRequests(10 * 60, { message: 'You have posted many replies just now. Please wait up to 10 minutes before posting another.' });
 
     if (discussion.authorId && discussion.authorId !== auth.user.id) {
       await notify({

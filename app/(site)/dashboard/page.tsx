@@ -6,14 +6,20 @@ import {
   AlertTriangle,
   ArrowRight,
   Bell,
+  BookOpen,
   BriefcaseBusiness,
   CalendarClock,
   GraduationCap,
   ListTodo,
   Megaphone,
   MessagesSquare,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import { QuickSetup } from '@/components/dashboard/quick-setup';
+import { StudyDesk } from '@/components/dashboard/study-desk';
+import { PersonAvatar } from '@/components/ui/person-avatar';
+import { GetAndroidApp } from '@/components/shell/app-install';
 import { CustomizeDashboard, type WidgetMeta } from '@/components/dashboard/customize-dashboard';
 import { LocalExamsWidget, LocalTasksWidget } from '@/components/dashboard/local-widgets';
 import { ViewerGate } from '@/components/shell/viewer-gate';
@@ -26,10 +32,14 @@ import { ClassroomPanel } from '@/components/classroom/classroom-panel';
 import { classroomConfig } from '@/lib/server/classroom';
 import { ProgressRing, Stat, formatDate, timeAgo } from '@/components/ui/display';
 import { Reveal } from '@/components/ui/motion';
-import { getViewer } from '@/lib/auth/viewer';
+import { getViewer, toShellViewer } from '@/lib/auth/viewer';
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
 import { loadAcademicSummary } from '@/lib/server/academics';
+import { loadVaultIndex } from '@/lib/server/vault-index';
+import { VAULT_KIND_LABEL } from '@/lib/vault/classify.mjs';
+import { findSubjects, newFiles, recommend, subjectCards } from '@/lib/vault/query.mjs';
 import { quickActions } from '@/lib/site/nav';
+import { branchByCode } from '@/lib/study/branches.mjs';
 import { DASHBOARD_WIDGETS } from '@/lib/validation/platform.mjs';
 
 export const metadata: Metadata = { title: 'Dashboard', robots: { index: false } };
@@ -40,6 +50,8 @@ type WidgetId = (typeof DASHBOARD_WIDGETS)[number];
 const WIDGETS: (WidgetMeta & { id: WidgetId })[] = [
   { id: 'academics', label: 'Academic snapshot', description: 'CGPA, latest SGPA and trend' },
   { id: 'attendance', label: 'Attendance risk', description: 'Subjects below the 75% target' },
+  { id: 'subjects', label: 'My subjects', description: 'This semester’s subjects, at the top of the page' },
+  { id: 'files', label: 'Study files', description: 'New files for your semester, or suggestions' },
   { id: 'exams', label: 'Upcoming exams', description: 'Countdowns from your exam planner' },
   { id: 'tasks', label: 'Study tasks', description: 'Progress on your revision plan' },
   { id: 'applications', label: 'Applications', description: 'Your placement pipeline' },
@@ -87,10 +99,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     ])
     : [null, null, [], null, [], 0, await safe(() => prisma.announcement.findMany({ where: { status: 'PUBLISHED' }, orderBy: { publishedAt: 'desc' }, take: 3, select: { id: true, title: true, publishedAt: true, trust: true } }), [])];
 
+  const semester = user?.currentSemester ?? null;
+  const branch = user?.branch?.code ?? null;
+  const vault = semester ? await safe(async () => (await loadVaultIndex()).items, []) : [];
+  const subjects = findSubjects(subjectCards(vault), { semester, branch });
+  const fresh = semester ? newFiles(vault, { semester, branch }) : [];
+  const files = fresh.length ? fresh : recommend(vault, { semester, branch, limit: 5 });
+
   const saved = (preference?.dashboardWidgets ?? []).filter((id): id is WidgetId => (DASHBOARD_WIDGETS as readonly string[]).includes(id));
   const SIGNED_OUT_LAYOUT: WidgetId[] = ['exams', 'tasks', 'announcements', 'quick-links'];
   const layout = !user ? SIGNED_OUT_LAYOUT : saved.length ? saved : DEFAULT_LAYOUT;
   const firstName = user?.name?.split(' ')[0];
+  const grid = layout.filter(id => id !== 'subjects');
+  const facts = user ? [branch && (branchByCode(branch)?.short ?? branch), semester && `Semester ${semester}`, user.batch && `Batch ${user.batch}`, user.campus?.name].filter(Boolean).join(', ') : '';
 
   const countForStatus = (status: string) => applicationStatusCounts.find(item => item.status === status)?._count._all ?? 0;
   const totalApplications = applicationStatusCounts.reduce((total, item) => total + item._count._all, 0);
@@ -98,7 +119,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const offers = countForStatus('OFFER');
   const interviews = countForStatus('INTERVIEW') + countForStatus('ONLINE_ASSESSMENT');
 
-  const widgets: Record<WidgetId, { span: string; node: ReactNode }> = {
+  const widgets: Record<Exclude<WidgetId, 'subjects'>, { span: string; node: ReactNode }> = {
     academics: {
       span: 'w-6',
       node: (
@@ -135,6 +156,25 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               ) : <p className="small" style={{ flex: 1 }}><strong className="text-success">All subjects on track.</strong> <span className="muted">Every subject with a snapshot meets its target.</span></p>}
             </div>
           )} />
+        </Widget>
+      ),
+    },
+    files: {
+      span: 'w-6',
+      node: (
+        <Widget title={fresh.length ? 'New study files' : 'Study files for you'} icon={<BookOpen size={18} />} href="/vault?tab=library" cta="All files">
+          {!user ? <SignedOutHint /> : !semester ? <NeedsSemester /> : files.length ? (
+            <ul className="list">
+              {files.slice(0, 5).map(file => (
+                <li key={file.id} className="list-item">
+                  <div className="list-item-body">
+                    <a href={file.href} target="_blank" rel="noopener noreferrer" className="list-item-title truncate" style={{ display: 'block' }}>{file.title}</a>
+                    <div className="list-item-meta truncate">{VAULT_KIND_LABEL[file.kind]}, {file.subject}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="muted small">Nothing for semester {semester} yet. New files show here as they are added.</p>}
         </Widget>
       ),
     },
@@ -223,35 +263,41 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   return (
     <div className="container stack stack-lg">
       <div className="tb-hello">
-        <p className="tb-hello-text">{firstName ? <><span className="muted">{greeting()},</span> <strong>{firstName}</strong></> : <strong>{greeting()}</strong>}</p>
-        <div className="row tb-hello-actions" style={{ gap: 8 }}>
-          {user && <CustomizeDashboard widgets={WIDGETS} active={layout} />}
-        </div>
+        {user ? (
+          <div className="tb-hello-text tb-hello-me">
+            <PersonAvatar name={user.name ?? viewer.email} photo={viewer.photo} size="lg" />
+            <div>
+              <p className="tb-hello-name">{greeting()}{firstName && <>, <strong>{firstName}</strong></>}</p>
+              <p className="tb-hello-facts">
+                {facts && <span>{facts}</span>}
+                {toShellViewer(viewer).college && <span className="badge badge-accent"><ShieldCheck size={12} aria-hidden="true" /> JIIT verified</span>}
+                {!firstName && <Link href="/account">Add your name</Link>}
+              </p>
+            </div>
+          </div>
+        ) : <p className="tb-hello-text"><strong>{greeting()}</strong></p>}
+        {!user && <div className="row tb-hello-actions" style={{ gap: 8 }}><GetAndroidApp compact /></div>}
       </div>
 
-      <TodayBoard menus={menus} />
+      {/* What makes the rest of the page theirs comes before anything that would still be empty. */}
+      {user && (!branch || !semester || !user.campus) && <QuickSetup initial={{ campus: user.campus?.code ?? '', branch: branch ?? '', semester: semester ? String(semester) : '', batch: user.batch ?? '' }} />}
+      {user && semester && layout.includes('subjects') && <StudyDesk subjects={subjects} semester={semester} />}
+
+      <TodayBoard menus={menus} signedIn={Boolean(user)} batch={user?.batch ?? null} />
 
       <DailyBrief />
       <WeeklySummaryCard />
 
       {!user && <ViewerGate viewer={viewer} next="/dashboard" feature="dashboard widgets" />}
 
-      {user && (!user.branch || !user.currentSemester) && (
-        <div className="notice" role="status">
-          <div className="row" style={{ justifyContent: 'space-between', gap: 12, width: '100%' }}>
-            <p className="small" style={{ margin: 0 }}><strong>Add your branch and semester</strong> so Study Vault, Exams and Topper open on your own subjects.</p>
-            <Link href="/account" className="btn btn-soft btn-sm">Add them</Link>
-          </div>
-        </div>
-      )}
-
       {user && classroomConfig() && <ClassroomPanel notice={classroom} compact />}
 
       <div className="dash-grid">
-        {layout.map((id, index) => (
+        {grid.map((id, index) => (
           <Reveal key={id} className={widgets[id].span} delay={Math.min(index, 6) * 0.04}>{widgets[id].node}</Reveal>
         ))}
       </div>
+      {user && <div className="row dash-foot"><CustomizeDashboard widgets={WIDGETS} active={layout} /><GetAndroidApp compact /></div>}
     </div>
   );
 }
@@ -266,6 +312,10 @@ function Widget({ title, icon, href, cta, children }: { title: string; icon: Rea
       {children}
     </section>
   );
+}
+
+function NeedsSemester() {
+  return <p className="muted small"><Link href="/account">Add your semester</Link> to fill this in.</p>;
 }
 
 function SignedOutHint() {

@@ -14,6 +14,7 @@ export type Viewer = {
   email: string | null;
   user: AppUserSummary | null;
   problem: ViewerProblem;
+  photo?: string | null;
 };
 
 /**
@@ -35,7 +36,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   } catch {
     return { state: 'signed-in', email, user: null, problem: 'DATABASE_UNAVAILABLE' };
   }
-  return { state: 'signed-in', email, user: linked.user, problem: null };
+  return { state: 'signed-in', email, user: linked.user, problem: null, photo: result.identity.photo };
 });
 
 export type ShellViewer = {
@@ -46,6 +47,7 @@ export type ShellViewer = {
   userId: string | null;
   /** Signed in with a verified college (JIIT) address. */
   college: boolean;
+  photo: string | null;
 };
 
 export function toShellViewer(viewer: Viewer): ShellViewer {
@@ -56,5 +58,6 @@ export function toShellViewer(viewer: Viewer): ShellViewer {
     role: viewer.user?.role ?? null,
     userId: viewer.user?.id ?? null,
     college: isCollegeEmail(viewer.email, parseDomains(process.env.NEXT_PUBLIC_COLLEGE_EMAIL_DOMAINS)),
+    photo: viewer.photo ?? null,
   };
 }

@@ -1,6 +1,6 @@
 import { type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { checkSecondCode, getTwoFactorSetup, givePass, mayGuessCode } from '@/lib/auth/two-factor';
+import { checkSecondCode, getTwoFactorSetup, givePass, limitCodeGuesses } from '@/lib/auth/two-factor';
 import { databaseUnavailable, guard, jsonNoStore, parseBody, trackApiTiming, withTimeout } from '@/lib/http/api';
 import { isDatabaseConfigured } from '@/lib/prisma';
 
@@ -14,13 +14,14 @@ const ChallengeSchema = z.object({
 /** The second step of signing in. The only signed-in route open before it is done. */
 export async function POST(request: NextRequest) {
   return trackApiTiming('/api/auth/2fa/challenge', request, async () => {
-    const checked = await guard(request, { mutate: true, beforeSecondStep: true, rateLimit: { max: 15, windowMs: 60_000 } });
+    const checked = await guard(request, { mutate: true, beforeSecondStep: true, rateLimit: { max: 15, windowMs: 60_000, strictAddress: true } });
     if (!checked.ok) return checked.response;
     if (!isDatabaseConfigured()) return databaseUnavailable();
 
     const body = await parseBody(request, ChallengeSchema, 2048, 'INVALID_2FA_CHALLENGE');
     if (!body.ok) return body.response;
-    if (!(await mayGuessCode(checked.user.id))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+    const over = await limitCodeGuesses(checked.user.id);
+    if (over) return over;
 
     const setup = await withTimeout(getTwoFactorSetup(checked.user.id), 4000, '2fa.challenge.lookup');
     if (setup === 'off') return jsonNoStore({ error: 'TWO_FACTOR_NOT_ENABLED' }, 400);

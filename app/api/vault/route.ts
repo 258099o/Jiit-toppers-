@@ -2,7 +2,6 @@ import { after, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { guard, jsonNoStore, trackApiTiming } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
-import { allowAsync } from '@/lib/server/ip-throttle';
 import { refreshStaleFolder } from '@/lib/server/vault-drive';
 import { loadVaultIndex } from '@/lib/server/vault-index';
 import { BRANCH_CODES } from '@/lib/study/branches.mjs';
@@ -33,8 +32,7 @@ const schema = z.object({
 /** Search, filter and page the Study Vault. */
 export async function GET(request: NextRequest) {
   return trackApiTiming('/api/vault', request, async () => {
-    if (!(await allowAsync('vault:get', request, 120, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-    const auth = await guard(request, { rateLimit: false });
+    const auth = await guard(request, { rateLimit: { scope: 'vault:get', max: 120, windowMs: 60_000 } });
     if (!auth.ok) return auth.response;
     const parsed = schema.safeParse(Object.fromEntries([...request.nextUrl.searchParams].filter(([, value]) => value !== '')));
     if (!parsed.success) return jsonNoStore({ error: 'INVALID_FILTER' }, 400);

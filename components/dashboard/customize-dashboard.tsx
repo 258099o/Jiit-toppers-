@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { failureText } from '@/lib/client/api-errors.mjs';
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, SlidersHorizontal } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
@@ -37,7 +38,7 @@ export function CustomizeDashboard({ widgets, active }: { widgets: WidgetMeta[];
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dashboardWidgets }),
       });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { toast.error(await failureText(response, 'Could not save your layout. Please try again.')); return; }
       toast.success('Dashboard updated');
       setOpen(false);
       router.refresh();

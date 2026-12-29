@@ -51,7 +51,7 @@ export function SubjectFinder({ subjects, popular, initialSemester, mySemester =
     <div className="stack stack-lg">
       <section className="card stack subject-picker" aria-labelledby="picker-title">
         <h2 className="h4" id="picker-title">Find your study material</h2>
-        <div className="picker-steps">
+        <div className="picker-steps picker-pair">
           <label className="field">
             <span className="field-label">Branch</span>
             <select className="select" value={branch} onChange={event => setBranch(event.target.value)}>
@@ -64,10 +64,10 @@ export function SubjectFinder({ subjects, popular, initialSemester, mySemester =
             <span className="field-label">Semester</span>
             <select className="select" value={branch && semester ? semester : ''} disabled={!branch} onChange={event => choose(Number(event.target.value))}>
               <option value="" disabled>{branch ? 'Select your semester' : 'Select a branch first'}</option>
-              {SEMESTERS.map(value => <option key={value} value={value}>{`Semester ${value}${value === mySemester ? ', yours' : ''}${counts.get(value) ? '' : ' (nothing yet)'}`}</option>)}
+              {SEMESTERS.map(value => <option key={value} value={value}>{`Semester ${value}${value === mySemester && value !== semester ? ', yours' : ''}${counts.get(value) ? '' : ' (nothing yet)'}`}</option>)}
             </select>
           </label>
-          <div className="field">
+          <div className="field picker-search">
             <span className="field-label" aria-hidden="true">Or search</span>
             <SearchInput value={query} onChange={setQuery} label="Find a subject" placeholder="Name, code or initials" />
           </div>

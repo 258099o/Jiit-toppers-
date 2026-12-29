@@ -36,9 +36,9 @@ Account sign-in, sign-out, sessions and protected routes work **with no
 bookmark**; sign-out also clears this device's cached data. Networks that block
 `*.neon.tech` fall back to the email code, which works everywhere. A true
 one-tap Google button needs an owner-configured Google OAuth client + Neon
-provider. My JIIT's live data still uses the one-tap bookmark because the portal
-now binds its Google login to its own OAuth client and dropped the old password
-protocol — a no-bookmark pull would need JIIT to allowlist our domain.
+provider. My JIIT connects
+without a bookmark through the Connect browser add-on (`docs/connect-add-on.md`);
+the bookmark remains for browsers without it.
 
 ## Awaiting the owner
 
