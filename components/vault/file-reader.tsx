@@ -1,5 +1,6 @@
 'use client';
 
+import '@/app/(site)/vault/vault.css';
 import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Circle, CircleCheck, Download, ExternalLink } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@/components/ui/dialog';

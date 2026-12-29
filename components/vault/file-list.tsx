@@ -1,5 +1,6 @@
 'use client';
 
+import '@/app/(site)/vault/vault.css';
 import Link from 'next/link';
 import { Bookmark, BookmarkCheck, CircleCheck, Circle, Download, FileText, ThumbsUp } from 'lucide-react';
 import { useState } from 'react';
