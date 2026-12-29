@@ -4,16 +4,17 @@ import { SearchX } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@/components/ui/display';
 import { Button, SearchInput } from '@/components/ui/interactive';
-import { VAULT_KIND_LABEL, type VaultKind } from '@/lib/vault/classify.mjs';
+import { EXAM_LABEL, VAULT_EXAMS, VAULT_KIND_LABEL, type VaultExam, type VaultKind } from '@/lib/vault/classify.mjs';
 import type { SubjectShelf, VaultItem } from '@/lib/vault/query.mjs';
 import { VaultFileList } from './file-list';
 import { useDoneFiles, useRecentSubjects } from './use-vault';
 
+const NO_YEAR = 'Year not given';
 /** Past papers read best year by year; everything else is one list. */
 function byYear(items: VaultItem[]) {
   const years = new Map<string, VaultItem[]>();
   for (const item of items) {
-    const year = item.year ? String(item.year) : 'Year not given';
+    const year = item.year ? String(item.year) : NO_YEAR;
     years.set(year, [...(years.get(year) ?? []), item]);
   }
   return [...years];
@@ -24,6 +25,7 @@ export function SubjectFiles({ shelf, voted, canVote }: { shelf: SubjectShelf; v
   // One type at a time, starting with the first; "Every type" is a choice, not the default.
   const [picked, setKind] = useState<VaultKind | 'ALL'>(shelf.groups[0].kind);
   const [query, setQuery] = useState('');
+  const [exam, setExam] = useState<VaultExam | null>(null);
   const searching = query.trim() !== '';
   const kind = searching || picked === 'ALL' ? null : picked;
   const { doneIn } = useDoneFiles();
@@ -37,9 +39,16 @@ export function SubjectFiles({ shelf, voted, canVote }: { shelf: SubjectShelf; v
       .map(group => ({ ...group, items: group.items.filter(item => { const text = `${item.title} ${item.exam ?? ''} ${item.year ?? ''}`.toLowerCase(); return terms.every(term => text.includes(term)); }) }))
       .filter(group => group.items.length > 0);
   }, [shelf.groups, kind, query]);
+  const papers = groups.find(group => group.kind === 'PYQ')?.items ?? [];
+  const exams = VAULT_EXAMS.filter(value => papers.some(item => item.exam === value));
+  // A search can leave the chosen exam with nothing; then every paper found is shown.
+  const only = exam && exams.includes(exam) ? exam : null;
+  const shownPapers = only ? papers.filter(item => item.exam === only) : papers;
+  // The reader goes from file to file in the order they are on the page.
+  const queue = groups.flatMap(group => (group.kind === 'PYQ' ? byYear(shownPapers).flatMap(([, items]) => items) : group.items));
   const finished = doneIn(shelf.slug);
   const done = shelf.groups.reduce((sum, group) => sum + group.items.filter(item => finished.includes(item.id)).length, 0);
-  const list = (items: VaultItem[], label: string) => <VaultFileList items={items} voted={voted} canVote={canVote} hideSubject label={label} />;
+  const list = (items: VaultItem[], label: string) => <VaultFileList items={items} queue={queue} voted={voted} canVote={canVote} hideSubject label={label} />;
 
   return (
     <div className="stack stack-lg">
@@ -71,8 +80,14 @@ export function SubjectFiles({ shelf, voted, canVote }: { shelf: SubjectShelf; v
       {groups.map(group => (
         <section key={group.kind} className="card stack stack-sm" aria-labelledby={`${group.kind}-title`}>
           <h2 className="h4" id={`${group.kind}-title`}>{VAULT_KIND_LABEL[group.kind]}</h2>
-          {group.kind === 'PYQ' && group.items.some(item => item.year)
-            ? byYear(group.items).map(([year, items]) => <div key={year} className="stack stack-sm"><h3 className="h5">{year}</h3>{list(items, `Papers, ${year}`)}</div>)
+          {group.kind === 'PYQ' && exams.length > 1 && (
+            <div className="chip-group" role="group" aria-label="Which exam">
+              <button type="button" className="chip" aria-pressed={only === null} onClick={() => setExam(null)}>Every exam</button>
+              {exams.map(value => <button key={value} type="button" className="chip" aria-pressed={only === value} onClick={() => setExam(value)}>{EXAM_LABEL[value]}<span className="chip-count">{papers.filter(item => item.exam === value).length}</span></button>)}
+            </div>
+          )}
+          {group.kind === 'PYQ'
+            ? byYear(shownPapers).map(([year, items], _, all) => <div key={year} className="stack stack-sm">{(all.length > 1 || year !== NO_YEAR) && <h3 className="h5">{year}</h3>}{list(items, `Papers, ${year}`)}</div>)
             : list(group.items, VAULT_KIND_LABEL[group.kind])}
         </section>
       ))}

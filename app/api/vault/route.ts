@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { refreshStaleFolder } from '@/lib/server/vault-drive';
 import { loadVaultIndex } from '@/lib/server/vault-index';
 import { BRANCH_CODES } from '@/lib/study/branches.mjs';
-import { VAULT_KINDS } from '@/lib/vault/classify.mjs';
+import { VAULT_EXAMS, VAULT_KINDS } from '@/lib/vault/classify.mjs';
 import { SORTS, queryVault, recommend } from '@/lib/vault/query.mjs';
 
 export const runtime = 'nodejs';
@@ -21,6 +21,7 @@ const schema = z.object({
   subject: z.string().regex(/^[a-z0-9-]{1,80}$/).optional(),
   kind: z.enum(VAULT_KINDS as unknown as [string, ...string[]]).optional(),
   year: z.coerce.number().int().min(2000).max(2039).optional(),
+  exam: z.enum(VAULT_EXAMS as unknown as [string, ...string[]]).optional(),
   sort: z.enum(SORTS as unknown as [string, ...string[]]).optional(),
   page: z.coerce.number().int().min(1).max(1000).optional(),
   ids: idList.optional(),

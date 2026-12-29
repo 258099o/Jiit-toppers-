@@ -25,11 +25,24 @@ const SESSION_PREFIXES = [
 const refreshesSession = (path: string) =>
   SESSION_EXACT.has(path) || SESSION_PREFIXES.some(prefix => path === prefix || path.startsWith(`${prefix}/`));
 
+function decodes(path: string) {
+  try { decodeURIComponent(path); return true; } catch { return false; }
+}
+
 let neonMiddleware: ((request: NextRequest) => Promise<Response>) | null = null;
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const requestId = getOrCreateRequestId(request.headers);
+
+  // An address with a broken %-code cannot be decoded by any page or route, and would crash it.
+  if (!decodes(pathname)) {
+    const missing = pathname.startsWith('/api/')
+      ? NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 })
+      : NextResponse.rewrite(new URL('/address-not-found', request.url), { status: 404 });
+    missing.headers.set('x-request-id', requestId);
+    return missing;
+  }
 
   if (request.method === 'GET' || request.method === 'HEAD') {
     const target = canonicalRedirect({ host: request.headers.get('host'), env: process.env.VERCEL_ENV, siteUrl: SITE_URL, path: pathname, search });

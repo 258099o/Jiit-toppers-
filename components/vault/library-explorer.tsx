@@ -8,20 +8,20 @@ import { Button, Pagination, SearchInput } from '@/components/ui/interactive';
 import { messageFor, request } from '@/lib/client/request';
 import { BRANCHES } from '@/lib/study/branches.mjs';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
-import { VAULT_KINDS, VAULT_KIND_LABEL } from '@/lib/vault/classify.mjs';
+import { EXAM_LABEL, VAULT_EXAMS, VAULT_KINDS, VAULT_KIND_LABEL } from '@/lib/vault/classify.mjs';
 import type { VaultItem, VaultResult } from '@/lib/vault/query.mjs';
 import { VaultFileList } from './file-list';
 import { useRecentFiles, useSavedFiles } from './use-vault';
 
 type Response = VaultResult & { suggested: VaultItem[]; voted: string[]; complete: boolean; libraryTotal: number };
-type Filters = { kind: string; semester: string; branch: string; campus: string; year: string; sort: string };
+type Filters = { kind: string; semester: string; branch: string; campus: string; year: string; exam: string; sort: string };
 type View = 'all' | 'saved' | 'recent';
 
 const SORT_LABEL = { newest: 'Newest first', helpful: 'Most helpful', year: 'Latest year', name: 'Name A to Z' };
 
 /** Every study file in one place: search, filter, sort, and get back to saved or recent files. */
 export function LibraryExplorer({ initialQuery = '', kind, mySemester = null }: { initialQuery?: string; /** Locks the list to one kind of file, e.g. past papers. */ kind?: 'PYQ'; mySemester?: number | null }) {
-  const blank: Filters = { kind: kind ?? '', semester: '', branch: '', campus: '', year: '', sort: kind === 'PYQ' ? 'year' : '' };
+  const blank: Filters = { kind: kind ?? '', semester: '', branch: '', campus: '', year: '', exam: '', sort: kind === 'PYQ' ? 'year' : '' };
   const [query, setQuery] = useState(initialQuery);
   const search = useDebouncedValue(query, 250).trim();
   const [filters, setFilters] = useState<Filters>(blank);
@@ -123,6 +123,15 @@ export function LibraryExplorer({ initialQuery = '', kind, mySemester = null }: 
                 <option value="">{search ? 'Best match' : view === 'all' ? 'Newest first' : 'Latest first'}</option>
                 {Object.entries(SORT_LABEL).filter(([value]) => value !== 'newest' || search || view !== 'all').map(([value, text]) => <option key={value} value={value}>{text}</option>)}
               </select>}
+        </div>
+      )}
+
+      {kind === 'PYQ' && !nothingKept && !empty && facets && VAULT_EXAMS.some(exam => facets.exam[exam]) && (
+        <div className="chip-group" role="group" aria-label="Which exam">
+          <button type="button" className="chip" aria-pressed={filters.exam === ''} onClick={() => set('exam', '')}>Every exam</button>
+          {VAULT_EXAMS.filter(exam => facets.exam[exam] || filters.exam === exam).map(exam => (
+            <button key={exam} type="button" className="chip" aria-pressed={filters.exam === exam} onClick={() => set('exam', exam)}>{EXAM_LABEL[exam]}<span className="chip-count">{facets.exam[exam] ?? 0}</span></button>
+          ))}
         </div>
       )}
 

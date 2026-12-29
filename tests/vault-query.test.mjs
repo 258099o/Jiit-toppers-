@@ -114,3 +114,10 @@ test('new files are recent, for the semester and branch, newest first', async ()
   const list = [file('a'), file('b', { addedAt: now }), file('old', { addedAt: now - 40 * day }), file('curated', { addedAt: 0 }), file('sem4', { semester: 4 }), file('ece', { branches: ['ECE'] })];
   assert.deepEqual(newFiles(list, { semester: 3, branch: 'CSE', now }).map(item => item.id), ['b', 'a']);
 });
+
+test('papers can be narrowed to one exam, and each choice says how many there are', () => {
+  const papers = [item({ kind: 'PYQ', exam: 'T1' }), item({ kind: 'PYQ', exam: 'T1' }), item({ kind: 'PYQ', exam: 'END_SEM' }), item({ kind: 'PYQ' })];
+  const result = queryVault(papers, { kind: 'PYQ', exam: 'T1' });
+  assert.equal(result.total, 2);
+  assert.deepEqual(result.facets.exam, { T1: 2, END_SEM: 1 }, 'the other exams stay on offer');
+});

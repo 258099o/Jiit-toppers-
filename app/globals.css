@@ -4020,7 +4020,11 @@ html:not([data-theme='dark'])[data-sky='night'] .page-head .eyebrow { text-shado
 .tb-hello { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; }
 .tb-hello-text { margin: 0; font-size: 1.05rem; padding: 6px 14px; border-radius: var(--r-full); background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--border); }
 .tb { display: grid; gap: 16px; }
-.tb-skeleton { min-height: 60vh; border-radius: var(--r-xl); background: color-mix(in srgb, var(--surface) 70%, transparent); }
+/* Tall enough to fill the first screen, so the cards arriving below it move nothing in view. */
+.tb-waiting { display: grid; gap: 14px; }
+.tb-waiting > :first-child { height: 430px !important; }
+.tb-waiting > :last-child { height: 380px !important; }
+@media (max-width: 820px) { .tb-waiting > :first-child { height: 500px !important; } .tb-waiting > :last-child { height: 700px !important; } }
 .tb-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; padding: 20px 22px; background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: var(--shadow-sm); }
 .tb-date { margin: 0 0 6px; display: flex; align-items: center; gap: 10px; font-size: 0.88rem; }
 .tb-date-chip { padding: 3px 10px; border-radius: var(--r-full); background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
@@ -6028,3 +6032,25 @@ select.input:not([multiple]), [data-theme='dark'] select.input:not([multiple]) {
 .study-desk .widget-head h2 svg { color: var(--accent-text); }
 .batch-offer .field, .setup-batch { width: min(100%, 240px); }
 .card > .batch-offer { margin: 0; justify-self: stretch; }
+
+/* ---------- File reader ---------- */
+.reader-page { position: relative; }
+.reader-wait { position: absolute; inset: 40% 16px auto; margin: 0; text-align: center; pointer-events: none; }
+.reader-page .vault-preview { position: relative; height: calc(min(86svh, 900px) - 190px); min-height: 260px; }
+.reader-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; width: 100%; }
+.reader-steps, .reader-tools { display: flex; align-items: center; gap: 10px; }
+.reader-steps .btn, .reader-tools .btn { flex: none; min-height: 44px; }
+.reader-steps [role='status'] { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+.reader-tools { margin-left: auto; }
+.reader-tools .icon-btn { width: 44px; height: 44px; }
+.reader-tools [aria-pressed='true'].icon-btn { color: var(--accent-text); }
+.dialog-head h2 { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .dialog:has(.reader-page) .dialog-head { padding: 14px 16px 10px; }
+  .dialog:has(.reader-page) .dialog-body { padding: 10px 12px; }
+  .dialog:has(.reader-page) .dialog-foot { padding: 10px 14px 14px; }
+  .reader-page .vault-preview { height: calc(92svh - 250px); }
+  .reader-foot { flex-direction: column; align-items: stretch; }
+  .reader-steps { justify-content: space-between; }
+  .reader-tools { margin-left: 0; justify-content: space-between; }
+}

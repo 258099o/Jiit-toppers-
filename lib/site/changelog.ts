@@ -7,6 +7,15 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-29',
+    title: 'Read file after file in the Study Vault, and a faster dashboard',
+    items: [
+      'Open a file and go to the next one with a tap or the arrow keys. Mark it done, save it or download it without closing it.',
+      'Past papers can be narrowed to T1, T2, T3, mid-term or end semester, on each subject and in the Past papers tab.',
+      'Your dashboard shows your day straight away on slow phones, and no longer jumps while it loads.',
+    ],
+  },
+  {
+    date: '2026-12-29',
     title: 'Your own page after you sign in, and a royal Study Vault',
     items: [
       'After you sign in, your page opens with your name and Google photo. Three taps for campus, branch and semester, and your own subjects are right there.',

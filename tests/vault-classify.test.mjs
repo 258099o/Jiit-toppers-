@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { VAULT_KINDS, VAULT_KIND_LABEL, classifyFile } from '../lib/vault/classify.mjs';
+import { VAULT_KINDS, VAULT_KIND_LABEL, classifyFile, examIn } from '../lib/vault/classify.mjs';
 
 const pick = (result, ...keys) => Object.fromEntries(keys.map(key => [key, result[key]]));
 
@@ -57,4 +57,11 @@ test('leaves out what it cannot tell and asks for a check', () => {
 
 test('every type has a label', () => {
   assert.deepEqual(Object.keys(VAULT_KIND_LABEL).sort(), [...VAULT_KINDS].sort());
+});
+
+test('a paper’s own title names its exam', () => {
+  assert.deepEqual(
+    ['T1 2026 with solutions.pdf', 'DBMS_T2_2025.pdf', 'Test-3.pdf', 'EndSem 2024.pdf', 'Mid Term.pdf', 'DCD_PYQ_T-123_merged.pdf', 'Lab eval 1.pdf'].map(examIn),
+    ['T1', 'T2', 'T3', 'END_SEM', 'MIDTERM', null, null],
+  );
 });

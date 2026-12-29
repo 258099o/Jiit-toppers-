@@ -24,11 +24,11 @@ export type VaultItem = {
 };
 export type VaultSort = 'relevant' | 'newest' | 'helpful' | 'name' | 'year';
 export type VaultParams = {
-  q?: string; campus?: string; branch?: string; semester?: number; subject?: string; kind?: string; year?: number;
+  q?: string; campus?: string; branch?: string; semester?: number; subject?: string; kind?: string; year?: number; exam?: string;
   sort?: string; page?: number; pageSize?: number; ids?: string[];
 };
 export type VaultFacets = {
-  campus: Record<string, number>; branch: Record<string, number>; semester: Record<string, number>; kind: Record<string, number>; year: Record<string, number>;
+  campus: Record<string, number>; branch: Record<string, number>; semester: Record<string, number>; kind: Record<string, number>; year: Record<string, number>; exam: Record<string, number>;
   subjects: { slug: string; name: string; code: string | null; count: number }[];
 };
 export type VaultResult = { items: VaultItem[]; total: number; page: number; pages: number; sort: VaultSort; facets: VaultFacets };
