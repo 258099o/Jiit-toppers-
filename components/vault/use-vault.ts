@@ -99,3 +99,7 @@ export function nameAndType(title: string): [name: string, type: string | null] 
 
 /** The address that shows a file inside the page, or null when it can only open in its own tab. */
 export const readable = (item: VaultItem) => previewSource(item, toDrivePreviewUrl(item.href));
+
+/** Only files another student shared can be reported here; the rest have no contributor to check. */
+export const sharedByStudent = (item: VaultItem) => item.source === 'student';
+export const sharedResourceId = (item: VaultItem) => item.id.replace(/^s_/, '');

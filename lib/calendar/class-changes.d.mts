@@ -1,0 +1,16 @@
+import type { TimetableSlot } from '../timetable/timetable.mjs';
+export type ChangeKind = 'cancelled' | 'changed' | 'extra';
+export type ClassChange = { id: string; kind: ChangeKind; date: string; slotId?: string; start?: string; end?: string; room?: string; subject?: string; teacher?: string };
+export type DatedSlot = TimetableSlot & { change?: ChangeKind };
+export type ChangeField = 'kind' | 'date' | 'slotId' | 'start' | 'end' | 'room' | 'subject';
+export declare const CLASS_CHANGES_KEY: string;
+export declare const CHANGE_KINDS: readonly ChangeKind[];
+export declare const MAX_CHANGES: number;
+export declare function weekdayOf(ymd: string): number;
+export declare function addDays(ymd: string, days: number): string;
+export declare function normaliseChange(input: Partial<ClassChange>, slots: TimetableSlot[]): { ok: true; change: ClassChange } | { ok: false; field: ChangeField; reason: string };
+export declare function isChangeList(value: unknown): value is ClassChange[];
+export declare function classesOn(slots: TimetableSlot[], changes: ClassChange[], ymd: string): DatedSlot[];
+export declare function weekFrom(slots: TimetableSlot[], changes: ClassChange[], ymd: string): DatedSlot[];
+export declare function currentChanges(changes: ClassChange[], ymd: string): ClassChange[];
+export declare function saveChange(changes: ClassChange[], change: ClassChange, ymd: string): ClassChange[];

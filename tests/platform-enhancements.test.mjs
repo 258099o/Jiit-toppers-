@@ -74,6 +74,7 @@ test('private records are only reached through the student-scoped database clien
     'app/api/timetable/batch/route.ts': 'batchTimetable.findMany',
     'app/api/vault/votes/route.ts': 'vaultVote.count',
     'lib/server/vault-index.ts': 'vaultVote.groupBy',
+    'lib/community/vote-totals.ts': 'vaultVote.groupBy',
     'lib/server/admin-content.ts': 'userPreference.findMany notification.createMany',
     'lib/server/rooms.ts': 'roomShare.findMany',
   };

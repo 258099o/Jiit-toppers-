@@ -7,9 +7,10 @@ import { PersonalPyqTracker } from '@/components/personal-pyq-tracker';
 import { ResourceLibrary } from '@/components/lazy-panels';
 import { LibraryExplorer } from '@/components/vault/library-explorer';
 import { SubjectFinder } from '@/components/vault/subject-finder';
+import { ShareForm } from '@/components/vault/share-form';
 import { TopSharers } from '@/components/vault/top-sharers';
 import { ViewerGate } from '@/components/shell/viewer-gate';
-import { PageHeader } from '@/components/ui/display';
+import { EmptyState, PageHeader } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
 import { getViewer } from '@/lib/auth/viewer';
 import { loadVaultIndex } from '@/lib/server/vault-index';
@@ -41,11 +42,12 @@ const merge = (p: Record<Tab | 'submit' | 'tracker', ReactNode>, sharing: boolea
 /** Why a file link brought someone back here. */
 const FILE_NOTICE: Record<string, [string, string]> = {
   gone: ['That file is no longer available.', 'It was removed from the library. Search below for a newer copy.'],
+  'sign-in': ['Sign in to open that file.', 'Some files are kept for students with an account. Sign in, then open it again.'],
   later: ['That file could not be opened just now.', 'Please try it again in a minute.'],
 };
 
-export default async function VaultPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; sem?: string; file?: string }> }) {
-  const { tab, q, sem, file } = await searchParams;
+export default async function VaultPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; sem?: string; file?: string; view?: string; type?: string; subject?: string }> }) {
+  const { tab, q, sem, file, view, type, subject } = await searchParams;
   const viewer = await getViewer();
   const profileSem = viewer.user?.currentSemester && viewer.user.currentSemester <= 8 ? viewer.user.currentSemester : null;
   const semester = Number(sem) >= 1 && Number(sem) <= 8 ? Number(sem) : profileSem;
@@ -64,7 +66,7 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
         lead={`${index.open.length.toLocaleString('en-IN')} notes, past papers and lab files for JIIT Noida.${signedIn ? '' : ' Pick your branch and semester; no sign-in needed.'}`}
         actions={<Link href="/vault?tab=submit" className="btn btn-brand"><Upload size={16} aria-hidden="true" /> Share a resource</Link>}
       />
-      {file && FILE_NOTICE[file] && <div className="notice notice-warning" role="status"><div><strong>{FILE_NOTICE[file][0]}</strong><p className="small">{FILE_NOTICE[file][1]}</p></div></div>}
+      {file && Object.hasOwn(FILE_NOTICE, file) && <div className="notice notice-warning" role="status"><div><strong>{FILE_NOTICE[file][0]}</strong><p className="small">{FILE_NOTICE[file][1]}</p></div></div>}
 
       <UrlTabs<Tab>
         idPrefix="vault"
@@ -79,9 +81,9 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
         panels={merge({
           library: signedIn ? <LibraryExplorer initialQuery={query} mySemester={profileSem} /> : gate('/vault'),
           semesters: <div className="stack stack-lg"><SubjectFinder subjects={subjects} popular={popular.filter(entry => subjects.some(subject => subject.slug === entry.slug))} initialSemester={semester} mySemester={profileSem} myBranch={branch?.code ?? null} />{signedIn && <TopSharers />}</div>,
-          browse: <div className="legacy-ui"><ResourceLibrary view="browse" initialQuery={query} /></div>,
-          submit: signedIn ? <div className="legacy-ui"><ResourceLibrary view="submit" subjects={SUBJECT_OPTIONS} /></div> : gate('/vault?tab=submit'),
-          pyqs: signedIn ? <LibraryExplorer kind="PYQ" mySemester={profileSem} /> : <div className="legacy-ui"><ResourceLibrary view="browse" initialCategory="PYQ" /></div>,
+          browse: <div className="legacy-ui"><ResourceLibrary initialQuery={query} /></div>,
+          submit: signedIn ? <ShareForm subjects={SUBJECT_OPTIONS} initialSubject={typeof subject === 'string' ? subject.slice(0, 120) : ''} initialCategory={type === 'PYQ' ? 'PYQ' : 'NOTE'} initialSemester={semester ?? 1} /> : gate('/vault?tab=submit'),
+          pyqs: signedIn ? <LibraryExplorer kind="PYQ" mySemester={profileSem} initialView={view === 'saved' || view === 'recent' ? view : 'all'} /> : <EmptyState icon={FileSearch} title="Past papers have their own page" description="Find previous-year papers by subject, semester, year and exam. No sign-in needed."><Link className="btn btn-brand" href="/papers">See past papers</Link></EmptyState>,
           tracker: <div className="legacy-ui"><PersonalPyqTracker /></div>,
         }, tab === 'submit')}
       />

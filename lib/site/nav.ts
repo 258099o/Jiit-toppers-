@@ -36,6 +36,9 @@ export const dashboardNav: NavItem = {
   keywords: 'home overview dashboard today',
 };
 
+/** Part of the Study Vault with its own address: in the menus, but not a stop of its own on the walk between sections. */
+export const papersNav: NavItem = { href: '/papers', label: 'Past papers', description: 'PYQs by subject, semester & year', icon: 'vault', keywords: 'pyq past previous year question papers t1 t2 t3 end sem' };
+
 export type QuickAction = { label: string; href: string; hint: string; keywords: string };
 
 export const quickActions: QuickAction[] = [
@@ -55,6 +58,7 @@ export const quickActions: QuickAction[] = [
   { label: 'My week (summary)', href: '/dashboard#week', hint: 'Dashboard', keywords: 'week weekly summary recap review next week this week attendance tasks exams' },
   { label: 'Can I skip Friday?', href: '/timetable#leave', hint: 'Timetable', keywords: 'skip bunk day friday monday miss classes safe attendance leave' },
   { label: 'Plan attendance to 75%', href: '/academics?tab=calculators', hint: 'Academics', keywords: 'attendance 75 bunk skip classes' },
+  { label: 'Find past papers (PYQs)', href: '/papers', hint: 'Past papers', keywords: 'pyq pyqs past previous year question papers t1 t2 t3 end sem download' },
   { label: 'Share notes or papers', href: '/vault?tab=submit', hint: 'Study Vault', keywords: 'upload share submit notes drive pyq credit' },
   { label: 'Focus mode: hide the fort and Topper', href: 'jt:calm', hint: 'F', keywords: 'focus mode calm distraction hide world fort background study quiet' },
   { label: 'Reading mode: larger text', href: 'jt:reading', hint: 'R', keywords: 'reading mode large text font size accessibility' },
@@ -80,6 +84,6 @@ export type NavGroup = { id: string; label: string; hint: string; items: NavItem
 const pick = (...hrefs: string[]) => hrefs.flatMap(href => primaryNav.filter(item => item.href === href));
 export const navGroups: NavGroup[] = [
   { id: 'jiit', label: 'My JIIT', hint: 'Your college day', items: pick('/portal', '/timetable', '/classroom') },
-  { id: 'study', label: 'Study', hint: 'Grades, exams, notes & hackathons', items: pick('/academics', '/exams', '/vault', '/rooms', '/hackathons') },
+  { id: 'study', label: 'Study', hint: 'Grades, exams, notes & hackathons', items: [...pick('/academics', '/exams', '/vault'), papersNav, ...pick('/rooms', '/hackathons')] },
   { id: 'campus', label: 'Campus', hint: 'Food, dates, placements & careers', items: pick('/mess', '/calendar', '/events', '/campus', '/careers', '/community') },
 ];

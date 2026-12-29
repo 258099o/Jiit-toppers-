@@ -186,7 +186,7 @@ test('attendance planner gives the right advice', async ({ page }, info) => {
   await expect(page.getByText('Attend the next 8 consecutive classes to reach your target.')).toBeVisible();
 });
 
-const PAGES = ['/', '/dashboard', '/timetable', '/portal', '/academics', '/academics?tab=records', '/exams', '/vault', '/vault?tab=submit', '/vault?tab=library', '/vault/subject/design-and-analysis-of-algorithms', '/vault?tab=browse', '/vault?tab=submit', '/calendar', '/mess', '/rooms', '/campus', '/campus?tab=clubs', '/campus?tab=events', '/campus?tab=hackathons', '/community', '/community/new', '/placements', '/careers', '/hackathons', '/classroom', '/notifications', '/settings', '/account', '/contact', '/privacy', '/changelog', '/status'];
+const PAGES = ['/', '/dashboard', '/timetable', '/portal', '/academics', '/academics?tab=records', '/academics?tab=attendance', '/papers', '/exams', '/vault', '/vault?tab=submit', '/vault?tab=library', '/vault/subject/design-and-analysis-of-algorithms', '/vault?tab=browse', '/vault?tab=submit', '/calendar', '/mess', '/rooms', '/campus', '/campus?tab=clubs', '/campus?tab=events', '/campus?tab=hackathons', '/community', '/community/new', '/placements', '/careers', '/hackathons', '/classroom', '/notifications', '/settings', '/account', '/contact', '/privacy', '/changelog', '/status'];
 
 test('every page opens without errors or sideways scrolling', async ({ page }, info) => {
   test.setTimeout(240_000);

@@ -29,7 +29,7 @@ export function StudyDesk({ subjects, semester }: { subjects: Subject[]; semeste
         <p className="muted small">Nobody has added files for semester {semester} yet. If you have notes or papers, share the first one.</p>
       )}
       <div className="row study-desk-links" style={{ gap: 8 }}>
-        <Link href="/vault?tab=pyqs" className="chip"><FileSearch size={15} aria-hidden="true" /> Past papers</Link>
+        <Link href="/papers" className="chip"><FileSearch size={15} aria-hidden="true" /> Past papers</Link>
         <Link href="/vault?tab=library" className="chip"><LibraryBig size={15} aria-hidden="true" /> All files</Link>
         <Link href="/vault?tab=submit" className="chip"><Upload size={15} aria-hidden="true" /> Share a file</Link>
       </div>

@@ -34,7 +34,7 @@ test('a notice about one subject reaches the students who take it', async ({ pag
   await page.goto('/dashboard');
   await expect(page.getByRole('region', { name: 'Announcements' }).getByRole('link', { name: title })).toBeVisible();
   await page.goto('/vault/subject/data-structures');
-  await expect(page.getByRole('region', { name: 'Notices' }).getByText('instead of G4')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Announcements' }).getByText('instead of G4')).toBeVisible();
   const trail = page.getByRole('navigation', { name: 'Breadcrumb' });
   await expect(trail.getByText('Data Structures')).toHaveAttribute('aria-current', 'page');
   await expectNoSideScroll(page);
@@ -42,7 +42,7 @@ test('a notice about one subject reaches the students who take it', async ({ pag
   await page.waitForURL(/\/vault$/);
   await page.goto('/vault/subject/economics');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Notices' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Announcements' })).toHaveCount(0);
 
   // The admin sees it in the log, beside how the site is doing. A student cannot open that page.
   await admin.goto('/admin?tab=health');
