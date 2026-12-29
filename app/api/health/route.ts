@@ -48,12 +48,21 @@ export async function GET() {
             AND tablename = 'ResourceSubmission'
             AND indexname = 'ResourceSubmission_uploaderId_idempotencyKey_key'
         )
+        -- Every signed-in page reads this column.
+        AND EXISTS (
+          SELECT 1
+          FROM information_schema.columns
+          WHERE table_schema = current_schema() AND table_name = 'User' AND column_name = 'batch'
+        )
         -- Newer features each depend on a table of their own.
-        AND (
-          SELECT COUNT(*) = 5
-          FROM information_schema.tables
-          WHERE table_schema = current_schema()
-            AND table_name IN ('IdempotencyRecord', 'DriveAccount', 'DriveFile', 'VaultVote', 'VaultSubjectOpen', 'BatchTimetable')
+        AND NOT EXISTS (
+          SELECT 1
+          FROM unnest(ARRAY['IdempotencyRecord', 'DriveAccount', 'DriveFile', 'VaultVote', 'VaultSubjectOpen', 'BatchTimetable']) AS needed(name)
+          WHERE NOT EXISTS (
+            SELECT 1
+            FROM information_schema.tables
+            WHERE table_schema = current_schema() AND table_name = needed.name
+          )
         ) AS ready
     `;
     const schemaReady = schemaRows[0]?.ready === true;
