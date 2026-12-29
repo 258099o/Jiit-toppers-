@@ -46,8 +46,8 @@ const FILE_NOTICE: Record<string, [string, string]> = {
   later: ['That file could not be opened just now.', 'Please try it again in a minute.'],
 };
 
-export default async function VaultPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; sem?: string; file?: string; view?: string; type?: string }> }) {
-  const { tab, q, sem, file, view, type } = await searchParams;
+export default async function VaultPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; sem?: string; file?: string; view?: string; type?: string; subject?: string }> }) {
+  const { tab, q, sem, file, view, type, subject } = await searchParams;
   const viewer = await getViewer();
   const profileSem = viewer.user?.currentSemester && viewer.user.currentSemester <= 8 ? viewer.user.currentSemester : null;
   const semester = Number(sem) >= 1 && Number(sem) <= 8 ? Number(sem) : profileSem;
@@ -82,7 +82,7 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
           library: signedIn ? <LibraryExplorer initialQuery={query} mySemester={profileSem} /> : gate('/vault'),
           semesters: <div className="stack stack-lg"><SubjectFinder subjects={subjects} popular={popular.filter(entry => subjects.some(subject => subject.slug === entry.slug))} initialSemester={semester} mySemester={profileSem} myBranch={branch?.code ?? null} />{signedIn && <TopSharers />}</div>,
           browse: <div className="legacy-ui"><ResourceLibrary initialQuery={query} /></div>,
-          submit: signedIn ? <ShareForm subjects={SUBJECT_OPTIONS} initialCategory={type === 'PYQ' ? 'PYQ' : 'NOTE'} initialSemester={profileSem ?? 1} /> : gate('/vault?tab=submit'),
+          submit: signedIn ? <ShareForm subjects={SUBJECT_OPTIONS} initialSubject={typeof subject === 'string' ? subject.slice(0, 120) : ''} initialCategory={type === 'PYQ' ? 'PYQ' : 'NOTE'} initialSemester={semester ?? 1} /> : gate('/vault?tab=submit'),
           pyqs: signedIn ? <LibraryExplorer kind="PYQ" mySemester={profileSem} initialView={view === 'saved' || view === 'recent' ? view : 'all'} /> : <EmptyState icon={FileSearch} title="Past papers have their own page" description="Find previous-year papers by subject, semester, year and exam. No sign-in needed."><Link className="btn btn-brand" href="/papers">See past papers</Link></EmptyState>,
           tracker: <div className="legacy-ui"><PersonalPyqTracker /></div>,
         }, tab === 'submit')}

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { rateLimitText } from '@/lib/client/api-errors.mjs';
+import { useSingleAction } from '@/components/use-single-action';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/toast';
@@ -65,15 +66,7 @@ export function ResourceLibrary({ initialCategory = 'ALL', initialQuery = '' }: 
   const [tab, setTab] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'REPORTS'>('PENDING');
   const [reportingId, setReportingId] = useState('');
   const [reportReason, setReportReason] = useState('');
-  // One change at a time: every action button waits for the last one, and a second press is ignored.
-  const [busy, setBusy] = useState(false);
-  const working = useRef(false);
-  const run = async (work: () => Promise<void>) => {
-    if (working.current) return;
-    working.current = true;
-    setBusy(true);
-    try { await work(); } finally { working.current = false; setBusy(false); }
-  };
+  const { busy, run } = useSingleAction();
   const [resourceQuery, setResourceQuery] = useState(initialQuery);
   const debouncedResourceQuery = useDebouncedValue(resourceQuery, 200);
   const [semesterFilter, setSemesterFilter] = useState('ALL');

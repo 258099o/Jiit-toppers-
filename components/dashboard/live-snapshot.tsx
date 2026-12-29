@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ProgressRing, Stat } from '@/components/ui/display';
+import { ProgressRing, Stat, formatDate } from '@/components/ui/display';
+import type { TypedSubject } from '@/lib/attendance/typed';
+import { attendanceOverview, shownPercent } from '@/lib/attendance/words.mjs';
+import { useAttendanceHistory } from '@/lib/client/attendance-history';
 import { useJiitRecord } from '@/lib/client/jiit-record';
-
-const pct = (attended: number, held: number) => (attended / held) * 100;
 
 /** CGPA and latest SGPA from the synced JIIT results; the saved records only when nothing has synced. */
 export function AcademicSnapshot({ fallback }: { fallback: ReactNode }) {
@@ -22,28 +23,34 @@ export function AcademicSnapshot({ fallback }: { fallback: ReactNode }) {
   );
 }
 
-/** Overall attendance and the subjects below 75%, from the last My JIIT sync; the saved snapshots otherwise. */
-export function AttendanceRisk({ fallback, target = 75 }: { fallback: ReactNode; target?: number }) {
+/** Overall attendance and the subjects that need attention, with what to do about each. Says where the numbers came from. */
+export function AttendanceRisk({ typed, empty }: { /** Attendance typed in by the student, used only when nothing has synced. */ typed: TypedSubject[]; empty: ReactNode }) {
   const record = useJiitRecord();
-  const subjects = (record?.attendance?.subjects ?? []).filter(s => s.held && s.attended != null);
-  if (!subjects.length) return <>{fallback}</>;
-  const held = subjects.reduce((n, s) => n + s.held!, 0);
-  const attended = subjects.reduce((n, s) => n + s.attended!, 0);
-  const overall = pct(attended, held);
-  const risky = subjects.map(s => ({ ...s, p: pct(s.attended!, s.held!) })).filter(s => s.p < target).sort((a, b) => a.p - b.p);
+  const history = useAttendanceHistory();
+  const portal = (record?.attendance?.subjects ?? []).flatMap(s => (s.held && s.attended !== null ? [{ key: s.subjectId || s.code || s.name, name: s.name, held: s.held, attended: s.attended }] : []));
+  if (!portal.length && !typed.length) return <>{empty}</>;
+  const overview = attendanceOverview<{ key: string; name: string; held: number; attended: number; target?: number }>(portal.length ? portal : typed, history?.target ?? 75);
+  const watch = overview.rows.filter(row => row.standing.status !== 'safe').slice(0, 4);
+  const savedAt = portal.length ? record!.attendance!.savedAt : typed.map(s => s.savedAt).sort().at(-1)!;
   return (
-    <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
-      <ProgressRing value={overall} size={76} stroke={8} label="Overall attendance"><strong>{Math.round(overall)}%</strong></ProgressRing>
-      {risky.length ? (
-        <ul className="list" style={{ flex: 1 }}>
-          {risky.slice(0, 4).map(s => (
-            <li key={s.subjectId || s.code || s.name} className="list-item">
-              <div className="list-item-body"><div className="list-item-title truncate">{s.name}</div><div className="list-item-meta">{s.attended}/{s.held} classes</div></div>
-              <span className="badge badge-warm">{s.p.toFixed(1)}%</span>
+    <div className="stack stack-sm">
+      <div className="row" style={{ flexWrap: 'nowrap' }}>
+        <ProgressRing value={overview.pct ?? 0} size={76} stroke={8} label="Overall attendance"><strong>{Math.floor(overview.pct ?? 0)}%</strong></ProgressRing>
+        <div style={{ flex: 1 }}>
+          <strong className={watch.length ? undefined : 'text-success'}>{overview.summary}</strong>
+          <p className="tiny muted">{portal.length ? 'From the JIIT portal, synced' : 'Typed in by you,'} {formatDate(savedAt)}</p>
+        </div>
+      </div>
+      {watch.length > 0 && (
+        <ul className="list">
+          {watch.map(row => (
+            <li key={row.key} className="list-item">
+              <div className="list-item-body"><div className="list-item-title truncate">{row.name}</div><div className="list-item-meta">{row.standing.advice}</div></div>
+              <span className={`badge ${row.standing.status === 'below' ? 'badge-danger' : 'badge-warm'}`}>{shownPercent(row.standing.pct)}</span>
             </li>
           ))}
         </ul>
-      ) : <p className="small" style={{ flex: 1 }}><strong className="text-success">All subjects on track.</strong> <span className="muted">Every subject is at {target}% or above.</span></p>}
+      )}
     </div>
   );
 }

@@ -15,10 +15,10 @@ type LinkRow = { key: number; title: string; url: string };
 const say = (result: Extract<ApiResult<unknown>, { ok: false }>) => result.message ?? shareMessage(result.error) ?? messageFor(result);
 
 /** Share study material: Google Drive links, or files for a moderator to check. */
-export function ShareForm({ subjects, initialCategory = 'NOTE', initialSemester = 1 }: { subjects: SubjectOption[]; initialCategory?: string; initialSemester?: number }) {
+export function ShareForm({ subjects, initialSubject = '', initialCategory = 'NOTE', initialSemester = 1 }: { initialSubject?: string; subjects: SubjectOption[]; initialCategory?: string; initialSemester?: number }) {
   const toast = useToast();
   const [semester, setSemester] = useState(String(initialSemester));
-  const [subject, setSubject] = useState('');
+  const [subject, setSubject] = useState(initialSubject);
   const [category, setCategory] = useState(initialCategory);
   const [links, setLinks] = useState<LinkRow[]>([{ key: 0, title: '', url: '' }]);
   const [files, setFiles] = useState<File[]>([]);
