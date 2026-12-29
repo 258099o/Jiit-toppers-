@@ -1,15 +1,14 @@
 # JIIT Toppers — Autonomous progress
 
-_Last updated: 2026-12-29, branch `feat/finish-platform`, from `main` at `9151c81`_
+_Last updated: 2026-12-29, branch `fix/early-typing`, from `main` at `0a4e4cb`_
 
 ## State now
 
-- **Merged:** PRs 106 to 111, including My JIIT without the bookmark. Merged is not live: see "Releasing" in `docs/operations.md`.
-- **This branch:** quick setup and campus on the profile, "My subjects" and "Study files" on the dashboard, exams and questions on subject pages, the Contributor role with a People screen for admins, wider health check, phone layout and contrast fixes.
+- **Live:** `main` at `0a4e4cb` (PRs up to 112), deployed 2026-12-29 with `20261229000100_contributor_role` applied.
+- **This branch:** text typed before a slow page finishes loading is kept. Merged is not live: see "Releasing" in `docs/operations.md`.
 
 ## Needs the owner
 
-- Deploy `main`, and apply `20261229000100_contributor_role` with this branch.
 - Add `DATABASE_DIRECT_URL` to the repository's Actions secrets. No nightly backup has succeeded without it.
 - Connect both Drive accounts at `/admin/drive`.
 - Publish the Connect add-on (`docs/connect-add-on.md`) and try it with a real JIIT account.

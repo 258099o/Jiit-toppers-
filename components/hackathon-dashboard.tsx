@@ -50,6 +50,7 @@ import {
 } from '@/lib/hackathons';
 import { SkeletonCard } from './ui/display';
 import { useDebouncedValue } from './ui/use-debounced-value';
+import { useEarlyTyping } from './ui/use-early-typing';
 import { HackathonCard } from './hackathon-card';
 import { messageFor, request } from '@/lib/client/request';
 import dynamic from 'next/dynamic';
@@ -110,6 +111,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
   );
 
   const [filters, setFilters] = useState<HackathonFilters>(DEFAULT_HACKATHON_FILTERS);
+  const queryField = useEarlyTyping(filters.query, query => setFilters(f => ({ ...f, query })));
   const [modalMode, setModalMode] = useState<'STUDENT_REQUEST' | 'ADMIN_EDIT' | 'ADMIN_APPROVE' | null>(
     null,
   );
@@ -790,6 +792,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
           <div className="jt-hack-search-wrap">
             <Search size={15} />
             <input
+              ref={queryField}
               type="search"
               aria-label="Search hackathons"
               value={filters.query}

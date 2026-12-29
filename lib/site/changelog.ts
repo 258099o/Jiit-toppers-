@@ -14,6 +14,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Subject pages now show coming exams with their syllabus, and questions other students asked about that subject.',
       'Signing out of JIIT Toppers also forgets your JIIT portal session, so shared computers are safe.',
       'Community threads and the form for sharing files fit properly on phones.',
+      'On a slow connection, what you type while a page is still loading is no longer lost.',
     ],
   },
   {
