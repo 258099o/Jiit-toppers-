@@ -15,6 +15,8 @@ test('one student shares a timetable, a classmate uses it, and another batch nev
   const batch = info.project.name === 'phone' ? 'Z91' : 'Z92';
   const email = who => `e2e-batch-${who}-${info.project.name}@mail.jiit.ac.in`;
   await db.batchTimetable.deleteMany({ where: { batch } });
+  // A timetable from an earlier run would come back with the account.
+  await db.user.deleteMany({ where: { email: { in: [email('sharer'), email('classmate')] } } });
 
   await signIn(page, email('sharer'), '/account');
   await page.getByLabel('Class batch').fill('seven');
