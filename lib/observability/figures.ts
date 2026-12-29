@@ -34,7 +34,7 @@ export async function readFigures(): Promise<Figures> {
   if (getCacheDriver() !== 'redis') return ownFigures('redis_not_configured');
   const now = Date.now();
   try {
-    await shareFigures();
+    await sendIfDue(true); // so an admin sees what this server counted a moment ago
     const hours = await metricsRedis(recentHourKeys(now).map(key => ['HGETALL', key])) as (string | number)[][];
     return { scope: 'shared', why: 'shared', since: now - 24 * 3_600_000, ...summariseHours(hours) };
   } catch {

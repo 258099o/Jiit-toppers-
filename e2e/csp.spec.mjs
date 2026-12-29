@@ -84,6 +84,10 @@ test('an injected script does not run, and the files the site shows do', async (
     document.body.append(frame);
   }, file.id);
   expect((await loaded).status()).toBeLessThan(300);
+  // Previews from Google Drive may be framed. The test network stops them only after the policy has let them through.
+  const asked = page.waitForEvent('requestfailed', request => request.url().startsWith('https://drive.google.com/file/d/'));
+  await page.evaluate(() => { const frame = document.createElement('iframe'); frame.src = 'https://drive.google.com/file/d/none/preview'; document.body.append(frame); });
+  expect((await asked).failure().errorText).not.toMatch(/BLOCKED_BY_CSP/);
   // On-device AI compiles WebAssembly.
   expect(await page.evaluate(() => WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])) && WebAssembly.instantiate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])).then(() => true))).toBe(true);
   expect(blocked.slice(before)).toEqual([]);

@@ -32,7 +32,6 @@ export async function SiteHealth() {
   ]);
   const { scope, why, since, answers, failures, cache, database } = figures;
   const shared = scope === 'shared';
-  const about = shared ? 'about ' : '';
   const slowest = slowestRoutes(figures.routes);
 
   return (
@@ -55,14 +54,14 @@ export async function SiteHealth() {
           ? <p className="small muted">All servers together, over the last 24 hours. Times are estimates, and a server that stops can lose its last half minute.</p>
           : <p className="small muted"><strong>One server only:</strong> the one that made this page, which started {timeAgo(new Date(since))}. Vercel runs several and restarts them often, so use this to spot a problem, not as a total. {ONE_SERVER[why]}</p>}
         <div className="health-stats">
-          <Stat label="Usual answer" value={answers.count ? about + ms(answers.p50Ms) : '—'} hint={`${answers.count} answers timed`} />
-          <Stat label="Slow answer" value={answers.count ? about + ms(answers.p95Ms) : '—'} hint="1 in 20 is slower" />
-          <Stat label="Slowest" value={answers.count ? about + ms(answers.p99Ms) : '—'} hint="1 in 100 is slower" />
+          <Stat label="Usual answer" value={answers.count ? ms(answers.p50Ms) : '—'} hint={`${answers.count} answers timed`} />
+          <Stat label="Slow answer" value={answers.count ? ms(answers.p95Ms) : '—'} hint="1 in 20 is slower" />
+          <Stat label="Slowest" value={answers.count ? ms(answers.p99Ms) : '—'} hint="1 in 100 is slower" />
           <Stat label="Error rate" value={answers.errorPercent === null ? '—' : `${answers.errorPercent}%`} hint={`${answers.errors} answers failed`} />
-          <Stat label="Failures" value={failures} hint="Errors and lost database, pages and browsers included" />
-          <Stat label="Database" value={database.count ? about + ms(database.p95Ms) : '—'} hint={`1 in 20 is slower; ${database.slow} over ${ms(SLOW_QUERY_MS)}`} />
+          <Stat label="Failures" value={failures} hint="Errors and lost database" />
+          <Stat label="Database" value={database.count ? ms(database.p95Ms) : '—'} hint={`1 in 20 is slower; ${database.slow} over ${ms(SLOW_QUERY_MS)}`} />
           <Stat label="Cache" value={cache.hitPercent === null ? '—' : `${cache.hitPercent}%`} hint={`of ${cache.reads} reads were ready`} />
-          <Stat label="Background jobs" value={jobs ? `${jobs.waiting} waiting` : '—'} hint={jobs ? `${jobs.givenUp} failed for good${jobs.scope === 'instance' ? ', on this server' : ''}` : 'The queue could not be read'} />
+          <Stat label="Background jobs" value={jobs ? jobs.waiting : '—'} hint={jobs ? `waiting; ${jobs.givenUp} failed for good${jobs.scope === 'instance' ? ', on this server' : ''}` : 'The queue could not be read'} />
         </div>
         {slowest.length > 0 && (
           <div className="table-wrap health-table">

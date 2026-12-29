@@ -86,6 +86,12 @@ test('sending is spaced out, never doubled and never repeated after a failure', 
   assert.equal(pending.size(), 0, 'the lost counts are not put back');
   release(new Error('still away'));
   await second;
+  pending.failure();
+  assert.equal(await sendIfDue(), false, 'too soon again');
+  const early = sendIfDue(true);
+  assert.equal(sent, 3, 'an admin asking does not wait');
+  release(new Error('away'));
+  await early;
 });
 
 test('damaged values in the shared store are ignored', () => {
