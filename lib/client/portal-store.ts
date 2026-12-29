@@ -15,7 +15,8 @@ const SESSION_KEY = 'jiit-toppers:portal-session:v1';
 const SNAPSHOT_KEY = 'jiit-toppers:portal-attendance:v1';
 const EVENT = 'jiit-toppers:portal-changed';
 
-export type AttendanceSnapshot = { semesterCode: string; savedAt: string; subjects: SubjectAttendance[] };
+/** `source` is set when the student imported the page themselves instead of syncing from JIIT. */
+export type AttendanceSnapshot = { semesterCode: string; savedAt: string; subjects: SubjectAttendance[]; source?: 'import' };
 
 const DEVICE_KEY = 'jiit-toppers:portal-on-device:v1';
 

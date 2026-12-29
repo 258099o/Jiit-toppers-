@@ -32,13 +32,12 @@ Live progress is tracked in
 
 ## Authentication, compared with JIIT Pulse
 
-Account sign-in, sign-out, sessions and protected routes work **with no
-bookmark**; sign-out also clears this device's cached data. Networks that block
+Account sign-in, sign-out, sessions and protected routes work; sign-out also clears this device's cached data. Networks that block
 `*.neon.tech` fall back to the email code, which works everywhere. A true
 one-tap Google button needs an owner-configured Google OAuth client + Neon
 provider. My JIIT connects
-without a bookmark through the Connect browser add-on (`docs/connect-add-on.md`);
-the bookmark remains for browsers without it.
+through the Connect browser add-on (`docs/connect-add-on.md`); browsers without it
+import a copied portal page or its PDF.
 
 ## Awaiting the owner
 

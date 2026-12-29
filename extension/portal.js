@@ -9,7 +9,7 @@
 
   const text = key => sessionStorage.getItem(key);
 
-  /** The same fields, in the same form, as the "Send to JIIT Toppers" bookmark. */
+  /** The session in the form My JIIT checks (parseHandoff in lib/portal/handoff.mjs). */
   function readSession() {
     const data = {
       v: 1,
