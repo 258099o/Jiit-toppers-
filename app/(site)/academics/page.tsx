@@ -2,15 +2,17 @@ import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site/seo';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ClipboardList, FileSpreadsheet, Target } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, ClipboardList, FileSpreadsheet, Target } from 'lucide-react';
 import { AcademicCalculators } from '@/components/academic-calculators';
 import { AcademicRecordsManager } from '@/components/lazy-panels';
+import { AttendanceView } from '@/components/attendance/attendance-view';
 import { CgpaPredictor } from '@/components/academics/cgpa-predictor';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { BarChart, LineChart } from '@/components/ui/charts';
 import { PageHeader, ProgressRing, Stat } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
 import type { AcademicSummary } from '@/lib/academic-summary.mjs';
+import { loadTypedAttendance } from '@/lib/attendance/typed';
 import { getViewer } from '@/lib/auth/viewer';
 import { loadAcademicSummary } from '@/lib/server/academics';
 
@@ -23,12 +25,13 @@ export const metadata: Metadata = {
 };
 export const dynamic = 'force-dynamic';
 
-const TABS = ['forecast', 'records'] as const;
+const TABS = ['forecast', 'attendance', 'records'] as const;
 type Tab = (typeof TABS)[number];
 // The old Overview tab showed the same prediction as the predictor; its saved-records charts now open Records & tools.
 const ALIAS: Record<string, Tab> = { calculators: 'records', overview: 'forecast' };
 const merge = (p: Record<Tab | 'calculators' | 'overview', ReactNode>): Record<Tab, ReactNode> => ({
   forecast: p.forecast,
+  attendance: p.attendance,
   records: <div className="stack stack-lg">{p.overview}{p.records}<section className="stack" aria-label="Calculators"><h2 className="h4 on-sky">Calculators</h2>{p.calculators}</section></div>,
 });
 
@@ -36,14 +39,14 @@ export default async function AcademicsPage({ searchParams }: { searchParams: Pr
   const { tab } = await searchParams;
   const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : ALIAS[tab ?? ''] ?? 'forecast';
   const viewer = await getViewer();
-  const summary = viewer.user ? await loadAcademicSummary(viewer.user.id) : null;
+  const [summary, typed] = viewer.user ? await Promise.all([loadAcademicSummary(viewer.user.id), loadTypedAttendance(viewer.user.id)]) : [null, null];
   const gate = <ViewerGate viewer={viewer} next="/academics" feature="academic records" />;
 
   return (
     <div className="container stack stack-lg">
       <PageHeader
         title="Academics"
-        lead="Your grades, SGPA and CGPA, tracked and predicted from your JIIT record."
+        lead="Your grades, SGPA, CGPA and attendance, tracked from your JIIT record."
         actions={<Link href="/academics?tab=forecast" className="btn btn-brand"><ClipboardList size={16} aria-hidden="true" /> See my predictions</Link>}
       />
 
@@ -53,9 +56,11 @@ export default async function AcademicsPage({ searchParams }: { searchParams: Pr
         initial={initial}
         options={[
           { value: 'forecast', label: 'CGPA predictor', icon: <Target size={15} /> },
+          { value: 'attendance', label: 'Attendance', icon: <CalendarCheck size={15} /> },
           { value: 'records', label: 'Records & tools', icon: <FileSpreadsheet size={15} /> },
         ]}
         panels={merge({
+          attendance: <AttendanceView typed={typed} signedIn={Boolean(viewer.user)} />,
           overview: viewer.user ? (summary ? <Overview summary={summary} /> : <DatabaseDown />) : null,
           records: viewer.user ? <div className="legacy-ui"><AcademicRecordsManager /></div> : gate,
           calculators: <div className="legacy-ui"><AcademicCalculators /></div>,
