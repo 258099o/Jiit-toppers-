@@ -3400,8 +3400,6 @@ kbd { font: 600 0.72rem/1 var(--font-sans, system-ui); padding: 2px 5px; border-
   .portal-addon-offer { display: none; }
   .portal-phone-note { display: block; }
 }
-.portal-bookmarklet { cursor: grab; }
-.portal-bookmarklet:active { cursor: grabbing; }
 
 /* Sleep planner */
 .rest-planner h2 { display: flex; gap: 8px; align-items: center; margin: 0; }
