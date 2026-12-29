@@ -6,6 +6,16 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-29',
+    title: 'A page for every fest and festival',
+    items: [
+      'Fests & festivals, under Campus, has a page for each one, from Impressions and Cyber Srishti to Lohri, Eid and Diwali, with its own moving scene.',
+      'Each page counts down to the day, says what it is about, and shows any JIIT exams or breaks around it. Add it to your calendar, or dress up the whole site with it for the day.',
+      'If a fest’s next date has not been announced, its page says so. We never guess a date.',
+      'The home page runs more smoothly on laptops: the cards further down turn only while you can see them.',
+    ],
+  },
+  {
     date: '2026-12-28',
     title: 'Festivals come to life',
     items: [

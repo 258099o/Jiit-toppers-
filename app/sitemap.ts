@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { EVENTS } from '@/lib/calendar/events.mjs';
 import { PUBLIC_PAGES, SITE_URL } from '@/lib/site/seo';
 import { STUDY_CATALOG } from '@/lib/study/catalog.mjs';
 import { subjectSlug } from '@/lib/vault/query.mjs';
@@ -12,5 +13,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     lastModified,
     changeFrequency: page.changeFrequency,
     priority: page.priority,
-  })), ...subjects.map(slug => ({ url: `${SITE_URL}/vault/subject/${slug}`, lastModified, changeFrequency: 'weekly' as const, priority: 0.6 }))];
+  })), ...subjects.map(slug => ({ url: `${SITE_URL}/vault/subject/${slug}`, lastModified, changeFrequency: 'weekly' as const, priority: 0.6 })), ...EVENTS.map(event => ({ url: `${SITE_URL}/events/${event.slug}`, lastModified, changeFrequency: 'weekly' as const, priority: 0.5 }))];
 }

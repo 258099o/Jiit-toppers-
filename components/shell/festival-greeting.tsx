@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { PartyPopper, X } from 'lucide-react';
+import { eventForFestival } from '@/lib/calendar/events.mjs';
 import { festivalWish, istYmd, previewedFestival } from '@/lib/calendar/festivals.mjs';
 import { readWorldPrefs, useActiveFestival } from '@/lib/world/world-prefs';
 import '@/components/world/festival-stage.css';
@@ -44,12 +46,14 @@ export function FestivalGreeting({ firstName }: { firstName: string | null }) {
     try { window.localStorage.setItem(SEEN_KEY, JSON.stringify([...seen().slice(-20), card.id])); } catch { /* storage blocked */ }
     setCard(null);
   };
+  const page = eventForFestival(card.key);
   return (
     <section className="festival-greeting" role="status" aria-live="polite" aria-label={card.title}>
       <PartyPopper size={22} aria-hidden="true" className="festival-greeting-icon" />
       <div>
         <h2>{card.title}</h2>
         <p>{card.body}</p>
+        {page && <p><Link href={`/events/${page.slug}`} onClick={close}>About {page.name}</Link></p>}
       </div>
       <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="Close greeting" onClick={close}>
         <X size={14} aria-hidden="true" />

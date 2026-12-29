@@ -15,9 +15,10 @@ import './festival-layer.css';
  * With `panel` it fills the panel it is in instead, behind the panel's text and
  * faded in the middle where the text is. The home screen uses that, since its
  * panel covers most of the page and the fort with it. A panel
- * follows the theme, not the sky, because its own surface is what shows.
+ * follows the theme, not the sky, because its own surface is what shows;
+ * `night` says so outright for a panel that is always dark.
  */
-export function FestivalLayer({ look, panel = false }: { look: FestivalLook; panel?: boolean }) {
+export function FestivalLayer({ look, panel = false, night }: { look: FestivalLook; panel?: boolean; night?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -26,7 +27,7 @@ export function FestivalLayer({ look, panel = false }: { look: FestivalLook; pan
     const root = document.documentElement;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     // Lamps, stars and fireworks belong to the dark: follow the sky, as the fort does.
-    const isNight = () => (panel ? root.dataset.theme === 'dark' : root.dataset.sky === 'night' || root.dataset.sky === 'twilight');
+    const isNight = () => night ?? (panel ? root.dataset.theme === 'dark' : root.dataset.sky === 'night' || root.dataset.sky === 'twilight');
     const floor = () => {
       const owl = canvas.parentElement?.querySelector('.stage-owl-btn');
       return owl ? owl.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top : null;
@@ -51,7 +52,7 @@ export function FestivalLayer({ look, panel = false }: { look: FestivalLook; pan
       motion.removeEventListener('change', onMotion);
       effect.dispose();
     };
-  }, [look, panel]);
+  }, [look, panel, night]);
 
   return <canvas ref={canvasRef} className={panel ? 'festival-canvas is-panel' : 'festival-canvas'} data-look={look} aria-hidden="true" />;
 }

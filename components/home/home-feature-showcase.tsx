@@ -134,7 +134,9 @@ export function HomeFeatureShowcase() {
         el.style.visibility = opacity < 0.02 ? 'hidden' : 'visible';
         el.style.pointerEvents = isCompact && cosT < 0.45 ? 'none' : 'auto';
         el.style.zIndex = String(Math.round(10 + depthNorm * 20));
-        el.dataset.front = cosT > 0.75 ? 'true' : 'false';
+        // Written only on a change: styles depend on it, so every write is a restyle.
+        const front = cosT > 0.75 ? 'true' : 'false';
+        if (el.dataset.front !== front) el.dataset.front = front;
       }
 
       if (bestIdx !== activeRef.current) {
@@ -190,8 +192,24 @@ export function HomeFeatureShowcase() {
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    // The cards sit below the fold: they turn only while someone can see them.
+    layoutCards(angleRef.current, 0, false);
+    const sight = new IntersectionObserver(entries => {
+      const seen = entries[entries.length - 1].isIntersecting;
+      if (seen && !rafId) {
+        lastTime = performance.now();
+        lastStepAt = lastTime;
+        rafId = window.requestAnimationFrame(tick);
+      } else if (!seen && rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }, { rootMargin: '80px' });
+    if (stageRef.current) sight.observe(stageRef.current);
+    return () => {
+      sight.disconnect();
+      window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   useEffect(() => {

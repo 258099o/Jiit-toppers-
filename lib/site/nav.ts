@@ -2,7 +2,7 @@ export type NavItem = {
   href: string;
   label: string;
   description: string;
-  icon: 'dashboard' | 'portal' | 'timetable' | 'mess' | 'calendar' | 'academics' | 'vault' | 'exams' | 'placements' | 'careers' | 'campus' | 'community' | 'hackathons' | 'classroom' | 'rooms';
+  icon: 'dashboard' | 'portal' | 'timetable' | 'mess' | 'calendar' | 'academics' | 'vault' | 'exams' | 'placements' | 'careers' | 'campus' | 'community' | 'hackathons' | 'classroom' | 'rooms' | 'events';
   keywords: string;
   /** Hidden from the desktop header bar (still in the drawer, footer and search). */
   headerHidden?: boolean;
@@ -24,6 +24,7 @@ export const primaryNav: NavItem[] = [
   { href: '/hackathons', label: 'Hackathons', description: 'Verified coding events & team finder', icon: 'hackathons', keywords: 'hackathon sih coding competition team deadline icpc ncr', headerMore: true },
   { href: '/careers', label: 'Careers', description: 'Applications, resumes & prep', icon: 'careers', keywords: 'internship job application resume interview prep company', headerMore: true },
   { href: '/campus', label: 'Campus', description: 'Announcements, events, clubs & placements', icon: 'campus', keywords: 'announcement event club calendar sector 62 128 campus links placement sih ctc package nirf', headerMore: true },
+  { href: '/events', label: 'Fests & festivals', description: 'A page for every festival & campus fest', icon: 'events', keywords: 'event fest festival impressions converge cyber srishti jyc ebullience farewell alumni diwali holi eid lohri christmas new year navratri', headerMore: true },
   { href: '/community', label: 'Community', description: 'Questions, discussions & projects', icon: 'community', keywords: 'discussion question answer forum project collaboration team', headerMore: true },
 ];
 
@@ -80,5 +81,5 @@ const pick = (...hrefs: string[]) => hrefs.flatMap(href => primaryNav.filter(ite
 export const navGroups: NavGroup[] = [
   { id: 'jiit', label: 'My JIIT', hint: 'Your college day', items: pick('/portal', '/timetable', '/classroom') },
   { id: 'study', label: 'Study', hint: 'Grades, exams, notes & hackathons', items: pick('/academics', '/exams', '/vault', '/rooms', '/hackathons') },
-  { id: 'campus', label: 'Campus', hint: 'Food, dates, placements & careers', items: pick('/mess', '/calendar', '/campus', '/careers', '/community') },
+  { id: 'campus', label: 'Campus', hint: 'Food, dates, placements & careers', items: pick('/mess', '/calendar', '/events', '/campus', '/careers', '/community') },
 ];

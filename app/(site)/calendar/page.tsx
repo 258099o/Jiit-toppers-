@@ -1,7 +1,9 @@
+import Link from 'next/link';
 import { CalendarClock, Clock, ExternalLink, Sparkles } from 'lucide-react';
 import { CalendarExplorer } from '@/components/calendar/calendar-explorer';
 import { LongWeekends } from '@/components/calendar/long-weekends';
 import { PageHeader } from '@/components/ui/display';
+import { eventForFestival } from '@/lib/calendar/events.mjs';
 import { festivalOn, istYmd, nextFestival } from '@/lib/calendar/festivals.mjs';
 import { dateRange, fullDate, KIND, TERM_LABEL } from '@/lib/calendar/format';
 import {
@@ -31,6 +33,7 @@ export default function AcademicCalendarPage() {
   );
   const activeFest = festivalOn(today);
   const nextFest = nextFestival(today);
+  const nextFestPage = nextFest ? eventForFestival(nextFest.festival.key) : null;
 
   return (
     <div className="container stack stack-lg">
@@ -126,8 +129,8 @@ export default function AcademicCalendarPage() {
             <div className="cal-fest-note">
               <Sparkles size={15} aria-hidden="true" />
               <span>
-                Next campus celebration: <strong>{nextFest.festival.name}</strong> on {fullDate(nextFest.date)} (in{' '}
-                {daysBetween(today, nextFest.date)} days)
+                Next campus celebration: <strong>{nextFestPage ? <Link href={`/events/${nextFestPage.slug}`}>{nextFest.festival.name}</Link> : nextFest.festival.name}</strong> on {fullDate(nextFest.date)} (in{' '}
+                {daysBetween(today, nextFest.date)} days). <Link href="/events">All fests and festivals</Link>
               </span>
             </div>
           )}
