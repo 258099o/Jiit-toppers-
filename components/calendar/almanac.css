@@ -1,0 +1,118 @@
+/* The month as a page from a royal almanac: a navy and gold plate, a finely
+   ruled grid, and one bar for each event however many days it runs. */
+.cal-shell { --rule: #dcc58f; --page: #fffaf0; --page-2: #f8efda; --off: #96182b; }
+[data-theme='dark'] .cal-shell { --rule: #34406b; --page: #101a3c; --page-2: #162247; --off: #ffb3bd; }
+
+.cal-shell .kind-exam { --kind: #b83227; }
+.cal-shell .kind-holiday { --kind: #b07a0c; }
+.cal-shell .kind-break { --kind: #237a43; }
+.cal-shell .kind-deadline { --kind: #c2610c; }
+.cal-shell .kind-results { --kind: #1d5bb8; }
+.cal-shell .kind-classes { --kind: #5b46b2; }
+.cal-shell .kind-event { --kind: #6d6048; }
+.cal-shell .kind-festival { --kind: #7d1d2a; }
+[data-theme='dark'] .cal-shell .kind-exam { --kind: #fca5a5; }
+[data-theme='dark'] .cal-shell .kind-holiday { --kind: #fcd34d; }
+[data-theme='dark'] .cal-shell .kind-break { --kind: #86efac; }
+[data-theme='dark'] .cal-shell .kind-deadline { --kind: #fbad5c; }
+[data-theme='dark'] .cal-shell .kind-results { --kind: #7dd3fc; }
+[data-theme='dark'] .cal-shell .kind-classes { --kind: #c4b5fd; }
+[data-theme='dark'] .cal-shell .kind-event { --kind: #cbbd9b; }
+[data-theme='dark'] .cal-shell .kind-festival { --kind: #f0a0ae; }
+
+.almanac-pick { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.almanac-pick label { flex: 1 1 150px; max-width: 220px; min-width: 0; display: grid; gap: 4px; font-size: 0.8rem; font-weight: 650; color: var(--ink-2); }
+.almanac-pick .select { width: 100%; min-height: 44px; }
+.almanac-pick .btn { min-height: 44px; }
+
+.almanac-split { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 16px; align-items: start; }
+
+.almanac { border: 1px solid var(--brass-2); border-radius: 14px; overflow: hidden; background: var(--page); box-shadow: var(--shadow-md); }
+.almanac-plate {
+  position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; padding: 14px 16px; text-align: center; color: #e6d9bb;
+  background: radial-gradient(80% 140% at 50% 0%, rgba(236, 199, 102, 0.2), transparent), linear-gradient(180deg, #1b2a5c, #101a3c);
+  border-bottom: 2px solid var(--brass-2);
+}
+.almanac-plate::before { content: ''; position: absolute; inset: 5px; border: 1px solid rgba(236, 199, 102, 0.4); border-radius: 9px; pointer-events: none; }
+.almanac-plate h2 { margin: 0; font-size: clamp(1.35rem, 1.1rem + 1vw, 1.9rem); font-variant-caps: small-caps; letter-spacing: 0.02em; line-height: 1.15; color: #fbe9b8; }
+.almanac-plate p { margin: 2px 0 0; font-size: 0.82rem; color: inherit; }
+.almanac-step {
+  position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+  border: 1px solid rgba(236, 199, 102, 0.6); background: rgba(255, 255, 255, 0.06); color: #fbe9b8;
+}
+.almanac-step:hover:not(:disabled) { background: rgba(236, 199, 102, 0.24); }
+.almanac-step:disabled { opacity: 0.4; cursor: default; }
+
+.almanac-weekdays, .almanac-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.almanac-weekdays { background: var(--page-2); border-bottom: 1px solid var(--rule); }
+.almanac-weekdays span { padding: 7px 0; text-align: center; font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+.almanac-weekdays span:first-child { color: var(--off); }
+.almanac-week { min-height: 96px; row-gap: 3px; }
+.almanac-week + .almanac-week { border-top: 1px solid var(--rule); }
+
+.almanac-day {
+  grid-row: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; min-width: 0; padding: 4px 5px;
+  border: 0; border-left: 1px solid var(--rule); border-radius: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.almanac-day:first-child { border-left: 0; }
+.almanac-day.is-weekend { background: color-mix(in srgb, var(--brass-1) 7%, transparent); }
+.almanac-day.is-outside { background: var(--page-2); }
+.almanac-day.is-outside .almanac-num { opacity: 0.7; font-weight: 500; }
+.almanac-day:hover { background: color-mix(in srgb, var(--brass-1) 16%, transparent); }
+.almanac-day.is-picked { background: color-mix(in srgb, var(--brass-1) 24%, transparent); }
+.almanac-day.is-selected { background: color-mix(in srgb, var(--brass-1) 22%, transparent); box-shadow: inset 0 0 0 2px var(--brass-2); }
+.almanac-day:focus-visible { outline: 3px solid var(--brass-2); outline-offset: -3px; z-index: 2; }
+.almanac-num { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 3px; font-family: var(--font-head); font-size: 0.95rem; font-weight: 700; line-height: 1; }
+/* As on a printed Indian calendar, Sundays and holidays are in red. */
+.almanac-day.is-off .almanac-num { color: var(--off); }
+.almanac-day.is-today .almanac-num { border-radius: 50%; background: #7d1d2a; color: #fff3d6; box-shadow: 0 0 0 1.5px var(--brass-1); }
+.almanac-more { font-size: 0.75rem; font-weight: 600; color: var(--muted); padding-left: 3px; }
+
+.almanac-bar {
+  position: relative; z-index: 1; pointer-events: none; min-width: 0; align-self: start; margin: 0 4px; padding: 3px 6px 3px 8px; border-radius: 5px; overflow: hidden;
+  font-size: 0.75rem; font-weight: 650; line-height: 1.25; overflow-wrap: break-word; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+  background: color-mix(in srgb, var(--kind) 16%, var(--page)); color: color-mix(in srgb, var(--kind) 55%, var(--ink)); box-shadow: inset 3px 0 0 var(--kind);
+}
+.almanac-bar.is-long { -webkit-line-clamp: 1; }
+/* A bar that goes on into the next or last week runs off the edge. */
+.almanac-bar.is-from { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; box-shadow: none; }
+.almanac-bar.is-to { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+.almanac-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 10px 14px; border-top: 1px solid var(--rule); background: var(--page-2); font-size: 0.78rem; color: var(--ink-2); }
+.almanac-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.almanac-legend i { width: 12px; height: 8px; border-radius: 2px; background: var(--kind); }
+
+.almanac-agenda { border: 1px solid var(--rule); border-radius: 14px; padding: 16px; background: var(--page); display: grid; gap: 12px; align-content: start; max-height: 720px; overflow-y: auto; scrollbar-width: thin; }
+.almanac-agenda-head { display: grid; gap: 4px; justify-items: start; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.almanac-agenda-head h3 { margin: 0; font-family: var(--font-head); font-size: 1.15rem; }
+.almanac-agenda-head p { margin: 0; }
+.almanac-agenda-head .btn { margin-top: 6px; }
+
+/* One entry in the day list and the full year. */
+.cal-shell li.cal-event.cal-event { border: 1px solid var(--rule); border-left: 4px solid var(--kind); background: var(--page); }
+.cal-shell li.cal-event.cal-event.is-now { border-color: var(--brass-2); border-left-color: var(--kind); background: color-mix(in srgb, var(--brass-1) 13%, var(--page)); }
+.almanac-agenda li.cal-event.cal-event { grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 10px 12px; }
+.almanac-agenda .cal-date-pill { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.cal-shell a.cal-kpi { text-decoration: none; }
+
+@media (max-width: 1100px) {
+  .almanac-split { grid-template-columns: minmax(0, 1fr); }
+  .almanac-agenda { max-height: none; }
+}
+@media (max-width: 720px) {
+  .almanac-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .almanac-pick label { max-width: none; }
+  /* Too narrow for words: the bars stay as coloured lines, and a tap lists the day. */
+  .almanac-plate { padding: 12px 10px; gap: 2px; }
+  .almanac-plate h2 { font-size: 1.2rem; }
+  .almanac-week { min-height: 60px; }
+  .almanac-day { align-items: center; padding: 4px 0; }
+  .almanac-more { display: none; }
+  .almanac-bar, .almanac-bar.is-long { display: block; height: 5px; margin: 0 5px; padding: 0; font-size: 0; border-radius: 3px; background: var(--kind); box-shadow: none; }
+  .almanac-bar.is-from { margin-left: 0; }
+  .almanac-bar.is-to { margin-right: 0; }
+}
+@media (forced-colors: active) {
+  .almanac-day.is-selected { outline: 2px solid Highlight; outline-offset: -2px; }
+  .almanac-bar { border: 1px solid CanvasText; }
+}

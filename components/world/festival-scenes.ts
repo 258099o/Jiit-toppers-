@@ -397,6 +397,15 @@ export function buildFestivalScene(look: FestivalLook, kit: FestivalKit) {
       kit.light('#ffae55', 0, T + 4, 20);
       kit.light('#ffae55', SQUARE.x, 4, SQUARE.z);
       break;
+    case 'gurpurab':
+      // Marigolds on the walls, lamps on the roofs, saffron and navy over the square.
+      kit.group.add(kit.beads(garland(kit), ['#ff9f1c', '#ffc928', '#f77f00'], 0.24));
+      kit.group.add(kit.beads(kit.roofLamps(kit.lowPower ? 2 : 3), ['#ffb347', '#ffd56b'], 0.22));
+      dressTown(kit, ['#ff8a00', '#1f3a7a', '#ffc21a']);
+      kit.light('#ffae55', 0, T + 4, 20);
+      kit.light('#ffae55', SQUARE.x, 4, SQUARE.z);
+      if (moving) falling(kit, { count: many(1200), colours: ['#ffc928', '#ff9f1c', '#ffe066'], size: 9, fall: 1.9, shape: 'petal' });
+      break;
     case 'confetti':
       dressTown(kit, ['#e5484d', '#f2a516', '#2f9e6d', '#2f7fe0', '#a24bd6']);
       if (moving) {

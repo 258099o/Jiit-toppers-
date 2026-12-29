@@ -3,7 +3,8 @@ import { CalendarClock, Clock, ExternalLink, Sparkles } from 'lucide-react';
 import { CalendarExplorer } from '@/components/calendar/calendar-explorer';
 import { LongWeekends } from '@/components/calendar/long-weekends';
 import { PageHeader } from '@/components/ui/display';
-import { calendarWithFests, eventForFestival } from '@/lib/calendar/events.mjs';
+import { countdown, eventDate } from '@/components/events/event-text';
+import { calendarWithFests, eventForFestival, upcomingEvent } from '@/lib/calendar/events.mjs';
 import { festivalOn, istYmd, nextFestival } from '@/lib/calendar/festivals.mjs';
 import { dateRange, fullDate, KIND, TERM_LABEL } from '@/lib/calendar/format';
 import {
@@ -33,6 +34,7 @@ export default function AcademicCalendarPage() {
   );
   const activeFest = festivalOn(today);
   const nextFest = nextFestival(today);
+  const next = upcomingEvent(today);
   const nextFestPage = nextFest ? eventForFestival(nextFest.festival.key) : null;
 
   return (
@@ -49,6 +51,7 @@ export default function AcademicCalendarPage() {
         everything={calendarWithFests()}
         source={JIIT_CALENDAR_SOURCE}
         festival={activeFest ? { name: activeFest.name, wish: activeFest.greeting } : null}
+        nextFest={next?.date ? { name: next.event.name, href: `/events/${next.event.slug}`, when: countdown(next.date, today), date: eventDate(next.date) } : null}
       />
 
       {/* Highlights: Right now / Coming up + Long weekends */}

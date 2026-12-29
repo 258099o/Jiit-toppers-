@@ -3,7 +3,7 @@
 .launch-stage:is([data-festival='snow'], [data-festival='newyear']) { --festival-edge: #7fa8dc; }
 .launch-stage[data-festival='bonfire'] { --festival-edge: #ee7a2c; }
 .launch-stage[data-festival='kites'] { --festival-edge: #3f9bd8; }
-.launch-stage:is([data-festival='diwali'], [data-festival='petals'], [data-festival='diyas']) { --festival-edge: #f0a02c; }
+.launch-stage:is([data-festival='diwali'], [data-festival='petals'], [data-festival='diyas'], [data-festival='gurpurab']) { --festival-edge: #f0a02c; }
 .launch-stage[data-festival='holi'] { --festival-edge: #e862b4; }
 .launch-stage[data-festival='eid'] { --festival-edge: #52b788; }
 .launch-stage[data-festival='tricolour'] { --festival-edge: #ef8b33; }
@@ -16,4 +16,5 @@
 @media (min-width: 1360px) {
   section.festival-greeting { left: auto; right: 24px; top: 104px; transform: none; width: 320px; animation-name: festival-beside; }
 }
+@media (prefers-reduced-motion: reduce) { section.festival-greeting { animation: none; } }
 @keyframes festival-beside { from { opacity: 0; transform: translateY(-10px); } }

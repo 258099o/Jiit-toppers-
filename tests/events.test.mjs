@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { calendarAnswer } from '../lib/assistant/calendar-answers.mjs';
-import { calendarWithFests, campusAround, EVENTS, eventBySlug, eventForFestival, eventIcs, eventsByDate, lastDate, nextDate } from '../lib/calendar/events.mjs';
+import { calendarWithFests, campusAround, EVENTS, eventBySlug, eventForFestival, eventIcs, eventsByDate, lastDate, nextDate, upcomingEvent } from '../lib/calendar/events.mjs';
 import { FEST_DATES } from '../lib/calendar/fest-dates.mjs';
 import { ANNUAL_FESTIVALS, DATED_FESTIVALS, FESTIVAL_LOOKS, festivalsToPreview } from '../lib/calendar/festivals.mjs';
 import { ACADEMIC_EVENTS, JIIT_HOLIDAYS } from '../lib/calendar/jiit-calendar.mjs';
@@ -115,4 +115,11 @@ test('announced fest dates are real days and reach the page', () => {
       assert.ok(event.dates.some(d => d.from === from && d.to === to), slug);
     }
   }
+});
+
+test('the next event is announced, but never a day of mourning or anything on one', () => {
+  assert.equal(upcomingEvent('2027-01-16').event.slug, 'icsc-2027');
+  assert.equal(upcomingEvent('2027-01-17').event.slug, 'republic-day');
+  assert.equal(upcomingEvent('2027-03-25').event.slug, 'easter');
+  for (const day of ['2027-03-26', '2027-06-16', '2027-11-24']) assert.equal(upcomingEvent(day), null, day);
 });

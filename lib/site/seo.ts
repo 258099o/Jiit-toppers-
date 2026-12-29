@@ -23,7 +23,8 @@ export function siteJsonLd() {
       url: SITE_URL,
       email: OWNER.email,
       logo: `${SITE_URL}/pwa/icon-512`,
-      sameAs: PROJECT_LINKS.map(link => link.href),
+      // The Discord invite can expire, so it is not a lasting address for us.
+      sameAs: PROJECT_LINKS.filter(link => link.key !== 'discord').map(link => link.href),
       founder: { '@type': 'Person', name: OWNER.name, sameAs: [OWNER.linkedin, OWNER.github] },
     },
     {

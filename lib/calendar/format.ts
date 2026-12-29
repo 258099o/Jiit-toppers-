@@ -14,7 +14,7 @@ export function dateRange(entry: Pick<CalendarEntry, 'start' | 'end'>) {
 }
 
 export const monthLabel = (ym: string) => fmt(`${ym}-01`, { month: 'long', year: 'numeric' });
-export const monthShortLabel = (ym: string) => fmt(`${ym}-01`, { month: 'short', year: '2-digit' });
+export const monthShortLabel = (ym: string) => fmt(`${ym}-01`, { month: 'short', year: 'numeric' });
 export const fullDate = (ymd: string) => fmt(ymd, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 export const weekday = (ymd: string) => fmt(ymd, { weekday: 'short' });
 
