@@ -1,3 +1,4 @@
+import './rooms.css';
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site/seo';
 import { DoorOpen, UserRound } from 'lucide-react';

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, EyeOff, Flag, MapPin, MessageSquareQuote, X } from 'lucide-react';
+import { useSingleAction } from '@/components/use-single-action';
 import { useConfirm } from '@/components/ui/confirm';
 import { EmptyState, timeAgo } from '@/components/ui/display';
 import { Button } from '@/components/ui/interactive';
@@ -20,6 +21,7 @@ export type CabinRow = { id: string; campus: string; teacherName: string; cabin:
 export function ReportQueue({ reports }: { reports: ReportRow[] }) {
   const router = useRouter();
   const toast = useToast();
+  const { busy, run } = useSingleAction();
   const confirm = useConfirm();
 
   const resolve = async (report: ReportRow) => {
@@ -52,8 +54,8 @@ export function ReportQueue({ reports }: { reports: ReportRow[] }) {
           <blockquote className="small muted thread-body" style={{ margin: 0, paddingLeft: 12, borderLeft: '3px solid var(--border)' }}>{report.target.excerpt}</blockquote>
           <div className="row" style={{ gap: 6 }}>
             <Link className="btn btn-ghost btn-sm" href={`/community/${report.target.threadId}${report.target.type === 'REPLY' ? `#reply-${report.target.id}` : ''}`}>Open in context</Link>
-            {!report.target.isHidden && <Button variant="danger" size="sm" onClick={() => void hide(report)}><EyeOff size={14} aria-hidden="true" /> Hide content</Button>}
-            <Button variant="secondary" size="sm" onClick={() => void resolve(report)}><Check size={14} aria-hidden="true" /> Dismiss report</Button>
+            {!report.target.isHidden && <Button variant="danger" size="sm" disabled={busy} onClick={() => void run(() => hide(report))}><EyeOff size={14} aria-hidden="true" /> Hide content</Button>}
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void run(() => resolve(report))}><Check size={14} aria-hidden="true" /> Dismiss report</Button>
           </div>
         </li>
       ))}
@@ -64,6 +66,7 @@ export function ReportQueue({ reports }: { reports: ReportRow[] }) {
 export function ExperienceQueue({ experiences }: { experiences: ExperienceRow[] }) {
   const router = useRouter();
   const toast = useToast();
+  const { busy, run } = useSingleAction();
   const confirm = useConfirm();
 
   const review = async (item: ExperienceRow, action: 'APPROVE' | 'REJECT') => {
@@ -94,8 +97,8 @@ export function ExperienceQueue({ experiences }: { experiences: ExperienceRow[] 
           <details><summary className="small">Read full text</summary><p className="small thread-body" style={{ marginTop: 8 }}>{item.content}</p></details>
           <p className="tiny muted">Check for personal details, confidential test content and plausibility before publishing.</p>
           <div className="row" style={{ gap: 6 }}>
-            <Button variant="brand" size="sm" onClick={() => void review(item, 'APPROVE')}><Check size={14} aria-hidden="true" /> Publish</Button>
-            <Button variant="secondary" size="sm" onClick={() => void review(item, 'REJECT')}><X size={14} aria-hidden="true" /> Reject</Button>
+            <Button variant="brand" size="sm" disabled={busy} onClick={() => void run(() => review(item, 'APPROVE'))}><Check size={14} aria-hidden="true" /> Publish</Button>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void run(() => review(item, 'REJECT'))}><X size={14} aria-hidden="true" /> Reject</Button>
           </div>
         </li>
       ))}
@@ -107,6 +110,7 @@ export function ExperienceQueue({ experiences }: { experiences: ExperienceRow[] 
 export function CabinQueue({ cabins }: { cabins: CabinRow[] }) {
   const router = useRouter();
   const toast = useToast();
+  const { busy, run } = useSingleAction();
   const review = async (item: CabinRow, action: 'APPROVE' | 'REJECT') => {
     const result = await request(`/api/rooms/cabins/${item.id}`, { method: 'PATCH', body: { action } });
     if (!result.ok) { toast.error(messageFor(result)); return; }
@@ -126,8 +130,8 @@ export function CabinQueue({ cabins }: { cabins: CabinRow[] }) {
           <p style={{ margin: 0 }}>Cabin: <strong>{item.cabin}</strong>{item.current && <span className="small muted"> (now shown: {item.current})</span>}</p>
           <p className="tiny muted">Publish only a real room or block. Reject phone numbers, jokes and anything personal.</p>
           <div className="row" style={{ gap: 6 }}>
-            <Button variant="brand" size="sm" onClick={() => void review(item, 'APPROVE')}><Check size={14} aria-hidden="true" /> Publish</Button>
-            <Button variant="secondary" size="sm" onClick={() => void review(item, 'REJECT')}><X size={14} aria-hidden="true" /> Reject</Button>
+            <Button variant="brand" size="sm" disabled={busy} onClick={() => void run(() => review(item, 'APPROVE'))}><Check size={14} aria-hidden="true" /> Publish</Button>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void run(() => review(item, 'REJECT'))}><X size={14} aria-hidden="true" /> Reject</Button>
           </div>
         </li>
       ))}

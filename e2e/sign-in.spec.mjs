@@ -112,3 +112,22 @@ test('two-factor login keeps the account shut until the second code is entered',
   await expect(page.getByLabel('Display name')).toBeVisible();
   expect((await page.request.get('/api/me')).status()).toBe(200);
 });
+
+test('a wrong code and a busy sign-in are explained, and the right code still works', async ({ page }, info) => {
+  await page.goto('/sign-in?next=/dashboard');
+  await page.getByRole('textbox', { name: /email/i }).fill(`e2e-typo-${info.project.name}@mail.jiit.ac.in`);
+  const send = page.getByRole('button', { name: 'Email me a sign-in code' });
+  const sending = '**/api/auth/email-otp/send-verification-otp';
+  await page.route(sending, route => route.fulfill({ status: 429, json: { error: 'RATE_LIMITED' } }));
+  await send.click();
+  await expect(page.getByText('Sign-in emails are busy right now.')).toBeVisible();
+  await page.unroute(sending);
+
+  await send.click();
+  await page.getByLabel(/code from the email/i).fill('111111');
+  await page.getByRole('button', { name: 'Sign in with code' }).click();
+  await expect(page.getByText('That code is wrong or has expired.')).toBeVisible();
+  await page.getByLabel(/code from the email/i).fill('424242');
+  await page.getByRole('button', { name: 'Sign in with code' }).click();
+  await page.waitForURL('**/dashboard');
+});

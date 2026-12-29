@@ -17,10 +17,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!parsed.ok) return parsed.response;
 
   try {
-    const data = parsed.data as Record<string, unknown> & { status?: string; title?: string };
+    const data = parsed.data as Record<string, unknown> & { status?: string; title?: string; subjectLabel?: string | null };
     const created = await createContent(kind, data, auth.user.id);
     await audit(auth.user.id, 'CONTENT_CREATED', kind, created.id);
-    if (kind === 'announcements' && data.status === 'PUBLISHED') await broadcastAnnouncement(created.id, String(data.title));
+    if (kind === 'announcements' && data.status === 'PUBLISHED') await broadcastAnnouncement(created.id, String(data.title), data.subjectLabel ?? null);
     return jsonNoStore({ item: created }, 201);
   } catch (error) {
     if (typeof error === 'object' && error && 'code' in error && (error as { code: string }).code === 'P2002') {

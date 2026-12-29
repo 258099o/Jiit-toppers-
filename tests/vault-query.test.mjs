@@ -101,10 +101,10 @@ test('a subject has a community tag that the tag rules accept', async () => {
 });
 
 test('a hand-typed exam subject finds its subject by name, code or initials only', async () => {
-  const { isExamFor } = await import('../lib/vault/query.mjs');
+  const { isAboutSubject } = await import('../lib/vault/query.mjs');
   const os = { name: 'Operating Systems', code: '15B11CI412' };
-  for (const label of ['operating systems', 'Operating  Systems', '15B11CI412', 'OS']) assert.equal(isExamFor(label, os), true, label);
-  for (const label of ['', null, 'Systems', 'Operating Systems Lab']) assert.equal(isExamFor(label, os), false, String(label));
+  for (const label of ['operating systems', 'Operating  Systems', '15B11CI412', 'OS']) assert.equal(isAboutSubject(label, os), true, label);
+  for (const label of ['', null, 'Systems', 'Operating Systems Lab']) assert.equal(isAboutSubject(label, os), false, String(label));
 });
 
 test('new files are recent, for the semester and branch, newest first', async () => {
@@ -113,4 +113,11 @@ test('new files are recent, for the semester and branch, newest first', async ()
   const file = (id, over) => ({ id, title: id, subject: 'DS', semester: 3, branches: [], addedAt: now - day, ...over });
   const list = [file('a'), file('b', { addedAt: now }), file('old', { addedAt: now - 40 * day }), file('curated', { addedAt: 0 }), file('sem4', { semester: 4 }), file('ece', { branches: ['ECE'] })];
   assert.deepEqual(newFiles(list, { semester: 3, branch: 'CSE', now }).map(item => item.id), ['b', 'a']);
+});
+
+test('papers can be narrowed to one exam, and each choice says how many there are', () => {
+  const papers = [item({ kind: 'PYQ', exam: 'T1' }), item({ kind: 'PYQ', exam: 'T1' }), item({ kind: 'PYQ', exam: 'END_SEM' }), item({ kind: 'PYQ' })];
+  const result = queryVault(papers, { kind: 'PYQ', exam: 'T1' });
+  assert.equal(result.total, 2);
+  assert.deepEqual(result.facets.exam, { T1: 2, END_SEM: 1 }, 'the other exams stay on offer');
 });

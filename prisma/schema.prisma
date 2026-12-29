@@ -243,6 +243,7 @@ model AcademicImport {
   @@unique([userId, termId, kind, checksum])
   @@index([userId, createdAt])
   @@index([userId, status])
+  @@index([termId])
 }
 
 model GradeRecord {
@@ -269,6 +270,8 @@ model GradeRecord {
   @@unique([userId, termId, studentSubjectId])
   @@index([userId, termId, observedAt])
   @@index([importId])
+  @@index([termId])
+  @@index([studentSubjectId])
 }
 
 model AttendanceSnapshot {
@@ -293,6 +296,7 @@ model AttendanceSnapshot {
   @@index([userId, termId, observedAt])
   @@index([studentSubjectId, observedAt])
   @@index([importId])
+  @@index([termId])
 }
 
 model Campus {
@@ -414,6 +418,7 @@ model Resource {
   @@index([uploaderId, createdAt])
   @@index([reviewerId])
   @@index([submissionId, status, createdAt])
+  @@index([submissionId])
   @@index([checksum])
   @@index([status, duplicateFlag, createdAt])
 }
@@ -523,6 +528,8 @@ model Announcement {
   content         String
   sourceUrl       String?
   sourceCheckedAt DateTime?
+  /// The subject this is about, as typed: name, code or initials. Empty for everyone.
+  subjectLabel    String?
   trust           DataTrust          @default(OFFICIAL)
   status          AnnouncementStatus @default(DRAFT)
   publishedAt     DateTime?

@@ -1,6 +1,6 @@
 /**
- * Packs the Connect add-on (extension/) into the zip the site offers and the
- * add-on stores accept.
+ * Packs the Connect add-on (extension/) into the zip the site offers, and into
+ * one package per add-on store (docs/connect-store/) for the owner to upload.
  *   node scripts/build-connect.mjs
  * With --site and --out it writes an unpacked copy for another address
  * instead, which the browser tests use.
@@ -12,6 +12,8 @@ import { crc32, deflateRawSync } from 'node:zlib';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const ZIP_PATH = join(root, 'public/downloads/jiit-toppers-connect.zip');
+export const STORE_FOLDER = join(root, 'docs/connect-store');
+export const STORES = ['chrome', 'edge', 'firefox'];
 const LIVE_SITE = 'https://jiit-toppers.vercel.app';
 const FILES = ['manifest.json', 'background.js', 'portal.js', 'site.js', 'icons/16.png', 'icons/48.png', 'icons/128.png'];
 
@@ -27,6 +29,22 @@ export function addonFiles(site = LIVE_SITE) {
       text = text.replaceAll(`${LIVE_SITE}/*`, pattern).replaceAll(LIVE_SITE, site);
     }
     return { name, data: Buffer.from(text) };
+  });
+}
+
+/** The add-on for one store: the same files, with only the manifest keys that store knows, so its checks stay quiet. */
+export function storeFiles(store) {
+  return addonFiles().map(file => {
+    if (file.name !== 'manifest.json') return file;
+    const manifest = JSON.parse(file.data.toString('utf8'));
+    if (store === 'firefox') {
+      delete manifest.minimum_chrome_version;
+      delete manifest.background.service_worker;
+    } else {
+      delete manifest.browser_specific_settings;
+      delete manifest.background.scripts;
+    }
+    return { name: file.name, data: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`) };
   });
 }
 
@@ -74,5 +92,9 @@ export function zip(files) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const option = name => process.argv[process.argv.indexOf(`--${name}`) + 1];
   if (process.argv.includes('--out')) writeAddon(option('out'), process.argv.includes('--site') ? option('site') : undefined);
-  else writeFileSync(ZIP_PATH, zip(addonFiles()));
+  else {
+    writeFileSync(ZIP_PATH, zip(addonFiles()));
+    mkdirSync(STORE_FOLDER, { recursive: true });
+    for (const store of STORES) writeFileSync(join(STORE_FOLDER, `${store}.zip`), zip(storeFiles(store)));
+  }
 }

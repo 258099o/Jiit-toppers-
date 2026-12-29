@@ -2,6 +2,7 @@
 
 import { useCallback } from 'react';
 import { useLocalStorageState } from '@/lib/use-local-storage';
+import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
 import type { VaultItem } from '@/lib/vault/query.mjs';
 
 /** Kept on the device and synced with the account. */
@@ -80,7 +81,7 @@ export function countOpen(slug: string) {
 export const fileSize = (bytes: number | null) => (bytes === null ? null : bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB`);
 
 /** What the browser can show in a frame here, or null when the file should open in its own tab. */
-export function previewSource(item: VaultItem, drivePreview: string | null) {
+function previewSource(item: VaultItem, drivePreview: string | null) {
   if (drivePreview) return drivePreview;
   if (!item.href.startsWith('/api/vault/files/')) return null;
   const mime = item.mime ?? '';
@@ -89,3 +90,16 @@ export function previewSource(item: VaultItem, drivePreview: string | null) {
   const pdf = mime === 'application/pdf' || /^application\/vnd\.google-apps\.(document|spreadsheet|presentation|drawing)$/.test(mime);
   return pdf && navigator.pdfViewerEnabled ? item.href : null;
 }
+
+/** "Module 1.pdf" reads better as "Module 1", with PDF among its details. */
+export function nameAndType(title: string): [name: string, type: string | null] {
+  const match = /^(.+?)\.(pdf|docx?|pptx?|xlsx?|zip|txt|jpe?g|png)$/i.exec(title.trim());
+  return match ? [match[1], match[2].toUpperCase()] : [title, null];
+}
+
+/** The address that shows a file inside the page, or null when it can only open in its own tab. */
+export const readable = (item: VaultItem) => previewSource(item, toDrivePreviewUrl(item.href));
+
+/** Only files another student shared can be reported here; the rest have no contributor to check. */
+export const sharedByStudent = (item: VaultItem) => item.source === 'student';
+export const sharedResourceId = (item: VaultItem) => item.id.replace(/^s_/, '');

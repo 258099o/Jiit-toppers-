@@ -11,9 +11,11 @@ import {
   DAYS, MAX_SLOTS, detectClashes, isoDay, minutesOf, normaliseSlot, parseTimetableCsv, slotsForDay, sortSlots, toCsv, toIcs,
   type SlotKind, type TimetableSlot,
 } from '@/lib/timetable/timetable.mjs';
+import { addDays, classesOn, type DatedSlot } from '@/lib/calendar/class-changes.mjs';
+import { ClassChanges } from './class-changes';
 import { NextClassCard } from './next-class-card';
 import { ShareTimetableButton } from './share-timetable';
-import { KIND_LABEL, format12, useNow, useTimetable } from './use-timetable';
+import { KIND_LABEL, format12, localYmd, useClassChanges, useNow, useTimetable } from './use-timetable';
 
 const PROBLEM: Record<string, string> = {
   INVALID: 'That row could not be read.',
@@ -35,12 +37,14 @@ function download(name: string, body: string, type: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function SlotLine({ slot, state, clash }: { slot: TimetableSlot; state?: 'done' | 'now' | 'later'; clash?: boolean }) {
+const CHANGE_LABEL = { cancelled: 'Cancelled', changed: 'Changed', extra: 'Extra class' } as const;
+
+function SlotLine({ slot, state, clash }: { slot: DatedSlot; state?: 'done' | 'now' | 'later'; clash?: boolean }) {
   return (
     <li className={`tt-slot tt-${slot.kind}${state ? ` is-${state}` : ''}`}>
       <span className="tt-slot-time">{format12(slot.start)}<span aria-hidden="true">–</span><span className="sr-only"> to </span>{format12(slot.end)}</span>
       <span className="tt-slot-main">
-        <span className="tt-slot-subject">{slot.subject}{slot.code && <span className="tt-slot-code"> {slot.code}</span>}</span>
+        <span className="tt-slot-subject" style={slot.change === 'cancelled' ? { textDecoration: 'line-through' } : undefined}>{slot.subject}{slot.code && <span className="tt-slot-code"> {slot.code}</span>}</span>
         <span className="tt-slot-meta">
           <span className="tt-kind">{KIND_LABEL[slot.kind]}</span>
           {slot.room && <span><MapPin size={12} aria-hidden="true" /> {slot.room}</span>}
@@ -48,7 +52,8 @@ function SlotLine({ slot, state, clash }: { slot: TimetableSlot; state?: 'done' 
           {clash && <span className="tt-clash"><TriangleAlert size={12} aria-hidden="true" /> Overlaps another class</span>}
         </span>
       </span>
-      {state === 'now' && <span className="badge badge-accent">Now</span>}
+      {slot.change && <span className={`badge ${slot.change === 'cancelled' ? 'badge-danger' : 'badge-warm'}`}>{CHANGE_LABEL[slot.change]}</span>}
+      {state === 'now' && slot.change !== 'cancelled' && <span className="badge badge-accent">Now</span>}
     </li>
   );
 }
@@ -64,6 +69,7 @@ function NoClassesYet() {
 /** Today's classes, marked done / now / later. */
 export function TodayView() {
   const [slots] = useTimetable();
+  const [changes] = useClassChanges();
   const now = useNow();
   const clashIds = useMemo(() => new Set(detectClashes(slots).flat()), [slots]);
   if (!now) return <div className="skeleton" style={{ height: 180 }} aria-hidden="true" />;
@@ -71,8 +77,9 @@ export function TodayView() {
 
   const today = isoDay(now);
   const minute = now.getHours() * 60 + now.getMinutes();
-  const list = slotsForDay(slots, today);
-  const tomorrow = slotsForDay(slots, (today % 7) + 1);
+  const ymd = localYmd(now);
+  const list = classesOn(slots, changes, ymd);
+  const tomorrow = classesOn(slots, changes, addDays(ymd, 1)).filter(slot => slot.change !== 'cancelled');
 
   return (
     <div className="stack">
@@ -92,6 +99,7 @@ export function TodayView() {
           </ol>
         )}
       </section>
+      <ClassChanges />
     </div>
   );
 }

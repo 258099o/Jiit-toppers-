@@ -1,0 +1,17 @@
+/* Contact page. Shared rules live in app/globals.css. */
+
+/* Contact */
+.owner-avatar .oa-figure { animation: oa-breathe 4.5s ease-in-out infinite; }
+.owner-avatar .oa-head { transform-box: fill-box; transform-origin: 50% 100%; transition: transform 300ms ease; }
+.owner-avatar .oa-eyes { transform-box: fill-box; transform-origin: center; animation: oa-blink 5.2s infinite; }
+.owner-avatar .oa-glint { animation: oa-glint 6s ease-in-out infinite; }
+.contact-card:hover .owner-avatar .oa-head { transform: rotate(-4deg); }
+@keyframes oa-breathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes oa-blink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@media (prefers-reduced-motion: reduce) {
+  .owner-avatar .oa-figure, .owner-avatar .oa-eyes, .owner-avatar .oa-glint { animation: none; }
+  .owner-avatar .oa-head { transition: none; }
+  .contact-card:hover .owner-avatar .oa-head { transform: none; }
+}
+.contact-link .small { overflow-wrap: anywhere; }
+.contact-quick { display: grid; gap: 4px; text-decoration: none; color: inherit; }

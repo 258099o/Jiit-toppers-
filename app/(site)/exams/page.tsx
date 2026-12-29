@@ -1,3 +1,5 @@
+import '@/components/study/workbench.css';
+import '@/components/study/study.css';
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site/seo';
 import { CalendarClock, CalendarDays, Download, Sparkles, Timer } from 'lucide-react';

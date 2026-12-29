@@ -1,7 +1,6 @@
 import { expect } from '@playwright/test';
-import { db, expectNoSideScroll, signIn, test, watchForErrors } from './helpers.mjs';
+import { ADMIN, db, expectNoSideScroll, signIn, signInAsAdmin, test, watchForErrors } from './helpers.mjs';
 
-const ADMIN = 'e2e-admin@mail.jiit.ac.in';
 test.afterAll(() => db.$disconnect());
 
 test('a new student sets up once and lands on their own subjects, exams and questions', async ({ page }, info) => {
@@ -63,7 +62,7 @@ test('an admin makes a student a contributor, whose links are then listed at onc
   expect((await page.request.patch(`/api/admin/people/${student.id}`, { headers: { origin }, data: { role: 'ADMIN' } })).status()).toBe(403);
 
   const admin = await browser.newPage();
-  await signIn(admin, ADMIN, '/admin?tab=people');
+  await signInAsAdmin(admin, '/admin?tab=people');
   await admin.getByLabel('Find a person').fill(email);
   const role = admin.getByLabel(`Role of ${email}`);
   await role.selectOption('CONTRIBUTOR');

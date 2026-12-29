@@ -14,13 +14,16 @@ export type RecordSubject = { code: string; name: string; credits: number | null
 export const JIIT_RECORD_KEY = 'jiit-toppers:jiit-record:v1';
 const EVENT = 'jiit-toppers:jiit-record-changed';
 
+/** Set when the student imported this part themselves; missing when it came from JIIT over their own session. */
+type Imported = { source?: 'import' };
+
 export type JiitRecord = {
   name?: string;
   enrollmentNo?: string;
-  attendance?: { semesterCode: string; styNumber?: string; savedAt: string; subjects: SubjectAttendance[] };
-  exams?: { semesterCode: string; savedAt: string; events: { name: string; slots: ExamSlot[] }[] };
-  marks?: { semesterCode: string; savedAt: string; rows: ExamMarkRow[] };
-  results?: { savedAt: string; semesters: SemesterGrade[] };
+  attendance?: { semesterCode: string; styNumber?: string; savedAt: string; subjects: SubjectAttendance[] } & Imported;
+  exams?: { semesterCode: string; savedAt: string; events: { name: string; slots: ExamSlot[] }[] } & Imported;
+  marks?: { semesterCode: string; savedAt: string; rows: ExamMarkRow[] } & Imported;
+  results?: { savedAt: string; semesters: SemesterGrade[] } & Imported;
   subjects?: { semesterCode: string; savedAt: string; list: RecordSubject[] };
   /** Every published grade card, oldest first: what the grade predictor learns from. */
   gradeCards?: { savedAt: string; semesters: Array<{ code: string; subjects: GradeCardRow[] }> };

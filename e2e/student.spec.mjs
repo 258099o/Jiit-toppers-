@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { db, expectNoSideScroll, signIn, test, watchForErrors } from './helpers.mjs';
+import { db, expectNoSideScroll, signIn, signInAsAdmin, test, watchForErrors } from './helpers.mjs';
 
 const student = info => `e2e-student-${info.project.name}@mail.jiit.ac.in`;
 
@@ -128,7 +128,7 @@ test('a shared link is checked by a moderator, then listed with credit', async (
   await expect(page.getByText('No files match')).toBeVisible();
 
   const moderator = await browser.newPage();
-  await signIn(moderator, 'e2e-admin@mail.jiit.ac.in', '/vault?tab=browse');
+  await signInAsAdmin(moderator, '/vault?tab=browse');
   const row = moderator.locator('.jt-resource-file', { hasText: title });
   await row.getByRole('button', { name: 'Approve' }).click();
   await expect.poll(() => db.resource.count({ where: { title, status: 'APPROVED' } })).toBe(1);
@@ -186,7 +186,7 @@ test('attendance planner gives the right advice', async ({ page }, info) => {
   await expect(page.getByText('Attend the next 8 consecutive classes to reach your target.')).toBeVisible();
 });
 
-const PAGES = ['/', '/dashboard', '/timetable', '/portal', '/academics', '/academics?tab=records', '/exams', '/vault', '/vault?tab=submit', '/vault?tab=library', '/vault/subject/design-and-analysis-of-algorithms', '/vault?tab=browse', '/vault?tab=submit', '/calendar', '/mess', '/rooms', '/campus', '/campus?tab=clubs', '/campus?tab=events', '/campus?tab=hackathons', '/community', '/community/new', '/placements', '/careers', '/hackathons', '/classroom', '/notifications', '/settings', '/account', '/contact', '/privacy', '/changelog', '/status'];
+const PAGES = ['/', '/dashboard', '/timetable', '/portal', '/academics', '/academics?tab=records', '/academics?tab=attendance', '/papers', '/exams', '/vault', '/vault?tab=submit', '/vault?tab=library', '/vault/subject/design-and-analysis-of-algorithms', '/vault?tab=browse', '/vault?tab=submit', '/calendar', '/mess', '/rooms', '/campus', '/campus?tab=clubs', '/campus?tab=events', '/campus?tab=hackathons', '/community', '/community/new', '/placements', '/careers', '/hackathons', '/classroom', '/notifications', '/settings', '/account', '/contact', '/privacy', '/changelog', '/status'];
 
 test('every page opens without errors or sideways scrolling', async ({ page }, info) => {
   test.setTimeout(240_000);

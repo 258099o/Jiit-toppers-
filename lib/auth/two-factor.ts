@@ -5,13 +5,13 @@ import type { NextRequest, NextResponse } from 'next/server';
 import { secureCookieOptions } from '@/lib/auth/cookie-options';
 import { verifySecretArgon2id, verifyTotpCode } from '@/lib/auth/crypto-hardening.mjs';
 import { passIsValid, readSetup, signPass, TWO_FACTOR_COOKIE, TWO_FACTOR_KEY, TWO_FACTOR_PASS_S, type TwoFactorSetup } from '@/lib/auth/two-factor-pass.mjs';
-import { prisma } from '@/lib/prisma';
+import { studentDb } from '@/lib/db/as-student';
 import { limitAccount } from '@/lib/server/ip-throttle';
 
 const signingSecret = () => process.env.NEON_AUTH_COOKIE_SECRET ?? '';
 
 export async function getTwoFactorSetup(userId: string) {
-  const item = await prisma.userSyncItem.findUnique({ where: { userId_key: { userId, key: TWO_FACTOR_KEY } }, select: { value: true } });
+  const item = await studentDb(userId).userSyncItem.findUnique({ where: { userId_key: { userId, key: TWO_FACTOR_KEY } }, select: { value: true } });
   return readSetup(item?.value);
 }
 

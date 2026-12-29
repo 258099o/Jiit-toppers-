@@ -1,24 +1,25 @@
 # JIIT Toppers — Autonomous progress
 
-_Last updated: 2026-12-29, from `main` at `86678c5`_
+_Last updated: 2026-12-29, branch `feat/vault-reader`, merged with `main` at `0e90637`_
 
 ## State now
 
-- **Live:** `main` at `86678c5` (PRs up to 115), deployed 2026-12-29. `/api/health` reports the schema ready, `20261229000200_class_batch` included.
-- **Newest on the live site:** the castle gate opening and new page loader, festival looks and event pages, calendar filters, the faster fort, leather-book subjects, and class batches with shared timetables. Merged is not live: see "Releasing" in `docs/operations.md`.
+- **Live:** `main` with PRs up to 115, deployed 2026-12-29 at 10:34 IST, with `20261229000200_class_batch` applied.
+- **Branch `feat/vault-reader`:** file reader, past papers by exam, damaged addresses answer 404, a dashboard that no longer waits or jumps, private records locked per student in the database, notices about one subject, breadcrumbs, the admin Site health screen, and `docs/google-sign-in.md`.
+- **Two migrations to apply before deploying it:** `20261229000300_student_rows`, then `20261229000400_subject_notices`. Both only add things, and the version now live keeps working with them. See "Releasing" in `docs/operations.md`.
 
 ## Needs the owner
 
 - Add `DATABASE_DIRECT_URL` to the repository's Actions secrets. No nightly backup has succeeded without it.
 - Connect both Drive accounts at `/admin/drive`.
 - Publish the Connect add-on (`docs/connect-add-on.md`) and try it with a real JIIT account.
-- Google client ID and secret in Neon for the direct Google sign-in.
+- Put our Google client in Neon Auth: `docs/google-sign-in.md`.
 - Publish the first announcements, exams, events and clubs at `/admin`. Production has none.
 - Change the passwords that were shared in chat.
 
 ## Not done
 
-- Row-level security policies that hold without the owner role (`docs/security-posture.md`).
+- A database login for the site that is not the owner (`docs/security-posture.md`).
 - Shared Redis: the site runs on per-instance memory, with Postgres for repeat-safe submissions.
 
 ## Earlier run (PR 106)

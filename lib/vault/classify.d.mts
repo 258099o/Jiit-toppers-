@@ -14,5 +14,7 @@ export type Classification = {
 };
 export declare const VAULT_KINDS: readonly VaultKind[];
 export declare const VAULT_KIND_LABEL: Record<VaultKind, string>;
+export declare const VAULT_EXAMS: readonly VaultExam[];
+export declare function examIn(title: string): VaultExam | null;
 export declare const EXAM_LABEL: Record<VaultExam, string>;
 export declare function classifyFile(folders: string[], fileName: string, mimeType?: string): Classification;

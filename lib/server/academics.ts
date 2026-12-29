@@ -1,12 +1,12 @@
 import 'server-only';
 
 import { summarizeAcademics, type AcademicSummary } from '@/lib/academic-summary.mjs';
-import { prisma } from '@/lib/prisma';
+import { studentDb } from '@/lib/db/as-student';
 
 /** Loads and summarises the signed-in student's own records. Returns null if the database is unreachable. */
 export async function loadAcademicSummary(userId: string): Promise<AcademicSummary | null> {
   try {
-    const terms = await prisma.academicTerm.findMany({
+    const terms = await studentDb(userId).academicTerm.findMany({
       where: { userId },
       select: {
         id: true,

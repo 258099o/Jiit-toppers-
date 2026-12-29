@@ -3,6 +3,7 @@ import { constantTimeEqual } from '@/lib/auth/crypto-hardening.mjs';
 import { guard, jsonNoStore, trackApiTiming, withTimeout } from '@/lib/http/api';
 import { cacheDelete, cacheSetJson } from '@/lib/server/cache';
 import { processQueueBatch, type JobHandler } from '@/lib/server/queue';
+import { readJobQueue } from '@/lib/observability/job-queue';
 import { logStructured } from '@/lib/observability/telemetry.mjs';
 
 export const runtime = 'nodejs';
@@ -37,6 +38,12 @@ export async function POST(request: NextRequest) {
     }
 
     const summary = await withTimeout(processQueueBatch(jobHandlers, 20), 8000, 'queue.process');
-    return jsonNoStore({ ok: true, ...summary }, 200);
+    const queue = await readJobQueue();
+    // The queue cannot count these itself when it lives in Redis. Null: they could not be counted.
+    const deadLetterCount = queue?.givenUp ?? null;
+    if (summary.failed > 0 || deadLetterCount !== 0) {
+      logStructured({ level: 'warn', event: 'jobs.need_attention', meta: { failed: summary.failed, remaining: summary.remaining, givenUp: deadLetterCount } });
+    }
+    return jsonNoStore({ ok: true, ...summary, deadLetterCount }, 200);
   });
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { WEATHER_LABEL, WEATHERS } from '../lib/world/sky.mjs';
-import { horizonGlow, lookFor, mixLooks, shaftStrength, softBlur } from '../lib/world/surface.mjs';
+import { gradeFor, horizonGlow, lookFor, mixLooks, shaftStrength, softBlur } from '../lib/world/surface.mjs';
 
 test('snow lies only in live snow, never in a look the visitor can pick', () => {
   assert.equal(lookFor('snow').snow, 1);
@@ -52,4 +52,25 @@ test('the blur spreads shade evenly and leaves flat areas alone', () => {
   assert.equal(dot[8 * 16 + 6], dot[8 * 16 + 10]);
   assert.equal(dot[6 * 16 + 8], dot[8 * 16 + 6]);
   assert.equal(dot[0], 0);
+});
+
+test('the colour grade follows the hour and the weather, a little at a time', () => {
+  const clear = lookFor('clear');
+  const noon = gradeFor(50, clear);
+  assert.ok([...noon.shadows, ...noon.lights].every(v => Math.abs(v) < 1e-9), 'a clear noon keeps the usual tint');
+  const warmth = ({ lights }) => lights[0] - lights[2];
+  assert.ok(warmth(gradeFor(2, clear)) > warmth(noon));
+  assert.ok(warmth(gradeFor(-30, clear)) < warmth(noon));
+  assert.ok(gradeFor(-30, clear).vivid < noon.vivid);
+  assert.ok(warmth(gradeFor(50, lookFor('rain'))) < warmth(noon));
+  assert.ok(warmth(gradeFor(50, lookFor('haze'))) > warmth(noon));
+  for (const weather of Object.keys(WEATHER_LABEL)) {
+    for (let el = -30; el < 60; el += 0.5) {
+      const [a, b] = [gradeFor(el, lookFor(weather)), gradeFor(el + 0.5, lookFor(weather))];
+      [...a.shadows, ...a.lights, a.vivid].forEach((v, i) => {
+        assert.ok(Math.abs(v) < 0.35, `${weather} ${el}`);
+        assert.ok(Math.abs(v - [...b.shadows, ...b.lights, b.vivid][i]) < 0.03, `${weather} jumps at ${el}`);
+      });
+    }
+  }
 });
