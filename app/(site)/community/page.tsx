@@ -8,6 +8,8 @@ import { isModerator } from '@/lib/auth/current-user';
 import { clampPage } from '@/lib/server/params';
 import { listDiscussions, parseCategory, popularTags, type CommunitySort } from '@/lib/server/community';
 import { CATEGORY_LABEL } from '@/lib/site/community';
+import { DISCORD_INVITE } from '@/lib/site/owner';
+import { OwnerIcon } from '@/components/shell/owner-icon';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 
 export const metadata: Metadata = {
@@ -131,6 +133,11 @@ export default async function CommunityPage({ searchParams }: { searchParams: Pr
         </section>
 
         <aside className="stack" aria-label="Community information">
+          <div className="card stack stack-sm">
+            <h2 className="h5">Join us on Discord</h2>
+            <p className="small muted" style={{ margin: 0 }}>Chat with other JIIT students, first years included. Keep questions worth finding again here.</p>
+            <a className="btn btn-primary" href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer"><OwnerIcon name="discord" size={18} /> Open Discord</a>
+          </div>
           {tags.length > 0 && (
             <div className="card stack stack-sm">
               <h2 className="h5">Popular tags</h2>

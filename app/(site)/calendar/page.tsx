@@ -3,8 +3,9 @@ import { CalendarClock, Clock, ExternalLink, Sparkles } from 'lucide-react';
 import { CalendarExplorer } from '@/components/calendar/calendar-explorer';
 import { LongWeekends } from '@/components/calendar/long-weekends';
 import { PageHeader } from '@/components/ui/display';
-import { calendarWithFests, eventForFestival } from '@/lib/calendar/events.mjs';
-import { festivalOn, istYmd, nextFestival } from '@/lib/calendar/festivals.mjs';
+import { countdown, eventDate } from '@/components/events/event-text';
+import { calendarWithFests, upcomingEvent } from '@/lib/calendar/events.mjs';
+import { festivalOn, istYmd } from '@/lib/calendar/festivals.mjs';
 import { dateRange, fullDate, KIND, TERM_LABEL } from '@/lib/calendar/format';
 import {
   calendarEntries,
@@ -32,8 +33,7 @@ export default function AcademicCalendarPage() {
     e => !nowList.some(n => n.start === e.start && n.title === e.title),
   );
   const activeFest = festivalOn(today);
-  const nextFest = nextFestival(today);
-  const nextFestPage = nextFest ? eventForFestival(nextFest.festival.key) : null;
+  const next = upcomingEvent(today);
 
   return (
     <div className="container stack stack-lg">
@@ -49,6 +49,7 @@ export default function AcademicCalendarPage() {
         everything={calendarWithFests()}
         source={JIIT_CALENDAR_SOURCE}
         festival={activeFest ? { name: activeFest.name, wish: activeFest.greeting } : null}
+        nextFest={next?.date ? { name: next.event.name, href: `/events/${next.event.slug}`, when: countdown(next.date, today), date: eventDate(next.date) } : null}
       />
 
       {/* Highlights: Right now / Coming up + Long weekends */}
@@ -62,7 +63,7 @@ export default function AcademicCalendarPage() {
           </div>
 
           {nowList.length > 0 && (
-            <div className="cal-now-box stack stack-sm">
+            <div className="cal-now-box cal-now-today stack stack-sm">
               <span className="cal-subhead">Happening today</span>
               <ul className="cal-event-list">
                 {nowList.map(entry => {
@@ -126,12 +127,11 @@ export default function AcademicCalendarPage() {
             )}
           </div>
 
-          {nextFest && (
+          {next?.date && (
             <div className="cal-fest-note">
               <Sparkles size={15} aria-hidden="true" />
               <span>
-                Next campus celebration: <strong>{nextFestPage ? <Link href={`/events/${nextFestPage.slug}`}>{nextFest.festival.name}</Link> : nextFest.festival.name}</strong> on {fullDate(nextFest.date)} (in{' '}
-                {daysBetween(today, nextFest.date)} days). <Link href="/events">All fests and festivals</Link>
+                Next fest or festival: <strong><Link href={`/events/${next.event.slug}`}>{next.event.name}</Link></strong>, {eventDate(next.date)} ({countdown(next.date, today).toLowerCase()}). <Link href="/events">All fests and festivals</Link>
               </span>
             </div>
           )}

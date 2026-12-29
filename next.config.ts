@@ -48,6 +48,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // The opening screen's pictures: kept for a month, so later visits open at once.
+        source: '/intro/:file',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000' }],
+      },
+      {
         // The service worker must always be fresh so updates reach installed apps.
         source: '/sw.js',
         headers: [

@@ -21,6 +21,7 @@ import { ClassroomProvider } from '@/components/classroom/classroom-provider';
 import { classroomConfig } from '@/lib/server/classroom';
 import type { ClassroomAvailability } from '@/lib/classroom/client-resource.mjs';
 import { FestivalGreeting } from '@/components/shell/festival-greeting';
+import '@/components/shell/phone.css';
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();

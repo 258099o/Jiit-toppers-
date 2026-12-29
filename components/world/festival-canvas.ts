@@ -15,8 +15,9 @@ type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number, t: number, nig
 /**
  * Space kept clear above and below: the site header and the phone tab bar, or nothing inside a panel.
  * `beside`: something stands in the middle of the floor (Topper, on phones), so keep to its two sides.
+ * `panel`: inside a card, where words fill the middle on a phone.
  */
-type Frame = { top: number; bottom: number; beside?: boolean };
+type Frame = { top: number; bottom: number; beside?: boolean; panel?: boolean };
 type Sprite = HTMLCanvasElement;
 
 export type FestivalCanvas = {
@@ -373,6 +374,63 @@ function pennants(colours: string[], frame: Frame): Draw {
   };
 }
 
+// ------------------------------------------------------------------ marigold garlands and a full moon
+function garlands(frame: Frame): Draw {
+  const flower = (light: string, dark: string) => sprite(40, 40, ctx => {
+    for (const [r, n, c] of [[14, 11, dark], [9, 8, light], [4, 5, dark]] as const) {
+      ctx.fillStyle = c;
+      for (let i = 0; i < n; i += 1) {
+        const a = (i / n) * TAU;
+        ctx.beginPath();
+        ctx.arc(20 + Math.cos(a) * r, 20 + Math.sin(a) * r, 5.5, 0, TAU);
+        ctx.fill();
+      }
+    }
+  });
+  const flowers = [flower('#ffb01f', '#ee7d00'), flower('#ffd34a', '#f2a100')];
+  return (ctx, w, h, t, night) => {
+    const small = w < 720;
+    const size = small ? 15 : 19;
+    ctx.globalAlpha = night ? 0.92 : 1;
+    eachOnString(w, frame.top, small ? 11 : 14, (x, y, i) => stamp(ctx, flowers[i % 2], x, y, size));
+    // Strands hang where the garland is tied up, longest at the sides.
+    const ties = small ? 2 : 4;
+    for (let s = 0; s <= ties; s += 1) {
+      const x = Math.min(w - size, Math.max(size, (s / ties) * w));
+      const beads = Math.round((s === 0 || s === ties ? 0.3 : 0.07) * h / (size * 0.72));
+      for (let i = 1; i <= beads; i += 1) {
+        stamp(ctx, flowers[i % 2], x + Math.sin(t * 1.1 + s * 2) * i * 0.35, frame.top + i * size * 0.72, size * (i === beads ? 1.5 : 0.9));
+      }
+    }
+  };
+}
+
+/** Guru Nanak Jayanti falls on the full moon of Kartik. Only after dark. */
+function fullMoon(frame: Frame): Draw {
+  const halo = soft('rgba(255,226,160,0.7)');
+  const disc = sprite(120, 120, ctx => {
+    ctx.fillStyle = '#fbeec4';
+    ctx.beginPath();
+    ctx.arc(60, 60, 56, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(190,160,100,0.28)';
+    for (const [x, y, r] of [[42, 44, 13], [74, 38, 8], [70, 74, 16], [38, 80, 7]] as const) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.fill();
+    }
+  });
+  return (ctx, w, h, t, night) => {
+    if (!night || (frame.panel && w < 720)) return;
+    const size = w < 720 ? 52 : 84;
+    const x = w * (w < 720 ? 0.8 : 0.84);
+    ctx.globalAlpha = 0.55 + 0.05 * Math.sin(t * 0.8);
+    stamp(ctx, halo, x, h * 0.27, size * 2.6);
+    ctx.globalAlpha = 1;
+    stamp(ctx, disc, x, h * 0.27, size);
+  };
+}
+
 // ------------------------------------------------------------------ diyas along the foot of the page
 function diyas(motes: number, frame: Frame): Draw {
   const lamp = sprite(72, 40, ctx => {
@@ -659,6 +717,7 @@ function layersFor(look: FestivalLook, low: boolean, area: number, frame: Frame)
     case 'diyas': return [diyas(some(26), frame)];
     case 'eid': return [crescentLanterns(frame)];
     case 'confetti': return [balloons(low ? 5 : 9, some(70))];
+    case 'gurpurab': return [fullMoon(frame), petals(some(22)), diyas(some(14), frame), garlands(frame)];
     default: return [lightString(WARM, frame)];
   }
 }
@@ -719,7 +778,7 @@ export function startFestivalCanvas(canvas: HTMLCanvasElement, options: { look: 
     const narrow = w < 720;
     // A phone sees only the top of the panel, so its floor is where Topper stands, not the panel's foot.
     const floor = options.panel && narrow ? options.floor?.() ?? null : null;
-    const edge: Frame = options.panel ? { top: 12, bottom: floor === null ? 0 : Math.max(0, h - floor), beside: floor !== null } : { top: narrow ? 64 : 86, bottom: narrow ? 74 : 0 };
+    const edge: Frame = options.panel ? { top: 12, bottom: floor === null ? 0 : Math.max(0, h - floor), beside: floor !== null, panel: true } : { top: narrow ? 64 : 86, bottom: narrow ? 74 : 0 };
     layers = w && h ? layersFor(options.look, options.low, w * h, edge) : [];
     if (still && !paused) paint(STILL_AT);
     sync();
