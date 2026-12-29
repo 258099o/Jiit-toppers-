@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { db, expectNoSideScroll, signIn, test, watchForErrors } from './helpers.mjs';
+import { db, expectNoSideScroll, signIn, signInAsAdmin, test, watchForErrors } from './helpers.mjs';
 
 const mail = (name, info) => `e2e-${name}-${info.project.name}@mail.jiit.ac.in`;
 const field = (page, name) => page.getByLabel(name, { exact: true });
@@ -208,7 +208,7 @@ test('a reply is marked helpful, reported, and hidden with a reason its author c
   await expect.poll(() => db.discussionReport.count({ where: { replyId: reply.id } })).toBe(1);
 
   const admin = await browser.newPage();
-  await signIn(admin, 'e2e-admin@mail.jiit.ac.in', '/admin?tab=reports');
+  await signInAsAdmin(admin, '/admin?tab=reports');
   const row = admin.getByRole('listitem').filter({ hasText: 'This is off topic.' }).filter({ hasText: 'Try the library copy first.' });
   await row.getByRole('button', { name: 'Hide content' }).click();
   await admin.getByRole('dialog').getByRole('textbox').fill('Off topic');

@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
 import { rendersPerRequest } from '../lib/http/csp.mjs';
-import { db, signIn, test } from './helpers.mjs';
+import { db, signInAsAdmin, test } from './helpers.mjs';
 
-const ADMIN = 'e2e-admin@mail.jiit.ac.in';
 test.afterAll(() => db.$disconnect());
 
 /** Everything the policy stops, in the page itself and in its workers and frames. */
@@ -25,10 +24,10 @@ test('pages with a nonce are not built ahead of time', () => {
 test('every page runs under the enforced policy', async ({ page }) => {
   test.setTimeout(240_000);
   const blocked = await watchPolicy(page);
-  await signIn(page, ADMIN, '/dashboard');
+  await signInAsAdmin(page, '/dashboard');
   const paths = [
     '/', '/academics', '/account', '/admin', '/admin/drive', '/calendar', '/campus', '/careers', '/classroom', '/community', '/community/new',
-    '/dashboard', '/events', '/exams', '/hackathons', '/mess', '/notifications', '/placements', '/portal', '/rooms', '/settings', '/status', '/timetable',
+    '/dashboard', '/events', '/exams', '/hackathons', '/mess', '/notifications', '/papers', '/placements', '/portal', '/rooms', '/settings', '/status', '/timetable',
     '/vault', '/vault/subject/data-structures', '/events/no-such-fest', '/changelog', '/contact', '/offline', '/privacy', '/no-such-page',
   ];
   const nonces = new Set();
@@ -52,7 +51,7 @@ test('every page runs under the enforced policy', async ({ page }) => {
 });
 
 test('an injected script does not run, and the files the site shows do', async ({ page }) => {
-  await signIn(page, ADMIN, '/dashboard');
+  await signInAsAdmin(page, '/dashboard');
   const blocked = await watchPolicy(page);
   await page.goto('/vault');
   await page.evaluate(() => {

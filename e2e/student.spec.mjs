@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { db, expectNoSideScroll, signIn, test, watchForErrors } from './helpers.mjs';
+import { db, expectNoSideScroll, signIn, signInAsAdmin, test, watchForErrors } from './helpers.mjs';
 
 const student = info => `e2e-student-${info.project.name}@mail.jiit.ac.in`;
 
@@ -128,7 +128,7 @@ test('a shared link is checked by a moderator, then listed with credit', async (
   await expect(page.getByText('No files match')).toBeVisible();
 
   const moderator = await browser.newPage();
-  await signIn(moderator, 'e2e-admin@mail.jiit.ac.in', '/vault?tab=browse');
+  await signInAsAdmin(moderator, '/vault?tab=browse');
   const row = moderator.locator('.jt-resource-file', { hasText: title });
   await row.getByRole('button', { name: 'Approve' }).click();
   await expect.poll(() => db.resource.count({ where: { title, status: 'APPROVED' } })).toBe(1);

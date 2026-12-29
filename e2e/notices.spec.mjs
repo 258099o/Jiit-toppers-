@@ -1,7 +1,6 @@
 import { expect } from '@playwright/test';
-import { db, expectNoSideScroll, signIn, test, watchForErrors } from './helpers.mjs';
+import { db, expectNoSideScroll, signIn, signInAsAdmin, test, watchForErrors } from './helpers.mjs';
 
-const ADMIN = 'e2e-admin@mail.jiit.ac.in';
 test.afterAll(() => db.$disconnect());
 
 test('a notice about one subject reaches the students who take it', async ({ page, browser }, info) => {
@@ -19,7 +18,7 @@ test('a notice about one subject reaches the students who take it', async ({ pag
 
   // Published through the form an admin uses.
   const admin = await browser.newPage();
-  await signIn(admin, ADMIN, '/admin?tab=announcements');
+  await signInAsAdmin(admin, '/admin?tab=announcements');
   const panel = admin.getByRole('tabpanel', { name: /Announcements/ });
   await panel.getByRole('button', { name: /announcement/i }).first().click();
   await admin.getByLabel('Title').fill(title);
