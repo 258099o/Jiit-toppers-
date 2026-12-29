@@ -5,6 +5,4 @@ export type IdempotencyStore = {
   finish(key: string, token: string, answer: { requestHash: string; status: number; body: unknown }, ttlSeconds: number): Promise<boolean>;
   release(key: string, token: string): Promise<void>;
 };
-export declare const LOCK_TTL_SECONDS: number;
-export declare const REPLAY_TTL_SECONDS: number;
 export declare function runOnce(options: { store: IdempotencyStore; key: string; token: string; requestHash: string; run: () => Promise<{ status: number; body: unknown }> }): Promise<IdempotencyAnswer>;
