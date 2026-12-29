@@ -33,11 +33,12 @@ import { classroomConfig } from '@/lib/server/classroom';
 import { ProgressRing, Stat, formatDate, timeAgo } from '@/components/ui/display';
 import { Reveal } from '@/components/ui/motion';
 import { getViewer, toShellViewer } from '@/lib/auth/viewer';
+import { asStudent } from '@/lib/db/as-student';
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
 import { loadAcademicSummary } from '@/lib/server/academics';
 import { loadVaultIndex } from '@/lib/server/vault-index';
 import { VAULT_KIND_LABEL } from '@/lib/vault/classify.mjs';
-import { findSubjects, newFiles, recommend, subjectCards } from '@/lib/vault/query.mjs';
+import { findSubjects, isAboutSubject, newFiles, recommend, subjectCards } from '@/lib/vault/query.mjs';
 import { quickActions } from '@/lib/site/nav';
 import { branchByCode } from '@/lib/study/branches.mjs';
 import { DASHBOARD_WIDGETS } from '@/lib/validation/platform.mjs';
@@ -75,34 +76,43 @@ async function safe<T>(query: () => Promise<T>, fallback: T): Promise<T> {
   }
 }
 
+const loadNotices = () => prisma.announcement.findMany({ where: { status: 'PUBLISHED' }, orderBy: { publishedAt: 'desc' }, take: 30, select: { id: true, title: true, subjectLabel: true, publishedAt: true } });
+
+/** The parts of this page only this student may see. */
+function loadOwn(userId: string) {
+  return asStudent(userId, async tx => ({
+    preference: await tx.userPreference.findUnique({ where: { userId }, select: { dashboardWidgets: true } }),
+    statuses: await tx.jobApplication.groupBy({ by: ['status'], where: { userId }, _count: { _all: true } }),
+    nextDeadline: await tx.jobApplication.findFirst({
+      where: { userId, deadline: { gte: new Date() }, status: { notIn: ['REJECTED', 'WITHDRAWN', 'OFFER'] } },
+      orderBy: { deadline: 'asc' },
+      select: { company: true, role: true, deadline: true },
+    }),
+    unread: await tx.notification.count({ where: { userId, readAt: null } }),
+  }));
+}
+
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ classroom?: string }> }) {
   const [viewer, { classroom }, menus] = await Promise.all([getViewer(), searchParams, loadMessMenus(weekStartOf())]);
   const user = viewer.user;
 
-  const [preference, summary, applicationStatusCounts, nextDeadline, myThreads, unread, announcements] = user
+  const [own, summary, myThreads, notices] = user
     ? await Promise.all([
-      safe(() => prisma.userPreference.findUnique({ where: { userId: user.id }, select: { dashboardWidgets: true } }), null),
+      safe(() => loadOwn(user.id), null),
       loadAcademicSummary(user.id),
-      safe(() => prisma.jobApplication.groupBy({ by: ['status'], where: { userId: user.id }, _count: { _all: true } }), []),
-      safe(() => prisma.jobApplication.findFirst({
-        where: {
-          userId: user.id,
-          deadline: { gte: new Date() },
-          status: { notIn: ['REJECTED', 'WITHDRAWN', 'OFFER'] },
-        },
-        orderBy: { deadline: 'asc' },
-        select: { company: true, role: true, deadline: true },
-      }), null),
       safe(() => prisma.discussion.findMany({ where: { authorId: user.id }, orderBy: { lastActivityAt: 'desc' }, take: 3, select: { id: true, title: true, lastActivityAt: true, _count: { select: { replies: true } }, acceptedReplyId: true } }), []),
-      safe(() => prisma.notification.count({ where: { userId: user.id, readAt: null } }), 0),
-      safe(() => prisma.announcement.findMany({ where: { status: 'PUBLISHED' }, orderBy: { publishedAt: 'desc' }, take: 3, select: { id: true, title: true, publishedAt: true, trust: true } }), []),
+      safe(() => loadNotices(), []),
     ])
-    : [null, null, [], null, [], 0, await safe(() => prisma.announcement.findMany({ where: { status: 'PUBLISHED' }, orderBy: { publishedAt: 'desc' }, take: 3, select: { id: true, title: true, publishedAt: true, trust: true } }), [])];
+    : [null, null, [], await safe(() => loadNotices(), [])];
+
+  const { preference = null, statuses: applicationStatusCounts = [], nextDeadline = null, unread = 0 } = own ?? {};
 
   const semester = user?.currentSemester ?? null;
   const branch = user?.branch?.code ?? null;
   const vault = semester ? await safe(async () => (await loadVaultIndex()).items, []) : [];
   const subjects = findSubjects(subjectCards(vault), { semester, branch });
+  // Notices for everyone, and those about this student's own subjects.
+  const announcements = notices.filter(notice => !notice.subjectLabel || subjects.some(subject => isAboutSubject(notice.subjectLabel, subject))).slice(0, 3);
   const fresh = semester ? newFiles(vault, { semester, branch }) : [];
   const files = fresh.length ? fresh : recommend(vault, { semester, branch, limit: 5 });
 

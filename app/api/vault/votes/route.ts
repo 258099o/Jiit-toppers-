@@ -1,6 +1,7 @@
 import { type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
+import { studentDb } from '@/lib/db/as-student';
 import { prisma } from '@/lib/prisma';
 import { loadVaultIndex } from '@/lib/server/vault-index';
 
@@ -20,8 +21,8 @@ export async function PUT(request: NextRequest) {
     const item = (await loadVaultIndex()).items.find(entry => entry.id === id);
     if (!item) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
     const key = { userId: auth.user.id, itemId: id };
-    if (helpful) await prisma.vaultVote.createMany({ data: [key], skipDuplicates: true });
-    else await prisma.vaultVote.deleteMany({ where: key });
+    if (helpful) await studentDb(auth.user.id).vaultVote.createMany({ data: [key], skipDuplicates: true });
+    else await studentDb(auth.user.id).vaultVote.deleteMany({ where: key });
     const count = await prisma.vaultVote.count({ where: { itemId: id } });
     item.helpful = count;
     return jsonNoStore({ helpful: count, voted: helpful });

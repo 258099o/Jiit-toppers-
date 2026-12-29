@@ -1,7 +1,7 @@
 import { after, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { guard, jsonNoStore, trackApiTiming } from '@/lib/http/api';
-import { prisma } from '@/lib/prisma';
+import { studentDb } from '@/lib/db/as-student';
 import { refreshStaleFolder } from '@/lib/server/vault-drive';
 import { loadVaultIndex } from '@/lib/server/vault-index';
 import { BRANCH_CODES } from '@/lib/study/branches.mjs';
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
     const suggested = suggest ? recommend(index.items, { semester: params.semester ?? auth.user.currentSemester, branch: params.branch ?? auth.user.branch?.code, opened }) : [];
     const shown = [...result.items, ...suggested].map(item => item.id);
     const voted = shown.length
-      ? await prisma.vaultVote.findMany({ where: { userId: auth.user.id, itemId: { in: shown } }, select: { itemId: true } }).catch(() => [])
+      ? await studentDb(auth.user.id).vaultVote.findMany({ where: { userId: auth.user.id, itemId: { in: shown } }, select: { itemId: true } }).catch(() => [])
       : [];
     after(() => refreshStaleFolder().catch(() => undefined));
     return jsonNoStore({ ...result, suggested, voted: voted.map(vote => vote.itemId), complete: index.complete, libraryTotal: index.items.length });
