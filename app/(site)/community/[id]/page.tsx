@@ -9,6 +9,7 @@ import { Avatar, EmptyState, formatDate, timeAgo } from '@/components/ui/display
 import { isModerator } from '@/lib/auth/current-user';
 import { getViewer } from '@/lib/auth/viewer';
 import { excerpt, orderReplies, replyIdOf, replyVoteId } from '@/lib/community/votes.mjs';
+import { replyVoteTotals } from '@/lib/community/vote-totals';
 import { studentDb } from '@/lib/db/as-student';
 import { prisma } from '@/lib/prisma';
 import { getDiscussion } from '@/lib/server/community';
@@ -30,11 +31,11 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 async function loadVotes(replyIds: string[], userId: string | null) {
   const itemId = { in: replyIds.map(replyVoteId) };
   const read = (rows: { itemId: string }[]) => rows.flatMap(row => replyIdOf(row.itemId) ?? []);
-  const [totals, own] = replyIds.length ? await Promise.all([
-    prisma.vaultVote.groupBy({ by: ['itemId'], where: { itemId }, _count: { _all: true } }).catch(() => []),
+  const [counts, own] = replyIds.length ? await Promise.all([
+    replyVoteTotals(replyIds).catch(() => new Map<string, number>()),
     userId ? studentDb(userId).vaultVote.findMany({ where: { userId, itemId }, select: { itemId: true } }).catch(() => []) : [],
-  ]) : [[], []];
-  return { counts: new Map(totals.map(row => [replyIdOf(row.itemId) ?? '', row._count._all])), mine: new Set(read(own)) };
+  ]) : [new Map<string, number>(), []];
+  return { counts, mine: new Set(read(own)) };
 }
 
 function RoleBadge({ role }: { role: string }) {

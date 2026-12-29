@@ -1,5 +1,6 @@
 import { type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { replyVoteTotals } from '@/lib/community/vote-totals';
 import { replyVoteId } from '@/lib/community/votes.mjs';
 import { studentDb } from '@/lib/db/as-student';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
@@ -28,7 +29,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const key = { userId: auth.user.id, itemId: replyVoteId(id) };
     if (parsed.data.helpful) await studentDb(auth.user.id).vaultVote.createMany({ data: [key], skipDuplicates: true });
     else await studentDb(auth.user.id).vaultVote.deleteMany({ where: key });
-    const count = await prisma.vaultVote.count({ where: { itemId: key.itemId } });
+    const count = (await replyVoteTotals([id])).get(id) ?? 0;
     return jsonNoStore({ helpful: count, voted: parsed.data.helpful });
   } catch {
     return databaseUnavailable();
