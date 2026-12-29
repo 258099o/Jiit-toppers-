@@ -69,7 +69,7 @@ export function PortalConnect() {
       </section>
 
       <aside className="portal-trust stack" aria-label="How this works">
-        <h3 className="h5 row"><ShieldCheck size={18} aria-hidden="true" /> How this works</h3>
+        <h3 className="h4 row"><ShieldCheck size={18} aria-hidden="true" /> How this works</h3>
         <ol className="portal-steps">
           <li><strong>You sign in to JIIT, not to us.</strong> Google sign-in happens on JIIT’s own portal. This site never sees your Google account or any password.</li>
           <li><strong>The bookmark only copies your session.</strong> It reads the session the portal just gave you and opens My JIIT with it in the link’s #part, which browsers never send to servers.</li>

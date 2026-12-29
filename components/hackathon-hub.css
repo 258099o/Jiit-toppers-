@@ -73,7 +73,7 @@
   border: 1px solid var(--brass-edge);
   background: linear-gradient(180deg, var(--brass-1), var(--brass-2));
   color: #2a1d05;
-  font-family: var(--font-head);
+  font-family: var(--font-sans);
   font-size: 0.86rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -96,7 +96,7 @@
   border: 1px solid var(--stone-line);
   background: var(--surface);
   color: var(--ink);
-  font-family: var(--font-head);
+  font-family: var(--font-sans);
   font-size: 0.84rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -802,7 +802,7 @@
   border: 1px solid var(--banner-deep);
   background: linear-gradient(180deg, #932a39, #6a1621);
   color: #fbf1da;
-  font-family: var(--font-head);
+  font-family: var(--font-sans);
   font-size: 0.8rem;
   font-weight: 700;
   text-decoration: none;
@@ -927,7 +927,7 @@
   border: 1px solid var(--brass-edge);
   background: linear-gradient(180deg, var(--brass-1), var(--brass-2));
   color: #2a1d05;
-  font-family: var(--font-head);
+  font-family: var(--font-sans);
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;

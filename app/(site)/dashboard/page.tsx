@@ -18,7 +18,6 @@ import { CustomizeDashboard, type WidgetMeta } from '@/components/dashboard/cust
 import { LocalExamsWidget, LocalTasksWidget } from '@/components/dashboard/local-widgets';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { TodayBoard } from '@/components/today/today-board';
-import { GetAndroidApp } from '@/components/shell/app-install';
 import { loadMessMenus } from '@/lib/server/mess';
 import { weekStartOf } from '@/lib/mess/mess.mjs';
 import { DailyBrief } from '@/components/automation/daily-brief';
@@ -224,9 +223,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   return (
     <div className="container stack stack-lg">
       <div className="tb-hello">
-        <p className="tb-hello-text"><span className="muted">{greeting()},</span> <strong>{firstName ?? 'there'}</strong></p>
+        <p className="tb-hello-text">{firstName ? <><span className="muted">{greeting()},</span> <strong>{firstName}</strong></> : <strong>{greeting()}</strong>}</p>
         <div className="row tb-hello-actions" style={{ gap: 8 }}>
-          <GetAndroidApp compact />
           {user && <CustomizeDashboard widgets={WIDGETS} active={layout} />}
         </div>
       </div>
