@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { inflateRawSync } from 'node:zlib';
-import { ZIP_PATH, addonFiles } from '../scripts/build-connect.mjs';
-import { bookmarkletFor, isAnotherStudent, parseHandoff } from '../lib/portal/handoff.mjs';
+import { join } from 'node:path';
+import { STORES, STORE_FOLDER, ZIP_PATH, addonFiles, storeFiles } from '../scripts/build-connect.mjs';
+import { isAnotherStudent, parseHandoff } from '../lib/portal/handoff.mjs';
 
 const source = name => readFileSync(new URL(`../extension/${name}`, import.meta.url), 'utf8');
 const SITE = 'https://jiit-toppers.vercel.app';
@@ -114,17 +115,14 @@ function portal(store, { wanted = true, port = '6011' } = {}) {
   return { sent, tick: () => tick(), again: () => hear({ type: 'look-again' }) };
 }
 
-test('the add-on brings exactly what the bookmark brings', async () => {
+test('what the add-on brings passes My JIIT’s checks, with every field the portal keeps', async () => {
   const { sent } = portal(signedIn);
   await settle();
-  const viaAddon = parseHandoff(sent.at(-1).handoff);
-  let link = '';
-  runInNewContext(bookmarkletFor(SITE).slice('javascript:'.length), {
-    sessionStorage: { getItem: key => signedIn[key] ?? null }, location: { hostname: 'webportal.jiit.ac.in' }, btoa, unescape, encodeURIComponent, JSON,
-    window: { open: url => { link = url; return {}; } },
+  assert.deepEqual(parseHandoff(sent.at(-1).handoff), {
+    token: jwt, expiresAt: new Date(1_830_000_000 * 1000).toISOString(), instituteId: '11IN1902J000001', instituteLabel: 'JIIT Noida',
+    memberId: 'JIIT2100123', clientId: 'JAYPEE', memberType: 'S', name: 'Aarav Śarmā', enrollmentNo: '9925012100',
+    username: '9925012100', tokenDate: 'Mon Dec 28 2026',
   });
-  assert.deepEqual(viaAddon, parseHandoff(new URL(link).hash));
-  assert.equal(viaAddon.name, 'Aarav Śarmā');
 });
 
 test('it waits for the sign-in to finish, sends once, and stays quiet when not wanted', async () => {
@@ -160,16 +158,33 @@ test('the add-on asks for no more than it needs', () => {
   for (const name of ['background.js', 'portal.js', 'site.js']) assert.doesNotMatch(source(name), /\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|\beval\(|innerHTML/, name);
 });
 
-test('the download holds the add-on as it is in this repository', () => {
-  const zip = readFileSync(ZIP_PATH);
+/** Checks a zip entry by entry against the files it should hold. */
+function assertHolds(path, files) {
+  const zip = readFileSync(path);
   let at = 0;
-  for (const { name, data } of addonFiles()) {
+  for (const { name, data } of files) {
     assert.equal(zip.readUInt32LE(at), 0x04034b50);
     const size = zip.readUInt32LE(at + 18);
     const body = at + 30 + zip.readUInt16LE(at + 26);
     assert.equal(zip.toString('utf8', at + 30, body), name);
     assert.ok(inflateRawSync(zip.subarray(body, body + size)).equals(data), `${name} changed: run node scripts/build-connect.mjs`);
     at = body + size;
+  }
+  assert.equal(zip.readUInt32LE(at), 0x02014b50, 'and nothing else');
+}
+
+test('the download holds the add-on as it is in this repository', () => assertHolds(ZIP_PATH, addonFiles()));
+
+test('each store’s package is current and has only the keys that store knows', () => {
+  for (const store of STORES) {
+    const files = storeFiles(store);
+    assertHolds(join(STORE_FOLDER, `${store}.zip`), files);
+    const manifest = JSON.parse(files.find(file => file.name === 'manifest.json').data);
+    assert.deepEqual(manifest.permissions, ['storage']);
+    assert.deepEqual(manifest.background, store === 'firefox' ? { scripts: ['background.js'] } : { service_worker: 'background.js' });
+    assert.equal('browser_specific_settings' in manifest, store === 'firefox');
+    assert.equal('minimum_chrome_version' in manifest, store !== 'firefox');
+    assert.ok(manifest.description.length <= 132, 'Chrome’s limit');
   }
 });
 

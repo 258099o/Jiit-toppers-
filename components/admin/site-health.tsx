@@ -1,17 +1,28 @@
 import { Activity, Gauge, ScrollText } from 'lucide-react';
 import { EmptyState, Stat, timeAgo } from '@/components/ui/display';
 import { describeAction } from '@/lib/admin/activity.mjs';
-import { getLatencyStats, getRuntimeStats, SLOW_QUERY_MS } from '@/lib/observability/telemetry.mjs';
+import { readFigures } from '@/lib/observability/figures';
+import { readJobQueue } from '@/lib/observability/job-queue';
+import { slowestRoutes } from '@/lib/observability/shared-metrics.mjs';
+import { SLOW_QUERY_MS } from '@/lib/observability/telemetry.mjs';
 import { prisma } from '@/lib/prisma';
 import { serviceChecks } from '@/lib/server/status';
 
 const STATE = { up: ['Working', 'badge badge-success'], down: ['Not working', 'badge badge-warm'], off: ['Not set up', 'badge'] } as const;
 const ms = (value: number) => (value >= 1000 ? `${(value / 1000).toFixed(1)} s` : `${Math.round(value)} ms`);
 
-/** For admins: what the site depends on, how fast this server answers, and what the team has done. */
+const ONE_SERVER = {
+  redis_not_configured: 'Shared figures need Redis, which is not set up.',
+  redis_unavailable: 'Redis is set up but could not be read, so the shared figures are missing.',
+  shared: '',
+} as const;
+
+/** For admins: what the site depends on, how fast it answers, and what the team has done. */
 export async function SiteHealth() {
-  const [{ checks }, activity] = await Promise.all([
+  const [{ checks }, figures, jobs, activity] = await Promise.all([
     serviceChecks(),
+    readFigures(),
+    readJobQueue(),
     prisma.auditEvent.findMany({
       where: { entityType: { not: 'assistant' } },
       orderBy: { createdAt: 'desc' },
@@ -19,9 +30,9 @@ export async function SiteHealth() {
       select: { id: true, action: true, entityType: true, metadata: true, createdAt: true, actor: { select: { name: true, email: true } } },
     }).catch(() => null),
   ]);
-  const speed = getLatencyStats();
-  const { since, failures, cache, database } = getRuntimeStats();
-  const slowest = Object.entries(speed.routes).sort(([, a], [, b]) => b.p95Ms - a.p95Ms).slice(0, 8);
+  const { scope, why, since, answers, failures, cache, database } = figures;
+  const shared = scope === 'shared';
+  const slowest = slowestRoutes(figures.routes);
 
   return (
     <div className="stack">
@@ -39,21 +50,25 @@ export async function SiteHealth() {
 
       <section className="card stack" aria-labelledby="health-speed">
         <div className="widget-head"><h2 id="health-speed"><Gauge size={18} aria-hidden="true" />Speed</h2></div>
-        <p className="small muted">Measured by the server that made this page, which started {timeAgo(new Date(since))}. Vercel runs several and restarts them often, so use this to spot a problem, not as a total.</p>
+        {shared
+          ? <p className="small muted">All servers together, over the last 24 hours. Times are estimates, and a server that stops can lose its last half minute.</p>
+          : <p className="small muted"><strong>One server only:</strong> the one that made this page, which started {timeAgo(new Date(since))}. Vercel runs several and restarts them often, so use this to spot a problem, not as a total. {ONE_SERVER[why]}</p>}
         <div className="health-stats">
-          <Stat label="Usual answer" value={speed.totalCount ? ms(speed.p50Ms) : '—'} hint={`${speed.totalCount} answers timed`} />
-          <Stat label="Slow answer" value={speed.totalCount ? ms(speed.p95Ms) : '—'} hint="1 in 20 is slower" />
-          <Stat label="Slowest" value={speed.totalCount ? ms(speed.p99Ms) : '—'} hint="1 in 100 is slower" />
+          <Stat label="Usual answer" value={answers.count ? ms(answers.p50Ms) : '—'} hint={`${answers.count} answers timed`} />
+          <Stat label="Slow answer" value={answers.count ? ms(answers.p95Ms) : '—'} hint="1 in 20 is slower" />
+          <Stat label="Slowest" value={answers.count ? ms(answers.p99Ms) : '—'} hint="1 in 100 is slower" />
+          <Stat label="Error rate" value={answers.errorPercent === null ? '—' : `${answers.errorPercent}%`} hint={`${answers.errors} answers failed`} />
           <Stat label="Failures" value={failures} hint="Errors and lost database" />
           <Stat label="Database" value={database.count ? ms(database.p95Ms) : '—'} hint={`1 in 20 is slower; ${database.slow} over ${ms(SLOW_QUERY_MS)}`} />
           <Stat label="Cache" value={cache.hitPercent === null ? '—' : `${cache.hitPercent}%`} hint={`of ${cache.reads} reads were ready`} />
+          <Stat label="Background jobs" value={jobs ? jobs.waiting : '—'} hint={jobs ? `waiting; ${jobs.givenUp} failed for good${jobs.scope === 'instance' ? ', on this server' : ''}` : 'The queue could not be read'} />
         </div>
         {slowest.length > 0 && (
           <div className="table-wrap health-table">
             <table className="table">
-              <caption className="sr-only">Slowest addresses on this server</caption>
-              <thead><tr><th scope="col">Address</th><th scope="col" className="num">Times</th><th scope="col" className="num">Usual</th><th scope="col" className="num">Slow</th></tr></thead>
-              <tbody>{slowest.map(([route, stats]) => <tr key={route}><td><code>{route}</code></td><td className="num">{stats.count}</td><td className="num">{ms(stats.p50Ms)}</td><td className="num">{ms(stats.p95Ms)}</td></tr>)}</tbody>
+              <caption className="sr-only">{shared ? 'Slowest addresses in the last 24 hours' : 'Slowest addresses on this server'}</caption>
+              <thead><tr><th scope="col">Address</th><th scope="col" className="num">Times</th><th scope="col" className="num">Usual</th><th scope="col" className="num">Slow</th><th scope="col" className="num">Failed</th></tr></thead>
+              <tbody>{slowest.map(stats => <tr key={stats.route}><td><code>{stats.route}</code></td><td className="num">{stats.count}</td><td className="num">{ms(stats.p50Ms)}</td><td className="num">{ms(stats.p95Ms)}</td><td className="num">{stats.errors}</td></tr>)}</tbody>
             </table>
           </div>
         )}

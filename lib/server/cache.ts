@@ -41,58 +41,43 @@ export async function getCacheHealth(): Promise<'connected' | 'unavailable' | 'm
   return response === 'PONG' ? 'connected' : 'unavailable';
 }
 
-async function redisCommand<T = unknown>(command: (string | number)[]): Promise<T | null> {
-  const cfg = redisConfig();
-  if (!cfg) return null;
-  try {
-    const res = await redisFetch(cfg.url, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(command),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(1500),
-    });
-    const body = (await res.json()) as { result?: T; error?: string };
-    if (body?.error) return null;
-    return body?.result ?? null;
-  } catch {
-    return null;
-  }
-}
+type RedisCommand = (string | number)[];
 
-async function redisSetIfAbsent(key: string, value: unknown, ttlSeconds: number): Promise<boolean> {
+/** Sends to the Upstash REST address and returns its answer. Throws when it cannot be reached or refuses. */
+async function redisRequest<T>(body: RedisCommand | RedisCommand[], { path = '', timeoutMs = 1500, send = redisFetch } = {}): Promise<T> {
   const cfg = redisConfig();
-  if (!cfg) throw new Error('Redis is not configured');
-  const response = await redisFetch(cfg.url, {
+  if (!cfg) throw new Error('Shared Redis is not configured');
+  const response = await send(`${cfg.url}${path}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(['SET', key, JSON.stringify(value), 'EX', ttlSeconds, 'NX']),
+    body: JSON.stringify(body),
     cache: 'no-store',
-    signal: AbortSignal.timeout(1500),
+    signal: AbortSignal.timeout(timeoutMs),
   });
-  if (!response.ok) throw new Error('Distributed cache unavailable');
-  const payload = (await response.json()) as { result?: string | null; error?: string };
-  if (payload.error) throw new Error('Distributed cache command failed');
-  if (payload.result === 'OK') return true;
-  if (payload.result === null) return false;
-  throw new Error('Unexpected Redis SET NX response');
+  return (await response.json()) as T;
 }
 
-async function redisPipeline<T = unknown[]>(commands: (string | number)[][]): Promise<T | null> {
-  const cfg = redisConfig();
-  if (!cfg) return null;
-  try {
-    const res = await redisFetch(`${cfg.url}/pipeline`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(commands),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(1500),
-    });
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
+/** One command. Throws on failure, so the caller never mistakes an outage for an empty answer. */
+async function redisStrict<T>(command: RedisCommand): Promise<T | null> {
+  return (await redisRequest<{ result?: T | null }>(command)).result ?? null;
+}
+
+async function redisCommand<T = unknown>(command: RedisCommand): Promise<T | null> {
+  if (!redisConfig()) return null;
+  try { return await redisStrict<T>(command); } catch { return null; }
+}
+
+async function redisPipeline<T = unknown[]>(commands: RedisCommand[]): Promise<T | null> {
+  if (!redisConfig()) return null;
+  try { return await redisRequest<T>(commands, { path: '/pipeline' }); } catch { return null; }
+}
+
+const metricsFetch = createCircuitProtectedFetch(getCircuitBreaker('upstash-redis-metrics', { failureThreshold: 3, cooldownMs: 60_000 }));
+
+/** Several commands for the site's own figures. Their failures stop only further figures, never the rate limits. */
+export async function metricsRedis(commands: RedisCommand[]): Promise<unknown[]> {
+  const answers = await redisRequest<{ result?: unknown }[]>(commands, { path: '/pipeline', timeoutMs: 2000, send: metricsFetch });
+  return answers.map(answer => answer.result);
 }
 
 function pruneMemoryCache(now = Date.now()) {
@@ -137,20 +122,9 @@ export async function cacheSetJson(key: string, value: unknown, ttlSeconds: numb
 
 /** Reads a JSON value only from the configured shared Redis store. */
 export async function cacheGetJsonStrict<T>(key: string): Promise<T | null> {
-  const cfg = redisConfig();
-  if (!cfg) throw new Error('Shared Redis is not configured');
-  const response = await redisFetch(cfg.url, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(['GET', key]),
-    cache: 'no-store',
-    signal: AbortSignal.timeout(1500),
-  });
-  if (!response.ok) throw new Error('Distributed cache unavailable');
-  const payload = (await response.json()) as { result?: string | null; error?: string };
-  if (payload.error) throw new Error('Distributed cache command failed');
-  if (payload.result == null) return null;
-  try { return JSON.parse(payload.result) as T; } catch { throw new Error('Invalid distributed cache value'); }
+  const result = await redisStrict<string>(['GET', key]);
+  if (result === null) return null;
+  try { return JSON.parse(result) as T; } catch { throw new Error('Invalid distributed cache value'); }
 }
 
 /**
@@ -159,7 +133,7 @@ export async function cacheGetJsonStrict<T>(key: string): Promise<T | null> {
  */
 export async function cacheSetJsonIfAbsent(key: string, value: unknown, ttlSeconds: number): Promise<boolean> {
   const safeTtl = Math.max(1, Math.floor(ttlSeconds));
-  if (redisConfig()) return redisSetIfAbsent(key, value, safeTtl);
+  if (redisConfig()) return (await redisStrict(['SET', key, JSON.stringify(value), 'EX', safeTtl, 'NX'])) === 'OK';
   const now = Date.now();
   const existing = memCache.get(key);
   if (existing && existing.expiresAt > now) return false;
@@ -203,36 +177,10 @@ export async function hitWindow(key: string, windowMs: number): Promise<{ count:
 
 /** Atomically replace a pending claim only while its owner token still matches. */
 export async function cacheSetJsonIfTokenStrict(key: string, token: string, value: unknown, ttlSeconds: number): Promise<boolean> {
-  const cfg = redisConfig();
-  if (!cfg) throw new Error('Shared Redis is not configured');
-  const script = idempotencyClaimSetScript;
-  const response = await redisFetch(cfg.url, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(['EVAL', script, '1', key, token, JSON.stringify(value), String(Math.max(1, Math.floor(ttlSeconds)))]),
-    cache: 'no-store',
-    signal: AbortSignal.timeout(1500),
-  });
-  if (!response.ok) throw new Error('Distributed cache unavailable');
-  const payload = (await response.json()) as { result?: string | number; error?: string };
-  if (payload.error) throw new Error('Distributed cache command failed');
-  return payload.result === 'OK';
+  return (await redisStrict(['EVAL', idempotencyClaimSetScript, '1', key, token, JSON.stringify(value), String(Math.max(1, Math.floor(ttlSeconds)))])) === 'OK';
 }
 
 /** Atomically delete a pending claim only while its owner token still matches. */
 export async function cacheDeleteIfTokenStrict(key: string, token: string): Promise<boolean> {
-  const cfg = redisConfig();
-  if (!cfg) throw new Error('Shared Redis is not configured');
-  const script = idempotencyClaimDeleteScript;
-  const response = await redisFetch(cfg.url, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(['EVAL', script, '1', key, token]),
-    cache: 'no-store',
-    signal: AbortSignal.timeout(1500),
-  });
-  if (!response.ok) throw new Error('Distributed cache unavailable');
-  const payload = (await response.json()) as { result?: number; error?: string };
-  if (payload.error) throw new Error('Distributed cache command failed');
-  return payload.result === 1;
+  return (await redisStrict(['EVAL', idempotencyClaimDeleteScript, '1', key, token])) === 1;
 }

@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
         resources: {
           where: canModerate ? {} : { OR: [
             { status: ResourceStatus.APPROVED },
-            { status: ResourceStatus.PENDING, uploaderId: appUser.user.id },
+            { status: { in: [ResourceStatus.PENDING, ResourceStatus.REJECTED] }, uploaderId: appUser.user.id },
           ] },
           orderBy: { createdAt: 'asc' },
           select: {

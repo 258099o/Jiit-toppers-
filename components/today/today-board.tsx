@@ -9,8 +9,9 @@ import { BatchOffer } from '@/components/timetable/batch-timetable';
 import { ArcReactorAttendance } from '@/components/today/arc-reactor-attendance';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { useJiitRecord, type JiitRecord } from '@/lib/client/jiit-record';
-import { useNow, useTimetable } from '@/components/timetable/use-timetable';
-import { slotsForDay, type TimetableSlot } from '@/lib/timetable/timetable.mjs';
+import { useClassChanges, useNow, useTimetable } from '@/components/timetable/use-timetable';
+import { classesOn } from '@/lib/calendar/class-changes.mjs';
+import { type TimetableSlot } from '@/lib/timetable/timetable.mjs';
 import { mealNow, mealsFor, MEALS, MEAL_LABEL, type Meal, type MessMenuBody } from '@/lib/mess/mess.mjs';
 import { entriesOn } from '@/lib/calendar/jiit-calendar.mjs';
 import { istClock } from '@/lib/home/agenda.mjs';
@@ -316,12 +317,13 @@ function MessCard({ menus, day, today, now }: { menus: Menus; day: number; today
 }
 
 function DayTimeline({ slots, record, day, today, now, offer }: { /** Shown above the empty state: a classmate's timetable to use. */ offer: ReactNode; slots: TimetableSlot[]; record: JiitRecord | null; day: number; today: number; now: Date }) {
-  const list = slotsForDay(slots, day);
   const minute = istClock(now.getTime()).minute;
   // The date of the picked day this week, to check the JIIT calendar for a holiday.
   const offset = day === today ? 0 : today === 7 ? day : day - today;
   const ymd = istClock(now.getTime() + offset * 86_400_000).ymd;
   const off = entriesOn(ymd).find(e => e.kind === 'holiday' || e.kind === 'break');
+  const [changes] = useClassChanges();
+  const list = classesOn(slots, changes, ymd);
   return (
     <div className="tb-card tb-line">
       <div className="tb-card-row">
@@ -350,18 +352,20 @@ function DayTimeline({ slots, record, day, today, now, offer }: { /** Shown abov
       ) : (
         <ol className={`tb-slots${off ? ' is-off' : ''}`}>
           {list.map(slot => {
-            const live = !off && day === today && minute >= toMin(slot.start) && minute < toMin(slot.end);
+            const cancelled = slot.change === 'cancelled';
+            const live = !cancelled && !off && day === today && minute >= toMin(slot.start) && minute < toMin(slot.end);
             const past = !off && day === today && minute >= toMin(slot.end);
-            const att = attendanceFor(record, slot);
+            const att = cancelled ? null : attendanceFor(record, slot);
             return (
               <li key={slot.id} className={`tb-slot kind-${slot.kind}${live ? ' is-live' : ''}${past ? ' is-past' : ''}`}>
                 <div className="tb-slot-top">
                   <span className="tb-slot-time"><Clock size={14} aria-hidden="true" /> {t12(slot.start)} – {t12(slot.end)}</span>
                   <span className="tb-kind">{KIND[slot.kind]}</span>
                   {live && <span className="tb-now">Now</span>}
+                  {slot.change && <span className={`badge ${cancelled ? 'badge-danger' : 'badge-warm'}`}>{cancelled ? 'Cancelled' : slot.change === 'extra' ? 'Extra class' : 'Changed'}</span>}
                   {att && <span className={`tb-att-pill tone-${tone(att.now)}`} title={att.skipDrop !== null ? `Skipping this class takes ${slot.subject} to ${(att.now - att.skipDrop).toFixed(1)}%` : undefined}>{att.now.toFixed(1)}%{att.skipDrop !== null && !past && <span className="tb-skip"> skip: −{att.skipDrop.toFixed(1)}%</span>}</span>}
                 </div>
-                <strong className="tb-slot-subject">{slot.subject}</strong>
+                <strong className="tb-slot-subject" style={cancelled ? { textDecoration: 'line-through' } : undefined}>{slot.subject}</strong>
                 {slot.code && <span className="tb-slot-code">{slot.code}</span>}
                 <div className="tb-slot-meta">
                   {slot.room && <span><MapPin size={13} aria-hidden="true" /> {slot.room}</span>}

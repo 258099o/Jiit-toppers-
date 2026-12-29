@@ -1,11 +1,14 @@
 'use client';
 
 import { SearchX } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '@/components/ui/display';
 import { Button, SearchInput } from '@/components/ui/interactive';
 import { EXAM_LABEL, VAULT_EXAMS, VAULT_KIND_LABEL, type VaultExam, type VaultKind } from '@/lib/vault/classify.mjs';
 import type { SubjectShelf, VaultItem } from '@/lib/vault/query.mjs';
+import { subjectSections } from '@/lib/vault/overview.mjs';
+import styles from './subject-overview.module.css';
 import { VaultFileList } from './file-list';
 import { useDoneFiles, useRecentSubjects } from './use-vault';
 
@@ -21,7 +24,7 @@ function byYear(items: VaultItem[]) {
 }
 
 /** All files of one subject, narrowed by type or name, with what the student has finished. */
-export function SubjectFiles({ shelf, voted, canVote }: { shelf: SubjectShelf; voted: string[]; canVote: boolean }) {
+export function SubjectFiles({ shelf, voted, canVote, notices, shareHref }: { shelf: SubjectShelf; voted: string[]; canVote: boolean; /** How many announcements are shown on the page. */ notices: number; shareHref: string }) {
   // One type at a time, starting with the first; "Every type" is a choice, not the default.
   const [picked, setKind] = useState<VaultKind | 'ALL'>(shelf.groups[0].kind);
   const [query, setQuery] = useState('');
@@ -50,9 +53,36 @@ export function SubjectFiles({ shelf, voted, canVote }: { shelf: SubjectShelf; v
   const done = shelf.groups.reduce((sum, group) => sum + group.items.filter(item => finished.includes(item.id)).length, 0);
   const list = (items: VaultItem[], label: string) => <VaultFileList items={items} queue={queue} voted={voted} canVote={canVote} hideSubject label={label} />;
 
+  const sections = subjectSections(shelf.groups);
+  const missing = sections.some(section => section.count === 0);
+  const files = (count: number) => (count ? `${count} ${count === 1 ? 'file' : 'files'}` : 'None yet');
+  const show = (value: VaultKind) => {
+    setQuery('');
+    setKind(value);
+    document.getElementById('subject-files')?.scrollIntoView({ block: 'start' });
+  };
+
   return (
     <div className="stack stack-lg">
-      <section className="card stack" aria-label="Narrow the files">
+      <section className="card stack stack-sm" aria-labelledby="subject-overview">
+        <h2 className="h4" id="subject-overview">What is here</h2>
+        <ul className={styles.grid}>
+          {sections.map(section => (
+            <li key={section.kind}>
+              {section.count > 0
+                ? <button type="button" className={styles.item} aria-pressed={!searching && picked === section.kind} onClick={() => show(section.kind)}><strong className="small">{VAULT_KIND_LABEL[section.kind]}</strong><span className="tiny muted">{files(section.count)}</span></button>
+                : <div className={`${styles.item} ${styles.empty}`}><span className="small">{VAULT_KIND_LABEL[section.kind]}</span><span className="tiny muted">{files(0)}</span></div>}
+            </li>
+          ))}
+          <li>
+            {notices > 0
+              ? <a className={styles.item} href="#subject-notices"><strong className="small">Announcements</strong><span className="tiny muted">{notices} on this page</span></a>
+              : <div className={`${styles.item} ${styles.empty}`}><span className="small">Announcements</span><span className="tiny muted">None yet</span></div>}
+          </li>
+        </ul>
+        {missing && <p className="small muted">Have something that is missing? <Link href={shareHref}>Share it</Link>. A moderator checks it before it is listed.</p>}
+      </section>
+      <section className="card stack" id="subject-files" aria-label="Narrow the files">
         <div className="picker-steps">
           <label className="field">
             <span className="field-label">Type of file</span>

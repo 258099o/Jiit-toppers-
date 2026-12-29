@@ -7,6 +7,7 @@ import { ROLE_INFO } from '@/lib/auth/roles.mjs';
 import { getViewer } from '@/lib/auth/viewer';
 import { ProfileForm } from './profile-form';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
+import { enrollmentFromEmail } from '@/lib/profile/autofill.mjs';
 import { isCollegeEmail, parseDomains } from '@/lib/auth/college-email.mjs';
 
 export const metadata: Metadata = { title: 'Your profile', robots: { index: false } };
@@ -33,7 +34,7 @@ export default async function AccountPage() {
           </section>
           <section className="card stack" aria-labelledby="profile-title">
             <h2 id="profile-title" className="h4 row"><UserRound size={18} aria-hidden="true" /> Profile details</h2>
-            <ProfileForm initial={{ name: user.name, bio: user.bio, admissionYear: user.admissionYear, currentSemester: user.currentSemester, branchCode: user.branch?.code ?? null, campusCode: user.campus?.code ?? null, batch: user.batch }} />
+            <ProfileForm suggestedEnrolment={enrollmentFromEmail(viewer.email, parseDomains(process.env.NEXT_PUBLIC_COLLEGE_EMAIL_DOMAINS))} initial={{ name: user.name, bio: user.bio, admissionYear: user.admissionYear, currentSemester: user.currentSemester, branchCode: user.branch?.code ?? null, campusCode: user.campus?.code ?? null, batch: user.batch }} />
           </section>
           <div className="grid grid-3">
             <Link href={`/community/u/${user.id}`} className="card card-hover card-link stack stack-sm"><strong className="row">See public profile <ArrowRight size={14} aria-hidden="true" /></strong><span className="small muted">What other students see.</span></Link>

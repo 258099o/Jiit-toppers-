@@ -1,17 +1,19 @@
-name: Production Ops (Backup & Health Rollback Check)
+name: Production Backup & Restore Check
 
 on:
   schedule:
-    - cron: '0 2 * * 0' # Every Sunday 02:00 UTC
+    - cron: '23 2 * * *' # Every day 02:23 UTC
   workflow_dispatch:
-  deployment_status:
 
 permissions:
   contents: read
 
+concurrency:
+  group: production-backup
+  cancel-in-progress: false
+
 jobs:
   db-backup:
-    if: github.event_name != 'deployment_status'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -30,17 +32,46 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v7
-      - name: Run compressed pg_dump backup (when DATABASE_URL secret is configured)
+      - name: Check that the backup can be made and kept private
+        id: ready
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_DIRECT_URL || secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ready=yes
+          if [[ -z "${DATABASE_URL:-}" ]]; then
+            echo "::error::Set DATABASE_DIRECT_URL (preferred) or DATABASE_URL in repository Actions secrets."
+            ready=no
+          fi
+          # Anyone signed in to GitHub can download the artifacts of a public repository.
+          private="$(gh api "repos/$GITHUB_REPOSITORY" --jq .private || echo unknown)"
+          if [[ -z "${BACKUP_PASSPHRASE:-}" ]]; then
+            if [[ "$private" != "true" ]]; then
+              echo "::error::Set BACKUP_PASSPHRASE in repository Actions secrets. This repository is public, so an unencrypted backup would give every student's data to anyone. No backup was made."
+              ready=no
+            fi
+            echo "encrypt=no" >> "$GITHUB_OUTPUT"
+          elif [[ "${#BACKUP_PASSPHRASE}" -lt 20 ]]; then
+            echo "::error::BACKUP_PASSPHRASE must have at least 20 characters. No backup was made."
+            ready=no
+          else
+            echo "encrypt=yes" >> "$GITHUB_OUTPUT"
+          fi
+          [[ "$ready" == "yes" ]]
+      - name: Install the PostgreSQL 17 client
+        run: |
+          # An older client refuses to dump a newer server, and the runner's own can be older.
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl --fail --silent --show-error -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update && sudo apt-get install -y postgresql-client-17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - name: Run compressed pg_dump backup
         env:
           DATABASE_URL: ${{ secrets.DATABASE_DIRECT_URL || secrets.DATABASE_URL }}
           BACKUP_DIR: backups
-        run: |
-          if [[ -z "${DATABASE_URL:-}" ]]; then
-            echo "::error::Set DATABASE_DIRECT_URL (preferred) or DATABASE_URL in repository Actions secrets."
-            exit 1
-          fi
-          sudo apt-get update && sudo apt-get install -y postgresql-client
-          bash scripts/backup-db.sh
+        run: bash scripts/backup-db.sh
       - name: Restore backup into disposable PostgreSQL 17 and verify schema/data
         env:
           PGHOST: 127.0.0.1
@@ -66,6 +97,18 @@ jobs:
             exit 1
           fi
           echo "Restored $TABLE_COUNT public tables and $USER_COUNT application users successfully."
+      - name: Encrypt the backup and check that it opens again
+        if: steps.ready.outputs.encrypt == 'yes'
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          BACKUP_FILE="$(find backups -maxdepth 1 -name 'jiit-toppers-*.dump' -type f -print -quit)"
+          test -n "$BACKUP_FILE"
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output "$BACKUP_FILE.gpg" "$BACKUP_FILE" <<< "$BACKUP_PASSPHRASE"
+          gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 --decrypt --output reopened.dump "$BACKUP_FILE.gpg" <<< "$BACKUP_PASSPHRASE"
+          cmp reopened.dump "$BACKUP_FILE"
+          rm reopened.dump "$BACKUP_FILE" "$BACKUP_FILE.sha256"
+          sha256sum "$BACKUP_FILE.gpg" > "$BACKUP_FILE.gpg.sha256"
       - name: Upload compressed backup artifact (retained 14 days)
         if: success()
         uses: actions/upload-artifact@v7
@@ -73,56 +116,7 @@ jobs:
           name: pg-backup-${{ github.run_id }}
           path: |
             backups/*.dump
+            backups/*.dump.gpg
             backups/*.sha256
           if-no-files-found: error
           retention-days: 14
-
-  post-deploy-health-check:
-    if: github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Verify production /api/health endpoint
-        env:
-          TARGET_URL: ${{ github.event.deployment_status.target_url }}
-        run: |
-          BASE="${TARGET_URL:-https://jiit-toppers.vercel.app}"
-          for attempt in 1 2 3; do
-            STATUS=$(curl -sS -o /dev/null -w "%{http_code}" "${BASE%/}/api/health" || echo "000")
-            echo "Attempt ${attempt}: ${BASE%/}/api/health -> HTTP ${STATUS}"
-            if [[ "$STATUS" == "200" ]]; then
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "::error::Production health check failed after deploy."
-          exit 1
-      - name: Link Vercel project for rollback
-        if: failure() && env.VERCEL_TOKEN != ''
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: |
-          if [[ -z "${VERCEL_ORG_ID:-}" || -z "${VERCEL_PROJECT_ID:-}" ]]; then
-            echo "::error::Set VERCEL_ORG_ID and VERCEL_PROJECT_ID to enable rollback."
-            exit 1
-          fi
-          npx vercel link --yes --project "$VERCEL_PROJECT_ID" --scope "$VERCEL_ORG_ID" --token="$VERCEL_TOKEN"
-      - name: Auto-rollback Vercel on failed health check (when VERCEL_TOKEN secret is set)
-        if: failure()
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: |
-          if [[ -z "${VERCEL_TOKEN:-}" ]]; then
-            echo "VERCEL_TOKEN secret not set; skipping auto-rollback."
-            exit 1
-          fi
-          npx vercel rollback --yes --token="$VERCEL_TOKEN"

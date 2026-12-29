@@ -1,3 +1,4 @@
+import './dashboard.css';
 import type { Metadata } from 'next';
 import { AcademicSnapshot, AttendanceRisk } from '@/components/dashboard/live-snapshot';
 import Link from 'next/link';
@@ -30,11 +31,12 @@ import { DailyBrief } from '@/components/automation/daily-brief';
 import { WeeklySummaryCard } from '@/components/automation/weekly-summary-card';
 import { ClassroomPanel } from '@/components/classroom/classroom-panel';
 import { classroomConfig } from '@/lib/server/classroom';
-import { ProgressRing, Stat, formatDate, timeAgo } from '@/components/ui/display';
+import { Stat, formatDate, timeAgo } from '@/components/ui/display';
 import { Reveal } from '@/components/ui/motion';
 import { getViewer, toShellViewer } from '@/lib/auth/viewer';
 import { asStudent } from '@/lib/db/as-student';
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
+import { loadTypedAttendance } from '@/lib/attendance/typed';
 import { loadAcademicSummary } from '@/lib/server/academics';
 import { loadVaultIndex } from '@/lib/server/vault-index';
 import { VAULT_KIND_LABEL } from '@/lib/vault/classify.mjs';
@@ -50,7 +52,7 @@ type WidgetId = (typeof DASHBOARD_WIDGETS)[number];
 
 const WIDGETS: (WidgetMeta & { id: WidgetId })[] = [
   { id: 'academics', label: 'Academic snapshot', description: 'CGPA, latest SGPA and trend' },
-  { id: 'attendance', label: 'Attendance risk', description: 'Subjects below the 75% target' },
+  { id: 'attendance', label: 'Attendance', description: 'Where each subject stands against your target' },
   { id: 'subjects', label: 'My subjects', description: 'This semester’s subjects, at the top of the page' },
   { id: 'files', label: 'Study files', description: 'New files for your semester, or suggestions' },
   { id: 'exams', label: 'Upcoming exams', description: 'Countdowns from your exam planner' },
@@ -76,7 +78,7 @@ async function safe<T>(query: () => Promise<T>, fallback: T): Promise<T> {
   }
 }
 
-const loadNotices = () => prisma.announcement.findMany({ where: { status: 'PUBLISHED' }, orderBy: { publishedAt: 'desc' }, take: 30, select: { id: true, title: true, subjectLabel: true, publishedAt: true } });
+const loadNotices = () => prisma.announcement.findMany({ where: { status: 'PUBLISHED' }, orderBy: { publishedAt: 'desc' }, take: 30, select: { id: true, title: true, subjectLabel: true, publishedAt: true, campus: { select: { code: true } } } });
 
 /** The parts of this page only this student may see. */
 function loadOwn(userId: string) {
@@ -96,14 +98,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const [viewer, { classroom }, menus] = await Promise.all([getViewer(), searchParams, loadMessMenus(weekStartOf())]);
   const user = viewer.user;
 
-  const [own, summary, myThreads, notices] = user
+  const [own, summary, typed, myThreads, notices] = user
     ? await Promise.all([
       safe(() => loadOwn(user.id), null),
       loadAcademicSummary(user.id),
+      loadTypedAttendance(user.id),
       safe(() => prisma.discussion.findMany({ where: { authorId: user.id }, orderBy: { lastActivityAt: 'desc' }, take: 3, select: { id: true, title: true, lastActivityAt: true, _count: { select: { replies: true } }, acceptedReplyId: true } }), []),
       safe(() => loadNotices(), []),
     ])
-    : [null, null, [], await safe(() => loadNotices(), [])];
+    : [null, null, null, [], await safe(() => loadNotices(), [])];
 
   const { preference = null, statuses: applicationStatusCounts = [], nextDeadline = null, unread = 0 } = own ?? {};
 
@@ -111,8 +114,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const branch = user?.branch?.code ?? null;
   const vault = semester ? await safe(async () => (await loadVaultIndex()).items, []) : [];
   const subjects = findSubjects(subjectCards(vault), { semester, branch });
-  // Notices for everyone, and those about this student's own subjects.
-  const announcements = notices.filter(notice => !notice.subjectLabel || subjects.some(subject => isAboutSubject(notice.subjectLabel, subject))).slice(0, 3);
+  // Notices for everyone, for this student's campus, and about their own subjects.
+  const announcements = notices.filter(notice => (!notice.campus || !user?.campus || notice.campus.code === user.campus.code)).filter(notice => !notice.subjectLabel || subjects.some(subject => isAboutSubject(notice.subjectLabel, subject))).slice(0, 3);
   const fresh = semester ? newFiles(vault, { semester, branch }) : [];
   const files = fresh.length ? fresh : recommend(vault, { semester, branch, limit: 5 });
 
@@ -138,7 +141,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <div className="stack stack-sm"><p className="muted small">Add your first semester to see your CGPA and trend.</p><Link className="btn btn-soft btn-sm" style={{ justifySelf: 'start' }} href="/academics?tab=records">Add a semester</Link></div>
           ) : (
             <div className="grid grid-2">
-              <Stat label="CGPA" value={summary.cgpa?.toFixed(2) ?? '—'} hint={`${summary.gradedCredits} credits`} />
+              <Stat label="CGPA" value={summary.cgpa?.toFixed(2) ?? '—'} hint={`${summary.gradedCredits} credits, typed in by you`} />
               <Stat label={`SGPA · ${summary.latestTerm?.label}`} value={summary.latestTerm?.sgpa?.toFixed(2) ?? '—'} hint={<Link href="/academics?tab=forecast">Forecast next SGPA →</Link>} />
             </div>
           )} />
@@ -148,23 +151,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     attendance: {
       span: 'w-6',
       node: (
-        <Widget title="Attendance risk" icon={<AlertTriangle size={18} />} href="/timetable#leave" cta="Plan a day off">
-          <AttendanceRisk fallback={!user ? <SignedOutHint /> : !summary?.latestTerm ? <p className="muted small">Save attendance snapshots to track your 75% target.</p> : (
-            <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
-              <ProgressRing value={summary.latestTerm.attendancePercent ?? 0} size={76} stroke={8} label="Overall attendance">
-                <strong>{summary.latestTerm.attendancePercent !== null ? `${Math.round(summary.latestTerm.attendancePercent)}%` : '—'}</strong>
-              </ProgressRing>
-              {summary.atRisk.length ? (
-                <ul className="list" style={{ flex: 1 }}>
-                  {summary.atRisk.slice(0, 4).map(subject => (
-                    <li key={subject.id} className="list-item">
-                      <div className="list-item-body"><div className="list-item-title">{subject.code}</div><div className="list-item-meta truncate">{subject.name}</div></div>
-                      <span className="badge badge-warm">{subject.attendancePercent?.toFixed(1)}%</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="small" style={{ flex: 1 }}><strong className="text-success">All subjects on track.</strong> <span className="muted">Every subject with a snapshot meets its target.</span></p>}
-            </div>
+        <Widget title="Attendance" icon={<AlertTriangle size={18} />} href="/academics?tab=attendance" cta="All subjects">
+          <AttendanceRisk typed={typed?.subjects ?? []} empty={!user ? <SignedOutHint /> : !typed ? <p className="muted small">Attendance is temporarily unavailable.</p> : (
+            <div className="stack stack-sm"><p className="muted small">Connect My JIIT to see where each subject stands, or type your attendance in.</p><div className="row" style={{ gap: 8 }}><Link className="btn btn-soft btn-sm" href="/portal">Connect My JIIT</Link><Link className="btn btn-ghost btn-sm" href="/academics?tab=records">Type it in</Link></div></div>
           )} />
         </Widget>
       ),
@@ -290,7 +279,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       {/* What makes the rest of the page theirs comes before anything that would still be empty. */}
-      {user && (!branch || !semester || !user.campus) && <QuickSetup initial={{ campus: user.campus?.code ?? '', branch: branch ?? '', semester: semester ? String(semester) : '', batch: user.batch ?? '' }} />}
+      {user && (!branch || !semester || !user.campus) && <QuickSetup initial={{ name: user.name ?? '', campus: user.campus?.code ?? '', branch: branch ?? '', semester: semester ? String(semester) : '', batch: user.batch ?? '' }} />}
       {user && semester && layout.includes('subjects') && <StudyDesk subjects={subjects} semester={semester} />}
 
       <TodayBoard menus={menus} serverTime={new Date().getTime()} signedIn={Boolean(user)} batch={user?.batch ?? null} />

@@ -41,7 +41,11 @@ export function Dialog({
     if (!open) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
+    const previousPadding = document.body.style.paddingRight;
+    // Where the scrollbar takes up room, keep that room while it is hidden, or the page behind shifts.
+    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
     document.body.style.overflow = 'hidden';
+    if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
 
     const focusFirst = window.setTimeout(() => {
       const panel = panelRef.current;
@@ -76,6 +80,7 @@ export function Dialog({
       window.clearTimeout(focusFirst);
       document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
+      document.body.style.paddingRight = previousPadding;
       previouslyFocused?.focus?.();
     };
   }, [open]);

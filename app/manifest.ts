@@ -18,6 +18,13 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/pwa/icon-512', sizes: '512x512', type: 'image/png', purpose: 'any' },
       { src: '/pwa/maskable-512', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
+    // Share a copied portal page or its PDF to the installed app. The service worker takes it on the device (public/sw.js).
+    share_target: {
+      action: '/portal/share',
+      method: 'POST',
+      enctype: 'multipart/form-data',
+      params: { text: 'text', files: [{ name: 'file', accept: ['application/pdf', '.pdf'] }] },
+    },
     shortcuts: [
       { name: 'Timetable', url: '/timetable', description: 'Your next class and the week' },
       { name: 'Mess menu', url: '/mess', description: 'What is cooking today' },

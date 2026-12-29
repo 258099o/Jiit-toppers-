@@ -1,3 +1,4 @@
+import '@/app/(site)/vault/vault.css';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -50,6 +51,8 @@ export default async function SubjectPage({ params }: Props) {
   const ids = shelf.groups.flatMap(group => group.items.map(item => item.id));
   const voted = user ? await studentDb(user.id).vaultVote.findMany({ where: { userId: user.id, itemId: { in: ids } }, select: { itemId: true } }).then(rows => rows.map(row => row.itemId)).catch(() => []) : [];
   const tag = subjectTag(slug);
+  const submit = `/vault?tab=submit&subject=${encodeURIComponent(shelf.name)}${shelf.semesters.length === 1 ? `&sem=${shelf.semesters[0]}` : ''}`;
+  const share = user ? submit : `/sign-in?next=${encodeURIComponent(submit)}`;
   const ask = `/community/new?tag=${encodeURIComponent(tag)}`;
   const [allExams, allNotices, threads] = await Promise.all([
     loadPublishedExams(),
@@ -70,11 +73,11 @@ export default async function SubjectPage({ params }: Props) {
 
   return (
     <div className="container stack stack-lg">
-      <PageHeader title={shelf.name} trail={trail} lead={facts.join(', ')} actions={<div className="subject-actions"><Link href="/vault?tab=submit" className="btn btn-secondary btn-sm"><Upload size={15} aria-hidden="true" /> Share a file</Link><Link href={user ? ask : `/sign-in?next=${encodeURIComponent(ask)}`} className="btn btn-secondary btn-sm"><MessagesSquare size={15} aria-hidden="true" /> Ask a question</Link></div>} />
+      <PageHeader title={shelf.name} trail={trail} lead={facts.join(', ')} actions={<div className="subject-actions"><Link href={share} className="btn btn-secondary btn-sm"><Upload size={15} aria-hidden="true" /> Share a file</Link><Link href={user ? ask : `/sign-in?next=${encodeURIComponent(ask)}`} className="btn btn-secondary btn-sm"><MessagesSquare size={15} aria-hidden="true" /> Ask a question</Link></div>} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: trailJsonLd(trail, `/vault/subject/${slug}`) }} />
       {notices.length > 0 && (
         <section className="card stack stack-sm" aria-labelledby="subject-notices">
-          <h2 className="h4" id="subject-notices">Notices</h2>
+          <h2 className="h4" id="subject-notices">Announcements</h2>
           <ul className="list">
             {notices.map(notice => (
               <li key={notice.id} className="list-item">
@@ -106,7 +109,7 @@ export default async function SubjectPage({ params }: Props) {
           </ul>
         </section>
       )}
-      <SubjectFiles key={slug} shelf={shelf} voted={voted} canVote={Boolean(user)} />
+      <SubjectFiles key={slug} shelf={shelf} voted={voted} canVote={Boolean(user)} notices={notices.length} shareHref={share} />
       {threads && threads.items.length > 0 && (
         <section className="card stack stack-sm" aria-labelledby="subject-threads">
           <div className="widget-head"><h2 id="subject-threads">Questions from students</h2><Link href={`/community?tag=${encodeURIComponent(tag)}`} className="small">See all {threads.total}</Link></div>

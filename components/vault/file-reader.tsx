@@ -1,14 +1,15 @@
 'use client';
 
-import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Circle, CircleCheck, Download, ExternalLink } from 'lucide-react';
+import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Circle, CircleCheck, Download, ExternalLink, Flag } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@/components/ui/dialog';
+import '@/app/(site)/vault/vault.css';
 import { EXAM_LABEL } from '@/lib/vault/classify.mjs';
 import type { VaultItem } from '@/lib/vault/query.mjs';
-import { nameAndType, readable, useDoneFiles, useSavedFiles } from './use-vault';
+import { nameAndType, readable, sharedByStudent, useDoneFiles, useSavedFiles } from './use-vault';
 
 /** Reads files one after another: next, done and save without going back to the list. */
-export function FileReader({ reading, queue, onMove, onClose }: { reading: VaultItem | null; queue: VaultItem[]; onMove: (item: VaultItem) => void; onClose: () => void }) {
+export function FileReader({ reading, queue, onMove, onClose, onReport }: { /** Set when the reader may report a file another student shared. */ onReport?: (item: VaultItem) => void; reading: VaultItem | null; queue: VaultItem[]; onMove: (item: VaultItem) => void; onClose: () => void }) {
   const { doneIn, toggle: toggleDone } = useDoneFiles();
   const { isSaved, toggle: toggleSaved } = useSavedFiles();
   const [loaded, setLoaded] = useState<string | null>(null);
@@ -53,6 +54,7 @@ export function FileReader({ reading, queue, onMove, onClose }: { reading: Vault
             <button type="button" className="icon-btn" aria-pressed={saved} aria-label={saved ? 'Remove from saved' : 'Save for later'} title={saved ? 'Remove from saved' : 'Save for later'} onClick={() => toggleSaved(reading.id)}>{saved ? <BookmarkCheck size={18} aria-hidden="true" /> : <Bookmark size={18} aria-hidden="true" />}</button>
             {reading.download && <a className="icon-btn" href={reading.download} target="_blank" rel="noopener noreferrer" aria-label="Download this file" title="Download"><Download size={18} aria-hidden="true" /></a>}
             <a className="icon-btn" href={reading.href} target="_blank" rel="noopener noreferrer" aria-label="Open in a new tab" title="Open in a new tab"><ExternalLink size={18} aria-hidden="true" /></a>
+            {onReport && sharedByStudent(reading) && <button type="button" className="icon-btn" aria-label="Report this file" title="Report this file" onClick={() => onReport(reading)}><Flag size={18} aria-hidden="true" /></button>}
           </div>
         </div>
       )}

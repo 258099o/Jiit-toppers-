@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { pageMetadata } from '@/lib/site/seo';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { DiscussionForm } from '@/components/community/discussion-form';
@@ -7,7 +8,10 @@ import { PageHeader } from '@/components/ui/display';
 import { getViewer } from '@/lib/auth/viewer';
 import { tagList } from '@/lib/validation/platform.mjs';
 
-export const metadata: Metadata = { title: 'Start a thread' };
+export const metadata: Metadata = {
+  ...pageMetadata({ path: '/community/new', title: 'Start a thread', description: 'Ask JIIT students a question, or start a discussion about a subject, a project or a resource.' }),
+  robots: { index: false },
+};
 export const dynamic = 'force-dynamic';
 
 export default async function NewThreadPage({ searchParams }: { searchParams: Promise<{ tag?: string }> }) {
