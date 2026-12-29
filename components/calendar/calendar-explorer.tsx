@@ -155,8 +155,8 @@ export function CalendarExplorer({
     ? currentYm
     : allMonths.find(m => m >= currentYm) ?? allMonths[allMonths.length - 1];
 
-  /** The kinds to show. Empty means every kind. */
-  const [kinds, setKinds] = useState<EventKind[]>([]);
+  /** The one kind to show, or null for every kind. */
+  const [kind, setKind] = useState<EventKind | null>(null);
   const [termFilter, setTermFilter] = useState<FilterTerm>('ALL');
   /** Weekday to show, 0 for Sunday, or null for any. */
   const [dow, setDow] = useState<number | null>(null);
@@ -177,7 +177,7 @@ export function CalendarExplorer({
   const filteredEntries = useMemo(
     () =>
       everything.filter(entry => {
-        if (kinds.length > 0 && !kinds.includes(entry.kind)) return false;
+        if (kind !== null && entry.kind !== kind) return false;
         if (termFilter !== 'ALL' && entry.term !== termFilter) return false;
         if (dow !== null && !fallsOn(entry, dow)) return false;
         if (hidePast && (entry.end ?? entry.start) < today) return false;
@@ -187,7 +187,7 @@ export function CalendarExplorer({
         }
         return true;
       }),
-    [everything, kinds, termFilter, dow, hidePast, today, normalizedQuery],
+    [everything, kind, termFilter, dow, hidePast, today, normalizedQuery],
   );
 
   const kindCounts = useMemo(() => {
@@ -251,11 +251,6 @@ export function CalendarExplorer({
     ? timelineGroups.find(([ym]) => ym > activeMonth && allMonths.includes(ym))?.[0] ?? null
     : null;
 
-  function toggleKind(kind: EventKind) {
-    setKinds(list => list.includes(kind) ? list.filter(k => k !== kind) : [...list, kind]);
-    setSelectedDay(null);
-  }
-
   function handleSelectMonth(ym: string) {
     setActiveMonth(ym);
     setSelectedDay(ym === currentYm ? today : null);
@@ -287,7 +282,7 @@ export function CalendarExplorer({
   const nextExamDays = nextExam ? Math.max(0, daysBetween(today, nextExam.start)) : null;
   const nextOffDays = nextOff ? Math.max(0, daysBetween(today, nextOff.start)) : null;
   const activeIdx = allMonths.indexOf(activeMonth);
-  const filtersOn = [dow !== null, termFilter !== 'ALL', hidePast].filter(Boolean).length;
+  const filtersOn = [kind !== null, dow !== null, termFilter !== 'ALL', hidePast].filter(Boolean).length;
   const exportButton = (
     <button type="button" className="btn btn-sm" onClick={handleExportIcs}>
       {exported ? <Check size={15} aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}
@@ -445,7 +440,7 @@ export function CalendarExplorer({
           </div>
         </div>
 
-        <div id="cal-pick" className={`almanac-pick${showFilters ? ' is-open' : ''}`} role="group" aria-label="Pick a month, day or date">
+        <div id="cal-pick" className={`almanac-pick${showFilters ? ' is-open' : ''}`} role="group" aria-label="Pick a month, day, date or type">
           <label>
             Month
             <select aria-label="Month"
@@ -494,6 +489,20 @@ export function CalendarExplorer({
             </select>
           </label>
           <label>
+            Type
+            <select aria-label="Type"
+              className="select"
+              value={kind ?? ''}
+              onChange={e => {
+                setKind(e.target.value === '' ? null : e.target.value as EventKind);
+                setSelectedDay(null);
+              }}
+            >
+              <option value="">All types ({kindCounts.all})</option>
+              {KIND_OPTIONS.map(k => <option key={k.id} value={k.id}>{k.label} ({kindCounts.of(k.id)})</option>)}
+            </select>
+          </label>
+          <label>
             Semester
             <select aria-label="Semester" className="select" value={termFilter} onChange={e => setTermFilter(e.target.value as FilterTerm)}>
               {TERM_OPTIONS.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
@@ -508,23 +517,11 @@ export function CalendarExplorer({
             <Clock size={14} aria-hidden="true" />
             {hidePast ? 'Upcoming only' : 'Hide past dates'}
           </button>
-          {(dow !== null || (viewMode === 'grid' && selectedDay !== null) || termFilter !== 'ALL') && (
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setDow(null); setSelectedDay(null); setTermFilter('ALL'); }}>
+          {(kind !== null || dow !== null || (viewMode === 'grid' && selectedDay !== null) || termFilter !== 'ALL') && (
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setKind(null); setDow(null); setSelectedDay(null); setTermFilter('ALL'); }}>
               <X size={14} aria-hidden="true" /> Clear
             </button>
           )}
-        </div>
-
-        {/* Each filter carries its colour, so the row is the calendar's colour key too. */}
-        <div className="almanac-kinds" role="group" aria-label="Show only">
-          <button type="button" className="chip" aria-pressed={kinds.length === 0} onClick={() => setKinds([])}>
-            All<span className="chip-count">{kindCounts.all}</span>
-          </button>
-          {KIND_OPTIONS.map(k => (
-            <button key={k.id} type="button" className={`chip kind-${k.id}`} aria-pressed={kinds.includes(k.id)} onClick={() => toggleKind(k.id)}>
-              <i aria-hidden="true" />{k.label}<span className="chip-count">{kindCounts.of(k.id)}</span>
-            </button>
-          ))}
         </div>
 
         {viewMode === 'grid' ? (
@@ -595,6 +592,9 @@ export function CalendarExplorer({
                     ))}
                   </div>
                 ))}
+                <p className="almanac-legend" aria-label="Colour key">
+                  {KIND_OPTIONS.map(k => <span key={k.id} className={`kind-${k.id}`}><i aria-hidden="true" />{KIND[k.id].label}</span>)}
+                </p>
               </div>
 
               <aside className="almanac-agenda" aria-label="Month and selected day schedule">
@@ -639,7 +639,7 @@ export function CalendarExplorer({
                   type="button"
                   className="btn btn-sm"
                   onClick={() => {
-                    setKinds([]);
+                    setKind(null);
                     setTermFilter('ALL');
                     setDow(null);
                     setQuery('');

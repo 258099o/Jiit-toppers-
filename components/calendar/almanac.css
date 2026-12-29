@@ -100,14 +100,14 @@
 .cal-fest-note svg, .cal-source-info svg { flex: none; }
 .cal-bottom-grid .countdown-chip { height: auto; min-height: 36px; padding-block: 3px; line-height: 1.15; }
 
-.almanac-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
-.almanac-kinds .chip { text-decoration: none; }
-.almanac-kinds i { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--kind); outline: 1px solid color-mix(in srgb, var(--surface) 80%, transparent); }
+.almanac-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 10px 14px; border-top: 1px solid var(--rule); background: var(--page-2); font-size: 0.78rem; color: var(--ink-2); }
+.almanac-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.almanac-legend i { width: 12px; height: 8px; border-radius: 2px; background: var(--kind); }
 
 @media (max-width: 720px) {
-  .almanac-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .shell .almanac-kinds .chip { justify-content: center; min-width: 0; min-height: 40px; padding: 0 4px; gap: 5px; font-size: 0.78rem; white-space: nowrap; }
-  .almanac-kinds .chip-count { margin-left: 0; padding: 0 4px; font-size: 0.68rem; }
+  .almanac-legend { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 4px 8px; padding: 8px 10px; font-size: 0.75rem; }
+  .almanac-legend span { gap: 4px; }
+  .almanac-legend i { width: 9px; }
   /* The month comes first: the summary is one swipeable row, the pickers fold away. */
   .cal-shell .cal-hero.card { padding: 10px 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
   .cal-shell .cal-hero.card::before, .cal-shell .cal-hero.card::after, .cal-hero-head { display: none; }
