@@ -28,7 +28,7 @@ test('every page runs under the enforced policy', async ({ page }) => {
   await signIn(page, ADMIN, '/dashboard');
   const paths = [
     '/', '/academics', '/account', '/admin', '/admin/drive', '/calendar', '/campus', '/careers', '/classroom', '/community', '/community/new',
-    '/dashboard', '/events', '/exams', '/hackathons', '/mess', '/notifications', '/placements', '/portal', '/rooms', '/settings', '/status', '/timetable',
+    '/dashboard', '/events', '/exams', '/hackathons', '/mess', '/notifications', '/papers', '/placements', '/portal', '/rooms', '/settings', '/status', '/timetable',
     '/vault', '/vault/subject/data-structures', '/events/no-such-fest', '/changelog', '/contact', '/offline', '/privacy', '/no-such-page',
   ];
   const nonces = new Set();
