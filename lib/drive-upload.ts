@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { SIGNATURE_BYTES, startsLikeType } from '@/lib/files/file-signature.mjs';
+import { SIGNATURE_BYTES, readStart, startsLikeType } from '@/lib/files/file-signature.mjs';
 
 export const MAX_RESOURCE_BYTES = 20 * 1024 * 1024;
 const allowed: Record<string, string> = {
@@ -65,7 +65,7 @@ export async function verifyDriveUpload(id: string, expectedSize: bigint, mime: 
     headers: { authorization, range: `bytes=0-${SIGNATURE_BYTES - 1}` }, cache: 'no-store', signal: AbortSignal.timeout(15000),
   });
   if (!start.ok) throw new Error('DRIVE_VERIFY_FAILED');
-  return startsLikeType(new Uint8Array(await start.arrayBuffer()), mime);
+  return startsLikeType(await readStart(start), mime);
 }
 
 export async function deleteDriveUpload(id: string) {

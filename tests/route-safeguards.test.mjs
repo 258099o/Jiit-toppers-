@@ -67,6 +67,21 @@ test('an uploaded file is opened before it is accepted', async t => {
   assert.equal(await verify(new Response('%PDF-1.7\n', { status: 206 })), true);
   assert.deepEqual(ranges, [`bytes=0-${SIGNATURE_BYTES - 1}`]);
   assert.equal(await verify(new Response('<html>oops')), false);
+  // Range ignored: a 200 with an endless file, in small and in large pieces. Only the start is read, then the download is stopped.
+  for (const size of [100, 65_536]) {
+    let sent = 0;
+    let stopped = false;
+    const endless = new ReadableStream({
+      pull(controller) { const part = new Uint8Array(size); if (!sent) part.set(text('%PDF-1.7')); sent += size; controller.enqueue(part); },
+      cancel() { stopped = true; },
+    });
+    assert.equal(await verify(new Response(endless, { status: 200 })), true);
+    assert.equal(stopped, true);
+    assert.ok(sent <= SIGNATURE_BYTES + 3 * size, `${sent} bytes read`);
+  }
+  // A header split between pieces is still recognised, and an empty answer is not.
+  assert.equal(await verify(new Response(new ReadableStream({ start(controller) { controller.enqueue(text('%P')); controller.enqueue(text('DF-1.7')); controller.close(); } }))), true);
+  assert.equal(await verify(new Response(null)), false);
   // Somewhere else, or another size: refused without opening it.
   assert.equal(await verify(new Response('%PDF-1.7'), { parents: ['elsewhere'] }), false);
   assert.deepEqual(ranges, []);
