@@ -283,7 +283,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {user && (!branch || !semester || !user.campus) && <QuickSetup initial={{ campus: user.campus?.code ?? '', branch: branch ?? '', semester: semester ? String(semester) : '', batch: user.batch ?? '' }} />}
       {user && semester && layout.includes('subjects') && <StudyDesk subjects={subjects} semester={semester} />}
 
-      <TodayBoard menus={menus} signedIn={Boolean(user)} batch={user?.batch ?? null} />
+      <TodayBoard menus={menus} serverTime={new Date().getTime()} signedIn={Boolean(user)} batch={user?.batch ?? null} />
 
       <DailyBrief />
       <WeeklySummaryCard />
