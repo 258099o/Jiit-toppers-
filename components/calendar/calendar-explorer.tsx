@@ -390,7 +390,7 @@ export function CalendarExplorer({
               ref={queryField}
               type="search"
               className="input cal-search-input"
-              placeholder="Search exams, holidays, fests, festivals…"
+              placeholder="Search dates and fests…"
               value={query}
               onChange={e => setQuery(e.target.value)}
               aria-label="Search academic calendar"

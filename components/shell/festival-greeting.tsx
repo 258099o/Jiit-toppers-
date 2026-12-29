@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PartyPopper, X } from 'lucide-react';
 import { eventForFestival } from '@/lib/calendar/events.mjs';
@@ -9,6 +9,9 @@ import { readWorldPrefs, useActiveFestival } from '@/lib/world/world-prefs';
 import '@/components/world/festival-stage.css';
 
 const SEEN_KEY = 'jiit-toppers:festival-greeted:v1';
+/** Where the card floats over the page (wide screens) it leaves by itself after this long. */
+const STAY_MS = 12000;
+const FLOATS = '(min-width: 721px)';
 
 function seen(): string[] {
   try {
@@ -29,6 +32,9 @@ export function FestivalGreeting({ firstName }: { firstName: string | null }) {
   const festival = useActiveFestival();
   const [card, setCard] = useState<{ id: string; key: string; title: string; body: string } | null>(null);
 
+  /** The student is pointing at it or has moved into it, so it stays. */
+  const [held, setHeld] = useState(false);
+
   useEffect(() => {
     if (!festival) return;
     const today = istYmd();
@@ -41,14 +47,22 @@ export function FestivalGreeting({ firstName }: { firstName: string | null }) {
     return () => window.clearTimeout(timer);
   }, [festival, firstName]);
 
-  if (!card || card.key !== festival?.key) return null;
-  const close = () => {
-    try { window.localStorage.setItem(SEEN_KEY, JSON.stringify([...seen().slice(-20), card.id])); } catch { /* storage blocked */ }
+  const id = card?.id;
+  const close = useCallback(() => {
+    if (id) try { window.localStorage.setItem(SEEN_KEY, JSON.stringify([...seen().slice(-20), id])); } catch { /* storage blocked */ }
     setCard(null);
-  };
+  }, [id]);
+  useEffect(() => {
+    if (!id || held || !window.matchMedia(FLOATS).matches) return;
+    const timer = window.setTimeout(close, STAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [id, held, close]);
+
+  if (!card || card.key !== festival?.key) return null;
   const page = eventForFestival(card.key);
   return (
-    <section className="festival-greeting" role="status" aria-live="polite" aria-label={card.title}>
+    <section className="festival-greeting" role="status" aria-live="polite" aria-label={card.title}
+      onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
       <PartyPopper size={22} aria-hidden="true" className="festival-greeting-icon" />
       <div>
         <h2>{card.title}</h2>

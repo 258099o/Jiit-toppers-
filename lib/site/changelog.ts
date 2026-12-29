@@ -7,28 +7,6 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-29',
-    title: 'A page for every fest and festival',
-    items: [
-      'Fests & festivals, under Campus, has a page for each one, from Impressions and Cyber Srishti to Lohri, Eid and Diwali, with its own moving scene.',
-      'Each page counts down to the day, says what it is about, and shows any JIIT exams or breaks around it. Add it to your calendar, or dress up the whole site with it for the day.',
-      'The calendar now shows every fest and festival too, from Lohri and Raksha Bandhan to Ethnic Evening and Convocation. Tap one to open its page.',
-      'New pages for the Jaypee Agentic AI Summit, the SIH Internal Hackathon and the Startup Summit.',
-      'If a fest’s next date has not been announced, its page says so. We never guess a date.',
-      'The home page runs more smoothly on laptops: the cards further down turn only while you can see them.',
-    ],
-  },
-  {
-    date: '2026-12-28',
-    title: 'Festivals come to life',
-    items: [
-      'The site dresses up on festival days: make-believe snow for Christmas and New Year, bonfires for Lohri, kites for Makar Sankranti, tricolour kites for Republic Day and Independence Day, diyas and fireworks for Diwali, and flying colours for Holi.',
-      'Eid, Basant Panchami, Ram Navami, Raksha Bandhan, Engineer’s Day and more have looks of their own, each with a short wish. Eid depends on the moon, so its day may move.',
-      'It works without the 3D fort too, with a lighter version on phones and a still picture if you have asked your device for less motion.',
-      'In Settings you can preview any festival for the day, or turn the effects off on this device.',
-    ],
-  },
-  {
-    date: '2026-12-29',
     title: 'Your own page after you sign in, and a royal Study Vault',
     items: [
       'After you sign in, your page opens with your name and Google photo. Three taps for campus, branch and semester, and your own subjects are right there.',
@@ -49,6 +27,29 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Signing out of JIIT Toppers also forgets your JIIT portal session, so shared computers are safe.',
       'Community threads and the form for sharing files fit properly on phones.',
       'On a slow connection, what you type while a page is still loading is no longer lost.',
+    ],
+  },
+  {
+    date: '2026-12-29',
+    title: 'A page for every fest and festival',
+    items: [
+      'Fests & festivals, under Campus, has a page for each one, from Impressions and Cyber Srishti to Lohri, Eid and Diwali, with its own moving scene.',
+      'Each page counts down to the day, says what it is about, and shows any JIIT exams or breaks around it. Add it to your calendar, or dress up the whole site with it for the day.',
+      'The calendar now shows every fest and festival too, from Lohri and Raksha Bandhan to Ethnic Evening and Convocation. Tap one to open its page.',
+      'New pages for the Jaypee Agentic AI Summit, the SIH Internal Hackathon and the Startup Summit.',
+      'If a fest’s next date has not been announced, its page says so. We never guess a date.',
+      'The home page runs more smoothly on laptops: the cards further down turn only while you can see them.',
+      'Easier on phones: larger labels in the bottom bar, bigger buttons to press, and calendar filters in one row you can swipe.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    title: 'Festivals come to life',
+    items: [
+      'The site dresses up on festival days: make-believe snow for Christmas and New Year, bonfires for Lohri, kites for Makar Sankranti, tricolour kites for Republic Day and Independence Day, diyas and fireworks for Diwali, and flying colours for Holi.',
+      'Eid, Basant Panchami, Ram Navami, Raksha Bandhan, Engineer’s Day and more have looks of their own, each with a short wish. Eid depends on the moon, so its day may move.',
+      'It works without the 3D fort too, with a lighter version on phones and a still picture if you have asked your device for less motion.',
+      'In Settings you can preview any festival for the day, or turn the effects off on this device.',
     ],
   },
   {

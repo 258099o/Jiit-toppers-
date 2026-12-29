@@ -53,6 +53,16 @@
 .event-marks { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; }
 .event-marks li::marker { content: '◆  '; font-size: 0.7em; color: var(--event); }
 
+@media (max-width: 640px) {
+  /* One slim row each on a phone, so the whole year is a short scroll. */
+  .event-list { gap: 10px; }
+  .shell a.event-card { padding: 14px 18px; }
+  .event-card .stack { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; }
+  .event-card h3 { grid-column: 1; }
+  .event-card p { grid-column: 1; }
+  .event-card p + p { grid-column: 2; grid-row: 1; }
+}
+
 /* In the list each festival's colour is a jewel beside its name. */
 .shell a.event-card { border-color: color-mix(in srgb, var(--brass-2) 45%, var(--border)); }
 .shell a.event-card:hover { border-color: var(--brass-2); }
@@ -61,6 +71,8 @@
   background: var(--event); outline: 1px solid var(--brass-2); outline-offset: 1px;
 }
 .event-card p + p { margin-top: 0; }
+.event-waiting { display: flex; flex-wrap: wrap; gap: 8px; }
+.event-waiting .chip { min-height: 40px; text-decoration: none; }
 .event-source { display: inline-flex; align-items: center; gap: 6px; }
 .event-source svg { flex: none; }
 .event-card h3 { margin: 0; }

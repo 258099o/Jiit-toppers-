@@ -8,8 +8,8 @@ import { lowPowerDevice, rememberSlow } from '@/lib/world/device';
 import { JIIT_NOIDA, moonPosition, phaseFor, solarAzimuth, solarElevation, type Weather } from '@/lib/world/sky.mjs';
 import { stationFor } from '@/lib/world/stations';
 import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs, useActiveFestival } from '@/lib/world/world-prefs';
-import type { FortWorld, SkyState } from './fort-world';
-import type { FestivalScene } from './life';
+import { startFort, type Fort } from './fort-host';
+import type { SkyState } from './fort-world';
 
 /** The 2D festival effects, fetched only when there is a festival to show. */
 const FestivalLayer = dynamic(() => import('./festival-layer').then(m => m.FestivalLayer), { ssr: false });
@@ -48,12 +48,14 @@ function markSky(sky: SkyState) {
 /**
  * The 3D fort behind every page. three.js and the scene code are fetched
  * only after the page is interactive and idle, so they never delay the first
- * paint. Without WebGL (or with Save-Data on) the painted sky stays instead.
+ * paint, and run in a worker where the browser allows it (see fort-host.ts).
+ * The painted sky shows until the fort is ready, and stays without WebGL (or
+ * with Save-Data on).
  */
 export function WorldBackground() {
   const pathname = usePathname() ?? '/';
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const worldRef = useRef<FortWorld | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const worldRef = useRef<Fort | null>(null);
   const stationRef = useRef(stationFor(pathname));
   const [ready, setReady] = useState(false);
   /** The 3D fort is moving, so it shows the festival itself. */
@@ -67,8 +69,8 @@ export function WorldBackground() {
   }, [station]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const stage = stageRef.current;
+    if (!stage) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (connection?.saveData || document.documentElement.classList.contains('lite')) {
       // No fort here, but the painted sky and the 2D festival layer still follow the time of day.
@@ -85,18 +87,10 @@ export function WorldBackground() {
     const lowPower = lowPowerDevice();
     let tooSlow = false;
     const isStill = () => motion.matches || lowPower || tooSlow;
-    let build: FestivalScene['build'] | null = null;
-    /** The sky with its festival, once the code that builds festivals has arrived. */
-    const skyWithFestival = (): SkyState => {
+    const refresh = () => {
       const sky = skyNow(liveWeather);
-      if (!sky.festival) return sky;
-      return build ? { ...sky, festivalScene: { build, still: isStill() } } : { ...sky, festival: null };
-    };
-    const refresh = () => { markSky(skyNow(liveWeather)); worldRef.current?.setSky(skyWithFestival()); };
-    const loadFestival = async () => {
-      if (build || !skyNow(liveWeather).festival) return;
-      try { build = (await import('./festival-scenes')).buildFestivalScene; } catch { return; /* offline: the fort stays plain */ }
-      if (!cancelled) refresh();
+      markSky(sky);
+      worldRef.current?.setSky(sky);
     };
     markSky(skyNow(liveWeather));
     const loadWeather = () => {
@@ -108,20 +102,15 @@ export function WorldBackground() {
       });
     };
 
-    const start = async () => {
-      const [{ createFortWorld }] = await Promise.all([import('./fort-world'), loadFestival()]);
+    const start = () => {
       if (cancelled) return;
-      try {
-        worldRef.current = createFortWorld({ canvas, sky: skyWithFestival(), still: isStill(), station: stationRef.current, lowPower, life: readWorldPrefs().life === 'on', onReady: () => { setReady(true); setMoving(!isStill()); }, onTooSlow: () => { tooSlow = true; rememberSlow(); setMoving(false); refresh(); } });
-        loadWeather();
-      } catch {
-        worldRef.current = null;
-      }
+      worldRef.current = startFort({ stage, sky: skyNow(liveWeather), still: isStill(), station: stationRef.current, lowPower, life: readWorldPrefs().life === 'on', onReady: () => { setReady(true); setMoving(!isStill()); }, onTooSlow: () => { tooSlow = true; rememberSlow(); setMoving(false); refresh(); } });
+      loadWeather();
     };
     const idleDelay = lowPower ? 1400 : 350;
     const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, idleDelay));
     const cancelIdle = window.cancelIdleCallback ?? window.clearTimeout;
-    const handle = idle(() => { void start(); }, { timeout: lowPower ? 3600 : 2500 });
+    const handle = idle(start, { timeout: lowPower ? 3600 : 2500 });
 
     const onMotion = () => {
       worldRef.current?.setStill(isStill());
@@ -132,7 +121,6 @@ export function WorldBackground() {
     const unsubscribe = subscribeWorldPrefs(() => {
       worldRef.current?.setLife(readWorldPrefs().life === 'on');
       refresh();
-      void loadFestival();
       loadWeather();
     });
     // Pause periodic work in background tabs; refresh once when the tab returns.
@@ -142,7 +130,7 @@ export function WorldBackground() {
       loadWeather();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    const minute = window.setInterval(() => { if (!document.hidden) { refresh(); void loadFestival(); } }, 60000);
+    const minute = window.setInterval(() => { if (!document.hidden) refresh(); }, 60000);
     const quarter = window.setInterval(loadWeather, 15 * 60000);
 
     return () => {
@@ -160,7 +148,8 @@ export function WorldBackground() {
 
   return (
     <div className="world" data-ready={ready || undefined} data-station={station} aria-hidden="true">
-      <canvas ref={canvasRef} className="world-canvas" />
+      {/* The canvas is put in here by fort-host.ts: a canvas handed to a worker cannot be reused. */}
+      <div ref={stageRef} />
       <div className="world-veil" />
       {festival && !(ready && moving) && <FestivalLayer look={festival.look} />}
     </div>

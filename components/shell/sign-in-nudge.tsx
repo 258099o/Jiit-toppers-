@@ -20,7 +20,7 @@ const PERKS = [
 ];
 
 /**
- * Asks signed-out visitors, once a week at most, to sign in. Waits a few
+ * Asks signed-out visitors, once a week at most, to sign in. Waits twenty
  * seconds so it never covers the page someone just opened, and stays away
  * from the sign-in and account pages.
  */
@@ -33,7 +33,7 @@ export function SignInNudge({ state }: { state: ViewerState }) {
     let last = 0;
     try { last = Number(window.localStorage.getItem(KEY)) || 0; } catch { /* storage blocked */ }
     if (Date.now() - last < QUIET_DAYS * 864e5) return;
-    const timer = window.setTimeout(() => setOpen(true), 4000);
+    const timer = window.setTimeout(() => setOpen(true), 20_000);
     return () => window.clearTimeout(timer);
   }, [state, pathname]);
 
