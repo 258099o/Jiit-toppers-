@@ -13,7 +13,7 @@ test('a notice about one subject reaches the students who take it', async ({ pag
   await db.user.deleteMany({ where: { email: { in: [taking, notTaking] } } });
 
   await signIn(page, taking);
-  const branch = await db.branch.findFirstOrThrow({ where: { code: 'CSE' } });
+  const branch = await db.branch.upsert({ where: { code: 'CSE' }, create: { code: 'CSE', name: 'Computer Science and Engineering' }, update: {} });
   const student = await db.user.update({ where: { email: taking }, data: { branchId: branch.id, currentSemester: 3 } });
   const other = await db.user.create({ data: { email: notTaking, authProviderId: `e2e-${notTaking}`, branchId: branch.id, currentSemester: 5 } });
 
