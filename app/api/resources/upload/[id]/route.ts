@@ -1,8 +1,7 @@
-import { allowAsync } from '@/lib/server/ip-throttle';
 import { NextResponse, type NextRequest } from 'next/server';
-import { requireAppUser } from '@/lib/auth/current-user';
 import { prisma } from '@/lib/prisma';
 import { verifyDriveUpload } from '@/lib/drive-upload';
+import { guard } from '@/lib/http/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -10,10 +9,8 @@ function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 }
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  if (request.headers.get('origin') !== request.nextUrl.origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  if (!(await allowAsync('resources:upload:verify', request, 15, 60000))) return json({ error: 'RATE_LIMITED' }, 429);
-  const user = await requireAppUser();
-  if (!user.ok) return json({ error: user.code }, user.status);
+  const user = await guard(request, { mutate: true, rateLimit: { scope: 'resources:upload:verify', max: 15, windowMs: 60_000 } });
+  if (!user.ok) return user.response;
   const { id } = await context.params;
   try {
     const resource = await prisma.resource.findFirst({ where: { id, uploaderId: user.user.id, status: 'PENDING' } });

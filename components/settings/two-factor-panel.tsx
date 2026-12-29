@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { rateLimitText } from '@/lib/client/api-errors.mjs';
 import { Copy, KeyRound, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/components/ui/toast';
 
@@ -42,9 +43,9 @@ export function TwoFactorPanel() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'enroll' }),
       });
-      const data = (await res.json()) as { secret?: string; uri?: string; error?: string };
+      const data = (await res.json()) as { secret?: string; uri?: string; error?: string; message?: string };
       if (!res.ok || !data.secret || !data.uri) {
-        const msg = data.error === 'DATABASE_UNAVAILABLE' ? 'Database is unavailable right now.' : 'Could not start 2FA setup.';
+        const msg = rateLimitText(data) ?? (data.error === 'DATABASE_UNAVAILABLE' ? 'Database is unavailable right now.' : 'Could not start 2FA setup.');
         setError(msg);
         toast.error('2FA setup failed', msg);
         return;
@@ -77,9 +78,9 @@ export function TwoFactorPanel() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, code: clean }),
       });
-      const data = (await res.json()) as { ok?: boolean; enabled?: boolean; enrolledAt?: string; recoveryCode?: string; error?: string };
+      const data = (await res.json()) as { ok?: boolean; enabled?: boolean; enrolledAt?: string; recoveryCode?: string; error?: string; message?: string };
       if (!res.ok || !data.ok) {
-        const msg = data.error === 'INVALID_TOTP_CODE' ? 'That 6-digit code did not match. Check your device clock and try again.' : 'Could not update 2FA settings.';
+        const msg = rateLimitText(data) ?? (data.error === 'INVALID_TOTP_CODE' ? 'That 6-digit code did not match. Check your device clock and try again.' : 'Could not update 2FA settings.');
         setError(msg);
         toast.error('Verification failed', msg);
         return;

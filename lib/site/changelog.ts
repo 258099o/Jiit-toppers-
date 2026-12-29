@@ -28,6 +28,30 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
+    date: '2026-12-29',
+    title: 'Your own page after you sign in, and a royal Study Vault',
+    items: [
+      'After you sign in, your page opens with your name and Google photo. Three taps for campus, branch and semester, and your own subjects are right there.',
+      'Tell the site your class batch and, if a classmate has shared the timetable, use it with one tap. You can share yours with your batch from the Timetable page; nobody sees who shared it.',
+      'Every subject is now a leather-bound book with its own colour. Pin one with its ribbon to keep it first.',
+      'Vault has its place in the bar at the bottom of your phone. The mess menu is on the Today page and under More.',
+      'File lists fit more on a phone screen.',
+      'The attendance shield is now gold and navy, and its refresh button brings the latest from JIIT.',
+    ],
+  },
+  {
+    date: '2026-12-29',
+    title: 'My JIIT without the bookmark, and a dashboard that knows your semester',
+    items: [
+      'On a computer, the Connect add-on brings you back to My JIIT connected after you sign in on the JIIT portal. No bookmark needed.',
+      'Set your campus, branch and semester once on your dashboard. It then shows your own subjects and study files.',
+      'Subject pages now show coming exams with their syllabus, and questions other students asked about that subject.',
+      'Signing out of JIIT Toppers also forgets your JIIT portal session, so shared computers are safe.',
+      'Community threads and the form for sharing files fit properly on phones.',
+      'On a slow connection, what you type while a page is still loading is no longer lost.',
+    ],
+  },
+  {
     date: '2026-12-28',
     title: 'A royal look, and quicker sign-in',
     items: [

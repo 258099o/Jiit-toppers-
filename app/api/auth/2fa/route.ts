@@ -7,7 +7,7 @@ import {
   hashSecretArgon2id,
   verifyTotpCode,
 } from '@/lib/auth/crypto-hardening.mjs';
-import { checkSecondCode, givePass, mayGuessCode } from '@/lib/auth/two-factor';
+import { checkSecondCode, givePass, limitCodeGuesses } from '@/lib/auth/two-factor';
 import { readSetup, TWO_FACTOR_COOKIE, TWO_FACTOR_KEY as ACTIVE_KEY, TWO_FACTOR_PENDING_KEY as PENDING_KEY } from '@/lib/auth/two-factor-pass.mjs';
 import { databaseUnavailable, guard, jsonNoStore, parseBody, trackApiTiming, withTimeout } from '@/lib/http/api';
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   return trackApiTiming('/api/auth/2fa', request, async () => {
-    const checked = await guard(request, { mutate: true, rateLimit: { max: 20, windowMs: 60_000 } });
+    const checked = await guard(request, { mutate: true, rateLimit: { max: 20, windowMs: 60_000, strictAddress: true } });
     if (!checked.ok) return checked.response;
     if (!isDatabaseConfigured()) return databaseUnavailable();
 
@@ -64,7 +64,8 @@ export async function POST(request: NextRequest) {
 
     const userId = checked.user.id;
     const now = new Date();
-    if (body.data.action !== 'enroll' && !(await mayGuessCode(userId))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+    const over = body.data.action === 'enroll' ? null : await limitCodeGuesses(userId);
+    if (over) return over;
 
     if (body.data.action === 'enroll') {
       const secret = generateTotpSecret();

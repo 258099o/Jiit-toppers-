@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ChangeEvent } from 'react';
+import { rateLimitText } from '@/lib/client/api-errors.mjs';
 import { parseAcademicCsv } from '@/lib/academic/parse-csv';
 import type { AcademicCsvResult } from '@/lib/academic/parse-csv';
 
@@ -67,7 +68,7 @@ export function AcademicCsvImport({ termId, onImported }: { termId: string; onIm
           IMPORT_TOO_LARGE: 'This import is too large.',
           IMPORT_LIMIT_REACHED: 'This account has reached the current import-history limit. Contact support if you need old import records cleared.',
         };
-        throw new Error(messageByCode[data.error] ?? 'Import failed. No rows were committed; check the file and try again.');
+        throw new Error(rateLimitText(data) ?? messageByCode[data.error] ?? 'Import failed. No rows were committed; check the file and try again.');
       }
       await onImported();
       setFile(null); setPreview(null);

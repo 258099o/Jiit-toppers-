@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { forgetAddonSession } from '@/lib/client/connect-addon';
 import type { PortalSession, SubjectAttendance } from '@/lib/portal/protocol.mjs';
 
 /**
@@ -92,6 +93,7 @@ export function clearPortalSession() {
   write(SNAPSHOT_KEY, null);
   write(SESSION_KEY, null);
   try { window.localStorage.removeItem(DEVICE_KEY); } catch { /* storage blocked */ }
+  forgetAddonSession();
 }
 
 /** Whether a new session should be kept on this device (default yes). */

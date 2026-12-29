@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { GraduationCap, KeyRound, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/interactive';
+import { useEarlyTyping } from '@/components/ui/use-early-typing';
 import { isCollegeEmail } from '@/lib/auth/college-email.mjs';
 import { neonAuthClient } from '@/lib/auth/neon-client';
 import { wrongHostMessage } from '@/components/shell/canonical-host-guard';
@@ -28,6 +29,7 @@ function readPending(): { email: string; at: number } | null {
 export function SignInForm({ next, domains, collegeOnly }: { next: string; domains: string[]; collegeOnly: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
+  const emailField = useEarlyTyping(email, setEmail);
   const [code, setCode] = useState('');
   const [message, setMessage] = useState('');
   const [sent, setSent] = useState(false);
@@ -126,7 +128,7 @@ export function SignInForm({ next, domains, collegeOnly }: { next: string; domai
     <form className="stack" onSubmit={send} noValidate>
       <label className="field">
         <span>{collegeOnly ? 'College email' : 'College or personal email'}</span>
-        <input className="input" id="signin-email" type="email" autoComplete="email" required maxLength={254} value={email} aria-invalid={Boolean(message) || undefined} onChange={event => setEmail(event.target.value)} placeholder={`enrollment@mail.${domains[0]}`} aria-describedby="signin-email-hint" />
+        <input ref={emailField} className="input" id="signin-email" type="email" autoComplete="email" required maxLength={254} value={email} aria-invalid={Boolean(message) || undefined} onChange={event => setEmail(event.target.value)} placeholder={`enrollment@mail.${domains[0]}`} aria-describedby="signin-email-hint" />
         <span id="signin-email-hint" className="field-help">
           {college
             ? <span className="badge badge-accent"><GraduationCap size={12} aria-hidden="true" /> JIIT college email, you&apos;ll get the verified badge</span>

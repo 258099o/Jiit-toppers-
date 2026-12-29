@@ -1,5 +1,6 @@
 import { type NextRequest } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
+import { tooManyRequests } from '@/lib/server/ip-throttle';
 import { withIdempotency } from '@/lib/http/idempotency';
 import { createDiscussionWithinLimit } from '@/lib/community/create-discussion.mjs';
 import { prisma } from '@/lib/prisma';
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
         max: 5,
         windowMinutes: 15,
       }));
-      if (!discussion) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+      if (!discussion) return tooManyRequests(15 * 60, { message: 'You have started several discussions just now. Please wait up to 15 minutes before starting another.' });
       return jsonNoStore({ discussion }, 201);
     } catch {
       return databaseUnavailable();

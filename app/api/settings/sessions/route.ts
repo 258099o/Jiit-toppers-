@@ -1,5 +1,4 @@
 import { type NextRequest } from 'next/server';
-import { allowAsync } from '@/lib/server/ip-throttle';
 import { NextResponse } from 'next/server';
 import { activeAuthProvider, clearSignInCookies, signOutEverywhere } from '@/lib/auth/identity';
 import { guard, jsonNoStore } from '@/lib/http/api';
@@ -9,8 +8,7 @@ export const dynamic = 'force-dynamic';
 
 /** Signs the student out of every device by revoking all their sessions. */
 export async function DELETE(request: NextRequest) {
-  if (!(await allowAsync('settings:sessions-revoke', request, 5, 600000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  const auth = await guard(request, { mutate: true });
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'settings:sessions-revoke', max: 5, windowMs: 600_000 } });
   if (!auth.ok) return auth.response;
   if (!activeAuthProvider()) return jsonNoStore({ error: 'AUTH_NOT_CONFIGURED' }, 503);
   if (!(await signOutEverywhere())) return jsonNoStore({ error: 'AUTH_UNAVAILABLE' }, 503);

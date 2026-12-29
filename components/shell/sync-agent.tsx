@@ -5,6 +5,7 @@ import { SYNC_ITEMS, SYNC_KEYS, SYNC_MAX_VALUE } from '@/lib/sync/keys.mjs';
 import { decide, localTime, markSaved, noteChanges, planPush, type SyncChange, type SyncMeta } from '@/lib/sync/state.mjs';
 import type { ViewerState } from '@/lib/auth/viewer';
 import { LAST_ACTIVE_KEY } from '@/lib/client/idle';
+import { clearPortalSession } from '@/lib/client/portal-store';
 
 const META_KEY = 'jt-sync-meta';
 const LOCAL_EVENT = 'jiit-local-storage-change';
@@ -57,6 +58,8 @@ export function SyncAgent({ state, userId }: { state: ViewerState; userId: strin
       try { window.localStorage.removeItem(LAST_ACTIVE_KEY); } catch { /* storage blocked */ }
       const meta = readMeta();
       if (meta.userId) {
+        // The JIIT portal session is theirs too: the next person must not open it.
+        clearPortalSession();
         // Only what is safely in the account is removed; anything not yet
         // synced stays here rather than being lost.
         for (const item of SYNC_ITEMS) {
@@ -82,6 +85,7 @@ export function SyncAgent({ state, userId }: { state: ViewerState; userId: strin
 
     // Someone else used this browser before: start from this student's own data.
     if (meta.userId && meta.userId !== userId) {
+      clearPortalSession();
       for (const item of SYNC_ITEMS) if (item.personal) { set(item.key, null); announce(item.key); }
       meta = { userId, known: {}, dirty: {}, lastSync: 0 };
     }

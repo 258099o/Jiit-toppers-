@@ -3,7 +3,7 @@ import { submitTeacherCabin } from '@/lib/rooms/submit-cabin.mjs';
 import { z } from 'zod';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { prisma } from '@/lib/prisma';
-import { allowAsync } from '@/lib/server/ip-throttle'
+import { limitAddress } from '@/lib/server/ip-throttle';
 import { CAMPUSES, cleanCabin, cleanTeacher, teacherKey } from '@/lib/rooms/free-rooms.mjs';
 
 export const runtime = 'nodejs';
@@ -14,7 +14,8 @@ const postSchema = z.object({ campus: campusSchema, teacher: z.string().max(80),
 
 /** Approved cabins on a campus, credited to the student who added them when they agreed to it. */
 export async function GET(request: NextRequest) {
-  if (!(await allowAsync('cabins-get', request, 60, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+  const limited = await limitAddress('cabins-get', request, 600, 60_000);
+  if (limited) return limited;
   const campus = campusSchema.safeParse(request.nextUrl.searchParams.get('campus') ?? '62');
   if (!campus.success) return jsonNoStore({ error: 'INVALID_CAMPUS' }, 400);
   try {
@@ -39,8 +40,7 @@ export async function GET(request: NextRequest) {
 
 /** Suggests a teacher's cabin. It stays hidden until a moderator approves it. */
 export async function POST(request: NextRequest) {
-  if (!(await allowAsync('cabins-post', request, 10, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  const auth = await guard(request, { mutate: true });
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'cabins-post', max: 10, windowMs: 60_000 } });
   if (!auth.ok) return auth.response;
   const parsed = await parseBody(request, postSchema, 2_000, 'INVALID_CABIN');
   if (!parsed.ok) return parsed.response;
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
       showCredit,
       maxPending: 20,
     }));
-    if (!submitted) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+    if (!submitted) return jsonNoStore({ error: 'RATE_LIMITED', message: 'Many of your cabins are still waiting to be checked. You can add more once some are approved.' }, 429);
     return jsonNoStore({ submitted: true }, 201);
   } catch {
     return databaseUnavailable();

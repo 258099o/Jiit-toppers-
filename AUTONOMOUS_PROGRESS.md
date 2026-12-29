@@ -1,28 +1,25 @@
 # JIIT Toppers — Autonomous progress
 
-_Last updated: 2026-12-28 • Branch `feat/vault-makeover` (contains all of PR 107 and `main` at `9353252`)_
+_Last updated: 2026-12-29, branch `feat/royal-vault`, from `main` at `0a4e4cb`_
 
 ## State now
 
-- **Merged:** PR 106. Its two migrations are applied in production.
-- **Open:** PR 107 (Google sign-in, sign-out, 2FA and save fixes) and the vault makeover, which includes all of PR 107. Neither is deployed.
-- **Vault makeover:** branch, then semester, then subject; one file type at a time; extra filters hidden; pinned subjects, finished files, popular this week; curated files open to visitors, student uploads and private Drive files behind sign-in.
-- **Speed:** home page 55 fps laptop, 54 fps phone, measured locally with the processor slowed 4 times.
-- **Tested:** 406 unit tests passed, 1 skipped; 26 of 26 browser journeys; lint, types and build clean; no known high-severity production dependency vulnerabilities.
-
-## Waiting to be done
-
-1. Merge the vault makeover PR, then verify production.
-2. Take a snapshot and apply `20261228000300_vault_subject_opens` (adds one table; the site works without it, "Popular this week" stays empty).
-3. Light theme: inactive tabs and the header are grey on grey.
-4. More royal look across the site (owner's latest request).
-5. Layout shift on home and mess, the 3D scene's startup block, knip/jscpd/madge, both final reports.
+- **Live:** `main` at `0a4e4cb` (PRs up to 112), deployed 2026-12-29 with `20261229000100_contributor_role` applied.
+- **This branch:** the page after sign-in (Google photo, one-tap setup, own subjects first), subjects as leather books, Vault in the phone's bottom bar, the gold and navy attendance shield, class batches with shared timetables, and text typed before a slow page finishes loading is kept. Apply `20261229000200_class_batch` **before** deploying: every signed-in page reads the new column. Merged is not live: see "Releasing" in `docs/operations.md`.
 
 ## Needs the owner
 
-- Google client ID and secret in Neon, with `GOOGLE_SIGNIN_DIRECT=true` in Vercel at the same time, after the code is deployed. A real Google login through the new flow has not been tried.
+- Add `DATABASE_DIRECT_URL` to the repository's Actions secrets. No nightly backup has succeeded without it.
 - Connect both Drive accounts at `/admin/drive`.
+- Publish the Connect add-on (`docs/connect-add-on.md`) and try it with a real JIIT account.
+- Google client ID and secret in Neon for the direct Google sign-in.
+- Publish the first announcements, exams, events and clubs at `/admin`. Production has none.
 - Change the passwords that were shared in chat.
+
+## Not done
+
+- Row-level security policies that hold without the owner role (`docs/security-posture.md`).
+- Shared Redis: the site runs on per-instance memory, with Postgres for repeat-safe submissions.
 
 ## Earlier run (PR 106)
 

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { MAX_SLOTS, normaliseSlot, type TimetableSlot } from '@/lib/timetable/timetable.mjs';
 
-/** The timetable lives in this browser only; nothing is sent to JIIT Toppers. */
+/** Kept in this browser, and synced with the account when signed in. */
 export const TIMETABLE_KEY = 'jiit-toppers:timetable:v1';
 const EMPTY: TimetableSlot[] = [];
 

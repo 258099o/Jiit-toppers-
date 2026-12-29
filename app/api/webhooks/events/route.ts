@@ -4,7 +4,7 @@ import { jsonNoStore, trackApiTiming, withTimeout } from '@/lib/http/api';
 import { readTextBounded } from '@/lib/http/read-text-bounded.mjs';
 import { verifyWebhookSignature } from '@/lib/http/webhook-verify.mjs';
 import { enqueueJob } from '@/lib/server/queue';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { limitAddress } from '@/lib/server/ip-throttle';
 import { logStructured } from '@/lib/observability/telemetry.mjs';
 
 export const runtime = 'nodejs';
@@ -18,9 +18,8 @@ const WebhookEventSchema = z.object({
 
 export async function POST(request: NextRequest) {
   return trackApiTiming('/api/webhooks/events', request, async () => {
-    if (!(await allowAsync('webhook:events', request, 120, 60_000))) {
-      return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-    }
+    const limited = await limitAddress('webhook:events', request, 120, 60_000);
+    if (limited) return limited;
 
     const secret = process.env.WEBHOOK_SIGNING_SECRET?.trim();
     if (!secret) {

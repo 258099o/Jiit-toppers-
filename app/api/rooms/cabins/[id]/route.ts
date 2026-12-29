@@ -4,7 +4,6 @@ import { databaseUnavailable, guard, isRecordNotFound, jsonNoStore, parseBody } 
 import { prisma } from '@/lib/prisma';
 import { audit } from '@/lib/server/notify';
 import { isId } from '@/lib/server/params';
-import { allowAsync } from '@/lib/server/ip-throttle';
 import { approveTeacherCabin } from '@/lib/rooms/approve-cabin.mjs';
 
 export const runtime = 'nodejs';
@@ -14,8 +13,7 @@ const reviewSchema = z.object({ action: z.enum(['APPROVE', 'REJECT']) }).strict(
 
 /** A moderator approves or rejects a suggested cabin. Approving one replaces the teacher's older cabin. */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await allowAsync('cabins-review', request, 20, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  const auth = await guard(request, { mutate: true, role: 'MODERATOR' });
+  const auth = await guard(request, { mutate: true, role: 'MODERATOR', rateLimit: { scope: 'cabins-review', max: 20, windowMs: 60_000 } });
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!isId(id)) return jsonNoStore({ error: 'NOT_FOUND' }, 404);

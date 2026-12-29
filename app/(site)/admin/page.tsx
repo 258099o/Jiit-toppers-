@@ -2,18 +2,20 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ShieldAlert } from 'lucide-react';
 import { ContentManager, type ContentRow } from '@/components/admin/content-manager';
+import { PeopleManager } from '@/components/admin/people';
 import { CabinQueue, ExperienceQueue, ReportQueue, type CabinRow, type ExperienceRow, type ReportRow } from '@/components/admin/moderation-queues';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { PageHeader } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
 import { getViewer } from '@/lib/auth/viewer';
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
+import { findPeople, type PersonRow } from '@/lib/server/people';
 import { CONTENT_KINDS, type ContentKind } from '@/lib/site/admin-fields';
 
 export const metadata: Metadata = { title: 'Moderation', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
-type Tab = 'reports' | 'experiences' | 'cabins' | ContentKind;
+type Tab = 'reports' | 'experiences' | 'cabins' | 'people' | ContentKind;
 const iso = (value: Date | null | undefined) => (value ? value.toISOString() : null);
 const excerpt = (text: string) => (text.length > 400 ? `${text.slice(0, 400)}…` : text);
 
@@ -91,9 +93,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   let queues: Awaited<ReturnType<typeof loadQueues>>;
   let content: Record<ContentKind, ContentRow[]> | null = null;
+  let people: PersonRow[] = [];
   try {
     queues = await loadQueues();
-    if (role === 'ADMIN') content = await loadContent();
+    if (role === 'ADMIN') [content, people] = await Promise.all([loadContent(), findPeople('')]);
   } catch {
     return <div className="container stack stack-lg">{header}<div className="notice notice-danger" role="alert"><div><strong>The database could not be reached.</strong><p className="small">Try again in a moment.</p></div></div></div>;
   }
@@ -102,12 +105,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     { value: 'reports', label: 'Reports', count: queues.reportRows.length || undefined },
     { value: 'experiences', label: 'Experiences', count: queues.experienceRows.length || undefined },
     { value: 'cabins', label: 'Cabins', count: queues.cabinRows.length || undefined },
-    ...(content ? (Object.keys(CONTENT_KINDS) as ContentKind[]).map(kind => ({ value: kind, label: CONTENT_KINDS[kind].label as string })) : []),
+    ...(content ? [{ value: 'people' as const, label: 'People' }, ...(Object.keys(CONTENT_KINDS) as ContentKind[]).map(kind => ({ value: kind, label: CONTENT_KINDS[kind].label as string }))] : []),
   ];
   const panels = {
     reports: <ReportQueue reports={queues.reportRows} />,
     experiences: <ExperienceQueue experiences={queues.experienceRows} />,
     cabins: <CabinQueue cabins={queues.cabinRows} />,
+    people: <PeopleManager initial={people} selfId={viewer.user.id} />,
     ...(content ? Object.fromEntries((Object.keys(CONTENT_KINDS) as ContentKind[]).map(kind => [kind, <ContentManager key={kind} kind={kind} rows={content[kind]} />])) : {}),
   } as Record<Tab, React.ReactNode>;
   const initial = (options.some(option => option.value === tab) ? tab : 'reports') as Tab;
@@ -115,7 +119,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <div className="container stack stack-lg">
       {header}
-      <p className="small muted">Shared study resources are reviewed in the <Link href="/vault?tab=browse">Study Vault</Link> moderation view. Files from Google Drive are checked in <Link href="/admin/drive">Drive library</Link>.{role !== 'ADMIN' && ' Publishing campus content requires an admin account.'}</p>
+      <p className="small muted on-sky">Shared study resources are reviewed in the <Link href="/vault?tab=browse">Study Vault</Link> moderation view. Files from Google Drive are checked in <Link href="/admin/drive">Drive library</Link>.{role !== 'ADMIN' && ' Publishing campus content requires an admin account.'}</p>
       <UrlTabs<Tab> idPrefix="admin" label="Moderation sections" initial={initial} options={options} panels={panels} />
     </div>
   );

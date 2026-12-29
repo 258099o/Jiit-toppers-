@@ -90,3 +90,27 @@ test('subjects are found by semester and branch, or by initials and code in any 
   assert.deepEqual(names({ semester: 3, q: '15b11ph' }), ['Physics-1']);
   assert.deepEqual(names({ semester: 3, q: 'zebra' }), []);
 });
+
+test('a subject has a community tag that the tag rules accept', async () => {
+  const { subjectTag } = await import('../lib/vault/query.mjs');
+  const { tagList } = await import('../lib/validation/platform.mjs');
+  assert.equal(subjectTag('data-structures'), 'data-structures');
+  assert.equal(subjectTag('electrical-science-1-and-lab'), 'electrical-science-1-and');
+  assert.equal(subjectTag('computer-organisation-and-architecture'), 'computer-organisation');
+  for (const slug of ['data-structures', 'fundamentals-of-computers-and-programming-2', 'x'.repeat(40)]) assert.equal(tagList.safeParse([subjectTag(slug).slice(0, 24)]).success, true, slug);
+});
+
+test('a hand-typed exam subject finds its subject by name, code or initials only', async () => {
+  const { isExamFor } = await import('../lib/vault/query.mjs');
+  const os = { name: 'Operating Systems', code: '15B11CI412' };
+  for (const label of ['operating systems', 'Operating  Systems', '15B11CI412', 'OS']) assert.equal(isExamFor(label, os), true, label);
+  for (const label of ['', null, 'Systems', 'Operating Systems Lab']) assert.equal(isExamFor(label, os), false, String(label));
+});
+
+test('new files are recent, for the semester and branch, newest first', async () => {
+  const { newFiles } = await import('../lib/vault/query.mjs');
+  const now = Date.UTC(2026, 11, 28), day = 864e5;
+  const file = (id, over) => ({ id, title: id, subject: 'DS', semester: 3, branches: [], addedAt: now - day, ...over });
+  const list = [file('a'), file('b', { addedAt: now }), file('old', { addedAt: now - 40 * day }), file('curated', { addedAt: 0 }), file('sem4', { semester: 4 }), file('ece', { branches: ['ECE'] })];
+  assert.deepEqual(newFiles(list, { semester: 3, branch: 'CSE', now }).map(item => item.id), ['b', 'a']);
+});

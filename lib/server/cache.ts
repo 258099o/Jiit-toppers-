@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { fixedWindowCount } from '@/lib/server/fixed-window-result.mjs';
+import { fixedWindowCount, fixedWindowReset } from '@/lib/server/fixed-window-result.mjs';
 import { idempotencyClaimDeleteScript, idempotencyClaimSetScript } from '@/lib/server/idempotency-redis.mjs';
 import { getCircuitBreaker } from '@/lib/http/circuit-breaker.mjs';
 import { createCircuitProtectedFetch } from '@/lib/server/circuit-protected-fetch.mjs';
@@ -205,16 +205,17 @@ export async function cacheDelete(key: string): Promise<void> {
   if (redisConfig()) await redisCommand(['DEL', key]);
 }
 
-/** Increments a distributed fixed-window counter; returns current count within window. */
-export async function incrWindow(key: string, windowMs: number): Promise<number> {
+/** Increments a distributed fixed-window counter; returns the count and how long the window still runs. */
+export async function hitWindow(key: string, windowMs: number): Promise<{ count: number; resetMs: number }> {
   const safeMs = Math.max(1000, Math.floor(windowMs));
   if (redisConfig()) {
     const results = await redisPipeline<Array<{ result?: number }>>([
       ['INCR', key],
       ['PEXPIRE', key, safeMs, 'NX'],
+      ['PTTL', key],
     ]);
     const count = fixedWindowCount(results);
-    if (count !== null) return count;
+    if (count !== null) return { count, resetMs: fixedWindowReset(results, safeMs) };
     throw new Error('Distributed rate limiter unavailable');
   }
 
@@ -225,10 +226,10 @@ export async function incrWindow(key: string, windowMs: number): Promise<number>
   const current = memCounters.get(key);
   if (!current || current.expiresAt <= now) {
     memCounters.set(key, { count: 1, expiresAt: now + safeMs });
-    return 1;
+    return { count: 1, resetMs: safeMs };
   }
   current.count += 1;
-  return current.count;
+  return { count: current.count, resetMs: current.expiresAt - now };
 }
 
 /** Atomically replace a pending claim only while its owner token still matches. */

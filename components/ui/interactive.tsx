@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEarlyTyping } from '@/components/ui/use-early-typing';
 
 /** Button with a built-in pending state. Variant names map to `.btn-*` classes. */
 export function Button({
@@ -32,11 +33,12 @@ export function Button({
 }
 
 export function SearchInput({ value, onChange, placeholder, label }: { value: string; onChange: (value: string) => void; placeholder: string; label: string }) {
+  const field = useEarlyTyping(value, onChange);
   return (
     <label className="search">
       <span className="sr-only">{label}</span>
       <Search size={16} aria-hidden="true" />
-      <input className="input" type="search" value={value} placeholder={placeholder} onChange={event => onChange(event.target.value)} />
+      <input ref={field} className="input" type="search" value={value} placeholder={placeholder} onChange={event => onChange(event.target.value)} />
     </label>
   );
 }

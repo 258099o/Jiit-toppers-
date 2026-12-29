@@ -17,6 +17,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { useEarlyTyping } from '@/components/ui/use-early-typing';
 import type { CalendarEntry, EventKind } from '@/lib/calendar/jiit-calendar.mjs';
 import { daysBetween } from '@/lib/calendar/jiit-calendar.mjs';
 import {
@@ -153,6 +154,7 @@ export function CalendarExplorer({
   const [kindFilter, setKindFilter] = useState<FilterKind>('all');
   const [termFilter, setTermFilter] = useState<FilterTerm>('ALL');
   const [query, setQuery] = useState('');
+  const queryField = useEarlyTyping(query, setQuery);
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [hidePast, setHidePast] = useState(false);
   const [activeMonth, setActiveMonth] = useState(defaultMonth);
@@ -385,6 +387,7 @@ export function CalendarExplorer({
           <div className="cal-search-wrap">
             <Search size={16} className="cal-search-icon" aria-hidden="true" />
             <input
+              ref={queryField}
               type="search"
               className="input cal-search-input"
               placeholder="Search exams, holidays, fests, festivals…"

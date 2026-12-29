@@ -6,7 +6,7 @@ import { secureCookieOptions } from '@/lib/auth/cookie-options';
 import { verifySecretArgon2id, verifyTotpCode } from '@/lib/auth/crypto-hardening.mjs';
 import { passIsValid, readSetup, signPass, TWO_FACTOR_COOKIE, TWO_FACTOR_KEY, TWO_FACTOR_PASS_S, type TwoFactorSetup } from '@/lib/auth/two-factor-pass.mjs';
 import { prisma } from '@/lib/prisma';
-import { incrWindow } from '@/lib/server/cache';
+import { limitAccount } from '@/lib/server/ip-throttle';
 
 const signingSecret = () => process.env.NEON_AUTH_COOKIE_SECRET ?? '';
 
@@ -29,12 +29,8 @@ export function givePass(request: NextRequest, response: NextResponse, userId: s
 }
 
 /** Counted per account, so changing networks does not buy more guesses. */
-export async function mayGuessCode(userId: string) {
-  try {
-    return (await incrWindow(`rl:2fa:${userId}`, 15 * 60_000)) <= 8;
-  } catch {
-    return false;
-  }
+export function limitCodeGuesses(userId: string) {
+  return limitAccount('2fa', userId, 8, 15 * 60_000);
 }
 
 /** Which kind of code this is, or null when it is wrong. */

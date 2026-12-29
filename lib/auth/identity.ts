@@ -2,6 +2,7 @@ import 'server-only';
 
 import { cookies } from 'next/headers';
 import type { NextRequest, NextResponse } from 'next/server';
+import { googlePhoto } from './google-photo.mjs';
 import { getNeonAuth, neonAuthConfigured } from './neon';
 import { TWO_FACTOR_COOKIE } from './two-factor-pass.mjs';
 
@@ -14,6 +15,8 @@ export type AuthIdentity = {
   email: string | null;
   emailVerified: boolean;
   name: string | null;
+  /** The Google profile photo's address. Shown to the student only, never stored. */
+  photo: string | null;
 };
 
 export type IdentityResult =
@@ -58,7 +61,7 @@ export async function getIdentity(): Promise<IdentityResult> {
     if (!user) return { kind: 'signed-out', expired: false };
     return {
       kind: 'ok',
-      identity: { id: user.id, email: user.email ?? null, emailVerified: Boolean(user.emailVerified), name: cleanName(user.name) },
+      identity: { id: user.id, email: user.email ?? null, emailVerified: Boolean(user.emailVerified), name: cleanName(user.name), photo: googlePhoto(user.image) },
     };
   } catch {
     return { kind: 'unavailable' };
