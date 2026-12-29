@@ -5861,5 +5861,6 @@ body:has(.home-launch) .shell-main { min-height: 0; }
 .gate-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .gate-actions .btn-google { width: auto; }
 .modal-foot .btn-google, .dialog-foot .btn-google { width: auto; }
-/* On a phone the sign-in buttons come first; the picture can wait for a bigger screen. */
-@media (max-width: 720px) { .auth-art { display: none; } .auth-wrap { place-items: start center; padding-block: 12px; } }
+/* The sign-in buttons come first: the picture shows only where it leaves them clear of the bottom bar. */
+@media (max-width: 720px), (max-height: 1000px) { .auth-art { display: none; } }
+@media (max-width: 720px) { .auth-wrap { place-items: start center; padding-block: 12px; } }
