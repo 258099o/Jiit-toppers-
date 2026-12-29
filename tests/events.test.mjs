@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { calendarAnswer } from '../lib/assistant/calendar-answers.mjs';
 import { calendarWithFests, campusAround, EVENTS, eventBySlug, eventForFestival, eventIcs, eventsByDate, lastDate, nextDate } from '../lib/calendar/events.mjs';
+import { FEST_DATES } from '../lib/calendar/fest-dates.mjs';
 import { ANNUAL_FESTIVALS, DATED_FESTIVALS, FESTIVAL_LOOKS, festivalsToPreview } from '../lib/calendar/festivals.mjs';
 import { ACADEMIC_EVENTS, JIIT_HOLIDAYS } from '../lib/calendar/jiit-calendar.mjs';
 
@@ -102,4 +103,16 @@ test('the assistant answers for the festival asked about', () => {
   assert.match(calendarAnswer('when is eid', '2026-12-29'), /Eid-ul-Fitr is on/);
   assert.match(calendarAnswer('when is the next holiday', '2026-12-29'), /Republic Day/);
   assert.match(calendarAnswer('when is impressions', '2026-12-29'), /not been announced/);
+});
+
+test('announced fest dates are real days and reach the page', () => {
+  const real = d => /^\d{4}-\d\d-\d\d$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d);
+  for (const [slug, dates] of Object.entries(FEST_DATES)) {
+    const event = eventBySlug(slug);
+    assert.equal(event?.kind, 'campus', `${slug} has no page`);
+    for (const [from, to] of dates) {
+      assert.ok(real(from) && real(to) && from <= to, `${slug}: ${from} to ${to}`);
+      assert.ok(event.dates.some(d => d.from === from && d.to === to), slug);
+    }
+  }
 });
