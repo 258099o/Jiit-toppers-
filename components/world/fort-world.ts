@@ -1391,7 +1391,8 @@ export async function createFortWorld(
   let lifeOn = life;
   let lastFrame = -1;
   let lastGate = -1;
-  const lifeFps = lowPower ? 20 : 30;
+  // Every third frame of a 60 Hz screen: an even beat, and it leaves the graphics chip time for the page.
+  const lifeFps = 22;
   const alive = () => lifeOn && !isStill;
   // A still fort is one picture per page: scrolling does not redraw it.
   let scroll = still ? 0 : initialScroll;
