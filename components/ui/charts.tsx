@@ -44,7 +44,7 @@ export function LineChart({
   const ticks = [min, min + (max - min) / 2, max];
 
   return (
-    <figure className="chart" style={{ margin: 0 }}>
+    <figure className="chart chart-line-graph" style={{ margin: 0 }}>
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
         <defs>
           <linearGradient id={`area-${gradientId}`} x1="0" y1="0" x2="0" y2="1">

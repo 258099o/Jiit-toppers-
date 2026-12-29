@@ -1,7 +1,7 @@
 /* Study Vault: finder, file rows and the file reader. Shared rules live in app/globals.css. */
 
 /* Study Vault: by semester */
-.chip-count { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); font-size: 0.72rem; }
+.chip-count { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); font-size: 0.75rem; }
 
 /* ---------- Study Vault library ---------- */
 .picker-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; align-items: end; }

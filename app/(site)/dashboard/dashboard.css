@@ -77,7 +77,7 @@
 .tb-slot.is-past { opacity: 0.6; }
 .tb-slot-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tb-slot-time { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.9rem; }
-.tb-kind, .tb-now, .tb-att-pill { padding: 2px 8px; border-radius: var(--r-full); font-size: 0.74rem; font-weight: 700; }
+.tb-kind, .tb-now, .tb-att-pill { padding: 2px 8px; border-radius: var(--r-full); font-size: 0.75rem; font-weight: 700; }
 .tb-kind { background: var(--accent-soft); color: var(--accent-text); }
 .tb-now { background: var(--accent); color: var(--on-accent); }
 .tb-att-pill { margin-left: auto; border: 1px solid var(--border); background: var(--surface); }
@@ -132,11 +132,8 @@
   .tb-hello-text { width: 100%; background: var(--surface); box-sizing: border-box; overflow-wrap: anywhere; }
   .tb-hello-actions { width: 100%; }
   .tb-head, .tb-card { background: var(--surface); }
-  .dashboard-quick-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dashboard-quick-actions .chip { display: flex; align-items: center; justify-content: center; min-height: 44px; white-space: normal; text-align: center; line-height: 1.3; padding: 6px 8px; text-decoration: none; }
-}
-@media (max-width: 340px) {
-  .dashboard-quick-actions { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-quick-actions .chip { flex: 1 1 auto; }
+  .dashboard-quick-actions .chip { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 10px; text-decoration: none; }
 }
 
 /* Final phone polish; keep original desktop styling and navigation. */
@@ -593,7 +590,7 @@ body:not(.lite) .tb-slot.is-live {
 .tb-other-meal-row:hover { transform: translateY(-1px); border-color: var(--glass3d-border, var(--border-strong)); }
 .tb-other-meal-left { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .tb-other-meal-left strong { font-size: 0.82rem; font-weight: 800; }
-.tb-other-meal-time { font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+.tb-other-meal-time { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
 .tb-other-meal-items { font-size: 0.8rem; color: var(--muted); min-width: 0; }
 
 /* One row of books that slides sideways on a phone and wraps on anything wider. */
