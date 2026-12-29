@@ -115,7 +115,9 @@ test('a shared link is checked by a moderator, then listed with credit', async (
   const title = `E2E Unit 1 notes ${info.project.name}`;
   await db.resource.deleteMany({ where: { title } });
   await signIn(page, student(info), '/vault?tab=submit');
-  await page.getByLabel('Subject', { exact: true }).fill('Operating Systems');
+  // Typing before the page has taken over is lost, so type until it stays.
+  const subject = page.getByLabel('Subject', { exact: true });
+  await expect(async () => { await subject.fill('Operating Systems'); await page.waitForTimeout(150); await expect(subject).toHaveValue('Operating Systems', { timeout: 200 }); }).toPass();
   await page.getByLabel('Resource title').fill(title);
   await page.getByLabel('Google Drive link').fill(`https://drive.google.com/file/d/e2eShared${info.project.name}0001/view`);
   await page.getByRole('button', { name: 'Submit for approval' }).click();
@@ -184,7 +186,7 @@ test('attendance planner gives the right advice', async ({ page }, info) => {
   await expect(page.getByText('Attend the next 8 consecutive classes to reach your target.')).toBeVisible();
 });
 
-const PAGES = ['/', '/dashboard', '/timetable', '/portal', '/academics', '/academics?tab=records', '/exams', '/vault', '/vault?tab=library', '/vault/subject/design-and-analysis-of-algorithms', '/vault?tab=browse', '/vault?tab=submit', '/calendar', '/mess', '/rooms', '/campus', '/campus?tab=clubs', '/campus?tab=events', '/campus?tab=hackathons', '/community', '/community/new', '/placements', '/careers', '/hackathons', '/classroom', '/notifications', '/settings', '/account', '/contact', '/privacy', '/changelog', '/status'];
+const PAGES = ['/', '/dashboard', '/timetable', '/portal', '/academics', '/academics?tab=records', '/exams', '/vault', '/vault?tab=submit', '/vault?tab=library', '/vault/subject/design-and-analysis-of-algorithms', '/vault?tab=browse', '/vault?tab=submit', '/calendar', '/mess', '/rooms', '/campus', '/campus?tab=clubs', '/campus?tab=events', '/campus?tab=hackathons', '/community', '/community/new', '/placements', '/careers', '/hackathons', '/classroom', '/notifications', '/settings', '/account', '/contact', '/privacy', '/changelog', '/status'];
 
 test('every page opens without errors or sideways scrolling', async ({ page }, info) => {
   test.setTimeout(240_000);

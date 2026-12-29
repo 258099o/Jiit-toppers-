@@ -99,7 +99,7 @@ export default async function SettingsPage() {
           <Section id="data" icon={<Database size={18} aria-hidden="true" />} title="Data & privacy" description="Your academic records, applications and resumes are visible only to you. Moderators cannot read them.">
             <DataActions />
           </Section>
-          <p className="tiny muted row" style={{ gap: 6 }}><ShieldCheck size={13} aria-hidden="true" /> Signed in as {viewer.email}. <Link href="/account" className="row" style={{ gap: 4 }}><UserRound size={12} aria-hidden="true" /> Edit profile</Link></p>
+          <p className="tiny muted row on-sky" style={{ gap: 6 }}><ShieldCheck size={13} aria-hidden="true" /> Signed in as {viewer.email}. <Link href="/account" className="row" style={{ gap: 4 }}><UserRound size={12} aria-hidden="true" /> Edit profile</Link></p>
         </>
       )}
     </div>

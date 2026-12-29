@@ -20,6 +20,7 @@ const MESSAGES: Record<string, string> = {
   SESSION_EXPIRED: 'Your session expired. Please sign in again.',
   FORBIDDEN: 'You do not have permission to do that.',
   NOT_FOUND: 'That item no longer exists.',
+  OWN_ROLE: 'You cannot change your own role. Ask another admin.',
   RATE_LIMITED: 'Too many requests. Please try again in a minute.',
   LIMIT_REACHED: 'You have reached the limit for this list.',
   DATABASE_UNAVAILABLE: 'The database is unavailable right now. Nothing was changed.',

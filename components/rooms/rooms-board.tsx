@@ -10,9 +10,9 @@ import { useTimetable, useNow, format12 } from '@/components/timetable/use-timet
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { messageFor, request } from '@/lib/client/request';
 import { DAYS, isoDay } from '@/lib/timetable/timetable.mjs';
+import { CAMPUS_STORAGE_KEY } from '@/lib/study/campuses.mjs';
 import { blockOf, buildRoomIndex, DAY_END, DAY_START, freeFor, freePeriods, roomsAt, roomsForPeriod, roomsFromTimetable, searchTeachers, serialiseIndex, teacherAt, teacherKey, type Campus, type RoomUse, type Teacher } from '@/lib/rooms/free-rooms.mjs';
 
-const CAMPUS_KEY = 'jiit-toppers:rooms-campus:v1';
 /** The campus a student shares their rooms for, or '' when not sharing. */
 export const SHARE_KEY = 'jiit-toppers:rooms-share:v1';
 const SHARED_HASH_KEY = 'jiit-toppers:rooms-shared-hash:v1';
@@ -25,7 +25,7 @@ type Data = { rooms: RoomUse[]; teachers: Teacher[]; contributors: number };
 type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: Data };
 
 function useCampus() {
-  return useLocalStorageState<Campus>(CAMPUS_KEY, '62', isCampus);
+  return useLocalStorageState<Campus>(CAMPUS_STORAGE_KEY, '62', isCampus);
 }
 
 function useCampusRooms(campus: Campus): Load {

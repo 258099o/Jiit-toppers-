@@ -114,7 +114,7 @@ export function ApplicationBoard() {
   return (
     <div className="stack">
       <div className="row-between">
-        <p className="small muted">{items.length} application{items.length === 1 ? '' : 's'} · private to you</p>
+        <p className="small muted on-sky">{items.length} application{items.length === 1 ? '' : 's'} · private to you</p>
         <div className="row" style={{ gap: 8 }}>
           {closedCount > 0 && <Button variant="ghost" size="sm" onClick={() => setShowClosed(value => !value)}>{showClosed ? 'Hide' : 'Show'} closed ({closedCount})</Button>}
           <Button variant="brand" onClick={() => openNew()}><Plus size={16} aria-hidden="true" /> Add application</Button>

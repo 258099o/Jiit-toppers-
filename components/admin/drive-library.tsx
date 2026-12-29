@@ -106,13 +106,13 @@ function Accounts({ version, onChange }: { version: number; onChange: () => void
   return (
     <section className="stack" aria-labelledby="drive-accounts">
       <div className="row-between">
-        <h2 className="h3" id="drive-accounts">Google accounts</h2>
+        <h2 className="h3 on-sky" id="drive-accounts">Google accounts</h2>
         {overview.configured && <a className="btn btn-brand" href="/api/admin/drive/connect"><HardDrive size={16} aria-hidden="true" /> Connect a Google account</a>}
       </div>
       {!overview.configured && <div className="notice notice-danger" role="status"><div><strong>{RESULT.unconfigured[1]}</strong><p className="small">{RESULT.unconfigured[2]}</p></div></div>}
-      <p className="small muted">The site can only read files, and only folders you add here are listed. Files stay in Google Drive.</p>
+      <p className="small muted on-sky">The site can only read files, and only folders you add here are listed. Files stay in Google Drive.</p>
       {overview.accounts.length > 0 && (
-        <div className="grid grid-auto">
+        <div className="card grid grid-auto">
           <Stat label="Listed for students" value={overview.counts.PUBLISHED} />
           <Stat label="Waiting for a check" value={overview.counts.REVIEW} />
           <Stat label="Hidden" value={overview.counts.HIDDEN} />
@@ -244,7 +244,7 @@ function FileReview({ version, onChange }: { version: number; onChange: () => vo
 
   return (
     <section className="stack" aria-labelledby="drive-files">
-      <h2 className="h3" id="drive-files">Files</h2>
+      <h2 className="h3 on-sky" id="drive-files">Files</h2>
       <div className="chip-group" role="group" aria-label="Which files">
         {(Object.keys(STATUS_LABEL) as FileStatus[]).map(value => <button key={value} type="button" className="chip" aria-pressed={status === value} onClick={() => { setStatus(value); setPage(1); }}>{STATUS_LABEL[value]}</button>)}
       </div>

@@ -12,12 +12,12 @@ import { slotsForDay, type TimetableSlot } from '@/lib/timetable/timetable.mjs';
 import { mealNow, mealsFor, MEALS, MEAL_LABEL, type Meal, type MessMenuBody } from '@/lib/mess/mess.mjs';
 import { entriesOn } from '@/lib/calendar/jiit-calendar.mjs';
 import { istClock } from '@/lib/home/agenda.mjs';
+import { CAMPUS_STORAGE_KEY } from '@/lib/study/campuses.mjs';
 
 type Menus = Array<{ mess: string; menu: MessMenuBody }> | null;
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const CAMPUS_KEY = 'jiit-toppers:rooms-campus:v1';
 const SEEN_KEY = 'jiit-toppers:seen-results:v1';
 const LOCAL_MESS_KEY = 'jiit-toppers:my-mess-menu:v1';
 const isCampus = (v: unknown): v is '62' | '128' => v === '62' || v === '128';
@@ -75,7 +75,7 @@ export function TodayBoard({ menus }: { menus: Menus }) {
   const now = useNow();
   const record = useJiitRecord();
   const [slots] = useTimetable();
-  const [campus, setCampus] = useLocalStorageState<'62' | '128'>(CAMPUS_KEY, '62', isCampus);
+  const [campus, setCampus] = useLocalStorageState<'62' | '128'>(CAMPUS_STORAGE_KEY, '62', isCampus);
   const clock = now ? istClock(now.getTime()) : null;
   const today = clock?.iso ?? 1;
   const [picked, setPicked] = useState<number | null>(null);

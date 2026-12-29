@@ -160,7 +160,7 @@ export function LibraryExplorer({ initialQuery = '', kind, mySemester = null }: 
       ) : (
         <section className="stack" aria-label={kind === 'PYQ' ? 'Past papers' : 'Files'}>
           {error && <div className="notice notice-danger" role="alert"><div><strong>That search did not go through.</strong><p className="small">{error}</p><Button size="sm" onClick={() => setRetry(value => value + 1)}>Try again</Button></div></div>}
-          <p className="small muted" role="status" aria-live="polite">
+          <p className="small muted on-sky" role="status" aria-live="polite">
             {loading ? 'Searching…' : `${data.total.toLocaleString('en-IN')} ${data.total === 1 ? 'file' : 'files'}`}
             {!loading && view === 'saved' && !filtered && data.total < Math.min(savedIds.length, 100) ? '. Some files you saved have since been removed.' : ''}
           </p>

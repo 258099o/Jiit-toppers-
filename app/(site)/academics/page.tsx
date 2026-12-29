@@ -29,7 +29,7 @@ type Tab = (typeof TABS)[number];
 const ALIAS: Record<string, Tab> = { calculators: 'records', overview: 'forecast' };
 const merge = (p: Record<Tab | 'calculators' | 'overview', ReactNode>): Record<Tab, ReactNode> => ({
   forecast: p.forecast,
-  records: <div className="stack stack-lg">{p.overview}{p.records}<section className="stack" aria-label="Calculators"><h2 className="h4">Calculators</h2>{p.calculators}</section></div>,
+  records: <div className="stack stack-lg">{p.overview}{p.records}<section className="stack" aria-label="Calculators"><h2 className="h4 on-sky">Calculators</h2>{p.calculators}</section></div>,
 });
 
 export default async function AcademicsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
