@@ -239,7 +239,7 @@ function YearlyTrendExplorer({
         </div>
       </div>
 
-      <div className="place-vbars" role="list" aria-label="Yearly comparison chart">
+      <div className="place-vbars" role="group" aria-label="Yearly comparison chart">
         {trends.map(t => {
           const val = valueOf(t);
           const heightPct = val > 0 ? Math.max(10, Math.round((val / maxVal) * 100)) : 0;
@@ -488,9 +488,9 @@ export function PlacementsAnalytics() {
           <section className="place-chart-card stack" aria-labelledby="place-pie-title">
             <div className="place-chart-head">
               <div>
-                <h3 id="place-pie-title" className="h4" style={{ margin: 0 }}>
+                <h2 id="place-pie-title" className="h4" style={{ margin: 0 }}>
                   <PieChart size={17} aria-hidden="true" /> Package Tier Breakdown ({batch.graduatingBatchYear})
-                </h3>
+                </h2>
                 <p className="tiny muted" style={{ margin: '2px 0 0' }}>
                   Click or hover any ring segment to inspect share &amp; recruiters
                 </p>

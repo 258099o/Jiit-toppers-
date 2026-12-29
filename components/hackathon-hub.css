@@ -318,7 +318,8 @@
 .jt-hack-chip {
   border: 1px solid var(--stone-line);
   border-radius: 999px;
-  padding: 4px 11px;
+  min-height: 34px;
+  padding: 4px 13px;
   background: var(--surface);
   color: var(--ink);
   font-size: 0.76rem;
@@ -1099,4 +1100,11 @@
   .jt-hack-modal-grid-3 {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 720px) {
+  .jt-hack-chip, .jt-hack-segmented button { min-height: 40px; }
+  .jt-hack-label-inline { flex-wrap: wrap; }
+  .jt-hack-label-inline > svg { flex: none; }
+  .jt-hack-label-inline .jt-hack-input { flex: 1 1 100%; min-width: 0; min-height: 44px; }
 }

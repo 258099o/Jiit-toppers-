@@ -226,7 +226,7 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
                 </Menu>
               </>
             ) : (
-              <Link href="/sign-in" className="btn btn-primary btn-sm">
+              <Link href="/sign-in" className="btn btn-primary btn-sm" aria-label="Sign in">
                 <LogIn size={15} aria-hidden="true" />
                 <span className="header-account-label">Sign in</span>
               </Link>

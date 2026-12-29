@@ -43,7 +43,7 @@ export function ViewerGate({ viewer, next, feature, action }: { viewer: Viewer; 
         </div>
         <div className="gate-actions">
           <GoogleLink next={next} />
-          <Link href={`/sign-in?next=${encodeURIComponent(next)}`} className="link small">Use an email code</Link>
+          <Link href={`/sign-in?next=${encodeURIComponent(next)}`} className="link small gate-code">Use an email code</Link>
         </div>
       </div>
     );

@@ -15,6 +15,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'New pages for the Jaypee Agentic AI Summit, the SIH Internal Hackathon and the Startup Summit.',
       'If a fest’s next date has not been announced, its page says so. We never guess a date.',
       'The home page runs more smoothly on laptops: the cards further down turn only while you can see them.',
+      'Easier on phones: larger labels in the bottom bar, bigger buttons to press, and calendar filters in one row you can swipe.',
     ],
   },
   {
