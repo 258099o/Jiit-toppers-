@@ -30,15 +30,20 @@ function makeNoise(seed: number) {
   for (let i = 0; i < grid.length; i += 1) grid[i] = rand();
   const smooth = (t: number) => t * t * (3 - 2 * t);
   return (x: number, y: number, period: number) => {
-    const xi = Math.floor(x);
-    const yi = Math.floor(y);
+    // Whole numbers proper, whose remainders are quick.
+    const xi = Math.floor(x) | 0;
+    const yi = Math.floor(y) | 0;
     const u = smooth(x - xi);
     const v = smooth(y - yi);
-    const g = (i: number, j: number) => grid[(((j % period) + period) % period) * N + (((i % period) + period) % period)];
-    const a = g(xi, yi);
-    const b = g(xi + 1, yi);
-    const c = g(xi, yi + 1);
-    const d = g(xi + 1, yi + 1);
+    // Called millions of times while the fort is built, so the wrapping is done once per axis.
+    const left = ((xi % period) + period) % period;
+    const right = left + 1 === period ? 0 : left + 1;
+    const top = ((yi % period) + period) % period;
+    const low = (top + 1 === period ? 0 : top + 1) * N;
+    const a = grid[top * N + left];
+    const b = grid[top * N + right];
+    const c = grid[low + left];
+    const d = grid[low + right];
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   };
 }
@@ -65,7 +70,7 @@ const hex = (value: string) => {
   const n = parseInt(value.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
-const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
+const mix = (a: number[], b: number[], t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 /** A canvas that also works in a worker, where there is no document. */
 function blankCanvas(size: number) {
