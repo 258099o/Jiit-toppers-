@@ -5,14 +5,18 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type P
 import { ArrowRight, ExternalLink, RefreshCw, ShieldCheck, Wifi } from 'lucide-react';
 import { attendanceRisk } from '@/lib/attendance/history.mjs';
 import type { JiitRecord } from '@/lib/client/jiit-record';
+import { usePortalSession } from '@/lib/client/portal-store';
+import { syncEverything } from '@/lib/client/portal-sync';
+import { useToast } from '@/components/ui/toast';
 
+/** Jewel tones, clear of the red, amber and green that mean attendance status. */
 const PALETTE = [
-  { stroke: '#7c8cf8', glow: 'rgba(124, 140, 248, 0.55)', soft: 'rgba(124, 140, 248, 0.16)' }, // Periwinkle Blue
-  { stroke: '#34d399', glow: 'rgba(52, 211, 153, 0.55)', soft: 'rgba(52, 211, 153, 0.16)' },  // Emerald Mint
-  { stroke: '#facc15', glow: 'rgba(250, 204, 21, 0.52)', soft: 'rgba(250, 204, 21, 0.16)' },  // Solar Gold
-  { stroke: '#fb7185', glow: 'rgba(251, 113, 133, 0.55)', soft: 'rgba(251, 113, 133, 0.16)' }, // Coral Rose
-  { stroke: '#38bdf8', glow: 'rgba(56, 189, 248, 0.55)', soft: 'rgba(56, 189, 248, 0.16)' },  // Arc Cyan
-  { stroke: '#c084fc', glow: 'rgba(192, 132, 252, 0.52)', soft: 'rgba(192, 132, 252, 0.16)' }, // Electric Violet
+  { stroke: '#5b82d6', soft: 'rgba(91, 130, 214, 0.16)' }, // Sapphire
+  { stroke: '#c9a04a', soft: 'rgba(201, 160, 74, 0.18)' }, // Old gold
+  { stroke: '#9b74c9', soft: 'rgba(155, 116, 201, 0.16)' }, // Amethyst
+  { stroke: '#3a9fb0', soft: 'rgba(58, 159, 176, 0.16)' }, // Turquoise
+  { stroke: '#c56b8a', soft: 'rgba(197, 107, 138, 0.16)' }, // Rose quartz
+  { stroke: '#8f9bb8', soft: 'rgba(143, 155, 184, 0.18)' }, // Moonstone
 ] as const;
 
 type EnrichedSubject = {
@@ -109,11 +113,8 @@ const CORE_INNER_GLASS: readonly Pt[] = [
 ];
 
 /**
- * 3D Chamfered Shield Arc Reactor (Mark VI / Mark 85 Titanium + Apple Liquid Glass):
- * - Extruded 3D chamfered shield chassis with beveled metallic/glass depth
- * - Multi-color 3D subject energy segments embedded along the perimeter channel
- * - Subtle rotating micro-prism ring & radial ticks behind the core glass
- * - Dynamic attendance-status glowing chamfered core window
+ * Attendance as a royal shield: a gold rim, one jewel-coloured bar per subject
+ * around the edge, and the overall percentage on the navy field in the middle.
  */
 function ArcReactor3D({
   subjects,
@@ -136,7 +137,7 @@ function ArcReactor3D({
   const activeSub = selectedKey ? subjects.find(s => s.key === selectedKey) ?? null : null;
 
   const displayPct = !isLive ? null : charging ? 0 : activeSub ? activeSub.pct : overall;
-  const displayTop = !isLive ? 'MY JIIT PORTAL' : activeSub ? `${activeSub.name} (${activeSub.tag})` : 'OVERALL ATTD';
+  const displayTop = !isLive ? 'MY JIIT' : activeSub ? `${activeSub.name} (${activeSub.tag})` : 'OVERALL ATTD';
   const displayPill = !isLive
     ? 'Not synced yet'
     : activeSub
@@ -177,12 +178,12 @@ function ArcReactor3D({
 
   const corePalette =
     pillTone === 'idle'
-      ? { color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.5)' }
+      ? { color: '#d9ab3f', glow: 'rgba(217, 171, 63, 0.4)' }
       : pillTone === 'good'
-        ? { color: '#22c55e', glow: 'rgba(34, 197, 94, 0.65)' }
+        ? { color: '#35a872', glow: 'rgba(53, 168, 114, 0.5)' }
         : pillTone === 'warn'
-          ? { color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.65)' }
-          : { color: '#ef4444', glow: 'rgba(239, 68, 68, 0.65)' };
+          ? { color: '#e08e1b', glow: 'rgba(224, 142, 27, 0.5)' }
+          : { color: '#d04a48', glow: 'rgba(208, 74, 72, 0.5)' };
 
   const coreColor = corePalette.color;
   const coreGlow = corePalette.glow;
@@ -195,7 +196,7 @@ function ArcReactor3D({
           viewBox="0 0 360 310"
           className={`reactor3d-svg${charging ? ' is-charging' : ''}`}
           role="img"
-          aria-label={isLive ? `3D Chamfered Arc Reactor: ${displayTop} ${displayPct?.toFixed(1)}%` : '3D Chamfered Arc Reactor standby: connect My JIIT portal'}
+          aria-label={isLive ? `Attendance shield: ${displayTop} ${displayPct?.toFixed(1)}%` : 'Attendance shield, empty until My JIIT is connected'}
         >
         <defs>
           <radialGradient id={`chamber-${uid}`} cx="50%" cy="38%" r="65%">
@@ -447,6 +448,9 @@ export function ArcReactorAttendance({ record }: { record: JiitRecord | null }) 
   const [pinnedKey, setPinnedKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [charging, setCharging] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const session = usePortalSession();
+  const toast = useToast();
 
   useEffect(() => {
     let rafId = 0;
@@ -548,6 +552,21 @@ export function ArcReactorAttendance({ record }: { record: JiitRecord | null }) 
     window.setTimeout(() => setCharging(false), 380);
   }
 
+  const refresh = async () => {
+    if (!session || syncing) return;
+    setSyncing(true);
+    try {
+      const outcome = await syncEverything(session);
+      if (outcome.expired) toast.error('Your JIIT session has ended', 'Connect My JIIT again to refresh.');
+      else if (outcome.synced.includes('attendance')) toast.success('Attendance is up to date');
+      else toast.error('JIIT’s portal did not answer', 'Your last saved attendance is still here.');
+    } catch {
+      toast.error('JIIT’s portal did not answer', 'Your last saved attendance is still here.');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   useEffect(() => {
     const onSynced = () => triggerFetchPulse();
     window.addEventListener('jiit-toppers:portal-changed', onSynced);
@@ -570,26 +589,22 @@ export function ArcReactorAttendance({ record }: { record: JiitRecord | null }) 
           <p className="reactor3d-sub">
             {isLive ? (
               <>
-                <Wifi size={13} aria-hidden="true" /> Live sync for {enriched.length} registered subjects · hover or tap any card
+                <Wifi size={13} aria-hidden="true" /> {enriched.length} subjects from JIIT. Tap one to see it on the shield
               </>
             ) : (
               <>
-                <ShieldCheck size={13} aria-hidden="true" /> Fetch your WebKiosk attendance to view your registered subjects
+                <ShieldCheck size={13} aria-hidden="true" /> Your subjects show here once My JIIT is connected
               </>
             )}
           </p>
         </div>
 
         <div className="reactor3d-header-actions">
-          <button
-            type="button"
-            className="reactor3d-action-btn"
-            onClick={triggerFetchPulse}
-            title="Replay sync pulse animation"
-            aria-label="Replay fetch animation"
-          >
-            <RefreshCw size={15} className={charging ? 'spin' : undefined} aria-hidden="true" />
-          </button>
+          {session && (
+            <button type="button" className="reactor3d-action-btn" onClick={() => void refresh()} disabled={syncing} title="Refresh from JIIT" aria-label="Refresh attendance from JIIT">
+              <RefreshCw size={15} className={syncing ? 'is-spinning' : undefined} aria-hidden="true" />
+            </button>
+          )}
           <Link href="/portal" className="reactor3d-action-btn is-primary" aria-label="Open full My JIIT portal attendance">
             <ExternalLink size={15} aria-hidden="true" />
           </Link>
@@ -673,10 +688,10 @@ export function ArcReactorAttendance({ record }: { record: JiitRecord | null }) 
             />
           </div>
           <div className="reactor3d-standby-copy">
-            <strong>Your attendance stays private until you sync</strong>
-            <p>Sign in with your JIIT WebKiosk roll number to fetch your real overall percentage and only your registered subjects.</p>
+            <strong>See where you stand in every subject</strong>
+            <p>Sign in on JIIT’s own portal with your college Google account. Your percentage, and how many classes you can miss, then show here.</p>
             <Link href="/portal" className="btn btn-brand">
-              Sign in &amp; Fetch Attendance <ArrowRight size={15} aria-hidden="true" />
+              Connect My JIIT <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </div>
         </div>

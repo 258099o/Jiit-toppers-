@@ -26,6 +26,12 @@ function describe(item: VaultItem, hideSubject: boolean) {
   ].filter(Boolean).join(', ');
 }
 
+/** "Module 1.pdf" reads better as "Module 1", with PDF among its details. */
+function nameAndType(title: string): [name: string, type: string | null] {
+  const match = /^(.+?)\.(pdf|docx?|pptx?|xlsx?|zip|txt|jpe?g|png)$/i.exec(title.trim());
+  return match ? [match[1], match[2].toUpperCase()] : [title, null];
+}
+
 /** Files with open, save, download and helpful actions. Used by the library and the subject pages. */
 export function VaultFileList({ items, voted, canVote = true, hideSubject = false, label }: { items: VaultItem[]; voted: string[]; /** Off for visitors, whose vote could not be counted once. */ canVote?: boolean; hideSubject?: boolean; label: string }) {
   const toast = useToast();
@@ -56,17 +62,18 @@ export function VaultFileList({ items, voted, canVote = true, hideSubject = fals
 
   return (
     <>
-      <ul className="list vault-files" aria-label={label}>
+      <ul className={`list vault-files${hideSubject ? ' is-compact' : ''}`} aria-label={label}>
         {items.map(item => {
           const saved = isSaved(item.id);
           const mark = votes[item.id] ?? { helpful: item.helpful, voted: voted.includes(item.id) };
-          const meta = describe(item, hideSubject);
+          const [name, type] = nameAndType(item.title);
+          const meta = [type, describe(item, hideSubject)].filter(Boolean).join(', ');
           const done = doneIn(item.subjectSlug).includes(item.id);
           return (
             <li key={item.id} className="list-item vault-file" data-done={done || undefined}>
-              <span className="icon-tile icon-tile-sm" aria-hidden="true"><FileText size={16} /></span>
+              <span className="icon-tile icon-tile-sm vault-file-icon" aria-hidden="true"><FileText size={16} /></span>
               <div className="list-item-body">
-                <a className="list-item-title vault-file-title" href={item.href} target="_blank" rel="noopener noreferrer" onClick={event => open(event, item)}>{item.title}</a>
+                <a className="list-item-title vault-file-title" href={item.href} target="_blank" rel="noopener noreferrer" onClick={event => open(event, item)}>{name}</a>
                 {!hideSubject && item.subject && (
                   <Link className="small vault-file-subject" href={`/vault/subject/${item.subjectSlug}`}>{item.subject}{item.code ? ` (${item.code})` : ''}</Link>
                 )}

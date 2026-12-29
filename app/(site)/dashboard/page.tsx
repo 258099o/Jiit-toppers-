@@ -10,13 +10,15 @@ import {
   BriefcaseBusiness,
   CalendarClock,
   GraduationCap,
-  LibraryBig,
   ListTodo,
   Megaphone,
   MessagesSquare,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { QuickSetup } from '@/components/dashboard/quick-setup';
+import { StudyDesk } from '@/components/dashboard/study-desk';
+import { PersonAvatar } from '@/components/ui/person-avatar';
 import { CustomizeDashboard, type WidgetMeta } from '@/components/dashboard/customize-dashboard';
 import { LocalExamsWidget, LocalTasksWidget } from '@/components/dashboard/local-widgets';
 import { ViewerGate } from '@/components/shell/viewer-gate';
@@ -30,13 +32,14 @@ import { ClassroomPanel } from '@/components/classroom/classroom-panel';
 import { classroomConfig } from '@/lib/server/classroom';
 import { ProgressRing, Stat, formatDate, timeAgo } from '@/components/ui/display';
 import { Reveal } from '@/components/ui/motion';
-import { getViewer } from '@/lib/auth/viewer';
+import { getViewer, toShellViewer } from '@/lib/auth/viewer';
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
 import { loadAcademicSummary } from '@/lib/server/academics';
 import { loadVaultIndex } from '@/lib/server/vault-index';
 import { VAULT_KIND_LABEL } from '@/lib/vault/classify.mjs';
 import { findSubjects, newFiles, recommend, subjectCards } from '@/lib/vault/query.mjs';
 import { quickActions } from '@/lib/site/nav';
+import { branchByCode } from '@/lib/study/branches.mjs';
 import { DASHBOARD_WIDGETS } from '@/lib/validation/platform.mjs';
 
 export const metadata: Metadata = { title: 'Dashboard', robots: { index: false } };
@@ -47,7 +50,7 @@ type WidgetId = (typeof DASHBOARD_WIDGETS)[number];
 const WIDGETS: (WidgetMeta & { id: WidgetId })[] = [
   { id: 'academics', label: 'Academic snapshot', description: 'CGPA, latest SGPA and trend' },
   { id: 'attendance', label: 'Attendance risk', description: 'Subjects below the 75% target' },
-  { id: 'subjects', label: 'My subjects', description: 'This semester’s subjects, one tap from their files' },
+  { id: 'subjects', label: 'My subjects', description: 'This semester’s subjects, at the top of the page' },
   { id: 'files', label: 'Study files', description: 'New files for your semester, or suggestions' },
   { id: 'exams', label: 'Upcoming exams', description: 'Countdowns from your exam planner' },
   { id: 'tasks', label: 'Study tasks', description: 'Progress on your revision plan' },
@@ -107,6 +110,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const SIGNED_OUT_LAYOUT: WidgetId[] = ['exams', 'tasks', 'announcements', 'quick-links'];
   const layout = !user ? SIGNED_OUT_LAYOUT : saved.length ? saved : DEFAULT_LAYOUT;
   const firstName = user?.name?.split(' ')[0];
+  const grid = layout.filter(id => id !== 'subjects');
+  const facts = user ? [branch && (branchByCode(branch)?.short ?? branch), semester && `Semester ${semester}`, user.campus?.name].filter(Boolean).join(', ') : '';
 
   const countForStatus = (status: string) => applicationStatusCounts.find(item => item.status === status)?._count._all ?? 0;
   const totalApplications = applicationStatusCounts.reduce((total, item) => total + item._count._all, 0);
@@ -114,7 +119,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const offers = countForStatus('OFFER');
   const interviews = countForStatus('INTERVIEW') + countForStatus('ONLINE_ASSESSMENT');
 
-  const widgets: Record<WidgetId, { span: string; node: ReactNode }> = {
+  const widgets: Record<Exclude<WidgetId, 'subjects'>, { span: string; node: ReactNode }> = {
     academics: {
       span: 'w-6',
       node: (
@@ -151,18 +156,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               ) : <p className="small" style={{ flex: 1 }}><strong className="text-success">All subjects on track.</strong> <span className="muted">Every subject with a snapshot meets its target.</span></p>}
             </div>
           )} />
-        </Widget>
-      ),
-    },
-    subjects: {
-      span: 'w-6',
-      node: (
-        <Widget title="My subjects" icon={<LibraryBig size={18} />} href="/vault" cta="Open Study Vault">
-          {!user ? <SignedOutHint /> : !semester ? <NeedsSemester /> : subjects.length ? (
-            <div className="row" style={{ gap: 8 }}>
-              {subjects.slice(0, 12).map(subject => <Link key={subject.slug} href={`/vault/subject/${subject.slug}`} className="chip">{subject.name}</Link>)}
-            </div>
-          ) : <p className="muted small">Nobody has added files for semester {semester} yet. <Link href="/vault?tab=submit">Share the first one</Link></p>}
         </Widget>
       ),
     },
@@ -270,12 +263,25 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   return (
     <div className="container stack stack-lg">
       <div className="tb-hello">
-        <p className="tb-hello-text"><span className="muted">{greeting()},</span> <strong>{firstName ?? 'there'}</strong></p>
-        <div className="row tb-hello-actions" style={{ gap: 8 }}>
-          <GetAndroidApp compact />
-          {user && <CustomizeDashboard widgets={WIDGETS} active={layout} />}
-        </div>
+        {user ? (
+          <div className="tb-hello-text tb-hello-me">
+            <PersonAvatar name={user.name ?? viewer.email} photo={viewer.photo} size="lg" />
+            <div>
+              <p className="tb-hello-name">{greeting()}{firstName && <>, <strong>{firstName}</strong></>}</p>
+              <p className="tb-hello-facts">
+                {facts && <span>{facts}</span>}
+                {toShellViewer(viewer).college && <span className="badge badge-accent"><ShieldCheck size={12} aria-hidden="true" /> JIIT verified</span>}
+                {!firstName && <Link href="/account">Add your name</Link>}
+              </p>
+            </div>
+          </div>
+        ) : <p className="tb-hello-text"><span className="muted">{greeting()}</span></p>}
+        {!user && <div className="row tb-hello-actions" style={{ gap: 8 }}><GetAndroidApp compact /></div>}
       </div>
+
+      {/* What makes the rest of the page theirs comes before anything that would still be empty. */}
+      {user && (!branch || !semester || !user.campus) && <QuickSetup initial={{ campus: user.campus?.code ?? '', branch: branch ?? '', semester: semester ? String(semester) : '' }} />}
+      {user && semester && layout.includes('subjects') && <StudyDesk subjects={subjects} semester={semester} />}
 
       <TodayBoard menus={menus} />
 
@@ -284,15 +290,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {!user && <ViewerGate viewer={viewer} next="/dashboard" feature="dashboard widgets" />}
 
-      {user && (!branch || !semester || !user.campus) && <QuickSetup initial={{ campus: user.campus?.code ?? '', branch: branch ?? '', semester: semester ? String(semester) : '', year: user.admissionYear ? String(user.admissionYear) : '' }} />}
-
       {user && classroomConfig() && <ClassroomPanel notice={classroom} compact />}
 
       <div className="dash-grid">
-        {layout.map((id, index) => (
+        {grid.map((id, index) => (
           <Reveal key={id} className={widgets[id].span} delay={Math.min(index, 6) * 0.04}>{widgets[id].node}</Reveal>
         ))}
       </div>
+      {user && <div className="row dash-foot"><CustomizeDashboard widgets={WIDGETS} active={layout} /><GetAndroidApp compact /></div>}
     </div>
   );
 }

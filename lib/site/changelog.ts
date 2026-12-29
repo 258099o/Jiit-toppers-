@@ -7,6 +7,17 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-29',
+    title: 'Your own page after you sign in, and a royal Study Vault',
+    items: [
+      'After you sign in, your page opens with your name and Google photo. Three taps for campus, branch and semester, and your own subjects are right there.',
+      'Every subject is now a leather-bound book with its own colour. Pin one with its ribbon to keep it first.',
+      'Vault has its place in the bar at the bottom of your phone. The mess menu is on the Today page and under More.',
+      'File lists fit more on a phone screen.',
+      'The attendance shield is now gold and navy, and its refresh button brings the latest from JIIT.',
+    ],
+  },
+  {
+    date: '2026-12-29',
     title: 'My JIIT without the bookmark, and a dashboard that knows your semester',
     items: [
       'On a computer, the Connect add-on brings you back to My JIIT connected after you sign in on the JIIT portal. No bookmark needed.',
