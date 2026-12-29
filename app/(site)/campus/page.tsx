@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import type { ReactNode } from 'react';
@@ -31,6 +32,7 @@ const merge = (p: Record<Exclude<Tab, 'updates'> | 'announcements' | 'events', R
       <section className="stack" aria-label="Events">
         <h2 className="h4 section-plaque">Events</h2>
         {p.events}
+        <p className="small"><Link href="/events">See every fest and festival, with dates</Link></p>
       </section>
       <section className="stack" aria-label="Announcements">
         <h2 className="h4 section-plaque">Announcements</h2>

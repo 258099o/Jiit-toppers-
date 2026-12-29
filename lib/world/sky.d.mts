@@ -1,4 +1,4 @@
-export type Weather = 'clear' | 'clouds' | 'haze' | 'fog' | 'rain' | 'storm';
+export type Weather = 'clear' | 'clouds' | 'haze' | 'fog' | 'rain' | 'snow' | 'storm';
 export declare const JIIT_NOIDA: { lat: number; lon: number; timezone: string };
 export declare function solarElevation(ms: number, lat: number, lon: number): number;
 export declare function solarAzimuth(ms: number, lat: number, lon: number): number;

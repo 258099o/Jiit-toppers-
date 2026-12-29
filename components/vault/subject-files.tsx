@@ -68,7 +68,7 @@ export function SubjectFiles({ shelf, voted, canVote }: { shelf: SubjectShelf; v
         </div>
         <div className="stack stack-sm">
           <p className="small muted" role="status">{done > 0 ? `${done} of ${shelf.total} files done` : 'Tick a file when you have finished it to track your progress.'}</p>
-          <div className="progress" aria-hidden="true"><div className="progress-fill is-success" style={{ width: `${(done / shelf.total) * 100}%` }} /></div>
+          {done > 0 && <div className="progress file-progress" aria-hidden="true"><div className="progress-fill is-success" style={{ width: `${(done / shelf.total) * 100}%` }} /></div>}
         </div>
       </section>
 

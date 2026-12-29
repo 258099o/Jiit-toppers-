@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowRight, ExternalLink, RefreshCw, ShieldCheck, Wifi } from 'lucide-react';
+import { Gear } from '@/components/ui/gear';
 import { attendanceRisk } from '@/lib/attendance/history.mjs';
 import type { JiitRecord } from '@/lib/client/jiit-record';
 import { usePortalSession } from '@/lib/client/portal-store';
@@ -91,26 +92,24 @@ function sampleClosedPolygon(pts: readonly Pt[], startFrac: number, endFrac: num
   return out.join(' ');
 }
 
-// 3D Chamfered Shield Arc Reactor geometry (wide top bar -> beveled shoulders -> flat-bottom chevron)
-const SHIELD_OUTER_BEVEL: readonly Pt[] = [
-  [44, 18], [316, 18], [350, 54], [216, 286], [144, 286], [10, 54],
-];
-const SHIELD_OUTER_DEPTH: readonly Pt[] = SHIELD_OUTER_BEVEL.map(([x, y]) => [x, y + 12]);
-const SHIELD_INNER_SHELL: readonly Pt[] = [
-  [54, 30], [306, 30], [334, 60], [208, 274], [152, 274], [26, 60],
-];
-const SHIELD_CHANNEL: readonly Pt[] = [
-  [68, 48], [292, 48], [314, 70], [200, 256], [160, 256], [46, 70],
-];
-const SHIELD_WELL: readonly Pt[] = [
-  [84, 70], [276, 70], [292, 86], [192, 238], [168, 238], [68, 86],
-];
-const CORE_CHAMFER_TRI: readonly Pt[] = [
-  [96, 86], [264, 86], [276, 98], [190, 224], [170, 224], [84, 98],
-];
-const CORE_INNER_GLASS: readonly Pt[] = [
-  [104, 94], [256, 94], [264, 102], [187, 214], [173, 214], [96, 102],
-];
+/** A heater shield, drawn `inset` units inside the rim: flat top, straight shoulders, two curves meeting at the point. */
+function shield(inset: number, drop = 0): Pt[] {
+  const half = 142 - inset, top = 14 + inset, shoulder = 128, tip = 296 - inset * 1.25;
+  const right: Pt[] = Array.from({ length: 11 }, (_, i) => {
+    const t = i / 10;
+    return [180 + half * (1 - t * t), shoulder + (tip - shoulder) * (2 * t * (1 - t) * 0.55 + t * t) + drop];
+  });
+  const left = right.slice(0, -1).reverse().map(([x, y]): Pt => [360 - x, y]);
+  return [[180 - half, top + drop], [180 + half, top + drop], ...right, ...left];
+}
+
+const SHIELD_OUTER_BEVEL = shield(0);
+const SHIELD_OUTER_DEPTH = shield(0, 9);
+const SHIELD_INNER_SHELL = shield(9);
+const SHIELD_CHANNEL = shield(24);
+const SHIELD_WELL = shield(38);
+const CORE_CHAMFER_TRI = shield(45);
+const CORE_INNER_GLASS = shield(51);
 
 /**
  * Attendance as a royal shield: a gold rim, one jewel-coloured bar per subject
@@ -137,7 +136,7 @@ function ArcReactor3D({
   const activeSub = selectedKey ? subjects.find(s => s.key === selectedKey) ?? null : null;
 
   const displayPct = !isLive ? null : charging ? 0 : activeSub ? activeSub.pct : overall;
-  const displayTop = !isLive ? 'MY JIIT' : activeSub ? `${activeSub.name} (${activeSub.tag})` : 'OVERALL ATTD';
+  const displayTop = !isLive ? 'My JIIT' : activeSub ? `${activeSub.name} (${activeSub.tag})` : 'Overall';
   const displayPill = !isLive
     ? 'Not synced yet'
     : activeSub
@@ -192,11 +191,12 @@ function ArcReactor3D({
     <div className="reactor3d-stage">
       <div className="reactor3d-ambient-floor" style={{ '--core-glow': coreGlow } as CSSProperties} aria-hidden="true" />
       <div className="reactor3d-3d-body">
+        <span className={`reactor3d-wheel${charging ? ' is-turning' : ''}`}><Gear teeth={36} depth={4} hub={28} /></span>
         <svg
           viewBox="0 0 360 310"
           className={`reactor3d-svg${charging ? ' is-charging' : ''}`}
           role="img"
-          aria-label={isLive ? `Attendance shield: ${displayTop} ${displayPct?.toFixed(1)}%` : 'Attendance shield, empty until My JIIT is connected'}
+          aria-label={isLive ? `Attendance shield. ${displayTop}: ${displayPct?.toFixed(1)}%` : 'Attendance shield, empty until you connect My JIIT'}
         >
         <defs>
           <radialGradient id={`chamber-${uid}`} cx="50%" cy="38%" r="65%">
@@ -301,7 +301,7 @@ function ArcReactor3D({
                 d={fullSegPath}
                 fill="none"
                 stroke={sub.color.stroke}
-                strokeOpacity="0.22"
+                strokeOpacity="0.3"
                 strokeWidth={isSelected ? 19 : 15}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -345,9 +345,9 @@ function ArcReactor3D({
           d={polygonToPath(CORE_CHAMFER_TRI)}
           className="reactor3d-tri-glass"
           stroke={coreColor}
-          strokeWidth="4.2"
+          strokeWidth="3"
           strokeLinejoin="round"
-          style={{ filter: `drop-shadow(0 0 13px ${coreGlow})` }}
+          style={{ filter: `drop-shadow(0 0 8px ${coreGlow})` }}
         />
         <path
           d={polygonToPath(CORE_INNER_GLASS)}
@@ -357,18 +357,8 @@ function ArcReactor3D({
           strokeLinejoin="round"
         />
 
-          {/* 4 sculpted corner capacitor pins along the beveled shield */}
-          {[
-            [60, 42],
-            [300, 42],
-            [156, 246],
-            [204, 246],
-          ].map(([cx, cy], i) => (
-            <g key={i}>
-              <circle cx={cx} cy={cy} r="5.2" className="reactor3d-node-bg" stroke={coreColor} strokeWidth="2" />
-              <circle cx={cx} cy={cy} r="2.1" fill={coreColor} />
-            </g>
-          ))}
+          {/* A crown over the number */}
+          <path className="reactor3d-crown" d="M158 92 L154 74 L167 83 L180 68 L193 83 L206 74 L202 92 Z M158 95 H202 V99 H158 Z" />
         </svg>
 
         {/* Crisp HTML overlay floating in front inside the chamfered shield glass */}
@@ -584,7 +574,7 @@ export function ArcReactorAttendance({ record }: { record: JiitRecord | null }) 
       <header className="reactor3d-header">
         <div>
           <h2 id="tb-reactor-title" className="reactor3d-title">
-            Subject Attendance
+            Subject attendance
           </h2>
           <p className="reactor3d-sub">
             {isLive ? (

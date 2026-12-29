@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { daylightFor, JIIT_NOIDA, moonPosition, phaseFor, solarElevation, weatherFromCode } from '../lib/world/sky.mjs';
+import { daylightFor, JIIT_NOIDA, moonPosition, phaseFor, solarElevation, WEATHER_LABEL, weatherFromCode, WEATHERS } from '../lib/world/sky.mjs';
 import { calendarEntries, daysBetween, entriesOn, upcomingEntries } from '../lib/calendar/jiit-calendar.mjs';
 import { festivalOn, festivalWish, istYmd, nextFestival } from '../lib/calendar/festivals.mjs';
 import vm from 'node:vm';
@@ -35,6 +35,11 @@ test('weather codes map to looks', () => {
   assert.equal(weatherFromCode(45), 'fog');
   assert.equal(weatherFromCode(63), 'rain');
   assert.equal(weatherFromCode(81), 'rain');
+  assert.equal(weatherFromCode(66), 'rain');
+  assert.equal(weatherFromCode(73), 'snow');
+  assert.equal(weatherFromCode(86), 'snow');
+  assert.ok(!WEATHERS.includes('snow'), 'snow is never a look to pick, only live weather');
+  assert.equal(WEATHER_LABEL.snow, 'Snow');
   assert.equal(weatherFromCode(95), 'storm');
   assert.equal(weatherFromCode(1, 1200), 'haze');
   assert.equal(weatherFromCode('x'), 'clear');
@@ -42,7 +47,7 @@ test('weather codes map to looks', () => {
 
 test('festivals come from the published dates', () => {
   assert.equal(festivalOn('2026-11-08')?.look, 'diwali');
-  assert.equal(festivalOn('2027-03-22')?.look, 'holi');
+  assert.equal(festivalOn('2027-03-23')?.look, 'holi');
   assert.equal(festivalOn('2027-01-26')?.look, 'tricolour');
   assert.equal(festivalOn('2026-12-25')?.name, 'Christmas');
   assert.equal(festivalOn('2027-01-01')?.name, 'New Year');

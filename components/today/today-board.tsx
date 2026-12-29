@@ -326,7 +326,7 @@ function DayTimeline({ slots, record, day, today, now, offer }: { /** Shown abov
     <div className="tb-card tb-line">
       <div className="tb-card-row">
         <h2 className="tb-card-title"><CalendarDays size={17} aria-hidden="true" /> {DAY_FULL[day - 1]}’s classes</h2>
-        <Link href="/timetable?tab=week" className="small">Edit timetable</Link>
+        <Link href="/timetable?tab=week" className="link-arrow small">Edit timetable</Link>
       </div>
       {off && <p className="tb-off">No classes: {off.title}. This is your usual {DAY_FULL[day - 1]}.</p>}
       {offer}

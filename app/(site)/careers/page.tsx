@@ -31,7 +31,7 @@ const merge = (p: Parts): Record<Tab, ReactNode> => ({
     <div className="stack stack-lg">
       {p.applications}
       <section className="stack" aria-label="Resumes">
-        <h2 className="h4 on-sky">Resumes</h2>
+        <h2 className="h4 section-plaque">Resumes</h2>
         {p.resumes}
       </section>
     </div>
@@ -40,7 +40,7 @@ const merge = (p: Parts): Record<Tab, ReactNode> => ({
     <div className="stack stack-lg">
       {p.opportunities}
       <section className="stack" aria-label="Preparation">
-        <h2 className="h4">Prepare</h2>
+        <h2 className="h4 section-plaque">Prepare</h2>
         {p.prep}
       </section>
     </div>

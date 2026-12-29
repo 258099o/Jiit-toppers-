@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, BriefcaseBusiness, CalendarDays, GraduationCap, Landmark } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { ArrowLeft, ArrowRight, BookOpen, BriefcaseBusiness, CalendarDays, GraduationCap, Landmark, Pause, Play } from 'lucide-react';
+import { Gear } from '@/components/ui/gear';
+import { springStep } from '@/lib/ui/gear.mjs';
 
 const FEATURES = [
   {
@@ -54,262 +56,159 @@ const FEATURES = [
 
 const COUNT = FEATURES.length;
 const STEP_RAD = (Math.PI * 2) / COUNT;
-const ORBIT_SPEED_RAD_PER_SEC = 0.26;
+const HOLD_MS = 6000;
 
-function wrapIndex(index: number) {
-  return ((index % COUNT) + COUNT) % COUNT;
-}
+const wrapIndex = (index: number) => ((index % COUNT) + COUNT) % COUNT;
+const shortestDeltaRad = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-function shortestDeltaRad(from: number, to: number) {
-  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
-}
+const STILL = '(prefers-reduced-motion: reduce)';
+const watchStill = (changed: () => void) => {
+  const query = window.matchMedia(STILL);
+  query.addEventListener('change', changed);
+  return () => query.removeEventListener('change', changed);
+};
 
+/**
+ * The places in the app as a ring of cards. The front card rests long enough to
+ * read, then the ring turns by one, on a brass wheel that turns with it. It draws frames only while turning, and
+ * rests when pointed at, focused, paused, off screen or in a hidden tab.
+ */
 export function HomeFeatureShowcase() {
   const [active, setActive] = useState(0);
-  const startX = useRef<number | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [resting, setResting] = useState(false);
+  const [onScreen, setOnScreen] = useState(false);
+  const still = useSyncExternalStore(watchStill, () => window.matchMedia(STILL).matches, () => false);
   const sectionRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Array<HTMLElement | null>>([]);
-  const pointerActiveRef = useRef(false);
-  const pointerNormXRef = useRef(0);
-  const manualTargetAngleRef = useRef<number | null>(null);
-  const angleRef = useRef(0);
-  const activeRef = useRef(0);
+  const startX = useRef<number | null>(null);
+  const wheelRef = useRef<HTMLSpanElement | null>(null);
+  const angle = useRef(0);
+  const speed = useRef(0);
 
-  const jumpTo = useCallback((index: number) => {
-    const next = wrapIndex(index);
-    activeRef.current = next;
-    setActive(next);
-    manualTargetAngleRef.current = -next * STEP_RAD;
+  const move = useCallback((by: number) => setActive(i => wrapIndex(i + by)), []);
+
+  const layout = useCallback(() => {
+    const width = stageRef.current?.clientWidth || 1040;
+    const compact = width < 680;
+    const radiusX = compact ? Math.max(width * 0.78, 285) : Math.min(width * 0.4, 430);
+    const radiusZ = compact ? 180 : 250;
+    if (wheelRef.current) wheelRef.current.style.transform = `rotateX(76deg) rotateZ(${((-angle.current * 180) / Math.PI).toFixed(2)}deg)`;
+    cardRefs.current.forEach((card, i) => {
+      if (!card) return;
+      const theta = i * STEP_RAD + angle.current;
+      const cos = Math.cos(theta);
+      const near = (cos + 1) / 2; // 0 at the back, 1 at the front
+      // Cards beside the front one stay solid, so they can be read; only the back of the ring fades out.
+      const opacity = Math.max(0, Math.min(1, compact ? (cos - 0.35) / 0.55 : (cos + 0.25) / 0.45));
+      card.style.transform = `translate3d(${(Math.sin(theta) * radiusX).toFixed(1)}px, 0, ${((cos - 1) * radiusZ).toFixed(1)}px) scale(${(0.8 + 0.2 * near).toFixed(3)}) rotateY(${(-Math.sin(theta) * 20).toFixed(1)}deg)`;
+      card.style.opacity = opacity.toFixed(2);
+      card.style.visibility = opacity < 0.02 ? 'hidden' : 'visible';
+      card.style.zIndex = String(Math.round(10 + near * 20));
+    });
   }, []);
 
-  const move = useCallback(
-    (direction: number) => {
-      jumpTo(activeRef.current + direction);
-    },
-    [jumpTo],
-  );
-
-  // Smooth GPU-accelerated 3D circular revolution when idle, cursor-steered on hover.
+  // Turn the ring to the chosen card, then stop drawing.
   useEffect(() => {
-    const reduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    let rafId = 0;
-    let lastTime = performance.now();
-
-    const layoutCards = (orbitAngle: number, pointerX: number, hovering: boolean) => {
-      const stageWidth = stageRef.current?.clientWidth || 1040;
-      const isCompact = stageWidth < 680;
-      const radiusX = isCompact ? Math.max(stageWidth * 0.78, 285) : Math.min(stageWidth * 0.44, 465);
-      const radiusZ = isCompact ? 180 : 270;
-
-      let bestIdx = 0;
-      let bestCos = -2;
-
-      for (let i = 0; i < COUNT; i += 1) {
-        const el = cardRefs.current[i];
-        if (!el) continue;
-
-        const theta = i * STEP_RAD + orbitAngle;
-        const sinT = Math.sin(theta);
-        const cosT = Math.cos(theta);
-        if (cosT > bestCos) {
-          bestCos = cosT;
-          bestIdx = i;
-        }
-
-        const depthNorm = (cosT + 1) / 2; // 0 (back) .. 1 (front)
-        const x = sinT * radiusX;
-        const z = (cosT - 1) * radiusZ;
-        const scale = (isCompact ? 0.74 : 0.78) + (isCompact ? 0.26 : 0.24) * depthNorm;
-        const rotateY = -sinT * (isCompact ? 22 : 26) + (hovering && cosT > 0.6 ? pointerX * 4 : 0);
-        const opacity = isCompact
-          ? (cosT <= 0.2 ? 0 : Math.pow(Math.max(0, (cosT - 0.2) / 0.8), 1.8))
-          : (cosT < -0.35 ? 0.16 : 0.24 + 0.76 * Math.pow(depthNorm, 1.35));
-
-        el.style.transform = `translate3d(${x.toFixed(2)}px, 0, ${z.toFixed(2)}px) scale(${scale.toFixed(4)}) rotateY(${rotateY.toFixed(2)}deg)`;
-        el.style.opacity = opacity.toFixed(3);
-        el.style.visibility = opacity < 0.02 ? 'hidden' : 'visible';
-        el.style.pointerEvents = isCompact && cosT < 0.45 ? 'none' : 'auto';
-        el.style.zIndex = String(Math.round(10 + depthNorm * 20));
-        el.dataset.front = cosT > 0.75 ? 'true' : 'false';
-      }
-
-      if (bestIdx !== activeRef.current) {
-        activeRef.current = bestIdx;
-        setActive(bestIdx);
-      }
-    };
-
-    if (reduced) {
-      layoutCards(0, 0, false);
-      return;
-    }
-
-    let lastStepAt = performance.now();
-
+    const target = -active * STEP_RAD;
+    let frame = 0;
+    let last = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-      const stageWidth = stageRef.current?.clientWidth || 1040;
-      const isCompact = stageWidth < 680;
-
-      if (manualTargetAngleRef.current !== null) {
-        const diff = shortestDeltaRad(angleRef.current, manualTargetAngleRef.current);
-        angleRef.current += diff * Math.min(1, dt * 8.5);
-        if (Math.abs(diff) < 0.004) {
-          angleRef.current = manualTargetAngleRef.current;
-          manualTargetAngleRef.current = null;
-          lastStepAt = now;
-        }
-      } else if (pointerActiveRef.current && !isCompact) {
-        // Cursor steers smoothly across the circular orbit without harsh snapping.
-        const steerTarget = -pointerNormXRef.current * Math.PI * 0.9;
-        const diff = shortestDeltaRad(angleRef.current, steerTarget);
-        angleRef.current += diff * Math.min(1, dt * 5.2);
-      } else if (isCompact) {
-        // Hold active card centered on mobile and glide briskly between cards every 4.5s.
-        const restAngle = -activeRef.current * STEP_RAD;
-        const restDiff = shortestDeltaRad(angleRef.current, restAngle);
-        if (Math.abs(restDiff) > 0.004) {
-          angleRef.current += restDiff * Math.min(1, dt * 8.5);
-        } else if (now - lastStepAt > 4500) {
-          const next = wrapIndex(activeRef.current + 1);
-          activeRef.current = next;
-          setActive(next);
-          manualTargetAngleRef.current = -next * STEP_RAD;
-          lastStepAt = now;
-        }
-      } else {
-        angleRef.current -= ORBIT_SPEED_RAD_PER_SEC * dt;
-      }
-
-      layoutCards(angleRef.current, pointerNormXRef.current, pointerActiveRef.current);
-      rafId = window.requestAnimationFrame(tick);
+      const next = springStep(-shortestDeltaRad(angle.current, target), speed.current, (now - last) / 1000, 60, 11);
+      const done = still || (Math.abs(next.offset) < 0.003 && Math.abs(next.speed) < 0.02);
+      angle.current = done ? target : target + next.offset;
+      speed.current = done ? 0 : next.speed;
+      last = now;
+      layout();
+      if (!done) frame = requestAnimationFrame(tick);
     };
-
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
-  }, []);
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [active, still, layout]);
 
   useEffect(() => {
-    const section = sectionRef.current;
-    if (!section) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        move(-1);
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        move(1);
-      }
-    };
-    section.addEventListener('keydown', onKeyDown);
-    return () => section.removeEventListener('keydown', onKeyDown);
-  }, [move]);
+    if (!stageRef.current || !sectionRef.current) return;
+    const size = new ResizeObserver(layout);
+    size.observe(stageRef.current);
+    const seen = new IntersectionObserver(entries => setOnScreen(entries.some(e => e.isIntersecting)), { threshold: 0.35 });
+    seen.observe(sectionRef.current);
+    return () => { size.disconnect(); seen.disconnect(); };
+  }, [layout]);
+
+  const playing = onScreen && !paused && !resting && !still;
+  useEffect(() => {
+    if (!playing) return;
+    const timer = window.setInterval(() => { if (!document.hidden) move(1); }, HOLD_MS);
+    return () => window.clearInterval(timer);
+  }, [playing, active, move]);
 
   return (
-    <>
-      <section
-        className="home-showcase container"
-        aria-label="Workspace showcase"
-        ref={sectionRef}
-        tabIndex={0}
-        onTouchStart={event => {
-          startX.current = event.touches[0]?.clientX ?? null;
-        }}
-        onTouchEnd={event => {
-          if (startX.current === null) return;
-          const delta = (event.changedTouches[0]?.clientX ?? startX.current) - startX.current;
-          if (Math.abs(delta) > 42) move(delta < 0 ? 1 : -1);
-          startX.current = null;
-        }}
-      >
-        <div className="home-section-heading">
-          <div className="home-carousel-controls" aria-label="Feature navigation">
-            <button type="button" className="home-carousel-arrow" onClick={() => move(-1)} aria-label="Previous feature"><ArrowLeft size={18} /></button>
-            <span className="home-carousel-count"><strong>{String(active + 1).padStart(2, '0')}</strong> / {String(FEATURES.length).padStart(2, '0')}</span>
-            <button type="button" className="home-carousel-arrow" onClick={() => move(1)} aria-label="Next feature"><ArrowRight size={18} /></button>
-          </div>
-        </div>
+    <section
+      className="home-showcase container"
+      aria-labelledby="home-showcase-title"
+      ref={sectionRef}
+      onPointerEnter={event => { if (event.pointerType !== 'touch') setResting(true); }}
+      onPointerLeave={() => setResting(false)}
+      onFocus={() => setResting(true)}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setResting(false); }}
+      onKeyDown={event => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        move(event.key === 'ArrowLeft' ? -1 : 1);
+      }}
+      onTouchStart={event => { startX.current = event.touches[0]?.clientX ?? null; }}
+      onTouchEnd={event => {
+        if (startX.current === null) return;
+        const delta = (event.changedTouches[0]?.clientX ?? startX.current) - startX.current;
+        if (Math.abs(delta) > 42) move(delta < 0 ? 1 : -1);
+        startX.current = null;
+      }}
+    >
+      <div className="home-section-heading">
+        <button type="button" className="home-carousel-arrow" onClick={() => move(-1)} aria-label="Previous place"><ArrowLeft size={18} aria-hidden="true" /></button>
+        <h2 id="home-showcase-title">Explore the fort</h2>
+        <button type="button" className="home-carousel-arrow" onClick={() => move(1)} aria-label="Next place"><ArrowRight size={18} aria-hidden="true" /></button>
+      </div>
 
-        <div
-          ref={stageRef}
-          className="home-coverflow"
-          aria-roledescription="carousel"
-          aria-label="JIIT Toppers features"
-          onPointerEnter={() => {
-            pointerActiveRef.current = true;
-            manualTargetAngleRef.current = null;
-          }}
-          onPointerMove={event => {
-            if (event.pointerType === 'touch') return;
-            const rect = stageRef.current?.getBoundingClientRect();
-            if (!rect || rect.width === 0) return;
-            pointerActiveRef.current = true;
-            manualTargetAngleRef.current = null;
-            const norm = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-            pointerNormXRef.current = Math.max(-1, Math.min(1, norm));
-          }}
-          onPointerLeave={() => {
-            pointerActiveRef.current = false;
-          }}
-        >
-          {FEATURES.map((feature, index) => {
-            const isFront = active === index;
-            const Icon = feature.icon;
-            return (
-              <article
-                key={feature.title}
-                ref={node => {
-                  cardRefs.current[index] = node;
-                }}
-                className={`home-feature-card home-feature-card-orbit tone-${feature.tone}`}
-                data-front={isFront ? 'true' : 'false'}
-                onClick={() => {
-                  if (!isFront) jumpTo(index);
-                }}
-              >
-                <div className="home-feature-card-top">
-                  <span className="home-feature-icon"><Icon size={24} strokeWidth={1.8} /></span>
-                  <span className="home-feature-index">{String(index + 1).padStart(2, '0')}</span>
-                </div>
-                <div className="home-feature-art" aria-hidden="true">
-                  <span className="home-feature-orbit orbit-one" />
-                  <span className="home-feature-orbit orbit-two" />
-                  <span className="home-feature-art-core"><Icon size={54} strokeWidth={1.25} /></span>
-                </div>
-                <div className="home-feature-copy">
-                  <span className="home-feature-eyebrow">{feature.eyebrow}</span>
-                  <h3>{feature.title}</h3>
-                  <p>{feature.description}</p>
-                  <Link href={feature.href} className="home-feature-link">
-                    {feature.action}
-                    <ArrowRight size={16} />
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-
-        <div className="home-carousel-pagination" role="group" aria-label="Choose a feature">
-          {FEATURES.map((feature, index) => (
-            <button
+      <div ref={stageRef} className="home-coverflow" role="group" aria-roledescription="carousel" aria-labelledby="home-showcase-title">
+        <span ref={wheelRef} className="home-ring-wheel" aria-hidden="true"><Gear teeth={40} depth={4} hub={26} spokes={10} /></span>
+        {FEATURES.map((feature, index) => {
+          const front = active === index;
+          const Icon = feature.icon;
+          return (
+            <article
               key={feature.title}
-              type="button"
-              onClick={() => jumpTo(index)}
-              aria-label={`Show ${feature.title}`}
-              aria-pressed={active === index}
-              className={active === index ? 'is-active' : ''}
-            />
-          ))}
-        </div>
-        <p className="home-carousel-hint">Hover to steer by cursor · Auto-revolves in 3D when idle · Click any card or use arrows</p>
-      </section>
-    </>
+              ref={node => { cardRefs.current[index] = node; }}
+              className={`home-feature-card tone-${feature.tone}`}
+              data-front={front}
+              aria-hidden={!front}
+              onClick={() => { if (!front) setActive(index); }}
+            >
+              <span className="home-feature-medal" aria-hidden="true"><Gear teeth={20} depth={6} /><Icon size={46} strokeWidth={1.4} /></span>
+              <span className="home-feature-eyebrow">{feature.eyebrow}</span>
+              <h3>{feature.title}</h3>
+              <p>{feature.description}</p>
+              <Link href={feature.href} className="btn btn-primary home-feature-link" tabIndex={front ? undefined : -1}>
+                {feature.action}
+                <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </article>
+          );
+        })}
+      </div>
+
+      <div className="home-carousel-pagination" role="group" aria-label="Choose a place">
+        {FEATURES.map((feature, index) => (
+          <button key={feature.title} type="button" onClick={() => setActive(index)} aria-label={`Show ${feature.title}`} aria-pressed={active === index} className={active === index ? 'home-carousel-dot is-active' : 'home-carousel-dot'} />
+        ))}
+        {!still && (
+          <button type="button" className="home-carousel-pause" onClick={() => setPaused(p => !p)} aria-label={paused ? 'Turn the cards by themselves' : 'Stop the cards turning'}>
+            {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
