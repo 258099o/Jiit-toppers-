@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Sky } from 'three/addons/objects/Sky.js';
 import { softBlur } from '@/lib/world/surface.mjs';
-import { FOOTPRINT, prng, puffTexture } from './textures';
+import { FOOTPRINT, FOOTPRINT_LEVELS, prng, puffTexture } from './textures';
 
 /**
  * Air and weather for the fort: wind in the flags and pines, falling rain and
@@ -28,27 +28,39 @@ export const createAir = (): AirUniforms => ({
   uWind: { value: 0 }, uGust: { value: 1 }, uSnow: { value: 0 }, uWet: { value: 0 }, uFootprints: { value: null }, uNoise: { value: null },
 });
 
+/** One value for every material: three.js copies uniforms material by material, and this copies to itself. */
+class SharedVector4 extends THREE.Vector4 {
+  clone() { return this as unknown as this; }
+}
+
+/** The part of the grade that follows the hour and the weather (see gradeFor). w of the lights: how vivid. */
+export type GradeUniforms = { uGradeShadows: { value: THREE.Vector4 }; uGradeLights: { value: THREE.Vector4 } };
+const grade: GradeUniforms = { uGradeShadows: { value: new SharedVector4(0, 0, 0, 0) }, uGradeLights: { value: new SharedVector4(0, 0, 0, 0) } };
+const plainToneMapping = THREE.ShaderChunk.tonemapping_pars_fragment;
+
 /**
  * The colour grade: slightly cooler shadows and warmer lights, laid into the
- * tone mapping every material already does, so it costs no extra pass.
+ * tone mapping every material already does, so it costs no extra pass. With
+ * `varying` it also follows the hour and the weather, through the uniforms it
+ * returns. A shader that never hears of them reads zero, which is the usual grade.
  */
-let graded = false;
-export function gradeColours(renderer: THREE.WebGLRenderer) {
-  if (!graded) {
-    graded = true;
-    THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
-      'vec3 CustomToneMapping( vec3 color ) { return color; }',
-      [
-        'vec3 CustomToneMapping( vec3 color ) {',
-        '  float light = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );',
-        '  color = mix( vec3( light ), color, 1.1 );',
-        '  color *= mix( vec3( 0.93, 0.98, 1.09 ), vec3( 1.035, 1.0, 0.955 ), smoothstep( 0.02, 0.6, light * toneMappingExposure ) );',
-        '  return ACESFilmicToneMapping( max( color, vec3( 0.0 ) ) );',
-        '}',
-      ].join('\n'),
-    );
-  }
+export function gradeColours(renderer: THREE.WebGLRenderer, varying: boolean): GradeUniforms {
+  const [shadows, lights, vivid] = varying ? [' + uGradeShadows.rgb', ' + uGradeLights.rgb', ' + uGradeLights.w'] : ['', '', ''];
+  THREE.ShaderChunk.tonemapping_pars_fragment = plainToneMapping.replace(
+    'vec3 CustomToneMapping( vec3 color ) { return color; }',
+    [
+      ...(varying ? ['uniform vec4 uGradeShadows;', 'uniform vec4 uGradeLights;'] : []),
+      'vec3 CustomToneMapping( vec3 color ) {',
+      '  float light = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );',
+      `  color = mix( vec3( light ), color, 1.1${vivid} );`,
+      `  color *= mix( vec3( 0.93, 0.98, 1.09 )${shadows}, vec3( 1.035, 1.0, 0.955 )${lights}, smoothstep( 0.02, 0.6, light * toneMappingExposure ) );`,
+      '  return ACESFilmicToneMapping( max( color, vec3( 0.0 ) ) );',
+      '}',
+    ].join('\n'),
+  );
+  if (varying) for (const lib of Object.values(THREE.ShaderLib)) Object.assign(lib.uniforms, grade);
   renderer.toneMapping = THREE.CustomToneMapping;
+  return grade;
 }
 
 const swap = (source: string, chunk: string, after: string) => source.replace(`#include <${chunk}>`, `#include <${chunk}>\n${after}`);
@@ -138,6 +150,39 @@ export function fallingRain(rain: THREE.LineSegments, air: AirUniforms) {
     shader.vertexShader = swap(shader.vertexShader, 'begin_vertex', 'float tail = (gl_VertexID & 1) == 1 ? 2.6 : 0.0;\ntransformed.y = mod(transformed.y + tail - uWind * 24.0, 150.0) - tail;');
   };
   material.customProgramCacheKey = () => 'falling-rain';
+}
+
+/**
+ * Water that moves: a few crossing swells worked out in the shader, so there is
+ * nothing to upload and no picture to read. The sky's own light gives the
+ * reflections. It freezes over when snow lies, and rain roughens it.
+ *
+ * @param wave length of the longest ripple, in metres
+ */
+export function movingWater(material: THREE.MeshStandardMaterial, air: AirUniforms, wave: number) {
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, { uWind: air.uWind, uGust: air.uGust, uSnow: air.uSnow, uWet: air.uWet, uWave: { value: wave } });
+    shader.vertexShader = swap(shader.vertexShader, 'common', 'varying vec2 vAfloat;');
+    shader.vertexShader = swap(shader.vertexShader, 'fog_vertex', 'vAfloat = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    shader.fragmentShader = swap(shader.fragmentShader, 'common', [
+      'uniform float uWind; uniform float uGust; uniform float uSnow; uniform float uWet; uniform float uWave; varying vec2 vAfloat;',
+      'vec2 swell(vec2 at, vec2 way, float speed) { return way * cos(dot(at, way) + uWind * speed); }',
+    ].join('\n'));
+    shader.fragmentShader = swap(shader.fragmentShader, 'color_fragment', 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.7, 0.78), uSnow * 0.8);');
+    shader.fragmentShader = swap(shader.fragmentShader, 'roughnessmap_fragment', 'roughnessFactor = mix(roughnessFactor + 0.12 * uWet, 0.5, uSnow);');
+    shader.fragmentShader = swap(shader.fragmentShader, 'normal_fragment_maps', [
+      'vec2 at = vAfloat * 6.2832 / uWave;',
+      // Bent by a slow swell, so the ripples do not line up into a grid.
+      'at += 0.7 * sin(at.yx * 0.37 + uWind * 0.21);',
+      'vec2 lean = swell(at, vec2(0.8, 0.6), 1.1) + swell(at, vec2(-0.9, 1.3), 1.5) * 0.6 + swell(at, vec2(2.3, 0.7), 2.1) * 0.35 + swell(at, vec2(-1.7, -2.9), 2.9) * 0.25;',
+      // Ripples smaller than a pixel would only sparkle.
+      'float seen = 1.0 / (1.0 + 2.0 * dot(fwidth(at), vec2(1.0)));',
+      'lean *= 0.07 * min(uGust, 1.8) * (1.0 - uSnow) * seen;',
+      'normal = normalize(normal + (viewMatrix * vec4(lean.x, 0.0, lean.y, 0.0)).xyz);',
+    ].join('\n'));
+  };
+  material.customProgramCacheKey = () => 'moving-water';
+  return material;
 }
 
 const POINT_FOG = 'float fogAmount = 1.0 - exp(-fogDensity * fogDensity * vDepth * vDepth);';
@@ -279,40 +324,54 @@ export function buildSunShafts(spots: Array<readonly [x: number, y: number, z: n
   return { mesh: shafts, material };
 }
 
+/** Something that stands on the ground. height: of its top above that ground, in metres. */
+export type Standing = { outline: number[]; height: number } | { x: number; z: number; radius: number; height: number };
+
 /**
  * Ambient occlusion baked once: every building's outline seen from above,
  * softened, so the ground darkens beside it. It stands in for the shadows that
  * phones do not draw, and fills in the corners that sunlight shadows miss.
  *
- * @param outlines corners of each footprint as x, z pairs
+ * With `levels` the picture has three more channels: what still stands above
+ * each of FOOTPRINT_LEVELS, from which walls know how much sky they can see.
+ *
+ * outline: corners as x, z pairs
  */
-export function bakeFootprints(outlines: number[][], round: Array<readonly [x: number, z: number, radius: number]>) {
+export function bakeFootprints(standing: Standing[], levels: boolean) {
   const { left, back, span, pixels } = FOOTPRINT;
   const canvas = typeof OffscreenCanvas === 'undefined' ? Object.assign(document.createElement('canvas'), { width: pixels, height: pixels }) : new OffscreenCanvas(pixels, pixels);
   const ctx = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  const floors = levels ? [-Infinity, ...FOOTPRINT_LEVELS] : [-Infinity];
+  const picture = new Uint8Array(pixels * pixels * floors.length);
   const shade = new Uint8Array(pixels * pixels);
-  if (ctx) {
+  if (ctx) floors.forEach((floor, channel) => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, pixels, pixels);
     ctx.setTransform(pixels / span, 0, 0, pixels / span, (-left * pixels) / span, (-back * pixels) / span);
     ctx.fillStyle = '#f00';
+    const tall = standing.filter(s => s.height > floor);
     ctx.beginPath();
-    for (const corners of outlines) {
-      ctx.moveTo(corners[0], corners[1]);
-      for (let i = 2; i < corners.length; i += 2) ctx.lineTo(corners[i], corners[i + 1]);
+    for (const s of tall) {
+      if (!('outline' in s)) continue;
+      ctx.moveTo(s.outline[0], s.outline[1]);
+      for (let i = 2; i < s.outline.length; i += 2) ctx.lineTo(s.outline[i], s.outline[i + 1]);
       ctx.closePath();
     }
     // Filled apart from the circles: outlines wound the other way would cut holes in each other.
     ctx.fill();
     ctx.beginPath();
-    for (const [x, z, r] of round) {
-      ctx.moveTo(x + r, z);
-      ctx.arc(x, z, r, 0, Math.PI * 2);
+    for (const s of tall) {
+      if ('outline' in s) continue;
+      ctx.moveTo(s.x + s.radius, s.z);
+      ctx.arc(s.x, s.z, s.radius, 0, Math.PI * 2);
     }
     ctx.fill();
     const { data } = ctx.getImageData(0, 0, pixels, pixels);
     for (let i = 0; i < shade.length; i += 1) shade[i] = data[i * 4 + 3];
     softBlur(shade, pixels, 2);
-  }
-  const texture = new THREE.DataTexture(shade, pixels, pixels, THREE.RedFormat);
+    for (let i = 0; i < shade.length; i += 1) picture[i * floors.length + channel] = shade[i];
+  });
+  const texture = new THREE.DataTexture(picture, pixels, pixels, levels ? THREE.RGBAFormat : THREE.RedFormat);
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
   texture.generateMipmaps = true;
