@@ -1,5 +1,6 @@
 'use client';
 
+import { useSingleAction } from '@/components/use-single-action';
 import { failureText } from '@/lib/client/api-errors.mjs';
 import {
   Award,
@@ -117,6 +118,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
   );
   const [editingItem, setEditingItem] = useState<HackathonItem | null>(null);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const { busy: adminBusy, run: runAdmin } = useSingleAction();
   const [adminKeyInput, setAdminKeyInput] = useState('');
   const [adminLoginError, setAdminLoginError] = useState('');
   const [notice, setNotice] = useState('');
@@ -350,8 +352,7 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
     await fetchHackathons();
   }
 
-  async function handleAdminSignIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleAdminSignIn() {
     setAdminLoginError('');
     const res = await request('/api/hackathons/admin-session', { method: 'POST', body: { adminKey: adminKeyInput } });
     if (!res.ok) {
@@ -676,7 +677,8 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
                   <div className="jt-hack-queue-actions">
                     <button
                       type="button"
-                      onClick={() => handleAdminQuickAction(req.id, 'APPROVE')}
+                        disabled={adminBusy}
+                        onClick={() => void runAdmin(() => handleAdminQuickAction(req.id, 'APPROVE'))}
                       className="jt-hack-btn-approve"
                     >
                       <CheckCircle2 size={14} />
@@ -695,7 +697,8 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleAdminQuickAction(req.id, 'REJECT')}
+                        disabled={adminBusy}
+                        onClick={() => void runAdmin(() => handleAdminQuickAction(req.id, 'REJECT'))}
                       className="jt-hack-btn-reject"
                     >
                       <XCircle size={14} />
@@ -703,7 +706,8 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleAdminDelete(req.id)}
+                        disabled={adminBusy}
+                        onClick={() => void runAdmin(() => handleAdminDelete(req.id))}
                       className="jt-hack-btn-soft"
                     >
                       <Trash2 size={13} />
@@ -1004,8 +1008,8 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
             </div>
 
             {adminAuthConfigured ? (
-              <form onSubmit={handleAdminSignIn} className="jt-hack-modal-form">
-                {adminLoginError && <p className="jt-hack-modal-error">{adminLoginError}</p>}
+              <form onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); void runAdmin(handleAdminSignIn); }} className="jt-hack-modal-form">
+                {adminLoginError && <p className="jt-hack-modal-error" role="alert">{adminLoginError}</p>}
                 <label className="jt-hack-field">
                   <span>Admin Key</span>
                   <input
@@ -1025,8 +1029,8 @@ export function HackathonDashboard({ externalQuery = '' }: { externalQuery?: str
                   >
                     Cancel
                   </button>
-                  <button type="submit" className="jt-hack-btn-primary">
-                    Unlock Admin Queue
+                  <button type="submit" className="jt-hack-btn-primary" disabled={adminBusy}>
+                    {adminBusy ? 'Checking…' : 'Unlock Admin Queue'}
                   </button>
                 </div>
               </form>
