@@ -1,6 +1,6 @@
 import { type NextRequest } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
-import { prisma } from '@/lib/prisma';
+import { asStudent, studentDb } from '@/lib/db/as-student';
 import { updateResumeVersion } from '@/lib/careers/update-resume-version.mjs';
 import { isId } from '@/lib/server/params';
 import { resumeSelect } from '@/lib/server/selects';
@@ -21,7 +21,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
   const data = Object.fromEntries(Object.entries(parsed.data).filter(([, value]) => value !== undefined));
 
   try {
-    const resume = await prisma.$transaction(tx => updateResumeVersion(tx, {
+    const resume = await asStudent(auth.user.id, tx => updateResumeVersion(tx, {
       userId: auth.user.id,
       resumeId: id,
       data,
@@ -40,7 +40,7 @@ export async function DELETE(request: NextRequest, { params }: Context) {
   const { id } = await params;
   if (!isId(id)) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
   try {
-    const result = await prisma.resumeVersion.deleteMany({ where: { id, userId: auth.user.id } });
+    const result = await studentDb(auth.user.id).resumeVersion.deleteMany({ where: { id, userId: auth.user.id } });
     if (result.count === 0) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
     return jsonNoStore({ deleted: true });
   } catch {

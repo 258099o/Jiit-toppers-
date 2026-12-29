@@ -41,6 +41,12 @@ export function siteJsonLd() {
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
 }
 
+/** Tells search engines where a page sits, matching the trail shown on it. */
+export function trailJsonLd(trail: { label: string; href?: string }[], path: string) {
+  const itemListElement = trail.map(({ label, href }, index) => ({ '@type': 'ListItem', position: index + 1, name: label, item: `${SITE_URL}${href ?? path}` }));
+  return JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement }).replace(/</g, '\\u003c');
+}
+
 /**
  * Search & Open Graph metadata for one public page: a keyword-led title (the layout adds
  * "Â· JIIT Toppers"), a description, a canonical address and matching

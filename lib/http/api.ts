@@ -1,10 +1,10 @@
 import 'server-only';
 
-import { NextResponse, type NextRequest } from 'next/server';
+import { after, NextResponse, type NextRequest } from 'next/server';
 import type { ZodType } from 'zod';
 import { requireAppUser, type AppUserSummary } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { getOrCreateRequestId, logStructured, recordRouteLatency } from '@/lib/observability/telemetry.mjs';
+import { getOrCreateRequestId, logStructured, recordFailure, recordRouteLatency, routeOf } from '@/lib/observability/telemetry.mjs';
 import { reportServerError } from '@/lib/observability/error-reporter';
 import { limitAccount, limitAddress } from '@/lib/server/ip-throttle';
 import { addressCeiling } from '@/lib/server/rate-limit-core.mjs';
@@ -58,6 +58,21 @@ type RateLimit = {
   strictAddress?: boolean;
 };
 
+/** Requests whose time is already measured by `trackApiTiming`. */
+const timed = new WeakSet<Request>();
+
+/** Measures from here until the answer has been sent, for every route that uses `guard`. */
+function measure(request: NextRequest) {
+  if (timed.has(request)) return;
+  timed.add(request);
+  const start = performance.now();
+  try {
+    after(() => recordRouteLatency(`${request.method} ${routeOf(request.nextUrl.pathname)}`, performance.now() - start));
+  } catch {
+    // Outside a request, as in a unit test, there is nothing to measure.
+  }
+}
+
 /**
  * Authenticates the caller, enforces same-origin for mutating methods and
  * applies RBAC. Limits the account, and before sign-in is checked holds the
@@ -67,6 +82,7 @@ export async function guard(
   request: NextRequest,
   options: { mutate?: boolean; role?: 'ADMIN' | 'MODERATOR'; rateLimit?: RateLimit; beforeSecondStep?: boolean } = {},
 ): Promise<Guarded> {
+  measure(request);
   if (options.mutate && !sameOrigin(request)) {
     return { ok: false, response: jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403) };
   }
@@ -95,6 +111,7 @@ export async function trackApiTiming<T extends NextResponse>(
   request: NextRequest,
   fn: () => Promise<T>,
 ): Promise<T> {
+  timed.add(request);
   const start = performance.now();
   const requestId = getOrCreateRequestId(request.headers);
   try {
@@ -147,6 +164,7 @@ export async function parseBody<T>(request: NextRequest, schema: ZodType<T>, max
 }
 
 export function databaseUnavailable() {
+  recordFailure();
   return jsonNoStore({ error: 'DATABASE_UNAVAILABLE' }, 503);
 }
 

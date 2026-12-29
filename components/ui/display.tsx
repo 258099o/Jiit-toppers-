@@ -1,15 +1,19 @@
 import type { LucideIcon } from 'lucide-react';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 /** Server-safe presentational primitives shared by every page. */
 
 export function PageHeader({
+  trail,
   eyebrow,
   title,
   lead,
   actions,
   children,
 }: {
+  /** Where this page sits, outermost first. The page itself comes last, without a link. */
+  trail?: { label: string; href?: string }[];
   /** Optional small label above the title; leave out when it would repeat it. */
   eyebrow?: string;
   title: ReactNode;
@@ -21,6 +25,11 @@ export function PageHeader({
     <header className="page-head">
       <div className="page-head-inner">
         <div className="page-head-text">
+          {trail && (
+            <nav className="trail" aria-label="Breadcrumb">
+              <ol>{trail.map(({ label, href }) => <li key={label}>{href ? <Link href={href}>{label}</Link> : <span aria-current="page">{label}</span>}</li>)}</ol>
+            </nav>
+          )}
           {eyebrow && <span className="eyebrow">{eyebrow}</span>}
           <h1>{title}</h1>
           {lead && <p className="lead">{lead}</p>}
@@ -128,4 +137,13 @@ export function timeAgo(value: string | Date) {
   const days = Math.round(hours / 24);
   if (days < 30) return `${days}d ago`;
   return formatDate(date);
+}
+
+export function LoadingBlock({ label = 'Loading…', cards = 3 }: { label?: string; cards?: number }) {
+  return (
+    <div className="grid grid-auto" role="status" aria-live="polite">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: cards }, (_, index) => <SkeletonCard key={index} />)}
+    </div>
+  );
 }

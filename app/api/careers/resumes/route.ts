@@ -2,7 +2,7 @@ import { type NextRequest } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { createResumeVersion } from '@/lib/careers/create-resume-version.mjs';
 import { withIdempotency } from '@/lib/http/idempotency';
-import { prisma } from '@/lib/prisma';
+import { asStudent, studentDb } from '@/lib/db/as-student';
 import { resumeSelect } from '@/lib/server/selects';
 import { resumeCreateSchema } from '@/lib/validation/platform.mjs';
 
@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const auth = await guard(request);
   if (!auth.ok) return auth.response;
   try {
-    const resumes = await prisma.resumeVersion.findMany({ where: { userId: auth.user.id }, orderBy: [{ isPrimary: 'desc' }, { updatedAt: 'desc' }], select: resumeSelect });
+    const resumes = await studentDb(auth.user.id).resumeVersion.findMany({ where: { userId: auth.user.id }, orderBy: [{ isPrimary: 'desc' }, { updatedAt: 'desc' }], select: resumeSelect });
     return jsonNoStore({ resumes });
   } catch {
     return databaseUnavailable();
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     const parsed = await parseBody(request, resumeCreateSchema, 8_000, 'INVALID_RESUME');
     if (!parsed.ok) return parsed.response;
     try {
-      const resume = await prisma.$transaction(tx => createResumeVersion(tx, {
+      const resume = await asStudent(auth.user.id, tx => createResumeVersion(tx, {
         userId: auth.user.id,
         data: parsed.data,
         select: resumeSelect,

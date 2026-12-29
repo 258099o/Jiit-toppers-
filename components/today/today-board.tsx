@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useClassroomData } from '@/components/classroom/classroom-provider';
 import { ArrowRight, Award, CalendarDays, ChevronRight, Clock, MapPin, Sparkles, User, UtensilsCrossed, X } from 'lucide-react';
+import { Skeleton } from '@/components/ui/display';
 import { BatchOffer } from '@/components/timetable/batch-timetable';
 import { ArcReactorAttendance } from '@/components/today/arc-reactor-attendance';
 import { useLocalStorageState } from '@/lib/use-local-storage';
@@ -72,17 +73,16 @@ function resultLines(record: JiitRecord | null) {
  * student already has (timetable, synced JIIT record, Classroom, mess menu),
  * and a part with nothing to say stays out of the way.
  */
-export function TodayBoard({ menus, signedIn = false, batch = null }: { menus: Menus; signedIn?: boolean; batch?: string | null }) {
-  const now = useNow();
+export function TodayBoard({ menus, serverTime, signedIn = false, batch = null }: { menus: Menus; /** When the page was made, so the day is on screen before anything loads. */ serverTime: number; signedIn?: boolean; batch?: string | null }) {
+  const clientNow = useNow();
+  const now = clientNow ?? new Date(serverTime);
   const record = useJiitRecord();
   const [slots] = useTimetable();
   const [campus, setCampus] = useLocalStorageState<'62' | '128'>(CAMPUS_STORAGE_KEY, '62', isCampus);
-  const clock = now ? istClock(now.getTime()) : null;
-  const today = clock?.iso ?? 1;
+  const today = istClock(now.getTime()).iso;
   const [picked, setPicked] = useState<number | null>(null);
   const day = picked ?? today;
 
-  if (!now || !clock) return <div className="tb tb-skeleton" aria-hidden="true" />;
   const dateLabel = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
   const title = `${DAY_FULL[day - 1]}’s schedule`;
 
@@ -102,6 +102,8 @@ export function TodayBoard({ menus, signedIn = false, batch = null }: { menus: M
         </div>
       </header>
 
+      {/* What is saved on this device is not known yet; empty cards would flash past before the real ones. */}
+      {!clientNow ? <div className="tb-waiting" aria-hidden="true"><Skeleton radius={18} /><Skeleton radius={18} /></div> : <>
       <NewResults record={record} />
       <DueSoon now={now} />
 
@@ -111,6 +113,7 @@ export function TodayBoard({ menus, signedIn = false, batch = null }: { menus: M
         <MessCard menus={menus} day={day} today={today} now={now} />
         <DayTimeline slots={slots} record={record} day={day} today={today} now={now} offer={!slots.length && signedIn ? <BatchOffer key={batch ?? ''} batch={batch} /> : null} />
       </div>
+      </>}
     </section>
   );
 }

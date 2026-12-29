@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { prisma } from '@/lib/prisma';
+import { asStudent, studentDb } from '@/lib/db/as-student';
 import { createWithinUserQuota } from '@/lib/academic/create-within-user-quota.mjs';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { guard } from '@/lib/http/api';
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   try {
-    const terms = await prisma.academicTerm.findMany({
+    const terms = await studentDb(auth.user.id).academicTerm.findMany({
       where: { userId: auth.user.id },
       orderBy: [{ academicYear: 'desc' }, { semesterNumber: 'desc' }],
       include: {
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return jsonNoStore({ error: 'INVALID_TERM' }, 400);
 
   try {
-    const term = await prisma.$transaction(tx => createWithinUserQuota(tx, {
+    const term = await asStudent(auth.user.id, tx => createWithinUserQuota(tx, {
       lockKey: `academic-terms:${auth.user.id}`,
       count: () => tx.academicTerm.count({ where: { userId: auth.user.id } }),
       limit: 30,

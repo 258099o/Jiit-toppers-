@@ -24,11 +24,11 @@ export type VaultItem = {
 };
 export type VaultSort = 'relevant' | 'newest' | 'helpful' | 'name' | 'year';
 export type VaultParams = {
-  q?: string; campus?: string; branch?: string; semester?: number; subject?: string; kind?: string; year?: number;
+  q?: string; campus?: string; branch?: string; semester?: number; subject?: string; kind?: string; year?: number; exam?: string;
   sort?: string; page?: number; pageSize?: number; ids?: string[];
 };
 export type VaultFacets = {
-  campus: Record<string, number>; branch: Record<string, number>; semester: Record<string, number>; kind: Record<string, number>; year: Record<string, number>;
+  campus: Record<string, number>; branch: Record<string, number>; semester: Record<string, number>; kind: Record<string, number>; year: Record<string, number>; exam: Record<string, number>;
   subjects: { slug: string; name: string; code: string | null; count: number }[];
 };
 export type VaultResult = { items: VaultItem[]; total: number; page: number; pages: number; sort: VaultSort; facets: VaultFacets };
@@ -43,5 +43,5 @@ export declare function queryVault(items: VaultItem[], params?: VaultParams): Va
 export declare function subjectShelf(items: VaultItem[], slug: string): SubjectShelf | null;
 export declare function recommend(items: VaultItem[], options: { semester: number | null; branch?: string | null; opened?: string[]; limit?: number }): VaultItem[];
 export declare function subjectTag(slug: string): string;
-export declare function isExamFor(label: string | null | undefined, subject: { name: string; code: string | null }): boolean;
+export declare function isAboutSubject(label: string | null | undefined, subject: { name: string; code: string | null }): boolean;
 export declare function newFiles(items: VaultItem[], options: { semester: number; branch?: string | null; now?: number; days?: number; limit?: number }): VaultItem[];

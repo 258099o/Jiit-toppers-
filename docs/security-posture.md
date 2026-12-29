@@ -1,28 +1,35 @@
-# Security posture and remaining database hardening
+# Security posture
 
-## Verified database RLS state (2026-12-25)
+## One student cannot read another's records
 
-The Neon project was inspected read-only. The SQL inspection found:
+Three things have to agree before a private row is returned:
 
-- The current database role is `neondb_owner`.
-- That role has `BYPASSRLS = true` and owns all 35 public tables.
-- 31 application tables have row-level security enabled, but none has a PostgreSQL row policy.
-- `RoomShare`, `TeacherCabin`, and `UserSyncItem` have RLS disabled.
-- The remaining internal migration table is not an application data table.
+1. The route checks who is signed in (`guard` in `lib/http/api.ts`).
+2. The query filters by that student's id.
+3. The database refuses any other student's rows, even if step 2 is forgotten.
 
-**Important:** enabling RLS without policies is not sufficient protection for a connection that uses a table-owner or `BYPASSRLS` role. In this observed connection context, PostgreSQL RLS does not constrain queries executed as `neondb_owner`. The application's API authentication, authorization, ownership filters, and server-only database access remain the effective controls. Do not describe the current RLS migrations as tenant isolation.
+Step 3 works like this. `lib/db/as-student.ts` opens a transaction, names the student in
+`app.current_user_id` and switches to the role `jt_student`. That role cannot sign in, does not
+bypass row-level security, and has access to these tables only, each with the policy `own_rows`:
 
-## Safe next step for database isolation
+`AcademicTerm`, `StudentSubject`, `AcademicImport`, `GradeRecord`, `AttendanceSnapshot`,
+`UserPreference`, `UserSyncItem`, `Notification`, `JobApplication`, `ResumeVersion`, `RoomShare`,
+`BatchTimetable`, `VaultVote`.
 
-Before enforcing RLS, create and validate a dedicated least-privilege runtime database role that does not own tables and does not have `BYPASSRLS`. Then:
+Both settings are local to the transaction, so nothing is left on a pooled connection.
+The migration is `20261229000300_student_rows`. It must be applied before the code that uses it.
 
-1. Map each Prisma model to its access pattern and owner key (for example `userId`, `uploaderId`, `authorId`, or a public-read/moderator-write rule).
-2. Define explicit policies for SELECT, INSERT, UPDATE, and DELETE. Include both `USING` and `WITH CHECK` where appropriate.
-3. Set a transaction-local authenticated application user identifier on every database transaction/connection and bind policies to that setting. Avoid session-scoped identity on pooled connections.
-4. Run cross-user isolation tests against the non-owner runtime role, including reads, inserts, updates, deletes, and relation-based access.
-5. Switch the application connection string only after those tests pass and a rollback path is prepared.
+- `studentDb(userId)` runs each query this way. `asStudent(userId, tx => ...)` runs several together.
+- `tests/platform-enhancements.test.mjs` fails if new code reaches these tables another way. The few
+  reads that are meant to cross students are listed there: batch timetables, free rooms, vote totals
+  and announcements.
+- `e2e/privacy.spec.mjs` tries to read, change, delete, plant and hand over another student's rows on
+  a real database.
 
-This needs a dedicated runtime role and a connection configuration change. Do not apply broad permissive policies or change the live role in an unreviewed migration.
+**What this does not cover.** The site still connects as the database owner and uses that role for
+everything else: accounts, community posts, moderation, the vault and admin work. Those tables have
+row-level security on with no policy, which stops other roles but not the owner. There, the checks in
+the code are the control. Giving the site a login of its own that is not the owner would close that gap.
 
 ## Other verified limitations
 
