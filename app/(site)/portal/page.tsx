@@ -5,14 +5,14 @@ import { getViewer } from '@/lib/auth/viewer';
 
 export const metadata: Metadata = {
   title: 'My JIIT',
-  description: 'Connect your JIIT student portal to see live attendance with skip-or-attend advice, your datesheet and semester results in one place.',
+  description: 'Connect your JIIT student portal, or import a page from it, to see attendance with skip-or-attend advice, your datesheet and semester results in one place.',
   robots: { index: false },
 };
 
 export const dynamic = 'force-dynamic';
 
-export default async function PortalPage({ searchParams }: { searchParams: Promise<{ connect?: string }> }) {
-  const [viewer, { connect }] = await Promise.all([getViewer(), searchParams]);
+export default async function PortalPage({ searchParams }: { searchParams: Promise<{ connect?: string; shared?: string | string[] }> }) {
+  const [viewer, { connect, shared }] = await Promise.all([getViewer(), searchParams]);
   const user = viewer.user;
   const account = user ? { firstName: user.name?.trim().split(/\s+/)[0] ?? null, branch: user.branch?.name ?? null, semester: user.currentSemester ?? null } : null;
   return (
@@ -21,7 +21,7 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
         title="My JIIT"
         lead="Your attendance, results and datesheet in one place."
       />
-      <PortalGate account={account} openConnect={connect === '1'} />
+      <PortalGate account={account} openConnect={connect === '1'} shared={typeof shared === 'string' ? shared : undefined} />
     </div>
   );
 }

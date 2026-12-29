@@ -44,9 +44,9 @@ export const CHANGELOG: ChangelogEntry[] = [
   },
   {
     date: '2026-12-29',
-    title: 'My JIIT without the bookmark, and a dashboard that knows your semester',
+    title: 'My JIIT connects from the JIIT portal, and a dashboard that knows your semester',
     items: [
-      'On a computer, the Connect add-on brings you back to My JIIT connected after you sign in on the JIIT portal. No bookmark needed.',
+      'On a computer, the Connect add-on brings you back to My JIIT connected after you sign in on the JIIT portal.',
       'Set your campus, branch and semester once on your dashboard. It then shows your own subjects and study files.',
       'Subject pages now show coming exams with their syllabus, and questions other students asked about that subject.',
       'Signing out of JIIT Toppers also forgets your JIIT portal session, so shared computers are safe.',

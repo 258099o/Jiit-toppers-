@@ -30,7 +30,9 @@ export function PortalAutoSync() {
     const session = currentPortalSession();
     if (!session) return;
     if (isExpired(session) && !(await renewPortalSession(session))) { setNeedsReconnect(true); return; }
-    const last = currentAttendanceSnapshot()?.savedAt;
+    // An import is not a sync, so it never holds one back.
+    const snapshot = currentAttendanceSnapshot();
+    const last = snapshot?.source === 'import' ? undefined : snapshot?.savedAt;
     let lockedAt = 0;
     try { lockedAt = Number(window.localStorage.getItem(LOCK_KEY) ?? 0); } catch { /* storage blocked */ }
     const since = Math.max(last ? new Date(last).getTime() : 0, lockedAt);
