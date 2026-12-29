@@ -1,3 +1,4 @@
+import './contact.css';
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site/seo';
 import Link from 'next/link';

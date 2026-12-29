@@ -1,3 +1,4 @@
+import './home.css';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { HomeStage } from '@/components/home/home-stage';

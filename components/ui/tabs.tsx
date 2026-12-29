@@ -74,7 +74,7 @@ export function Tabs<T extends string>({
 
 export function TabPanel({ idPrefix, value, children }: { idPrefix: string; value: string; children: ReactNode }) {
   return (
-    <div id={`${idPrefix}-panel-${value}`} role="tabpanel" aria-labelledby={`${idPrefix}-tab-${value}`} tabIndex={0} style={{ outline: 'none' }}>
+    <div id={`${idPrefix}-panel-${value}`} role="tabpanel" aria-labelledby={`${idPrefix}-tab-${value}`} tabIndex={0}>
       {children}
     </div>
   );

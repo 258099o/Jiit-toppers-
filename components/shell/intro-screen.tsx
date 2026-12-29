@@ -25,7 +25,8 @@ export function IntroScreen() {
     const finish = () => {
       setGone(true);
       // Fetched ahead, so the page loader has its picture the first time it shows.
-      new Image().src = '/intro/sphere.webp';
+      const still = document.documentElement.classList.contains('lite') || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      new Image().src = still ? '/intro/sphere-still.webp' : '/intro/sphere.webp';
     };
     // It may have ended, or been turned off, before React arrived.
     const style = getComputedStyle(screen);

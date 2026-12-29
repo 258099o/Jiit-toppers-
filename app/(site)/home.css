@@ -1,0 +1,239 @@
+/* Home page: the launch stage and the feature showcase. Loaded with the home page only. Shared rules live in app/globals.css. */
+
+/* ---------- Landing ---------- */
+
+.carousel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(min(84%, 320px), 1fr);
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding: 4px 2px 12px;
+}
+.carousel::-webkit-scrollbar { display: none; }
+.carousel > * { scroll-snap-align: start; }
+
+/* Home: a launch screen that fits one view. Topper in the middle, one box to ask, a bar that slides open your day, an app dock.
+   Everything sits on solid surfaces so it reads over the world in either theme, day or night. */
+.home-launch {
+  --tabbar-space: 0px;
+  display: grid; gap: clamp(10px, 2vh, 18px); margin-inline: auto;
+}
+.launch-stage {
+  position: relative; isolation: isolate;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 1.8vh, 16px); text-align: center;
+  padding: clamp(14px, 3vh, 36px) clamp(14px, 4vw, 40px);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border-strong) 85%, transparent); border-radius: 28px; box-shadow: var(--shadow-md);
+  backdrop-filter: blur(14px) saturate(1.16); -webkit-backdrop-filter: blur(14px) saturate(1.16);
+  transition: border-color 280ms ease, box-shadow 280ms ease, background 280ms ease;
+}
+[data-theme='dark'] .launch-stage {
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+}
+.launch-stage[data-festival='diwali'] {
+  border-color: color-mix(in srgb, #f5b642 62%, var(--border-strong));
+  box-shadow: 0 22px 48px -18px rgba(235, 145, 36, 0.34), var(--shadow-md);
+}
+.launch-stage[data-festival='holi'] {
+  border-color: color-mix(in srgb, #e862b4 55%, var(--border-strong));
+  box-shadow: 0 22px 48px -18px rgba(212, 82, 168, 0.28), var(--shadow-md);
+}
+.launch-stage[data-festival='eid'] {
+  border-color: color-mix(in srgb, #52b788 60%, var(--border-strong));
+  box-shadow: 0 22px 48px -18px rgba(64, 168, 114, 0.3), var(--shadow-md);
+}
+.launch-stage[data-festival='tricolour'] {
+  border-color: color-mix(in srgb, #ef8b33 55%, var(--border-strong));
+  box-shadow: 0 22px 48px -18px rgba(239, 139, 51, 0.26), var(--shadow-md);
+}
+.launch-stage[data-festival='lights'] {
+  border-color: color-mix(in srgb, #f4c84a 60%, var(--border-strong));
+  box-shadow: 0 22px 48px -18px rgba(244, 200, 74, 0.3), var(--shadow-md);
+}
+.stage-copy { display: grid; gap: 6px; animation: rise 600ms var(--ease-out) both; }
+.stage-title { margin: 0; font-family: var(--font-head); font-size: clamp(2rem, 5.6vw, 3.7rem); line-height: 1.04; color: var(--ink); text-wrap: balance; }
+/* The header has its own Get app button, except on the narrowest phones. */
+.stage-get-app { display: none; }
+@media (max-width: 400px) { .stage-get-app { display: flex; justify-content: center; } }
+/* The narrowest phones keep the JT mark and drop the name, so every header button fits. */
+.stage-owl { display: grid; justify-items: center; gap: 6px; animation: rise 600ms 120ms var(--ease-out) both; }
+.stage-bubble {
+  position: relative; display: grid; place-items: center; width: min(40ch, 86vw); padding: 10px 18px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border-strong); border-radius: 18px; box-shadow: var(--shadow-sm);
+  touch-action: pan-y; user-select: none; cursor: grab;
+}
+.stage-bubble::after {
+  content: ''; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg);
+  background: var(--surface); border-right: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong);
+}
+.stage-line { margin: 0; display: grid; gap: 2px; animation: line-in 380ms var(--ease-out) both; }
+.stage-line span { color: var(--muted); font-size: 0.9rem; }
+@keyframes line-in { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+.stage-dots { display: flex; gap: 2px; margin-top: 4px; }
+.stage-dot { width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.stage-dot::before { content: ''; width: 7px; height: 7px; border-radius: 99px; background: var(--border-strong); transition: width 240ms var(--ease-out), background 240ms; }
+.stage-dot.is-active::before { width: 18px; background: var(--accent); }
+.stage-dot:focus-visible { outline: 2px solid var(--ring); border-radius: 6px; }
+.ask-bar {
+  display: flex; align-items: center; gap: 8px; width: min(600px, 100%); padding: 5px 5px 5px 20px;
+  background: var(--surface); border: 1.5px solid var(--border-strong); border-radius: var(--r-full); box-shadow: var(--shadow-sm);
+  animation: rise 600ms 220ms var(--ease-out) both;
+}
+.ask-bar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--ring); }
+.ask-bar input { flex: 1; min-width: 0; min-height: 42px; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--ink); font-size: 1rem; outline: none; }
+.ask-bar input::placeholder { color: var(--subtle); }
+.ask-send { flex-shrink: 0; display: grid; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+.ask-send:disabled { opacity: 0.45; cursor: default; }
+.ask-send:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+.slide-open {
+  position: relative; width: min(600px, 100%); height: 60px; padding: 4px; border-radius: var(--r-full); overflow: hidden; box-shadow: var(--shadow-md); animation: rise 600ms 320ms var(--ease-out) both; touch-action: none;
+}
+.slide-open-label {
+  position: absolute; inset: 0; display: grid; place-items: center; padding-left: 40px; font-weight: 700; text-transform: uppercase; font-size: 0.86rem;
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.slide-open-fill { position: absolute; left: 4px; top: 4px; bottom: 4px; border-radius: var(--r-full); background: color-mix(in srgb, var(--warm) 35%, transparent); }
+.slide-open-knob {
+  position: relative; z-index: 1; display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: 50%; cursor: grab; touch-action: none;
+}
+.slide-open:not(.is-dragging) .slide-open-knob, .slide-open:not(.is-dragging) .slide-open-fill { transition: transform 320ms var(--ease-out), width 320ms var(--ease-out); }
+.slide-open:not(.is-dragging):not(.is-done) .slide-open-knob { animation: nudge 2.4s 1.2s ease-in-out infinite; }
+@keyframes nudge { 0%, 70%, 100% { translate: 0 0; } 80% { translate: 10px 0; } 90% { translate: 0 0; } }
+.slide-open.is-dragging .slide-open-knob { cursor: grabbing; }
+.slide-open-knob:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.dock-app {
+  display: grid; justify-items: center; gap: 6px; padding: 10px 6px; border-radius: var(--r-xl); text-decoration: none; color: var(--ink); border: 1px solid var(--border); box-shadow: var(--shadow-xs);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  transition: transform 200ms var(--ease-out), border-color 200ms;
+}
+.dock-app:hover { transform: translateY(-3px); border-color: var(--accent); }
+.dock-app:active { transform: scale(0.95); }
+.dock-app:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.dock-icon { display: grid; place-items: center; width: 44px; height: 44px; }
+.dock-label { font-weight: 600; }
+
+@media (max-width: 720px) {
+  /* The bottom tab bar already opens the daily tools on a phone, so the dock steps aside. */
+  .home-launch { --tabbar-space: 88px; }
+  .launch-stage { border-radius: 22px; }
+}
+@media (max-height: 720px) { .stage-lead { display: none; } }
+@media (max-height: 620px) { .dock-label { display: none; } .stage-dots { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .slide-open-label, .slide-open-knob, .stage-copy, .stage-owl, .ask-bar, .slide-open, .stage-line { animation: none !important; }
+  .dock-app { transition: none; }
+}
+
+/* ---------- Homepage: unified Study Desk light/dark palette, frosted hero & 3D revolving showcase ---------- */
+body:has(.home-launch) .shell { height: auto; min-height: 100dvh; }
+body:has(.home-launch) .shell-main { padding-bottom: 0; }
+body:has(.home-launch) .site-footer, body:has(.home-launch) .next-stop { display: block; }
+.home-launch {
+  height: auto;
+  padding: clamp(18px, 3vh, 34px) 0 clamp(24px, 4vh, 42px);
+}
+.home-showcase { padding-block: clamp(48px, 6vw, 84px); outline: none; }
+.home-section-heading { display: flex; align-items: center; justify-content: center; gap: 18px; width: fit-content; max-width: 100%; margin: 0 auto 22px; padding: 8px 10px; border-radius: 999px; background: var(--glass3d-bg); border: 1px solid var(--glass3d-border); box-shadow: var(--glass3d-shadow); }
+
+/* Apple 3D Liquid Glass Subject Tiles (Left / Right / Mobile) */
+
+.home-carousel-arrow { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 1px solid var(--brass-edge); border-radius: 50%; color: #2a1d05; background: linear-gradient(180deg, var(--brass-1), var(--brass-2)); cursor: pointer; transition: transform 180ms ease; }
+.home-carousel-arrow:hover { transform: translateY(-2px); }
+.home-coverflow { position: relative; display: grid; place-items: center; perspective: 1350px; overflow: hidden; touch-action: pan-y; }
+.home-feature-card {
+  position: absolute; width: min(370px, 72vw); min-height: 390px; padding: 30px 30px 28px;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  border: 1px solid var(--border); backface-visibility: hidden; will-change: transform, opacity;
+}
+.home-feature-card[data-front='false'] { cursor: pointer; }
+.home-feature-card::after { content: ''; position: absolute; inset: 8px; border: 1px solid color-mix(in srgb, var(--brass-2) 55%, transparent); border-radius: 12px; pointer-events: none; }
+.home-feature-medal {
+  display: grid; place-items: center; width: 104px; height: 104px; margin-bottom: 18px; border-radius: 50%; color: #fbf1da;
+  background: radial-gradient(circle at 36% 26%, color-mix(in srgb, var(--jewel) 72%, #fff), var(--jewel) 62%);
+}
+.home-feature-eyebrow { color: var(--accent-text); font-size: 0.86rem; font-weight: 650; }
+.home-feature-link { margin-top: auto; }
+.home-carousel-pagination { display: flex; align-items: center; justify-content: center; width: fit-content; margin: 18px auto 0; padding: 2px 8px; border-radius: 999px; background: var(--glass3d-bg); border: 1px solid var(--glass3d-border); }
+.home-carousel-dot, .home-carousel-pause { display: grid; place-items: center; width: 32px; height: 36px; padding: 0; border: 0; background: none; color: var(--ink-2); cursor: pointer; }
+.home-carousel-dot::before { content: ''; width: 10px; height: 10px; transform: rotate(45deg); border: 1px solid var(--brass-2); transition: background 220ms ease, transform 220ms ease; }
+.home-carousel-dot.is-active::before { background: var(--accent); transform: rotate(45deg) scale(1.3); }
+:is(.home-carousel-arrow, .home-carousel-dot, .home-carousel-pause):focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; border-radius: 999px; }
+@media (max-width: 760px) {
+  .home-feature-card { width: min(330px, 82vw); min-height: 380px; padding: 26px 22px 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .home-carousel-arrow, .home-carousel-dot::before { transition: none; } }
+
+/* ---------- Royal finish ----------
+   Navy, burgundy and gold leaf by night; ivory, brass and burgundy by day.
+   The fine inner frame marks one thing per page: its title, or the home stage. */
+body:not(.lite) .launch-stage { outline: 1px solid color-mix(in srgb, var(--brass-2) 48%, transparent); outline-offset: -7px; }
+body:not(.lite) .launch-stage { border-radius: 18px; border-color: var(--glass3d-border); background: var(--glass3d-bg); box-shadow: var(--glass3d-shadow); }
+
+/* Brass corner mounts. They sit in the corners only, so they never run through text. */
+.launch-stage { position: relative; }
+
+/* Room kept for what fills in a moment later, so the page does not jump. */
+.stage-bubble { min-height: 5.4em; }
+@media (max-width: 400px) { .stage-get-app { min-height: 44px; } }
+@media (max-width: 720px) { .stage-bubble { min-height: 7.4em; } }
+
+/* Home: a narrower stage, so the fort shows on both sides and the shortcuts clear the bottom bar. */
+.home-launch { width: min(900px, 100% - 32px); min-height: calc(100svh - var(--header-h) - 12px); grid-template-rows: auto auto; align-content: start; padding-top: clamp(16px, 5vh, 56px); padding-bottom: 100px; }
+.launch-stage { min-height: 0; overflow: visible; }
+.dock-app { background: var(--glass3d-bg); border-color: var(--glass3d-border); }
+.dock-icon { border-radius: 50%; background: linear-gradient(180deg, #932a39, #6a1621); color: #f6d98a; box-shadow: 0 0 0 2px var(--brass-1), 0 0 0 3px #8f6716; }
+.dock-label { font-size: 0.88rem; }
+.slide-open, [data-theme='dark'] .slide-open { background: linear-gradient(180deg, #7d1d2a, #4a0d16); color: #fbf1da; border: 1px solid #c9982f; }
+@media (max-width: 720px) {
+  .home-launch { width: calc(100% - 20px); min-height: calc(100svh - var(--header-h) - 12px); padding-bottom: 96px; }
+  .stage-bubble { width: min(40ch, 100%); }
+}
+@media (max-width: 720px) and (min-height: 560px) { .launch-stage { gap: 16px; padding-block: 26px; } }
+
+/* Pages outside the fort (not found, error, offline): one leaf in the middle. */
+.home-section-heading h2 { white-space: nowrap; }
+
+/* Slide bar: a cog that rolls along a toothed rail. */
+.slide-open::before {
+  content: ''; position: absolute; inset: auto 26px 0; height: 6px; pointer-events: none;
+  background: linear-gradient(90deg, transparent 20%, #c9982f 0 80%, transparent 0) 0 0 / 9.42px 4px repeat-x, linear-gradient(#8f6716, #8f6716) 0 100% / 100% 2px no-repeat;
+}
+.slide-open-label { background: none; -webkit-text-fill-color: currentColor; animation: none; letter-spacing: 0.04em; }
+.slide-open-knob { background: none; box-shadow: none; color: #2a1d05; }
+.slide-open-gear { position: absolute; inset: 0; color: var(--brass-1); filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.4)); }
+.slide-open:not(.is-dragging) .slide-open-gear { transition: transform 320ms var(--ease-out); }
+.slide-open-knob > svg { position: relative; }
+.slide-open:not(.is-dragging):not(.is-done) .slide-open-gear .gear { animation: nudge-roll 2.4s 1.2s ease-in-out infinite; }
+@keyframes nudge-roll { 0%, 70%, 100% { rotate: 0deg; } 80% { rotate: 23.9deg; } 90% { rotate: 0deg; } }
+
+/* Home cards ride on a brass wheel, and each medal clicks round as its card comes to the front. */
+.home-coverflow { min-height: 500px; padding-bottom: 50px; }
+.home-ring-wheel { position: absolute; left: 50%; bottom: -228px; width: 640px; height: 640px; margin-left: -320px; color: var(--brass-2); pointer-events: none; }
+.home-feature-medal { position: relative; isolation: isolate; box-shadow: 0 0 0 3px #5e430f, inset 0 -8px 14px rgba(0, 0, 0, 0.28); }
+.home-feature-medal::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 50%; background: inherit; }
+.home-feature-card[data-front='true'] .home-feature-medal .gear { transform: rotate(0); }
+
+/* A working button shows a small ticking cog. */
+
+.stage-line { text-wrap: balance; }
+@media (max-width: 760px) {
+  .home-coverflow { min-height: 470px; }
+  .home-ring-wheel { width: 330px; height: 330px; margin-left: -165px; bottom: -112px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-feature-medal .gear, .slide-open-gear { transition: none !important; }
+  .slide-open-gear .gear { animation: none !important; }
+}
+.lite .slide-open-gear .gear { animation: none !important; }
+
+/* The switch keeps its size; the area that can be pressed is larger. */
+
+@media (max-width: 720px) {
+  /* Filters are one row to swipe, not a tall stack above the calendar. */
+  .stage-dot { width: 32px; height: 36px; }
+  .home-carousel-dot, .home-carousel-pause { width: 36px; height: 44px; }
+}

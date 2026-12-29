@@ -3,6 +3,7 @@
 import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Circle, CircleCheck, Download, ExternalLink, Flag } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@/components/ui/dialog';
+import '@/app/(site)/vault/vault.css';
 import { EXAM_LABEL } from '@/lib/vault/classify.mjs';
 import type { VaultItem } from '@/lib/vault/query.mjs';
 import { nameAndType, readable, sharedByStudent, useDoneFiles, useSavedFiles } from './use-vault';

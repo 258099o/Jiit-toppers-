@@ -1,0 +1,34 @@
+/* Focus timer, flashcards, quiz and ranks. Loaded with the exams page only. Shared rules live in app/globals.css. */
+
+/* ---------- Layout ---------- */
+.text-warning { color: var(--warm-text); }
+
+/* Focus timer and flashcards */
+.focus-clock { font-variant-numeric: tabular-nums; font-size: clamp(3rem, 9vw, 4.5rem); font-weight: 800; line-height: 1; margin: 4px 0; letter-spacing: -0.02em; }
+.focus-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.focus-bar { height: 8px; border-radius: 99px; background: color-mix(in srgb, currentColor 10%, transparent); overflow: hidden; }
+.focus-bar > span { display: block; height: 100%; background: var(--honey-500); border-radius: inherit; }
+.flashcard:focus-visible { outline: 2px solid var(--honey-500); outline-offset: 2px; }
+.flashcard-front { font-size: 1.2rem; font-weight: 700; }
+.flashcard-back { padding-top: 12px; border-top: 1px dashed var(--border); }
+.focus-week, .study-card { align-content: start; }
+.focus-stats { display: flex; gap: 28px; margin: 0; }
+.focus-stats dd { margin: 2px 0 0; font-size: 1.5rem; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* Study rank and quests */
+.rank-head { display: flex; gap: 12px; align-items: center; }
+.rank-crest { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--grad-honey); color: var(--honey-700); box-shadow: inset 0 0 0 2px rgba(127, 92, 7, 0.25); }
+.rank-track { height: 8px; border-radius: var(--r-full); background: var(--surface-3); overflow: hidden; }
+.rank-track span { display: block; height: 100%; background: var(--grad-honey); border-radius: inherit; }
+.quest-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.quest-list li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+.quest-mark { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid var(--border-strong); color: var(--on-accent); }
+.quest-list li[data-done] .quest-mark { background: var(--success); border-color: var(--success); }
+
+/* Short text that sits straight on the 3D sky (section headings, "saved to" notes,
+   source notes, the ghost button beside batch chips) gets a small backing so it
+   reads in both themes at any hour. */
+.quiz-options { display: grid; gap: 8px; }
+.quiz-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.quiz-real { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border-strong); color: var(--ink); line-height: 1.6; white-space: pre-wrap; }
+.quiz-posts { max-height: 360px; overflow: auto; }
