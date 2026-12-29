@@ -1,5 +1,6 @@
 'use client';
 
+import './careers.css';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { BriefcaseBusiness, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useConfirm } from '@/components/ui/confirm';

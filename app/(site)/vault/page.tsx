@@ -1,3 +1,5 @@
+import '@/components/study/workbench.css';
+import './vault.css';
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site/seo';
 import type { ReactNode } from 'react';

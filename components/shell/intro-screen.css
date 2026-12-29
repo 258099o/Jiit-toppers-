@@ -87,5 +87,6 @@
 .keep-sphere { display: block; width: 132px; height: 150px; overflow: hidden; }
 .keep-sphere > span { display: block; width: 4000%; height: 100%; background: url('/intro/sphere.webp') 0 0 / 100% 100%; animation: keep-turn 2.4s steps(40) infinite; }
 @keyframes keep-turn { to { transform: translateX(-100%); } }
-.lite .keep-sphere > span { animation: none; }
-@media (prefers-reduced-motion: reduce) { .keep-sphere > span { animation: none; } }
+/* Where nothing turns, one frame is enough: 13 KB in place of the whole strip. */
+.lite .keep-sphere > span { width: 100%; background-image: url('/intro/sphere-still.webp'); animation: none; }
+@media (prefers-reduced-motion: reduce) { .keep-sphere > span { width: 100%; background-image: url('/intro/sphere-still.webp'); animation: none; } }
