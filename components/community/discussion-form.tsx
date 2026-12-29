@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/interactive';
+import { useEarlyTyping } from '@/components/ui/use-early-typing';
 import { useToast } from '@/components/ui/toast';
 import { fieldErrorsFor, messageFor, request } from '@/lib/client/request';
 
@@ -23,6 +24,8 @@ export function DiscussionForm({ initial, startTags = [], onDone }: { initial?: 
   const createIdempotencyKey = useRef<string | null>(null);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const titleField = useEarlyTyping(title, setTitle);
+  const bodyField = useEarlyTyping<HTMLTextAreaElement>(body, setBody);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -70,12 +73,12 @@ export function DiscussionForm({ initial, startTags = [], onDone }: { initial?: 
       </fieldset>
       <label className="field">
         <span>Title</span>
-        <input className="input" required minLength={8} maxLength={160} value={title} aria-invalid={Boolean(fieldErrors.title) || undefined} onChange={e => { createIdempotencyKey.current = null; setTitle(e.target.value); }} placeholder={category === 'QUESTION' ? 'How do I prepare for the DBMS T2?' : 'Give your thread a clear title'} />
+        <input ref={titleField} className="input" required minLength={8} maxLength={160} value={title} aria-invalid={Boolean(fieldErrors.title) || undefined} onChange={e => { createIdempotencyKey.current = null; setTitle(e.target.value); }} placeholder={category === 'QUESTION' ? 'How do I prepare for the DBMS T2?' : 'Give your thread a clear title'} />
         {fieldErrors.title && <span className="field-error" role="alert">{fieldErrors.title}</span>}
       </label>
       <label className="field">
         <span>Details</span>
-        <textarea className="input" required rows={9} minLength={10} maxLength={10000} value={body} aria-invalid={Boolean(fieldErrors.body) || undefined} onChange={e => { createIdempotencyKey.current = null; setBody(e.target.value); }} placeholder="Add context, what you've tried, and links if helpful. Don't share personal information." />
+        <textarea ref={bodyField} className="input" required rows={9} minLength={10} maxLength={10000} value={body} aria-invalid={Boolean(fieldErrors.body) || undefined} onChange={e => { createIdempotencyKey.current = null; setBody(e.target.value); }} placeholder="Add context, what you've tried, and links if helpful. Don't share personal information." />
         {fieldErrors.body && <span className="field-error" role="alert">{fieldErrors.body}</span>}
         <span className="field-help">{body.length.toLocaleString()} / 10,000 · plain text</span>
       </label>

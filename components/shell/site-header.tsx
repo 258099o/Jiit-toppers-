@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ShellViewer } from '@/lib/auth/viewer';
 import { dashboardNav, navGroups, type NavItem } from '@/lib/site/nav';
 import { Menu } from '@/components/ui/interactive';
-import { initials } from '@/components/ui/display';
+import { PersonAvatar } from '@/components/ui/person-avatar';
 import dynamic from 'next/dynamic';
 import { DockIcon } from './dock-icon';
 import { NavIcon } from './nav-icon';
@@ -36,9 +36,10 @@ const BOTTOM_DOCK: DockEntry[] = [
   { href: '/', label: 'Home', icon: 'home', desktopOnly: true },
   { href: '/dashboard', label: 'Today', icon: 'dashboard' },
   { href: '/timetable', label: 'Timetable', icon: 'timetable' },
+  { href: '/vault', label: 'Vault', icon: 'vault' },
   { href: '/portal', label: 'Portal', icon: 'portal' },
-  { href: '/mess', label: 'Mess', icon: 'mess' },
-  { href: '/vault', label: 'Vault', icon: 'vault', desktopOnly: true },
+  // On a phone the mess menu is on the Today page and under More.
+  { href: '/mess', label: 'Mess', icon: 'mess', desktopOnly: true },
   { href: '/rooms', label: 'Rooms', icon: 'rooms', desktopOnly: true },
   { href: '/calendar', label: 'Calendar', icon: 'calendar', desktopOnly: true },
   { href: '/campus', label: 'Campus', icon: 'campus', desktopOnly: true },
@@ -210,7 +211,7 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
                   <Bell size={17} aria-hidden="true" />
                   {unread > 0 && <span className="icon-btn-dot" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
                 </Link>
-                <Menu label="Account menu" trigger={<span className="avatar avatar-sm" aria-hidden="true">{initials(accountLabel)}</span>}>
+                <Menu label="Account menu" trigger={<PersonAvatar size="sm" name={accountLabel} photo={viewer.photo} />}>
                   <div className="menu-label truncate">{viewer.email ?? 'Signed in'}</div>
                   {viewer.college && <div className="menu-label"><span className="badge badge-accent"><ShieldCheck size={12} aria-hidden="true" /> JIIT verified</span></div>}
                   <Link role="menuitem" className="menu-item" href="/dashboard"><LayoutDashboard size={16} aria-hidden="true" /> Dashboard</Link>

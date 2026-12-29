@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import { Coffee, Search, Sparkles, X } from 'lucide-react';
+import { useEarlyTyping } from '@/components/ui/use-early-typing';
 import { CAFE_MENU_SECTIONS, CAFE_META, filterCafeMenu } from '@/lib/mess/cafe-menu.mjs';
 
 export function CafeMenuBoard() {
   const [query, setQuery] = useState('');
+  const queryField = useEarlyTyping(query, setQuery);
   const [categoryId, setCategoryId] = useState<string>('all');
   const [under50, setUnder50] = useState(false);
 
@@ -37,6 +39,7 @@ export function CafeMenuBoard() {
           <label className="cafe-search" htmlFor="cafe-search-input">
             <Search size={16} aria-hidden="true" />
             <input
+              ref={queryField}
               id="cafe-search-input"
               type="search"
               className="cafe-search-input"
