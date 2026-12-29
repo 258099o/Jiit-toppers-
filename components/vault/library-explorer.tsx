@@ -20,15 +20,16 @@ type View = 'all' | 'saved' | 'recent';
 const SORT_LABEL = { newest: 'Newest first', helpful: 'Most helpful', year: 'Latest year', name: 'Name A to Z' };
 
 /** Every study file in one place: search, filter, sort, and get back to saved or recent files. */
-export function LibraryExplorer({ initialQuery = '', kind, mySemester = null }: { initialQuery?: string; /** Locks the list to one kind of file, e.g. past papers. */ kind?: 'PYQ'; mySemester?: number | null }) {
+export function LibraryExplorer({ initialQuery = '', kind, mySemester = null, initialView = 'all' }: { initialQuery?: string; /** Locks the list to one kind of file, e.g. past papers. */ kind?: 'PYQ'; mySemester?: number | null; initialView?: View }) {
   const blank: Filters = { kind: kind ?? '', semester: '', branch: '', campus: '', year: '', exam: '', sort: kind === 'PYQ' ? 'year' : '' };
   const [query, setQuery] = useState(initialQuery);
   const search = useDebouncedValue(query, 250).trim();
   const [filters, setFilters] = useState<Filters>(blank);
-  const [view, setView] = useState<View>('all');
+  const [view, setView] = useState<View>(initialView);
   const [paging, setPaging] = useState({ page: 1, key: '' });
   const [retry, setRetry] = useState(0);
-  const [more, setMore] = useState(false);
+  // Year and semester are how papers are looked for, so they start open.
+  const [more, setMore] = useState(kind === 'PYQ');
   const [answer, setAnswer] = useState<{ key: string; data?: Response; error?: string }>({ key: '' });
   const topRef = useRef<HTMLDivElement | null>(null);
   const { savedIds } = useSavedFiles();
