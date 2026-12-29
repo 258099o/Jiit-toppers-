@@ -16,7 +16,6 @@ export const metadata: Metadata = { title: 'Moderation', robots: { index: false 
 export const dynamic = 'force-dynamic';
 
 type Tab = 'reports' | 'experiences' | 'cabins' | 'people' | ContentKind;
-const iso = (value: Date | null | undefined) => (value ? value.toISOString() : null);
 const excerpt = (text: string) => (text.length > 400 ? `${text.slice(0, 400)}…` : text);
 
 async function loadQueues() {

@@ -1,6 +1,6 @@
 import { type NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { databaseUnavailable, guard, jsonNoStore } from '@/lib/http/api';
+import { databaseUnavailable, guard } from '@/lib/http/api';
 import { PRIVATE_KEY_PREFIX } from '@/lib/auth/two-factor-pass.mjs';
 import { prisma } from '@/lib/prisma';
 

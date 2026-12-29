@@ -1,4 +1,4 @@
-import { ExternalLink, type LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 /** Server-safe presentational primitives shared by every page. */
@@ -32,18 +32,6 @@ export function PageHeader({
   );
 }
 
-export function SectionHeader({ title, description, actions, id }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; id?: string }) {
-  return (
-    <div className="section-head">
-      <div>
-        <h2 id={id}>{title}</h2>
-        {description && <p>{description}</p>}
-      </div>
-      {actions && <div className="row">{actions}</div>}
-    </div>
-  );
-}
-
 export function EmptyState({ icon: Icon, title, description, children }: { icon: LucideIcon; title: string; description?: ReactNode; children?: ReactNode }) {
   return (
     <div className="empty" role="status">
@@ -65,48 +53,6 @@ export function SkeletonCard({ lines = 3 }: { lines?: number }) {
       <Skeleton height={20} width="45%" />
       {Array.from({ length: lines }, (_, index) => <Skeleton key={index} height={12} width={`${90 - index * 12}%`} />)}
     </div>
-  );
-}
-
-export function LoadingBlock({ label = 'Loading…', cards = 3 }: { label?: string; cards?: number }) {
-  return (
-    <div className="grid grid-auto" role="status" aria-live="polite">
-      <span className="sr-only">{label}</span>
-      {Array.from({ length: cards }, (_, index) => <SkeletonCard key={index} />)}
-    </div>
-  );
-}
-
-export type Trust = 'OFFICIAL' | 'VERIFIED' | 'COMMUNITY' | 'DEMO';
-
-const trustCopy: Record<Trust, { label: string; className: string; title: string }> = {
-  OFFICIAL: { label: 'Official JIIT', className: 'badge trust-official', title: 'Published by JIIT. Open the source to confirm the latest version.' },
-  VERIFIED: { label: 'Verified', className: 'badge trust-verified', title: 'Checked by a JIIT Toppers moderator against a primary source.' },
-  COMMUNITY: { label: 'Community', className: 'badge trust-community', title: 'Submitted by a student. Not an official university record.' },
-  DEMO: { label: 'Illustrative', className: 'badge', title: 'Example data for demonstration only.' },
-};
-
-export function TrustBadge({ trust }: { trust: Trust }) {
-  const copy = trustCopy[trust];
-  return <span className={`${copy.className} badge-dot`} title={copy.title}>{copy.label}</span>;
-}
-
-export function SourceLine({ label, href, checkedAt }: { label: string; href?: string | null; checkedAt?: string | Date | null }) {
-  const checked = checkedAt ? new Date(checkedAt) : null;
-  return (
-    <span className="source-line">
-      <span>Source:</span>
-      {href ? (
-        <a href={href} target="_blank" rel="noopener noreferrer" className="row" style={{ gap: 4, display: 'inline-flex' }}>
-          {label} <ExternalLink size={12} aria-hidden="true" />
-        </a>
-      ) : (
-        <span>{label}</span>
-      )}
-      {checked && !Number.isNaN(checked.getTime()) && (
-        <span className="dot-sep">checked {checked.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-      )}
-    </span>
   );
 }
 
@@ -182,13 +128,4 @@ export function timeAgo(value: string | Date) {
   const days = Math.round(hours / 24);
   if (days < 30) return `${days}d ago`;
   return formatDate(date);
-}
-
-/** Hostname for a source link label, e.g. "jiit.ac.in". */
-export function hostOf(value: string) {
-  try {
-    return new URL(value).hostname.replace(/^www\./, '');
-  } catch {
-    return 'Source';
-  }
 }

@@ -104,10 +104,6 @@ export async function finishAuthorization(request: NextRequest, response: NextRe
   return true;
 }
 
-export function hasClassroomCookie(request: NextRequest) {
-  return Boolean(request.cookies.get(TOKEN_COOKIE)?.value);
-}
-
 export async function disconnect(request: NextRequest, response: NextResponse) {
   const config = classroomConfig();
   const tokens = config ? open<Tokens>(request.cookies.get(TOKEN_COOKIE)?.value, config.key) : null;

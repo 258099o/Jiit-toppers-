@@ -135,7 +135,6 @@ export function AcademicRecordsManager() {
         }),
         cache: 'no-store',
       });
-      const data = await response.json();
       if (!response.ok) throw new Error(await failureText(response, 'Grade was not saved. Check grade points and marks, then try again.'));
       await loadTerms();
       setMessage(`Grade saved for ${subject.code}.`);
@@ -148,8 +147,8 @@ export function AcademicRecordsManager() {
     setBusy(true); setMessage(''); setError('');
     try {
       const response = await fetch('/api/academic/export', { cache: 'no-store' });
-      const data = await response.json();
       if (!response.ok) throw new Error(await failureText(response, 'Your records could not be exported right now.'));
+      const data = await response.json();
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');

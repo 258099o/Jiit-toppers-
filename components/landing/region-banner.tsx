@@ -1,26 +1,5 @@
 import { LANDMARKS, type LandmarkKey } from './landmarks';
 
-/** Which part of the fort a page header belongs to, from its place label. */
-const REGION_BY_LABEL: Record<string, LandmarkKey> = {
-  'My JIIT': 'portal',
-  Timetable: 'timetable',
-  'Mess menu': 'mess',
-  Academics: 'academics',
-  'Study Vault': 'vault',
-  Exams: 'exams',
-  Careers: 'careers',
-  Campus: 'campus',
-  Community: 'community',
-  Hackathons: 'hackathons',
-  Dashboard: 'dashboard',
-  Account: 'account',
-  Staff: 'account',
-};
-
-export function regionFor(label: string): LandmarkKey | undefined {
-  return REGION_BY_LABEL[label];
-}
-
 /** Shared gradient for every arched view of the sky. */
 export function FortSkyDefs() {
   return (

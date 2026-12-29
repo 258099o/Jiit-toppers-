@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { failureText } from '@/lib/client/api-errors.mjs';
 import { BedDouble, BookOpen, ClipboardList, IndianRupee, TriangleAlert, Users } from 'lucide-react';
 import { EmptyState, SkeletonCard, formatDate } from '@/components/ui/display';
-import type { ExamMarkRow, FeeSummary, GradeCardRow, HostelDetail, PortalSemester, Registration, SubjectFaculty } from '@/lib/portal/protocol.mjs';
+import type { FeeSummary, GradeCardRow, HostelDetail, PortalSemester, Registration, SubjectFaculty } from '@/lib/portal/protocol.mjs';
 import type { PortalSession } from '@/lib/portal/protocol.mjs';
 import { currentJiitRecord } from '@/lib/client/jiit-record';
 import { contextOf } from '@/lib/client/portal-store';
