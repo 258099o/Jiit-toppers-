@@ -1,5 +1,6 @@
 'use client';
 
+import '@/components/vault/subject-card.css';
 import Link from 'next/link';
 import { ArrowRight, FileSearch, LibraryBig, Upload } from 'lucide-react';
 import { SubjectCard } from '@/components/vault/subject-card';

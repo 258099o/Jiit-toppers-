@@ -1,0 +1,27 @@
+/* Application board. Shared rules live in app/globals.css. */
+
+/* ---------- Kanban (applications) ---------- */
+.kanban {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(250px, 1fr);
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+.kanban-col-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; font-weight: 800; }
+
+/* ---------- Retained feature components (scoped) ----------
+   Older feature components render semantic HTML with jt-* hooks. Wrapping
+   them in .legacy-ui gives them the current design language without
+   rewriting tested logic. */
+.kanban-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+.kanban-card select { flex: 1; min-width: 0; }

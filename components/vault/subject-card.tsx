@@ -1,5 +1,6 @@
 'use client';
 
+import './subject-card.css';
 import Link from 'next/link';
 import { Pin, PinOff } from 'lucide-react';
 import { VAULT_KINDS } from '@/lib/vault/classify.mjs';

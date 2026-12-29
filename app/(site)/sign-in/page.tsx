@@ -1,3 +1,4 @@
+import './sign-in.css';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertTriangle, RotateCw, Settings2, ShieldCheck } from 'lucide-react';

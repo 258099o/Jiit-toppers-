@@ -1,3 +1,4 @@
+import './dashboard.css';
 import type { Metadata } from 'next';
 import { AcademicSnapshot, AttendanceRisk } from '@/components/dashboard/live-snapshot';
 import Link from 'next/link';

@@ -1,0 +1,238 @@
+/* Record, planner and resource forms used by academics, exams and the vault. Shared rules live in app/globals.css. */
+
+/* ---------- Layout ---------- */
+.grid-4 { display: grid; gap: var(--grid-gap, 16px); }
+.grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+@media (max-width: 1024px) {
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .grid-4 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Legacy feature styles (retained components) ---------- */
+.jt-card {
+  padding: 20px;
+  border-radius: var(--r-xl);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.jt-card h3 { margin-bottom: 8px; }
+.jt-primary:disabled { opacity: 0.72; cursor: not-allowed; }
+.jt-record-form { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); align-items: end; margin-top: 12px; }
+.jt-record-form label { display: grid; gap: 6px; font-size: 0.82rem; font-weight: 700; color: var(--ink-2); }
+.jt-record-error { color: var(--danger); font-weight: 600; font-size: 0.86rem; margin-top: 10px; }
+.jt-record-message { color: var(--success); font-weight: 600; font-size: 0.86rem; margin-top: 10px; }
+.jt-csv-format { margin-top: 12px; font-size: 0.85rem; color: var(--muted); }
+.jt-csv-format summary { cursor: pointer; font-weight: 700; color: var(--ink-2); }
+.jt-csv-preview { display: grid; gap: 10px; margin-top: 14px; }
+.jt-csv-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-md); }
+.jt-csv-table-wrap table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+.jt-import-history ul { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+.jt-import-history li span,
+.jt-import-history li small { color: var(--muted); }
+.jt-kicker {
+  display: inline-block;
+  color: var(--accent-text);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.jt-lead { color: var(--muted); }
+.jt-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--r-full);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+/* ---------- Retained feature components (scoped) ----------
+   Older feature components render semantic HTML with jt-* hooks. Wrapping
+   them in .legacy-ui gives them the current design language without
+   rewriting tested logic. */
+.legacy-ui { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.legacy-ui input[type='file'] { max-width: 100%; }
+.legacy-ui :is(section, article) > .jt-kicker + h2 { margin-top: 4px; }
+.legacy-ui label { display: grid; gap: 6px; font-size: 0.82rem; font-weight: 700; color: var(--ink-2); }
+.legacy-ui :is(input:not([type='checkbox']):not([type='radio']):not([type='file']), select, textarea) {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 500;
+  transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+.legacy-ui textarea { min-height: 96px; resize: vertical; }
+.legacy-ui input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--blue-600); }
+.legacy-ui input[type='file'] { font-size: 0.85rem; }
+.legacy-ui button:not([class]):hover,
+.legacy-ui .jt-secondary:hover,
+.legacy-ui .jt-account-button:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.legacy-ui .jt-primary:hover { box-shadow: 0 10px 24px -12px rgba(31, 68, 130, 0.7); }
+.legacy-ui :is(.jt-grid) { display: grid; gap: 16px; }
+.legacy-ui .jt-two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.legacy-ui :is(.jt-form-grid, .jt-resource-form-grid, .jt-task-form, .jt-exam-form, .jt-resource-report-form, .jt-resource-filters) {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  align-items: end;
+  margin-top: 12px;
+}
+.legacy-ui :is(.jt-card, .jt-resource, .jt-source-panel, .jt-calculators > .jt-grid > article) { box-shadow: var(--shadow-xs); }
+.legacy-ui .jt-result {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.legacy-ui :is(.jt-task-list, .jt-exam-list, .jt-resource-file-list, .jt-resource-submissions ul) {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  gap: 10px;
+}
+.legacy-ui :is(.jt-task-copy, .jt-exam-copy, .jt-resource-file-info) { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.legacy-ui :is(.jt-task-copy, .jt-exam-copy, .jt-resource-file-info) small { color: var(--muted); }
+.legacy-ui .jt-task-toggle { display: inline-flex; align-items: center; gap: 10px; }
+.legacy-ui :is(.jt-task-toolbar, .jt-exam-toolbar, .jt-resource-actions, .jt-record-actions, .jt-source-footer, .jt-resource-group-head) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.legacy-ui .jt-exam-date {
+  display: inline-grid;
+  place-items: center;
+  min-width: 58px;
+  padding: 6px 10px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 800;
+  font-size: 0.78rem;
+  text-align: center;
+}
+.legacy-ui :is(.jt-source-heading, .jt-section-head) { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; }
+.legacy-ui .jt-resource-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: var(--r-full); background: var(--surface-2); border: 1px solid var(--border); flex-wrap: wrap; }
+.legacy-ui .jt-resource-tabs button[aria-pressed='true'],
+.legacy-ui .jt-resource-tabs button[aria-selected='true'] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
+.legacy-ui .jt-record-summary { display: flex; flex-wrap: wrap; gap: 10px; }
+.legacy-ui .jt-record-subjects { display: grid; gap: 12px; }
+.legacy-ui .jt-record-subject-heading { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.legacy-ui table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.legacy-ui a:not([class]) { color: var(--accent-text); font-weight: 650; }
+.drive-frame { width: 100%; height: min(56vh, 520px); display: block; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+
+/* Study Vault: by semester */
+.jt-resource-credit { font-size: 0.85rem; opacity: 0.8; margin: 4px 0 0; }
+
+/* CGPA predictor */
+.cp-subjects { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cp-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 18px; }
+.cp-figures > div { display: grid; gap: 4px; }
+.cp-figures strong { font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.cp-predictions { list-style: none; margin: 0; padding: 0; display: grid; }
+.cp-predictions li:first-child { border-top: 0; }
+.cp-subject { display: grid; gap: 2px; min-width: 0; }
+.cp-grade-pill { flex: none; min-width: 2.6em; text-align: center; padding: 4px 10px; border-radius: 10px; font-weight: 700; font-variant-numeric: tabular-nums; border: 1px solid var(--border); }
+.cp-grade-pill.grade-Ap, .cp-grade-pill.grade-A { border-color: color-mix(in srgb, var(--success, #3f8f5a) 60%, transparent); }
+.cp-grade-pill.grade-C, .cp-grade-pill.grade-D, .cp-grade-pill.grade-F { border-color: color-mix(in srgb, var(--danger, #b4473c) 60%, transparent); }
+
+/* Readability over the world: keep the same crisp 3D background clarity across every tab while page titles sit on a frosted surface plaque. */
+@media (max-width: 720px) {
+  .legacy-ui {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+  }
+}
+/* Older sections (exam planner, records, vault lists) get the same surface as cards. */
+.legacy-ui {
+  padding: clamp(14px, 2.4vw, 28px);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+@supports not (backdrop-filter: blur(1px)) { .legacy-ui { background: color-mix(in srgb, var(--bg) 94%, transparent); } }
+
+/* ---------- Mobile usability and low-power refinements ---------- */
+@media (max-width: 720px) {
+  .jt-resource-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .jt-resource-group-head { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .jt-resource-file { min-width: 0; }
+  .jt-resource-file-info { min-width: 0; overflow-wrap: anywhere; }
+  .jt-resource-actions { flex-wrap: wrap; }
+}
+@media (max-width: 420px) {
+  .jt-resource-upload { padding: 14px; }
+  .jt-resource-actions > button,
+  .jt-resource-actions > a { flex: 1 1 auto; }
+}
+
+/* Study Vault loading placeholders */
+.jt-resource-skeleton-list { display: grid; gap: 14px; }
+.jt-resource-skeleton { display: grid; gap: 12px; }
+.jt-resource-skeleton > span {
+  display: block;
+  height: 12px;
+  max-width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--surface-2), var(--surface-3), var(--surface-2));
+  background-size: 200% 100%;
+  animation: jt-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+.jt-resource-skeleton > span:first-child { width: 42%; height: 18px; }
+.jt-resource-skeleton > span:nth-child(2) { width: 76%; }
+.jt-resource-skeleton > span:nth-child(3) { width: 58%; }
+@keyframes jt-skeleton-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .jt-resource-skeleton > span { animation: none; } }
+
+/* ---------- Mobile navigation, safe areas and performance polish ---------- */
+@media (max-width: 720px) {
+  .jt-card { min-width: 0; }
+}
+@media (max-width: 480px) {
+  .grid-4 { grid-template-columns: minmax(0, 1fr); }
+}
+.lite .jt-resource-skeleton > span { animation: none !important; }
+
+/* Tactile 3D Porcelain Controls in Light Theme (Screenshot 3 depth & prism rim) */
+
+@media (max-width: 720px) {
+  body:not(.lite) .legacy-ui {
+    background: var(--glass3d-bg);
+    backdrop-filter: blur(14px) saturate(1.28);
+    -webkit-backdrop-filter: blur(14px) saturate(1.28);
+  }
+}
+
+/* ---------- Royal court ----------
+   One voice for every section title, solid panels over the moving fort, and brass corners on the main leaves. */
+.legacy-ui h2 { font-family: var(--font-head); letter-spacing: 0.01em; font-weight: 700; }
+
+/* Older planner forms use the same wax-seal button as everything else. */
+.jt-primary, .legacy-ui .jt-primary { background: linear-gradient(180deg, #932a39, #6a1621); color: #fbf1da; border: 1px solid #3e0a11; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 16px -8px rgba(62, 10, 17, 0.6); }
+.legacy-ui .jt-task-empty { display: grid; justify-items: center; gap: 6px; padding: 26px 18px; color: var(--ink-2); font-size: 0.95rem; }
+.legacy-ui .jt-task-empty svg { color: var(--accent-text); }
+
+/* ---------- Easier to read and to press ---------- */
+.jt-kicker { font-size: 0.75rem; }

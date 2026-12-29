@@ -1,3 +1,4 @@
+import './timetable.css';
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site/seo';
 import { SavedWhere } from '@/components/shell/saved-where';
