@@ -1,6 +1,7 @@
 /* Fests and festivals: the moving banner on each page and the cards in the list. */
 .event-look { --event: #c88d19; }
 .event-look:is([data-look='snow'], [data-look='newyear']) { --event: #5f8fcf; }
+.event-look[data-look='quiet'] { --event: #8089a0; }
 .event-look[data-look='bonfire'] { --event: #d9621b; }
 .event-look[data-look='kites'] { --event: #2f8bc8; }
 .event-look:is([data-look='petals'], [data-look='diyas'], [data-look='diwali']) { --event: #dc8a17; }

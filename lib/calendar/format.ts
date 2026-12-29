@@ -26,6 +26,7 @@ export const KIND: Record<EventKind, { label: string; badge: string }> = {
   results: { label: 'Results', badge: 'badge-info' },
   classes: { label: 'Classes', badge: 'badge-accent' },
   event: { label: 'Event', badge: '' },
+  festival: { label: 'Festival', badge: '' },
 };
 
 export const TERM_LABEL: Record<CalendarEntry['term'], string> = {
@@ -90,7 +91,7 @@ export function buildCalendarIcs(entries: readonly CalendarEntry[]): string {
       `DTEND;VALUE=DATE:${exclusiveEnd}`,
       `SUMMARY:${escapeIcsText(entry.title)}`,
       `CATEGORIES:${escapeIcsText(`${KIND[entry.kind].label},${TERM_LABEL[entry.term]}`)}`,
-      `DESCRIPTION:${escapeIcsText(`JIIT Noida Academic Calendar (${TERM_LABEL[entry.term]}) — ${KIND[entry.kind].label}`)}`,
+      `DESCRIPTION:${escapeIcsText(entry.kind === 'festival' ? 'Festival or national day, not a JIIT holiday' : `JIIT Noida Academic Calendar (${TERM_LABEL[entry.term]}) — ${KIND[entry.kind].label}`)}`,
       'END:VEVENT',
     );
   });

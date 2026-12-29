@@ -43,14 +43,14 @@ export default async function EventDetailPage({ params }: Props) {
   const before = at > 0 ? upcoming[at - 1].event : null;
   const after = at >= 0 ? upcoming[at + 1]?.event : upcoming[0]?.event;
   const isToday = date !== null && date.from <= today;
-  const night = NIGHT.has(event.look);
+  const night = event.look === null || NIGHT.has(event.look);
 
   return (
-    <div className="container stack stack-lg event-look" data-look={event.look}>
+    <div className="container stack stack-lg event-look" data-look={event.look ?? 'quiet'}>
       <Link href="/events" className="btn btn-sm" style={{ justifySelf: 'start', alignSelf: 'start' }}><ArrowLeft size={14} aria-hidden="true" /> All fests and festivals</Link>
 
       <header className="event-hero" data-night={night || undefined}>
-        <EventScene look={event.look} night={night} />
+        {event.look && <EventScene look={event.look} night={night} />}
         <div className="event-hero-text">
           <h1><span className="event-gilt">{event.name}</span></h1>
           {date ? (

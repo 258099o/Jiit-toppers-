@@ -3,7 +3,7 @@ import { CalendarClock, Clock, ExternalLink, Sparkles } from 'lucide-react';
 import { CalendarExplorer } from '@/components/calendar/calendar-explorer';
 import { LongWeekends } from '@/components/calendar/long-weekends';
 import { PageHeader } from '@/components/ui/display';
-import { eventForFestival } from '@/lib/calendar/events.mjs';
+import { calendarWithFests, eventForFestival } from '@/lib/calendar/events.mjs';
 import { festivalOn, istYmd, nextFestival } from '@/lib/calendar/festivals.mjs';
 import { dateRange, fullDate, KIND, TERM_LABEL } from '@/lib/calendar/format';
 import {
@@ -40,12 +40,13 @@ export default function AcademicCalendarPage() {
       <PageHeader
         eyebrow="Academic Year 2026–27"
         title="Academic Calendar"
-        lead="Every JIIT Noida exam window, holiday, registration deadline and semester milestone in one clean view."
+        lead="Every JIIT Noida exam window, holiday, deadline, fest and festival in one clean view."
       />
 
       <CalendarExplorer
         today={today}
         entries={entries}
+        everything={calendarWithFests()}
         source={JIIT_CALENDAR_SOURCE}
         festival={activeFest ? { name: activeFest.name, wish: activeFest.greeting } : null}
       />

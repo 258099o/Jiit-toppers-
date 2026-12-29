@@ -7,7 +7,8 @@ export type EventPage = {
   slug: string;
   name: string;
   kind: 'festival' | 'campus';
-  look: FestivalLook;
+  /** The moving scene, or null for a quiet page. */
+  look: FestivalLook | null;
   about: string;
   marks: string[];
   greeting: string | null;
@@ -29,4 +30,5 @@ export declare function nextDate(event: EventPage, ymd: string): EventDate | nul
 export declare function lastDate(event: EventPage, ymd: string): EventDate | null;
 export declare function eventsByDate(ymd?: string): Array<{ event: EventPage; date: EventDate | null }>;
 export declare function campusAround(date: EventDate, around?: number): CalendarEntry[];
+export declare function calendarWithFests(): CalendarEntry[];
 export declare function eventIcs(event: EventPage, date: EventDate): string;

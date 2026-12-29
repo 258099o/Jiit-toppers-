@@ -16,7 +16,7 @@ export const metadata = pageMetadata({
 
 function EventCard({ event, date, today }: { event: EventPage; date: EventDate | null; today: string }) {
   return (
-    <Link href={`/events/${event.slug}`} className="card card-hover card-link event-look event-card" data-look={event.look}>
+    <Link href={`/events/${event.slug}`} className="card card-hover card-link event-look event-card" data-look={event.look ?? 'quiet'}>
       <div className="stack stack-sm">
         <h3 className="h5">{event.name}</h3>
         <p className="small muted">{date ? eventDate(date) : 'Next date not announced yet'}</p>
@@ -45,7 +45,7 @@ export default function EventsPage() {
         </section>
       ))}
       <p className="small muted">
-        Dates come from the <Link href="/calendar">JIIT academic calendar</Link> and the Government of India holiday list. Festivals that follow the moon can move by a day.
+        Dates come from the <Link href="/calendar">JIIT academic calendar</Link>, JIIT&apos;s own posts and the Government of India holiday list. Festivals that follow the moon can move by a day.
       </p>
     </div>
   );

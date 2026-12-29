@@ -11,6 +11,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       'Fests & festivals, under Campus, has a page for each one, from Impressions and Cyber Srishti to Lohri, Eid and Diwali, with its own moving scene.',
       'Each page counts down to the day, says what it is about, and shows any JIIT exams or breaks around it. Add it to your calendar, or dress up the whole site with it for the day.',
+      'The calendar now shows every fest and festival too, from Lohri and Raksha Bandhan to Ethnic Evening and Convocation. Tap one to open its page.',
       'If a fest’s next date has not been announced, its page says so. We never guess a date.',
       'The home page runs more smoothly on laptops: the cards further down turn only while you can see them.',
     ],
