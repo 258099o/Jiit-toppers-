@@ -37,6 +37,11 @@ and live. What is left needs the owner's own accounts (section 8).
 | Past papers narrowed to T1, T2, T3, mid-term or end semester | same branch | [Completed] [Tested]; not deployed |
 | Damaged addresses such as `/vault/subject/%E0%A4` answer 404 instead of crashing (seen in the live log) | same branch | [Completed] [Tested]; not deployed |
 | Dashboard shows the day and subjects at once and no longer jumps while loading | same branch | [Completed] [Tested]; not deployed |
+| Row-level security that holds for private records (`jt_student`, migration `20261229000300_student_rows`) | same branch | [Completed] [Tested], also rehearsed on a Neon test branch; not deployed |
+| Notices about one subject, shown on its page and sent only to students who take it (migration `20261229000400_subject_notices`) | same branch | [Completed] [Tested]; not deployed |
+| Breadcrumb trail on subject pages, also given to search engines | same branch | [Completed] [Tested]; not deployed |
+| Admin "Site health" screen: services, P50/P95/P99, failures, slow queries, cache hits, and a log of what the team did | same branch | [Completed] [Tested]; not deployed |
+| Every guarded API route is timed (5 of 85 routes were before); queries over 500 ms are logged without their values | same branch | [Completed] [Tested]; not deployed |
 
 ## 2. Bugs fixed  [Completed] [Tested]
 
@@ -96,8 +101,12 @@ Built on base `81aebf0`:
 - No secrets committed; `.claude/`, `.env.local`, `private/`, keystores excluded.
 - Existing guard (`guard`, `allowAsync`, origin checks, zod validation) unchanged.
 - Rate limits count each account, not everyone on the same Wi-Fi (PR #111). **[Deployed]**
-- Row-level security is on for every table, but the site connects as the owner role,
-  which bypasses it. Policies that hold need a separate database role. **[Not implemented]**
+- **One student's private records are closed to every other student by the database itself**, in
+  13 tables. An earlier version of this report said this needed a new login from the owner. It does
+  not: the site switches to a restricted role inside each transaction. **[Completed] [Tested]**; live
+  after the next release. Accounts, community, vault and admin tables still rely on the checks in the
+  code (`docs/security-posture.md`).
+- The public health address no longer lists speed for each route, only totals.
 
 ## 6. Testing  [Tested]
 
@@ -146,6 +155,17 @@ a 1.6 Mbps connection. These are lab numbers, not visitors' own.
 | Study Vault, signed in | 0.8 s | 0 |
 | Sign-in on a network that blocks Google | 1.2 s | 0.02 (before: 0.15) |
 
+## 7b. Code analysis
+
+| Tool | Result |
+|------|------|
+| `knip` | One unused file, removed (`components/shell/nav-groups.tsx`). Its other two reports were wrong: `parse-csv.mjs` and `sw.js` are in use. About 100 exports are used only inside their own file or not at all; left alone |
+| `jscpd` | 0.31% duplicated lines (14 short pieces); nothing worth merging |
+| `madge` | No circular imports |
+| Bundle | The one very large file (6 MB) is the optional on-device AI, downloaded only when a student turns it on |
+| `npm audit` | No known vulnerabilities |
+| `vite-bundle-visualizer`, `react-scan` | Not run. The first is for Vite, which this project does not use; the second needs a person using the site in a development build |
+
 ## 8. Needs the owner
 
 - Add `DATABASE_DIRECT_URL` to the repository's Actions secrets. The nightly backup
@@ -160,7 +180,7 @@ a 1.6 Mbps connection. These are lab numbers, not visitors' own.
 
 ## 9. Not implemented
 
-- Row-level security that holds without the owner role (section 5).
+- A database login for the site that is not the owner, so the remaining tables are covered too (section 5).
 - Shared Redis: each server instance keeps its own cache and rate-limit counts.
 - Automatic deploys: connect the Vercel project to the repository to get them.
 - Optional extras from the brief: Rive-style animation.

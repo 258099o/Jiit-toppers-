@@ -5,7 +5,8 @@ _Last updated: 2026-12-29, branch `feat/vault-reader`, merged with `main` at `0e
 ## State now
 
 - **Live:** `main` with PRs up to 115, deployed 2026-12-29 at 10:34 IST, with `20261229000200_class_batch` applied.
-- **Branch `feat/vault-reader`:** file reader, past papers by exam, damaged addresses answer 404, a dashboard that no longer waits or jumps, and `docs/google-sign-in.md`. No database change. Merged is not live: see "Releasing" in `docs/operations.md`.
+- **Branch `feat/vault-reader`:** file reader, past papers by exam, damaged addresses answer 404, a dashboard that no longer waits or jumps, private records locked per student in the database, notices about one subject, breadcrumbs, the admin Site health screen, and `docs/google-sign-in.md`.
+- **Two migrations to apply before deploying it:** `20261229000300_student_rows`, then `20261229000400_subject_notices`. Both only add things, and the version now live keeps working with them. See "Releasing" in `docs/operations.md`.
 
 ## Needs the owner
 
@@ -18,7 +19,7 @@ _Last updated: 2026-12-29, branch `feat/vault-reader`, merged with `main` at `0e
 
 ## Not done
 
-- Row-level security policies that hold without the owner role (`docs/security-posture.md`).
+- A database login for the site that is not the owner (`docs/security-posture.md`).
 - Shared Redis: the site runs on per-instance memory, with Postgres for repeat-safe submissions.
 
 ## Earlier run (PR 106)

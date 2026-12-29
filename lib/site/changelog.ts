@@ -12,6 +12,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Open a file and go to the next one with a tap or the arrow keys. Mark it done, save it or download it without closing it.',
       'Past papers can be narrowed to T1, T2, T3, mid-term or end semester, on each subject and in the Past papers tab.',
       'Your dashboard shows your day straight away on slow phones, and no longer jumps while it loads.',
+      'Notices about one subject, such as a moved class, now show on that subject’s page and on the dashboards of students who take it.',
+      'Your marks, attendance, planners, applications and other private records are now locked to your account inside the database too, not only by the site.',
     ],
   },
   {
