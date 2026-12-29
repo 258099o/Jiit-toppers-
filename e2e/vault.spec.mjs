@@ -84,7 +84,7 @@ test('a visitor finds a subject, keeps it, ticks a file and never sees private f
   expect(await (await request.get('/vault')).text()).not.toContain('E2E');
   expect(await (await request.get('/vault/subject/data-structures')).text()).not.toContain('E2E Trees and Graphs');
   expect((await request.post('/api/vault/opens', { headers: { origin: 'https://elsewhere.example' }, data: { slug: 'physics-1' } })).status()).toBe(403);
-  // A damaged address is a missing page, not a crash.
-  for (const path of ['/vault/subject/%E0%A4', '/community/%', '/api/vault/files/%E0%A4']) expect((await request.get(path)).status(), path).toBe(404);
+  // A damaged or made-up address is a missing page, not a crash.
+  for (const path of ['/vault/subject/%E0%A4', '/community/%', '/api/vault/files/%E0%A4', '/events/no-such-fest']) expect((await request.get(path)).status(), path).toBe(404);
   expect(problems).toEqual([]);
 });

@@ -1,6 +1,6 @@
 # JIIT Toppers — Final Engineering Report
 
-_Last updated 2026-12-29 • production runs `main` at `b4ccd06`_
+_Last updated 2026-12-29 • live since 10:34 IST: `main` with PR #115_
 
 Status keys: **[Completed]** code written · **[Tested]** ran and passed here ·
 **[Deployed]** live in production · **[Awaiting]** needs an owner authorization ·
@@ -103,7 +103,7 @@ Built on base `81aebf0`:
 
 Results are recorded per pull request by the CI workflow (types, lint, unit tests,
 build, then browser journeys on desktop and phone against a throwaway database).
-CI passed on `main` at `b4ccd06`, the version in production.
+CI passed on `main` at `0e90637`.
 
 E2E journeys: admin Drive connect/classify/correct/re-sync/delete+restore,
 forged-callback refusal, encrypted-token check, unselected-folder isolation;
@@ -116,6 +116,9 @@ send; attendance planner; 31-route no-side-scroll / no-console-error sweep.
 
 Merging does not deploy: the Vercel project is not connected to Git. The steps are
 under "Releasing" in `docs/operations.md`.
+
+Release of 2026-12-29, 10:34 IST (PR #115, faster fort and fest pages): deployment
+`jiit-toppers-nirev8ji1`, made in a separate session. No database change.
 
 Release of 2026-12-29, about 09:27 IST (PR #113):
 

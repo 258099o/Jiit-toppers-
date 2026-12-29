@@ -1,10 +1,10 @@
 # JIIT Toppers — Autonomous progress
 
-_Last updated: 2026-12-29, branch `feat/vault-reader`, from `main` at `b4ccd06`_
+_Last updated: 2026-12-29, branch `feat/vault-reader`, merged with `main` at `0e90637`_
 
 ## State now
 
-- **Live:** `main` at `b4ccd06` (PRs up to 113), deployed 2026-12-29 with `20261229000200_class_batch` applied.
+- **Live:** `main` with PRs up to 115, deployed 2026-12-29 at 10:34 IST, with `20261229000200_class_batch` applied.
 - **Branch `feat/vault-reader`:** file reader, past papers by exam, damaged addresses answer 404, a dashboard that no longer waits or jumps, and `docs/google-sign-in.md`. No database change. Merged is not live: see "Releasing" in `docs/operations.md`.
 
 ## Needs the owner
