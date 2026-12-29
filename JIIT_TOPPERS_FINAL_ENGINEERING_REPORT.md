@@ -1,6 +1,6 @@
 # JIIT Toppers — Final Engineering Report
 
-_Last updated 2026-12-29 • production runs `main` at `0a4e4cb`_
+_Last updated 2026-12-29 • production runs `main` at `b4ccd06`_
 
 Status keys: **[Completed]** code written · **[Tested]** ran and passed here ·
 **[Deployed]** live in production · **[Awaiting]** needs an owner authorization ·
@@ -16,7 +16,7 @@ production runs on the in-memory cache (confirmed live: `/api/health` →
 `"cache":"memory"`, and `POST /api/hackathons` → 503). It is now backed by
 Postgres, so these features work without Redis.
 
-Everything up to PR [#112](https://github.com/Jiit-toppers/web/pull/112) is merged
+Everything up to PR [#113](https://github.com/Jiit-toppers/web/pull/113) is merged
 and live. What is left needs the owner's own accounts (section 8).
 
 ### Added on 2026-12-28 and 2026-12-29
@@ -28,11 +28,15 @@ and live. What is left needs the owner's own accounts (section 8).
 | Exams, syllabus and student questions on subject pages | #112 | [Completed] [Tested] [Deployed] |
 | Contributor role and a People screen for admins | #112 | [Completed] [Tested] [Deployed] |
 | Phone layout and contrast fixes, health check covers the new tables | #112 | [Completed] [Tested] [Deployed] |
-| Text typed before a slow page finishes loading is kept (sign-in, searches, new thread) | branch `feat/royal-vault` | [Completed] [Tested]; not deployed |
-| After sign-in: name and Google photo, one-tap setup first, own subjects at the top | same branch | [Completed] [Tested]; not deployed |
-| Study Vault: subjects as leather books, compact picker and file rows, a place in the phone's bottom bar | same branch | [Completed] [Tested]; not deployed |
-| Class batch on the profile, and a timetable classmates in the same campus, semester and batch can share and reuse (`BatchTimetable`, migration `20261229000200_class_batch`) | same branch | [Completed] [Tested]; not deployed |
-| Attendance shield in gold and navy; its refresh button now fetches from JIIT instead of replaying an animation | same branch | [Completed] [Tested], except the refresh, which needs a real JIIT session |
+| Text typed before a slow page finishes loading is kept (sign-in, searches, new thread) | [#113](https://github.com/Jiit-toppers/web/pull/113) | [Completed] [Tested] [Deployed] |
+| After sign-in: name and Google photo, one-tap setup first, own subjects at the top | #113 | [Completed] [Tested] [Deployed] |
+| Study Vault: subjects as leather books, compact picker and file rows, a place in the phone's bottom bar | #113 | [Completed] [Tested] [Deployed] |
+| Class batch on the profile, and a timetable classmates in the same campus, semester and batch can share and reuse (`BatchTimetable`, migration `20261229000200_class_batch`) | #113 | [Completed] [Tested] [Deployed] |
+| Attendance shield in gold and navy; its refresh button now fetches from JIIT instead of replaying an animation | #113 | [Completed] [Deployed]; the refresh needs a real JIIT session to test |
+| File reader in the vault: next and previous, done, save and download without closing | branch `feat/vault-reader` | [Completed] [Tested]; not deployed |
+| Past papers narrowed to T1, T2, T3, mid-term or end semester | same branch | [Completed] [Tested]; not deployed |
+| Damaged addresses such as `/vault/subject/%E0%A4` answer 404 instead of crashing (seen in the live log) | same branch | [Completed] [Tested]; not deployed |
+| Dashboard shows the day and subjects at once and no longer jumps while loading | same branch | [Completed] [Tested]; not deployed |
 
 ## 2. Bugs fixed  [Completed] [Tested]
 
@@ -99,7 +103,7 @@ Built on base `81aebf0`:
 
 Results are recorded per pull request by the CI workflow (types, lint, unit tests,
 build, then browser journeys on desktop and phone against a throwaway database).
-CI passed on `main` at `0a4e4cb`, the version in production.
+CI passed on `main` at `b4ccd06`, the version in production.
 
 E2E journeys: admin Drive connect/classify/correct/re-sync/delete+restore,
 forged-callback refusal, encrypted-token check, unselected-folder isolation;
@@ -113,15 +117,31 @@ send; attendance planner; 31-route no-side-scroll / no-console-error sweep.
 Merging does not deploy: the Vercel project is not connected to Git. The steps are
 under "Releasing" in `docs/operations.md`.
 
-Release of 2026-12-29, about 08:05 IST:
+Release of 2026-12-29, about 09:27 IST (PR #113):
 
-- Backup: Neon branch `backup-before-contributor-role-2026-12-29` (`br-damp-river-bi0ypkt5`).
-- Migration `20261229000100_contributor_role` applied and recorded; 8 users before and after.
-- Deployment `jiit-toppers-hlzu5mc4k` of `main` at `0a4e4cb`, live at
-  https://jiit-toppers.vercel.app. The one before it is `jiit-toppers-nh76oqv5i`.
-- Checked live: `/api/health` ok with the schema ready; 17 pages, 5 subject pages and
-  the add-on download answer 200; `/api/me`, `/api/vault` and `/api/admin/people`
-  answer 401 when signed out. Signed-in pages were tested locally and in CI, not live.
+- Backup: Neon branch `backup-before-class-batch-2026-12-29` (`br-soft-credit-bizk5tp5`).
+- Migration `20261229000200_class_batch` applied in one transaction and recorded; 8 users before and after.
+- Deployment `jiit-toppers-17uqtusvs` of `main` at `b4ccd06`, live at
+  https://jiit-toppers.vercel.app. The one before it is `jiit-toppers-hlzu5mc4k`.
+- Checked live: `/api/health` ok with the schema ready, 18 pages answer 200, and
+  `/api/me`, `/api/timetable/batch` and `/api/settings/export` answer 401 when signed out.
+  Signed-in pages were tested locally and in CI, not live.
+
+Release of 2026-12-29, about 08:05 IST (PR #112): backup branch
+`backup-before-contributor-role-2026-12-29`, migration `20261229000100_contributor_role`,
+deployment `jiit-toppers-hlzu5mc4k` of `main` at `0a4e4cb`.
+
+## 7a. Speed
+
+Measured on this workspace's production build with a phone profile, a 4x slower processor and
+a 1.6 Mbps connection. These are lab numbers, not visitors' own.
+
+| Page | Main text on screen | Layout shift |
+|------|------|------|
+| Dashboard, signed in | 1.0 s | 0 |
+| Dashboard, signed out | day shown at 1.5 s (before: 3.6 s) | 0.05 (before: 0.27) |
+| Study Vault, signed in | 0.8 s | 0 |
+| Sign-in on a network that blocks Google | 1.2 s | 0.02 (before: 0.15) |
 
 ## 8. Needs the owner
 
@@ -131,7 +151,7 @@ Release of 2026-12-29, about 08:05 IST:
 - Publish the Connect add-on in a browser store, set `NEXT_PUBLIC_CONNECT_ADDON_URL`,
   and try it with a real JIIT account.
 - Publish the first announcements, exams, events and clubs at `/admin`.
-- Own Google OAuth client in Neon Auth, for one-tap Google sign-in. Google photos already
+- Own Google OAuth client in Neon Auth: four steps in `docs/google-sign-in.md`. Google photos already
   come through the shared client; a real Google sign-in was not made from here.
 - Change the passwords that were shared in chat.
 

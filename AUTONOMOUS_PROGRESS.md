@@ -1,18 +1,18 @@
 # JIIT Toppers — Autonomous progress
 
-_Last updated: 2026-12-29, branch `feat/royal-vault`, from `main` at `0a4e4cb`_
+_Last updated: 2026-12-29, branch `feat/vault-reader`, from `main` at `b4ccd06`_
 
 ## State now
 
-- **Live:** `main` at `0a4e4cb` (PRs up to 112), deployed 2026-12-29 with `20261229000100_contributor_role` applied.
-- **This branch:** the page after sign-in (Google photo, one-tap setup, own subjects first), subjects as leather books, Vault in the phone's bottom bar, the gold and navy attendance shield, class batches with shared timetables, and text typed before a slow page finishes loading is kept. Apply `20261229000200_class_batch` **before** deploying: every signed-in page reads the new column. Merged is not live: see "Releasing" in `docs/operations.md`.
+- **Live:** `main` at `b4ccd06` (PRs up to 113), deployed 2026-12-29 with `20261229000200_class_batch` applied.
+- **Branch `feat/vault-reader`:** file reader, past papers by exam, damaged addresses answer 404, a dashboard that no longer waits or jumps, and `docs/google-sign-in.md`. No database change. Merged is not live: see "Releasing" in `docs/operations.md`.
 
 ## Needs the owner
 
 - Add `DATABASE_DIRECT_URL` to the repository's Actions secrets. No nightly backup has succeeded without it.
 - Connect both Drive accounts at `/admin/drive`.
 - Publish the Connect add-on (`docs/connect-add-on.md`) and try it with a real JIIT account.
-- Google client ID and secret in Neon for the direct Google sign-in.
+- Put our Google client in Neon Auth: `docs/google-sign-in.md`.
 - Publish the first announcements, exams, events and clubs at `/admin`. Production has none.
 - Change the passwords that were shared in chat.
 
