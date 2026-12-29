@@ -1,15 +1,17 @@
 import 'server-only';
 
+import { headers as requestHeaders } from 'next/headers';
 import { after, NextResponse, type NextRequest } from 'next/server';
 import type { ZodType } from 'zod';
 import { requireAppUser, type AppUserSummary } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { getOrCreateRequestId, logStructured, recordFailure, recordRouteLatency, routeOf } from '@/lib/observability/telemetry.mjs';
+import { shareFigures } from '@/lib/observability/figures';
+import { getOrCreateRequestId, logStructured, markRequestFailed, recordFailure, recordRouteLatency, routeOf, takeRequestFailed } from '@/lib/observability/telemetry.mjs';
 import { reportServerError } from '@/lib/observability/error-reporter';
 import { limitAccount, limitAddress } from '@/lib/server/ip-throttle';
 import { addressCeiling } from '@/lib/server/rate-limit-core.mjs';
 
-export class ApiTimeoutError extends Error {
+class ApiTimeoutError extends Error {
   constructor(label = 'operation', timeoutMs = 8000) {
     super(`${label} timed out after ${timeoutMs}ms`);
     this.name = 'ApiTimeoutError';
@@ -32,8 +34,14 @@ export async function withTimeout<T>(promise: Promise<T>, timeoutMs = 8000, labe
   }
 }
 
+/** Tells `measure` that the request now being answered failed. The proxy gives every request its ID. */
+async function noteFailure() {
+  try { markRequestFailed((await requestHeaders()).get('x-request-id')); } catch { /* Outside a request there is nothing to mark. */ }
+}
+
 /** Private JSON response: never cached by browsers or shared caches. */
 export function jsonNoStore(body: unknown, status = 200, requestId?: string) {
+  if (status >= 500) void noteFailure();
   const headers: Record<string, string> = { 'Cache-Control': 'private, no-store, max-age=0' };
   if (requestId) headers['x-request-id'] = requestId;
   return NextResponse.json(body, { status, headers });
@@ -67,7 +75,11 @@ function measure(request: NextRequest) {
   timed.add(request);
   const start = performance.now();
   try {
-    after(() => recordRouteLatency(`${request.method} ${routeOf(request.nextUrl.pathname)}`, performance.now() - start));
+    after(() => {
+      const failed = takeRequestFailed(request.headers.get('x-request-id'));
+      recordRouteLatency(`${request.method} ${routeOf(request.nextUrl.pathname)}`, performance.now() - start, failed ? 500 : 200);
+      return shareFigures();
+    });
   } catch {
     // Outside a request, as in a unit test, there is nothing to measure.
   }
@@ -114,6 +126,7 @@ export async function trackApiTiming<T extends NextResponse>(
   timed.add(request);
   const start = performance.now();
   const requestId = getOrCreateRequestId(request.headers);
+  try { after(shareFigures); } catch { /* Outside a request there is nothing to share. */ }
   try {
     const response = await fn();
     const durationMs = performance.now() - start;

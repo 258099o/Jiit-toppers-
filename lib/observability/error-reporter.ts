@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { logStructured, recordFailure } from './telemetry.mjs';
+import { logStructured, markRequestFailed, recordFailure } from './telemetry.mjs';
 
 export interface ServerErrorReport {
   source: string;
@@ -23,12 +23,23 @@ function errorMessage(error: unknown): { name: string; message: string; stack?: 
   return { name: 'UnknownError', message: String(error).slice(0, 400) };
 }
 
+declare global {
+  var __jtReportedErrors: WeakSet<object> | undefined;
+}
+const reported = globalThis.__jtReportedErrors ??= new WeakSet<object>();
+
 /**
  * Emits a structured error log and, when configured via `ERROR_TRACKING_WEBHOOK_URL`,
  * forwards non-PII diagnostic metadata without blocking or throwing.
  */
 export async function reportServerError(report: ServerErrorReport): Promise<void> {
+  // A route that reports its error and throws it again is heard a second time from `onRequestError`.
+  if (typeof report.error === 'object' && report.error !== null) {
+    if (reported.has(report.error)) return;
+    reported.add(report.error);
+  }
   recordFailure();
+  markRequestFailed(report.requestId);
   const details = errorMessage(report.error);
   logStructured({
     level: 'error',
