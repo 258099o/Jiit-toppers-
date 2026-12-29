@@ -19,6 +19,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
   if (!parsed.ok) return parsed.response;
   try {
     await prisma.driveFolder.update({ where: { id }, data: parsed.data });
+    await audit(auth.user.id, parsed.data.autoPublish ? 'DRIVE_AUTO_PUBLISH_ON' : 'DRIVE_AUTO_PUBLISH_OFF', 'DriveFolder', id);
     return jsonNoStore({ saved: true });
   } catch (error) {
     return isRecordNotFound(error) ? jsonNoStore({ error: 'NOT_FOUND' }, 404) : databaseUnavailable();

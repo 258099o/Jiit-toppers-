@@ -18,7 +18,7 @@ A successful restore check verifies that the archive can be replayed into a clea
 
 1. Download the required backup artifact from the successful `Production Backup & Restore Check` workflow run.
 2. Verify the checksum from the same artifact: `sha256sum -c jiit-toppers-<timestamp>.dump.gpg.sha256` (adjust the filename if the artifact download tool changes the directory prefix). Then open it with the passphrase: `gpg --decrypt --output jiit-toppers-<timestamp>.dump jiit-toppers-<timestamp>.dump.gpg`. An unencrypted backup has no `.gpg` in its names and skips this.
-3. On a new server, create the role the row rules name: `CREATE ROLE jt_student NOLOGIN NOINHERIT;`. After step 4, run `prisma/migrations/20261229000300_student_rows/migration.sql` again; it is safe to repeat and puts back the permissions a dump leaves out.
+3. On a new server, create the roles the row rules name: `CREATE ROLE jt_student NOLOGIN NOINHERIT; CREATE ROLE jt_site NOLOGIN;`. After step 4, run the `migration.sql` of `20261229000300_student_rows` and then `20261229000500_site_role` again; both are safe to repeat and put back the permissions a dump leaves out.
 4. Restore into a new, empty PostgreSQL database first: `pg_restore --exit-on-error --no-owner --no-privileges --dbname="$RESTORE_DATABASE_URL" jiit-toppers-<timestamp>.dump`.
 5. Verify application-critical tables and row counts before changing any production connection string.
 6. Never restore over production as the first recovery test.
@@ -105,6 +105,8 @@ Merging to `main` does not change the live site. The Vercel project is not conne
 Connecting the repository under the Vercel project's Git settings makes step 3 automatic. Migrations stay a separate step.
 
 `20261229000300_student_rows` creates the role `jt_student` and `20261229000400_subject_notices` adds one column. Apply both before deploying the code that came with them: without the first, every signed-in page fails, and `/api/health` says `migration_required`. The deployment before them keeps working with both applied.
+
+`20261229000500_site_role`, `20261229000600_own_links` and `20261229000700_record_indexes` add a role, checks and indexes. The running site works with or without them.
 
 The site connects as `neondb_owner`, which has `BYPASSRLS`. Private records are read as `jt_student` instead; see `docs/security-posture.md`. Do not add `FORCE ROW LEVEL SECURITY`: the owner role is what runs moderation, sharing and admin work.
 

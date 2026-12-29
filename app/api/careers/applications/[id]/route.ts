@@ -24,9 +24,8 @@ export async function PATCH(request: NextRequest, { params }: Context) {
 
   try {
     // Ownership enforced in the WHERE clause; another student's id simply matches nothing.
-    const result = await studentDb(auth.user.id).jobApplication.updateMany({ where: { id, userId: auth.user.id }, data });
-    if (result.count === 0) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
-    const application = await studentDb(auth.user.id).jobApplication.findFirst({ where: { id, userId: auth.user.id }, select: applicationSelect });
+    const [application] = await studentDb(auth.user.id).jobApplication.updateManyAndReturn({ where: { id, userId: auth.user.id }, data, select: applicationSelect });
+    if (!application) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
     return jsonNoStore({ application });
   } catch {
     return databaseUnavailable();
