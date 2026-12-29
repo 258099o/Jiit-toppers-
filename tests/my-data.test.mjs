@@ -36,6 +36,18 @@ test('attendance facts say what can be skipped or must be attended', () => {
   assert.doesNotMatch(text, /Done one/);
 });
 
+test('imported data is never put down to JIIT', () => {
+  const at = { savedAt: '2026-12-20T10:00:00Z', source: 'import' };
+  const text = myDataFacts({ today: '2026-12-23', record: {
+    attendance: { ...at, subjects: [{ name: 'DBMS', code: 'A1', held: 40, attended: 36, percentage: 90 }] },
+    exams: { ...at, events: [{ name: 'T3', slots: [{ name: 'DBMS', code: 'A1', date: '2027-01-08', start: '10:00', room: null, seat: null }] }] },
+    marks: { ...at, rows: [{ code: 'A1', subject: 'DBMS', exam: 'T1', obtained: 12, full: 20 }] },
+    results: { ...at, semesters: [{ semester: 2, sgpa: 8.4, cgpa: 8.1 }] },
+  } });
+  assert.equal(text.match(/imported/g).length, 4);
+  assert.doesNotMatch(text, /from the JIIT/);
+});
+
 test('no data gives no facts', () => {
   assert.equal(myDataFacts({ today: '2026-12-23' }), '');
 });
