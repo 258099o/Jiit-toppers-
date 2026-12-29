@@ -101,10 +101,10 @@ test('a subject has a community tag that the tag rules accept', async () => {
 });
 
 test('a hand-typed exam subject finds its subject by name, code or initials only', async () => {
-  const { isExamFor } = await import('../lib/vault/query.mjs');
+  const { isAboutSubject } = await import('../lib/vault/query.mjs');
   const os = { name: 'Operating Systems', code: '15B11CI412' };
-  for (const label of ['operating systems', 'Operating  Systems', '15B11CI412', 'OS']) assert.equal(isExamFor(label, os), true, label);
-  for (const label of ['', null, 'Systems', 'Operating Systems Lab']) assert.equal(isExamFor(label, os), false, String(label));
+  for (const label of ['operating systems', 'Operating  Systems', '15B11CI412', 'OS']) assert.equal(isAboutSubject(label, os), true, label);
+  for (const label of ['', null, 'Systems', 'Operating Systems Lab']) assert.equal(isAboutSubject(label, os), false, String(label));
 });
 
 test('new files are recent, for the semester and branch, newest first', async () => {

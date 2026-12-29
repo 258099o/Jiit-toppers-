@@ -43,5 +43,5 @@ export declare function queryVault(items: VaultItem[], params?: VaultParams): Va
 export declare function subjectShelf(items: VaultItem[], slug: string): SubjectShelf | null;
 export declare function recommend(items: VaultItem[], options: { semester: number | null; branch?: string | null; opened?: string[]; limit?: number }): VaultItem[];
 export declare function subjectTag(slug: string): string;
-export declare function isExamFor(label: string | null | undefined, subject: { name: string; code: string | null }): boolean;
+export declare function isAboutSubject(label: string | null | undefined, subject: { name: string; code: string | null }): boolean;
 export declare function newFiles(items: VaultItem[], options: { semester: number; branch?: string | null; now?: number; days?: number; limit?: number }): VaultItem[];

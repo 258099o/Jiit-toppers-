@@ -523,6 +523,8 @@ model Announcement {
   content         String
   sourceUrl       String?
   sourceCheckedAt DateTime?
+  /// The subject this is about, as typed: name, code or initials. Empty for everyone.
+  subjectLabel    String?
   trust           DataTrust          @default(OFFICIAL)
   status          AnnouncementStatus @default(DRAFT)
   publishedAt     DateTime?

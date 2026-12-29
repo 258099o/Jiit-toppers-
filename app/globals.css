@@ -787,6 +787,12 @@ mark,
 .page-head h1 { font-size: clamp(1.9rem, 1.4rem + 2vw, 2.9rem); }
 .page-head p.lead { margin-top: 10px; max-width: 64ch; }
 .page-head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.health-stats { align-items: start; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+@media (max-width: 560px) { .health-table :is(th, td) { padding-inline: 8px; } .health-table code { overflow-wrap: anywhere; } }
+.trail ol { display: flex; flex-wrap: wrap; gap: 0 2px; margin: 0 0 6px; padding: 0; list-style: none; font-size: 0.88rem; }
+.trail li { display: inline-flex; align-items: center; min-height: 32px; color: var(--ink-2); }
+.trail li + li::before { content: '›'; margin: 0 8px; color: var(--accent-text); font-weight: 700; }
+.trail a { padding: 6px 0; color: var(--accent-text); text-underline-offset: 3px; }
 
 /* Place label: where on the semester map this page sits. */
 .eyebrow {
@@ -1298,7 +1304,7 @@ mark,
 .table tbody tr { transition: background var(--dur-fast); }
 .table tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 .table tr:last-child td { border-bottom: 0; }
-.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 @media (max-width: 640px) {
   .table-stack thead { display: none; }

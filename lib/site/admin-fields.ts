@@ -23,6 +23,7 @@ export const CONTENT_KINDS: Record<ContentKind, { label: string; singular: strin
     fields: [
       { name: 'title', label: 'Title', type: 'text', required: true, max: 160 },
       { name: 'content', label: 'Content', type: 'textarea', required: true, max: 8000 },
+      { name: 'subjectLabel', label: 'Subject', type: 'text', max: 120, help: 'For one subject only, such as a moved class: its name, code or initials. Leave empty for everyone.' },
       { name: 'sourceUrl', label: 'Source link', type: 'url', help: 'Link to the original notice. Strongly recommended.' },
       trust('OFFICIAL'), status,
     ],
