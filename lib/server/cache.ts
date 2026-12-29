@@ -146,44 +146,6 @@ export async function cacheGetJsonStrict<T>(key: string): Promise<T | null> {
   try { return JSON.parse(payload.result) as T; } catch { throw new Error('Invalid distributed cache value'); }
 }
 
-/** Deletes a key only from the configured shared Redis store. */
-export async function cacheDeleteStrict(key: string): Promise<void> {
-  const cfg = redisConfig();
-  if (!cfg) throw new Error('Shared Redis is not configured');
-  const response = await redisFetch(cfg.url, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(['DEL', key]),
-    cache: 'no-store',
-    signal: AbortSignal.timeout(1500),
-  });
-  if (!response.ok) throw new Error('Distributed cache unavailable');
-  const payload = (await response.json()) as { error?: string };
-  if (payload.error) throw new Error('Distributed cache command failed');
-}
-
-/** Stores a required distributed value; unlike best-effort cache writes, Redis errors are surfaced. */
-export async function cacheSetJsonStrict(key: string, value: unknown, ttlSeconds: number): Promise<void> {
-  const safeTtl = Math.max(1, Math.floor(ttlSeconds));
-  const cfg = redisConfig();
-  if (cfg) {
-    const response = await redisFetch(cfg.url, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(['SET', key, JSON.stringify(value), 'EX', safeTtl]),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(1500),
-    });
-    if (!response.ok) throw new Error('Distributed cache unavailable');
-    const payload = (await response.json()) as { result?: string; error?: string };
-    if (payload.error || payload.result !== 'OK') throw new Error('Distributed cache write failed');
-    return;
-  }
-  const now = Date.now();
-  pruneMemoryCache(now);
-  memCache.set(key, { value, expiresAt: now + safeTtl * 1000 });
-}
-
 /**
  * Atomically claims a cache key. Redis uses SET NX across instances; the memory
  * implementation is synchronous within one isolate and is only a single-instance fallback.
