@@ -1,0 +1,28 @@
+/* My JIIT: connecting and importing */
+.portal-other-ways > summary { width: fit-content; min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 0.86rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.portal-other-ways > summary:hover { color: var(--ink); }
+.portal-other-ways > .stack { padding-top: 12px; }
+.portal-connect code { overflow-wrap: anywhere; }
+
+.portal-import .portal-handoff-steps > li { justify-items: stretch; }
+.portal-import .portal-handoff-steps > li > .btn { justify-self: start; }
+.portal-import-text { min-height: 84px; max-height: 240px; font-size: 1rem; }
+.portal-import-actions { gap: 8px; flex-wrap: wrap; }
+.portal-import h3:focus { outline: none; }
+.portal-import-about { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: start; }
+
+.portal-import-rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.portal-import-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 40px; gap: 8px; align-items: end; padding: 12px 0; border-top: 1px solid var(--border); }
+.portal-import-row label { display: grid; gap: 4px; min-width: 0; }
+.portal-import-row label > span { font-size: 0.74rem; color: var(--muted); }
+.portal-import-row .is-wide { grid-column: 1 / -1; }
+.portal-import-row .input { width: 100%; min-width: 0; }
+.portal-import-row .btn-icon { width: 40px; grid-column: 4; }
+.portal-import-row .field-error { grid-column: 1 / -1; margin: 0; }
+.portal-import-row.is-exams { grid-template-columns: repeat(2, minmax(0, 1fr)) 40px; }
+.portal-import-row.is-exams .btn-icon { grid-column: 3; }
+.portal-import-row.is-results { grid-template-columns: repeat(4, minmax(0, 1fr)) 40px; }
+.portal-import-row.is-results .btn-icon { grid-column: 5; }
+
+/* iOS zooms into any field with smaller text. */
+@media (hover: none) and (pointer: coarse) { .portal-import-row .input { font-size: 16px; min-height: 44px; } }

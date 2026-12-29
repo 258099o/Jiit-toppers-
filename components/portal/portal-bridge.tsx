@@ -12,7 +12,7 @@ import { isAnotherStudent, parseHandoff } from '@/lib/portal/handoff.mjs';
 
 /**
  * Takes a JIIT session from wherever it arrives, on any page: the Connect
- * add-on, or a link made by the "Send to JIIT Toppers" bookmark.
+ * add-on, or a link saved on a device before the add-on replaced it.
  */
 export function PortalBridge() {
   const router = useRouter();
@@ -22,14 +22,12 @@ export function PortalBridge() {
     const session = parseHandoff(handoff);
     if (!session) { toast.error('Couldn’t connect', 'No JIIT session came through. Sign in on the JIIT portal, then connect again.'); return; }
     if (isExpired(session)) { toast.error('That JIIT session has already ended', 'Sign in on the JIIT portal again, then connect.'); return; }
-    if (from === 'add-on') {
-      const current = currentPortalSession();
-      if (current && current.token === session.token && !isExpired(current)) return;
-      // On a shared computer someone else may sign in to JIIT; their data must not mix with this student's.
-      if (isAnotherStudent(currentJiitRecord(), session)) {
-        toast.error('A different JIIT account signed in', 'My JIIT was left as it is. Sign out of JIIT Toppers first to connect another student.');
-        return;
-      }
+    const current = currentPortalSession();
+    if (from === 'add-on' && current && current.token === session.token && !isExpired(current)) return;
+    // On a shared computer someone else may sign in to JIIT; their data must not mix with this student's.
+    if (isAnotherStudent(currentJiitRecord(), session)) {
+      toast.error('A different JIIT account signed in', 'My JIIT was left as it is. Sign out of JIIT Toppers first to connect another student.');
+      return;
     }
     savePortalSession(session, { stayConnected: stayConnectedPreference() });
     toast.success('My JIIT connected', session.name ? `Signed in as ${session.name}.` : 'Your portal data is loading.');

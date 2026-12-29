@@ -7,6 +7,12 @@ import { getCacheHealth } from '@/lib/server/cache';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+/** Totals only: this address is public, and admins see each route on the Site health tab. */
+function totals() {
+  const { totalCount, totalErrors, p50Ms, p95Ms, p99Ms } = getLatencyStats();
+  return { totalCount, totalErrors, p50Ms, p95Ms, p99Ms };
+}
+
 export async function GET() {
   const start = performance.now();
   const authConfigured = Boolean(activeAuthProvider());
@@ -23,7 +29,7 @@ export async function GET() {
           auth: authConfigured ? 'configured_unverified' : 'not_configured',
           cache: cacheHealth,
         },
-        telemetry: { latency: getLatencyStats(), circuits: getAllCircuitBreakerSnapshots() },
+        telemetry: { latency: totals(), circuits: getAllCircuitBreakerSnapshots() },
       },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
     );
@@ -54,6 +60,11 @@ export async function GET() {
           FROM information_schema.columns
           WHERE table_schema = current_schema() AND table_name = 'User' AND column_name = 'batch'
         )
+        AND EXISTS (
+          SELECT 1
+          FROM information_schema.columns
+          WHERE table_schema = current_schema() AND table_name = 'Announcement' AND column_name = 'subjectLabel'
+        )
         -- Newer features each depend on a table of their own.
         AND NOT EXISTS (
           SELECT 1
@@ -63,7 +74,10 @@ export async function GET() {
             FROM information_schema.tables
             WHERE table_schema = current_schema() AND table_name = needed.name
           )
-        ) AS ready
+        )
+        -- Private records are read as this role; without its rules every signed-in page fails.
+        AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'jt_student' AND pg_has_role(current_user, oid, 'MEMBER'))
+        AND (SELECT COUNT(*) >= 13 FROM pg_policies WHERE schemaname = current_schema() AND policyname = 'own_rows') AS ready
     `;
     const schemaReady = schemaRows[0]?.ready === true;
     const database = 'connected';
@@ -75,7 +89,7 @@ export async function GET() {
       {
         status,
         services: { database, schema: schemaReady ? 'ready' : 'migration_required', auth: authConfigured ? 'configured_unverified' : 'not_configured', cache: cacheHealth },
-        telemetry: { latency: getLatencyStats(), circuits: getAllCircuitBreakerSnapshots() },
+        telemetry: { latency: totals(), circuits: getAllCircuitBreakerSnapshots() },
       },
       { status: statusCode, headers: { 'Cache-Control': 'no-store' } },
     );
@@ -85,7 +99,7 @@ export async function GET() {
       {
         status: 'degraded',
         services: { database: 'unavailable', schema: 'unknown', auth: authConfigured ? 'configured_unverified' : 'not_configured', cache: cacheHealth },
-        telemetry: { latency: getLatencyStats(), circuits: getAllCircuitBreakerSnapshots() },
+        telemetry: { latency: totals(), circuits: getAllCircuitBreakerSnapshots() },
       },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
     );

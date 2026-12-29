@@ -1,6 +1,7 @@
 import { type NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
+import { studentDb } from '@/lib/db/as-student';
 import { prisma } from '@/lib/prisma';
 import { activeAuthProvider, clearSignInCookies, signOutCurrent } from '@/lib/auth/identity';
 import { getNeonAuth } from '@/lib/auth/neon';
@@ -22,7 +23,7 @@ export async function DELETE(request: NextRequest) {
 
   try {
     // Stored private import files would need storage cleanup first; none are stored today.
-    const stored = await prisma.academicImport.count({ where: { userId: auth.user.id, storageKey: { not: null } } });
+    const stored = await studentDb(auth.user.id).academicImport.count({ where: { userId: auth.user.id, storageKey: { not: null } } });
     if (stored > 0) return jsonNoStore({ error: 'STORAGE_CLEANUP_REQUIRED' }, 409);
     await prisma.user.delete({ where: { id: auth.user.id } });
   } catch {

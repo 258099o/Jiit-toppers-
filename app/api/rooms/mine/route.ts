@@ -1,7 +1,7 @@
 import { type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
-import { prisma } from '@/lib/prisma';
+import { studentDb } from '@/lib/db/as-student';
 import { forgetCampusRooms } from '@/lib/server/rooms';
 import { CAMPUSES, MAX_SHARED_SLOTS, roomsFromTimetable } from '@/lib/rooms/free-rooms.mjs';
 
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   const auth = await guard(request, { rateLimit: { scope: 'rooms-mine', max: 60, windowMs: 60_000 } });
   if (!auth.ok) return auth.response;
   try {
-    const row = await prisma.roomShare.findUnique({ where: { userId: auth.user.id }, select: { campus: true, updatedAt: true } });
+    const row = await studentDb(auth.user.id).roomShare.findUnique({ where: { userId: auth.user.id }, select: { campus: true, updatedAt: true } });
     return jsonNoStore({ sharing: !!row, campus: row?.campus ?? null, updatedAt: row?.updatedAt ?? null });
   } catch {
     return databaseUnavailable();
@@ -46,7 +46,7 @@ export async function PUT(request: NextRequest) {
   // The server reduces the slots itself, whatever the client sent.
   const slots = roomsFromTimetable(parsed.data.slots);
   try {
-    await prisma.roomShare.upsert({
+    await studentDb(auth.user.id).roomShare.upsert({
       where: { userId: auth.user.id },
       create: { userId: auth.user.id, campus: parsed.data.campus, slots },
       update: { campus: parsed.data.campus, slots },
@@ -63,7 +63,7 @@ export async function DELETE(request: NextRequest) {
   const auth = await guard(request, { mutate: true, rateLimit: { scope: 'rooms-put', max: 20, windowMs: 60_000 } });
   if (!auth.ok) return auth.response;
   try {
-    await prisma.roomShare.deleteMany({ where: { userId: auth.user.id } });
+    await studentDb(auth.user.id).roomShare.deleteMany({ where: { userId: auth.user.id } });
     forgetCampusRooms();
     return jsonNoStore({ sharing: false });
   } catch {

@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { prisma } from '@/lib/prisma';
+import { asStudent, studentDb } from '@/lib/db/as-student';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { guard } from '@/lib/http/api';
 
@@ -71,9 +71,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!safeName) return jsonNoStore({ error: 'INVALID_FILENAME' }, 400);
 
   try {
-    const term = await prisma.academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
+    const term = await studentDb(auth.user.id).academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
-    const result = await prisma.$transaction(async tx => {
+    const result = await asStudent(auth.user.id, async tx => {
       // Serialize the per-user quota check with the insert so concurrent imports
       // cannot all pass the same stale count.
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`academic-imports:${auth.user.id}`}, 0)) IS NOT NULL AS locked`;
@@ -189,13 +189,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { termId } = await params;
 
   try {
-    const term = await prisma.academicTerm.findFirst({
+    const term = await studentDb(auth.user.id).academicTerm.findFirst({
       where: { id: termId, userId: auth.user.id },
       select: { id: true },
     });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
 
-    const imports = await prisma.academicImport.findMany({
+    const imports = await studentDb(auth.user.id).academicImport.findMany({
       where: { userId: auth.user.id, termId },
       orderBy: { createdAt: 'desc' },
       select: {
@@ -234,20 +234,20 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (!importId || importId.length > 100) return jsonNoStore({ error: 'INVALID_IMPORT_ID' }, 400);
 
   try {
-    const term = await prisma.academicTerm.findFirst({
+    const term = await studentDb(auth.user.id).academicTerm.findFirst({
       where: { id: termId, userId: auth.user.id },
       select: { id: true },
     });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
 
-    const importRecord = await prisma.academicImport.findFirst({
+    const importRecord = await studentDb(auth.user.id).academicImport.findFirst({
       where: { id: importId, userId: auth.user.id, termId },
       select: { id: true, storageKey: true },
     });
     if (!importRecord) return jsonNoStore({ error: 'IMPORT_NOT_FOUND' }, 404);
     if (importRecord.storageKey) return jsonNoStore({ error: 'STORAGE_CLEANUP_REQUIRED' }, 409);
 
-    await prisma.$transaction(async tx => {
+    await asStudent(auth.user.id, async tx => {
       await tx.gradeRecord.deleteMany({ where: { userId: auth.user.id, termId, importId } });
       await tx.attendanceSnapshot.deleteMany({ where: { userId: auth.user.id, termId, importId } });
       await tx.academicImport.delete({ where: { id: importId, userId: auth.user.id, termId } });

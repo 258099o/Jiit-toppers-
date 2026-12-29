@@ -1,11 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { CalendarDays, CalendarRange, Calculator, ChevronDown, ChevronUp, Link2, NotebookTabs, UserRound } from 'lucide-react';
-import { EmptyState, formatDate } from '@/components/ui/display';
-import { useAttendanceHistory } from '@/lib/client/attendance-history';
-import { attendanceRisk, latestSubjects } from '@/lib/attendance/history.mjs';
+import { PortalAttendance } from './portal-attendance';
 import { PortalConnect } from './portal-connect';
 import { DailyBrief } from '@/components/automation/daily-brief';
 import { PortalRecord } from './portal-record';
@@ -26,12 +24,6 @@ const TOOLS = [
  */
 export function PortalHome({ account, openConnect = false }: { account: PortalAccount; openConnect?: boolean }) {
   const [connecting, setConnecting] = useState(openConnect);
-  const history = useAttendanceHistory();
-  const target = history?.target ?? 75;
-  const rows = useMemo(() => latestSubjects(history), [history]);
-  const risk = useMemo(() => attendanceRisk(rows, target), [rows, target]);
-  const ordered = [...risk.below, ...risk.atRisk, ...risk.safe];
-  const lastDate = rows.reduce<string | null>((latest, row) => (row.date && (!latest || row.date > latest) ? row.date : latest), null);
   const details = [account.branch, account.semester ? `Semester ${account.semester}` : null].filter(Boolean).join(' · ');
 
   return (
@@ -47,27 +39,7 @@ export function PortalHome({ account, openConnect = false }: { account: PortalAc
 
       <DailyBrief compact />
 
-      <section className="card stack" aria-labelledby="portal-attendance-title">
-        <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
-          <h2 id="portal-attendance-title" className="h4">Attendance</h2>
-          {lastDate && <span className="tiny muted">Last synced {formatDate(lastDate, { day: 'numeric', month: 'short' })} · target {target}%</span>}
-        </div>
-        {ordered.length ? (
-          <ul className="portal-home-attendance">
-            {ordered.map(row => (
-              <li key={row.key} className={row.pct < target ? 'is-below' : row.canMiss === 0 ? 'is-risk' : 'is-safe'}>
-                <span className="truncate">{row.name}</span>
-                <strong>{row.pct.toFixed(0)}%</strong>
-                <span className="tiny muted">
-                  {row.pct < target ? `Attend the next ${row.mustAttend ?? '–'} to reach ${target}%` : row.canMiss === 0 ? 'Don’t miss the next class' : `Can miss ${row.canMiss}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <EmptyState icon={CalendarDays} title="No attendance yet" description="Connect the JIIT portal once. Your attendance, datesheet, marks and results are saved here and on your other devices, and refresh whenever JIIT’s session is open." />
-        )}
-      </section>
+      <PortalAttendance />
 
       <PortalRecord />
 
@@ -81,8 +53,8 @@ export function PortalHome({ account, openConnect = false }: { account: PortalAc
         <div className="row" style={{ gap: 12, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
           <span className="icon-tile" aria-hidden="true"><Link2 size={18} /></span>
           <div className="stack stack-sm" style={{ flex: 1 }}>
-            <h2 id="portal-link-title" className="h4">Live data from the JIIT portal (optional)</h2>
-            <p className="small muted">Live attendance, results and your datesheet come from JIIT’s own portal. Sign in there with your college Google account and send the session here in one tap; it then syncs by itself until JIIT ends the session.</p>
+            <h2 id="portal-link-title" className="h4">Bring your data from the JIIT portal (optional)</h2>
+            <p className="small muted">Attendance, results and your datesheet come from JIIT’s own portal, where you sign in with your college Google account. Connect it with the add-on, or import a page you copied.</p>
           </div>
           <button type="button" className="btn btn-sm btn-brand" aria-expanded={connecting} aria-controls="portal-connect-panel" onClick={() => setConnecting(value => !value)}>
             {connecting ? <>Hide <ChevronUp size={14} aria-hidden="true" /></> : <>Connect <ChevronDown size={14} aria-hidden="true" /></>}

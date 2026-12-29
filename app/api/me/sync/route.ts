@@ -2,7 +2,7 @@ import { type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { withIdempotency } from '@/lib/http/idempotency';
-import { prisma } from '@/lib/prisma';
+import { asStudent, studentDb } from '@/lib/db/as-student';
 import { SYNC_KEYS, SYNC_MAX_VALUE } from '@/lib/sync/keys.mjs';
 
 export const runtime = 'nodejs';
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
   const auth = await guard(request, { rateLimit: { scope: 'sync-get', max: 60, windowMs: 60_000 } });
   if (!auth.ok) return auth.response;
   try {
-    const rows = await prisma.userSyncItem.findMany({ where: { userId: auth.user.id, key: { in: SYNC_KEYS } }, select: { key: true, value: true, updatedAt: true } });
+    const rows = await studentDb(auth.user.id).userSyncItem.findMany({ where: { userId: auth.user.id, key: { in: SYNC_KEYS } }, select: { key: true, value: true, updatedAt: true } });
     return jsonNoStore({ items: rows.map(row => ({ key: row.key, value: row.value === '\u0000' ? null : row.value, updatedAt: row.updatedAt.getTime() })) });
   } catch {
     return databaseUnavailable();
@@ -49,7 +49,7 @@ export async function PUT(request: NextRequest) {
     const now = Date.now();
     try {
       const keys = parsed.data.items.map(item => item.key);
-      const existingRows = await prisma.userSyncItem.findMany({
+      const existingRows = await studentDb(userId).userSyncItem.findMany({
         where: { userId, key: { in: keys } },
         select: { key: true, updatedAt: true },
       });
@@ -71,17 +71,17 @@ export async function PUT(request: NextRequest) {
       }
 
       if (toCreate.length > 0) {
-        await prisma.userSyncItem.createMany({ data: toCreate, skipDuplicates: true });
+        await studentDb(userId).userSyncItem.createMany({ data: toCreate, skipDuplicates: true });
       }
       if (toUpdate.length > 0) {
-        await prisma.$transaction(
+        await asStudent(userId, tx => Promise.all(
           toUpdate.map(entry =>
-            prisma.userSyncItem.updateMany({
+            tx.userSyncItem.updateMany({
               where: { userId, key: entry.key, updatedAt: { lt: entry.updatedAt } },
               data: { value: entry.value, updatedAt: entry.updatedAt },
             }),
           ),
-        );
+        ));
       }
 
       return jsonNoStore({ saved: [...toCreate.map(c => c.key), ...toUpdate.map(u => u.key)] });

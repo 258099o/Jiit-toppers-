@@ -68,11 +68,28 @@ test('Webhook signature verification accepts valid HMAC-SHA256 payloads and reje
   );
 });
 
-test('PostgreSQL RLS policy file covers core user-owned tables', () => {
-  const rlsSql = fs.readFileSync(path.join(process.cwd(), 'prisma', 'rls.sql'), 'utf8');
-  for (const table of ['"User"', '"UserPreference"', '"UserSyncItem"', '"AcademicTerm"', '"GradeRecord"', '"JobApplication"']) {
-    assert.match(rlsSql, new RegExp(`ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY`));
+test('private records are only reached through the student-scoped database client', () => {
+  // These reads are meant to cross students: sharing with a batch, free rooms, vote totals and announcements.
+  const shared = {
+    'app/api/timetable/batch/route.ts': 'batchTimetable.findMany',
+    'app/api/vault/votes/route.ts': 'vaultVote.count',
+    'lib/server/vault-index.ts': 'vaultVote.groupBy',
+    'lib/server/admin-content.ts': 'userPreference.findMany notification.createMany',
+    'lib/server/rooms.ts': 'roomShare.findMany',
+  };
+  const tables = 'academicTerm|studentSubject|academicImport|gradeRecord|attendanceSnapshot|notification|userPreference|jobApplication|resumeVersion|userSyncItem|roomShare|batchTimetable|vaultVote';
+  const direct = new RegExp(`\\bprisma\\s*\\.((?:${tables})\\.\\w+)`, 'g');
+  const found = [];
+  for (const root of ['app', 'lib', 'components']) {
+    for (const file of fs.readdirSync(path.join(process.cwd(), root), { recursive: true })) {
+      const name = path.join(root, String(file)).split(path.sep).join('/');
+      if (!/\.(ts|tsx|mjs)$/.test(name)) continue;
+      for (const [, call] of fs.readFileSync(path.join(process.cwd(), name), 'utf8').matchAll(direct)) {
+        if (!(shared[name] ?? '').split(' ').includes(call)) found.push(`${name}: ${call}`);
+      }
+    }
   }
+  assert.deepEqual(found, [], 'use studentDb(userId) or asStudent(userId, …) from lib/db/as-student.ts');
 });
 
 test('getNextClassAdvice pairs timetable subject with attendance status', () => {

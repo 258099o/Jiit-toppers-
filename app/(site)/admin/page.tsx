@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { ContentManager, type ContentRow } from '@/components/admin/content-manager';
 import { PeopleManager } from '@/components/admin/people';
+import { SiteHealth } from '@/components/admin/site-health';
 import { CabinQueue, ExperienceQueue, ReportQueue, type CabinRow, type ExperienceRow, type ReportRow } from '@/components/admin/moderation-queues';
 import { ViewerGate } from '@/components/shell/viewer-gate';
-import { PageHeader } from '@/components/ui/display';
+import { LoadingBlock, PageHeader } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
 import { getViewer } from '@/lib/auth/viewer';
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
@@ -15,7 +17,7 @@ import { CONTENT_KINDS, type ContentKind } from '@/lib/site/admin-fields';
 export const metadata: Metadata = { title: 'Moderation', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
-type Tab = 'reports' | 'experiences' | 'cabins' | 'people' | ContentKind;
+type Tab = 'reports' | 'experiences' | 'cabins' | 'people' | 'health' | ContentKind;
 const iso = (value: Date | null | undefined) => (value ? value.toISOString() : null);
 const excerpt = (text: string) => (text.length > 400 ? `${text.slice(0, 400)}…` : text);
 
@@ -66,7 +68,7 @@ function serialise(rows: Record<string, unknown>[]): ContentRow[] {
 async function loadContent(): Promise<Record<ContentKind, ContentRow[]>> {
   const opts = { orderBy: { updatedAt: 'desc' as const }, take: 100 };
   const [announcements, events, clubs, opportunities, exams] = await Promise.all([
-    prisma.announcement.findMany({ ...opts, select: { id: true, title: true, content: true, sourceUrl: true, trust: true, status: true, updatedAt: true } }),
+    prisma.announcement.findMany({ ...opts, select: { id: true, title: true, content: true, subjectLabel: true, sourceUrl: true, trust: true, status: true, updatedAt: true } }),
     prisma.campusEvent.findMany({ ...opts, select: { id: true, title: true, description: true, category: true, startsAt: true, endsAt: true, venue: true, sourceUrl: true, trust: true, status: true, updatedAt: true } }),
     prisma.club.findMany({ ...opts, select: { id: true, name: true, category: true, description: true, websiteUrl: true, instagramUrl: true, sourceUrl: true, trust: true, status: true, updatedAt: true } }),
     prisma.opportunity.findMany({ ...opts, select: { id: true, title: true, company: true, kind: true, description: true, eligibility: true, location: true, deadline: true, applyUrl: true, sourceLabel: true, sourceUrl: true, trust: true, status: true, updatedAt: true } }),
@@ -105,13 +107,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     { value: 'reports', label: 'Reports', count: queues.reportRows.length || undefined },
     { value: 'experiences', label: 'Experiences', count: queues.experienceRows.length || undefined },
     { value: 'cabins', label: 'Cabins', count: queues.cabinRows.length || undefined },
-    ...(content ? [{ value: 'people' as const, label: 'People' }, ...(Object.keys(CONTENT_KINDS) as ContentKind[]).map(kind => ({ value: kind, label: CONTENT_KINDS[kind].label as string }))] : []),
+    ...(content ? [{ value: 'people' as const, label: 'People' }, ...(Object.keys(CONTENT_KINDS) as ContentKind[]).map(kind => ({ value: kind, label: CONTENT_KINDS[kind].label as string })), { value: 'health' as const, label: 'Site health' }] : []),
   ];
   const panels = {
     reports: <ReportQueue reports={queues.reportRows} />,
     experiences: <ExperienceQueue experiences={queues.experienceRows} />,
     cabins: <CabinQueue cabins={queues.cabinRows} />,
     people: <PeopleManager initial={people} selfId={viewer.user.id} />,
+    // Asks outside services, so it may take a moment and must not hold up the rest.
+    ...(content ? { health: <Suspense fallback={<LoadingBlock label="Checking the site…" cards={2} />}><SiteHealth /></Suspense> } : {}),
     ...(content ? Object.fromEntries((Object.keys(CONTENT_KINDS) as ContentKind[]).map(kind => [kind, <ContentManager key={kind} kind={kind} rows={content[kind]} />])) : {}),
   } as Record<Tab, React.ReactNode>;
   const initial = (options.some(option => option.value === tab) ? tab : 'reports') as Tab;
