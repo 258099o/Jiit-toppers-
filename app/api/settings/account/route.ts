@@ -2,6 +2,7 @@ import { type NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
 import { studentDb } from '@/lib/db/as-student';
+import { eraseAccount } from '@/lib/db/erase-account.mjs';
 import { prisma } from '@/lib/prisma';
 import { activeAuthProvider, clearSignInCookies, signOutCurrent } from '@/lib/auth/identity';
 import { getNeonAuth } from '@/lib/auth/neon';
@@ -12,8 +13,8 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Permanently deletes the caller's account. Private records (academics,
- * applications, resumes, preferences, notifications) cascade; public posts
- * remain but lose their author link.
+ * applications, resumes, preferences, notifications) go with it; public posts
+ * remain but lose their author link and any name or email typed with them.
  */
 export async function DELETE(request: NextRequest) {
   const auth = await guard(request, { mutate: true, rateLimit: { scope: 'settings:account-delete', max: 3, windowMs: 3_600_000 } });
@@ -25,7 +26,7 @@ export async function DELETE(request: NextRequest) {
     // Stored private import files would need storage cleanup first; none are stored today.
     const stored = await studentDb(auth.user.id).academicImport.count({ where: { userId: auth.user.id, storageKey: { not: null } } });
     if (stored > 0) return jsonNoStore({ error: 'STORAGE_CLEANUP_REQUIRED' }, 409);
-    await prisma.user.delete({ where: { id: auth.user.id } });
+    await eraseAccount(prisma, auth.user.id);
   } catch {
     return databaseUnavailable();
   }

@@ -24,6 +24,15 @@ test('the database itself keeps one student out of another’s records', async (
   }
   expect((await (await page.request.get('/api/academic/terms')).json()).terms).toHaveLength(1);
 
+  // An item saved on one device and removed again is remembered as removed, not refused.
+  const save = (value, updatedAt) => page.request.put('/api/me/sync', { headers: { origin: new URL(page.url()).origin }, data: { items: [{ key: 'jiit-toppers:cgpa-planner:v1', value, updatedAt }] } });
+  const synced = async who => (await (await who.request.get('/api/me/sync')).json()).items.find(item => item.key === 'jiit-toppers:cgpa-planner:v1');
+  expect((await save('{}', Date.now() - 2000)).status()).toBe(200);
+  expect((await synced(page)).value).toBe('{}');
+  expect((await save(null, Date.now() - 1000)).status()).toBe(200);
+  expect((await synced(page)).value).toBeNull();
+  expect(await synced(second)).toBeUndefined();
+
   // No filter at all: still only the student's own rows.
   const terms = await as(asha.id, tx => tx.academicTerm.findMany());
   expect(terms.map(term => term.userId)).toEqual([asha.id]);
