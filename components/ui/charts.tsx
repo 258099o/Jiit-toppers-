@@ -31,7 +31,7 @@ export function LineChart({
   const gradientId = useId().replace(/:/g, '');
   const [active, setActive] = useState<number | null>(null);
   const width = 640;
-  const pad = { top: 18, right: 18, bottom: 30, left: 34 };
+  const pad = { top: 18, right: 18, bottom: 36, left: 34 };
   const innerW = width - pad.left - pad.right;
   const innerH = height - pad.top - pad.bottom;
   const valid = data.filter((point): point is { label: string; value: number } => point.value !== null);
@@ -71,7 +71,7 @@ export function LineChart({
           <motion.path className="chart-line" d={path} initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true }} transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }} />
         )}
         {data.map((point, index) => (
-          <text key={`${point.label}-${index}`} className="chart-label" x={x(index)} y={height - 8} textAnchor="middle">{point.label}</text>
+          <text key={`${point.label}-${index}`} className="chart-label" x={x(index)} y={height - 5} textAnchor={data.length > 1 && index === data.length - 1 ? 'end' : 'middle'} dx={data.length > 1 && index === data.length - 1 ? 12 : 0}>{point.label}</text>
         ))}
         {drawn.map(coord => (
           <g key={coord.index}>
