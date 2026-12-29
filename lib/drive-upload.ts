@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { SIGNATURE_BYTES, startsLikeType } from '@/lib/files/file-signature.mjs';
+
 export const MAX_RESOURCE_BYTES = 20 * 1024 * 1024;
 const allowed: Record<string, string> = {
   pdf: 'application/pdf', doc: 'application/msword',
@@ -45,14 +47,25 @@ export async function beginDriveUpload(name: string, mime: string, size: number)
   return { id: id as string, url };
 }
 
+/** Whether the file is in the upload folder, whole, and is the kind of file it says it is. */
 export async function verifyDriveUpload(id: string, expectedSize: bigint, mime: string) {
-  const response = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?supportsAllDrives=true&fields=id,size,mimeType,parents,trashed', {
-    headers: { authorization: 'Bearer ' + await token() }, cache: 'no-store', signal: AbortSignal.timeout(15000),
+  const file = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?supportsAllDrives=true';
+  const authorization = 'Bearer ' + await token();
+  const response = await fetch(file + '&fields=id,size,mimeType,parents,trashed', {
+    headers: { authorization }, cache: 'no-store', signal: AbortSignal.timeout(15000),
   });
   if (response.status === 404) return false;
   if (!response.ok) throw new Error('DRIVE_VERIFY_FAILED');
   const data = await response.json();
-  return data.id === id && data.size === expectedSize.toString() && data.mimeType === mime && data.trashed === false && Array.isArray(data.parents) && data.parents.includes(process.env.DRIVE_UPLOAD_FOLDER_ID);
+  const uploaded = data.id === id && data.size === expectedSize.toString() && data.mimeType === mime && data.trashed === false && Array.isArray(data.parents) && data.parents.includes(process.env.DRIVE_UPLOAD_FOLDER_ID);
+  if (!uploaded) return false;
+
+  // Drive repeats the type the browser claimed, so look at how the file really begins.
+  const start = await fetch(file + '&alt=media', {
+    headers: { authorization, range: `bytes=0-${SIGNATURE_BYTES - 1}` }, cache: 'no-store', signal: AbortSignal.timeout(15000),
+  });
+  if (!start.ok) throw new Error('DRIVE_VERIFY_FAILED');
+  return startsLikeType(new Uint8Array(await start.arrayBuffer()), mime);
 }
 
 export async function deleteDriveUpload(id: string) {

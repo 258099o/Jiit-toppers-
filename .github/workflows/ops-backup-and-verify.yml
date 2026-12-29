@@ -52,8 +52,8 @@ jobs:
           test -n "$BACKUP_FILE"
           sha256sum -c "$BACKUP_FILE.sha256"
           createdb jiit_restore_verify
-          # Roles are not part of a dump, and the row rules name this one.
-          psql --dbname=jiit_restore_verify --set ON_ERROR_STOP=1 --command 'CREATE ROLE jt_student NOLOGIN NOINHERIT;'
+          # Roles are not part of a dump, and the row rules name these two.
+          psql --dbname=jiit_restore_verify --set ON_ERROR_STOP=1 --command 'CREATE ROLE jt_student NOLOGIN NOINHERIT;' --command 'CREATE ROLE jt_site NOLOGIN;'
           pg_restore --exit-on-error --no-owner --no-privileges --dbname=jiit_restore_verify "$BACKUP_FILE"
           TABLE_COUNT="$(psql --dbname=jiit_restore_verify --set ON_ERROR_STOP=1 --tuples-only --no-align --command "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';")"
           if [[ "$TABLE_COUNT" -lt 1 ]]; then

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { databaseUnavailable, guard } from '@/lib/http/api';
 import { PRIVATE_KEY_PREFIX } from '@/lib/auth/two-factor-pass.mjs';
 import { asStudent } from '@/lib/db/as-student';
+import { REMOVED } from '@/lib/db/sync-items.mjs';
 import { prisma } from '@/lib/prisma';
 
 export const runtime = 'nodejs';
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest) {
       roomShare,
       // The timetable shared with your batch (null when not sharing).
       batchTimetable,
-      syncedTools: synced.filter(item => item.value !== '\u0000').map(item => ({ key: item.key, value: item.value, updatedAt: item.updatedAt })),
+      syncedTools: synced.filter(item => item.value !== REMOVED).map(item => ({ key: item.key, value: item.value, updatedAt: item.updatedAt })),
     });
     const stamp = new Date().toISOString().slice(0, 10);
     return new NextResponse(body, {

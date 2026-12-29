@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { asStudent, studentDb } from '@/lib/db/as-student';
+import { saveGrades } from '@/lib/db/save-grades.mjs';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { guard } from '@/lib/http/api';
 
@@ -127,27 +128,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
       const observedAt = new Date();
       if (importInput.kind === 'GRADE_CARD') {
-        await Promise.all(
-          importInput.rows.map(row => {
-            const subject = subjectByCode.get(row.code.toUpperCase())!;
-            const grade = row as z.infer<typeof gradeRow>;
-            const values = {
-              gradePoint: grade.gradePoint,
-              letterGrade: grade.letterGrade,
-              marksObtained: grade.marksObtained,
-              maxMarks: grade.maxMarks,
-              source: 'CSV_IMPORT' as const,
-              sourceLabel: safeName,
-              observedAt,
-              importId: importRecord.id,
-            };
-            return tx.gradeRecord.upsert({
-              where: { userId_termId_studentSubjectId: { userId: auth.user.id, termId, studentSubjectId: subject.id } },
-              create: { ...values, userId: auth.user.id, termId, studentSubjectId: subject.id },
-              update: values,
-            });
-          }),
-        );
+        await saveGrades(tx, { userId: auth.user.id, termId }, importInput.rows.map(row => {
+          const grade = row as z.infer<typeof gradeRow>;
+          return {
+            studentSubjectId: subjectByCode.get(row.code.toUpperCase())!.id,
+            gradePoint: grade.gradePoint,
+            letterGrade: grade.letterGrade,
+            marksObtained: grade.marksObtained,
+            maxMarks: grade.maxMarks,
+            source: 'CSV_IMPORT' as const,
+            sourceLabel: safeName,
+            observedAt,
+            importId: importRecord.id,
+          };
+        }));
       } else {
         await tx.attendanceSnapshot.createMany({
           data: importInput.rows.map(row => {
