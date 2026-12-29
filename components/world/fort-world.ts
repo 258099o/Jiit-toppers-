@@ -7,8 +7,10 @@ import { istHour, lampShare, townActivity } from '@/lib/world/town-clock.mjs';
 import { buildCityDetails, buildFestivals, buildRain, buildVillagers, inHouse, type FestivalScene, type HouseSpot } from './life';
 import { buildMobs } from './mobs';
 import { createPace } from '@/lib/world/pace.mjs';
-import { horizonGlow, lookFor, mixLooks, shaftStrength, type Look } from '@/lib/world/surface.mjs';
-import { bakeFootprints, buildSmoke, buildSnowfall, buildSunShafts, castSky, createAir, fallingRain, gradeColours, snowTops, windCloth, windTrees, type SkyCast } from './atmosphere';
+import { mergeShapes } from '@/lib/world/merge.mjs';
+import { crowd, fineGround, LOCH } from '@/lib/world/relief.mjs';
+import { gradeFor, horizonGlow, lookFor, mixLooks, shaftStrength, type Look } from '@/lib/world/surface.mjs';
+import { bakeFootprints, buildSmoke, buildSnowfall, buildSunShafts, castSky, createAir, fallingRain, gradeColours, movingWater, snowTops, windCloth, windTrees, type SkyCast, type Standing } from './atmosphere';
 import { createPainter, createTriplanar, facadeTexture, noiseTexture, plasterTexture, prng, puffTexture, rockTexture, roofTexture, sandTexture, sandstoneTexture } from './textures';
 
 /**
@@ -102,12 +104,15 @@ export async function createFortWorld(
   { view, scroll: initialScroll, visible: initiallyVisible, sky: initialSky, still, station, lowPower, life }: FortSettings,
   { pause, sliceMs, cancelled, onReady, onTooSlow }: Hooks,
 ): Promise<FortWorld | null> {
+  // Normal maps, shade in corners, finer ground, moving water and a grade that follows the hour:
+  // not for phones and modest laptops, nor for anyone who asked for less motion (or a slow device's still picture).
+  const rich = !lowPower && !still;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower && view.dpr < 2, powerPreference: lowPower ? 'low-power' : 'high-performance' });
   renderer.setPixelRatio(Math.min(view.dpr, lowPower ? 0.85 : 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // Reading each shader's log back stops the page until the graphics driver has finished with it.
   renderer.debug.checkShaderErrors = process.env.NODE_ENV !== 'production';
-  gradeColours(renderer);
+  const grade = gradeColours(renderer, rich);
   renderer.shadowMap.enabled = !lowPower;
   // Not PCFSoftShadowMap: three.js replaced it with this one and, noticing only at the first
   // picture, compiled every shader a second time while the thread waited.
@@ -162,22 +167,24 @@ export async function createFortWorld(
   };
   const air = createAir();
   air.uNoise.value = own(noiseTexture());
-  const triplanar = createTriplanar(air);
+  const triplanar = createTriplanar(air, rich);
+  /** Normal maps for the masonry and the cliffs. */
+  const S = rich ? { stone: painter.slopesOf(T.sandstone), rock: painter.slopesOf(T.rock) } : {};
   const stdMat = (params: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, ...params });
   const M = {
     sand: triplanar(stdMat({ map: T.sand, color: '#a3a98c', roughness: 1 }), 18, { ground: true, relief: 0.012 }),
-    rock: triplanar(stdMat({ map: T.rock, color: '#978f85', roughness: 0.96 }), 14, { top: T.sand, relief: 0.2 }),
+    rock: triplanar(stdMat({ map: T.rock, color: '#978f85', roughness: 0.96 }), 14, { top: T.sand, relief: 0.2, slopes: S.rock }),
     ground: triplanar(stdMat({ map: T.sand, color: '#a3ab86', roughness: 1, vertexColors: true }), 18, { ground: true, relief: 0.012 }),
-    stone: triplanar(stdMat({ map: T.sandstone, color: '#cdc7bc' }), 4, { shadeBelow: TOP }),
+    stone: triplanar(stdMat({ map: T.sandstone, color: '#cdc7bc' }), 4, { shadeBelow: TOP, slopes: S.stone }),
     // Curtain walls lean back into the sun, so they are a shade darker to stay granite rather than bleach.
-    wallStone: triplanar(stdMat({ map: T.sandstone, color: '#c0b9ad' }), 4, { shadeBelow: TOP }),
-    stoneDark: triplanar(stdMat({ map: T.sandstone, color: '#a19f9a' }), 4, { shadeBelow: TOP }),
+    wallStone: triplanar(stdMat({ map: T.sandstone, color: '#c0b9ad' }), 4, { shadeBelow: TOP, slopes: S.stone }),
+    stoneDark: triplanar(stdMat({ map: T.sandstone, color: '#a19f9a' }), 4, { shadeBelow: TOP, slopes: S.stone }),
     // Dressed quoins and string courses in a lighter, finer stone, as on real castles.
-    trim: triplanar(stdMat({ map: T.sandstone, color: '#c2bdb3', roughness: 0.88 }), 2.5, { shadeBelow: TOP }),
-    paving: triplanar(stdMat({ map: T.sandstone, color: '#a8a8a3', roughness: 0.95 }), 3.2, { ground: true, relief: 0.018 }),
+    trim: triplanar(stdMat({ map: T.sandstone, color: '#c2bdb3', roughness: 0.88 }), 2.5, { shadeBelow: TOP, slopes: S.stone }),
+    paving: triplanar(stdMat({ map: T.sandstone, color: '#a8a8a3', roughness: 0.95 }), 3.2, { ground: true, relief: 0.018, slopes: S.stone }),
     // Slate for the spires and roofs.
     dome: triplanar(stdMat({ map: T.plaster, color: '#3e4552', roughness: 0.62 }), 4, { relief: 0.02 }),
-    house: triplanar(stdMat({ map: T.sandstone, roughness: 0.92 }), 3.2, { top: T.plaster, shadeBelow: TOP }),
+    house: triplanar(stdMat({ map: T.sandstone, roughness: 0.92 }), 3.2, { top: T.plaster, shadeBelow: TOP, slopes: S.stone }),
     // Lime-plastered fronts, washed in cream, ochre and faded terracotta, streaked by the rain.
     plastered: triplanar(stdMat({ map: facadeTexture(painter, Math.min(512, texSize)), roughness: 0.95 }), 4, { top: T.plaster, shadeBelow: TOP, relief: 0.02 }),
     lamp: new THREE.MeshStandardMaterial({ color: '#2a2016', roughness: 0.6, emissive: '#ffb45a', emissiveIntensity: 0 }),
@@ -189,7 +196,7 @@ export async function createFortWorld(
     window: stdMat({ color: '#17130f', roughness: 0.45, emissive: '#ffad4d', emissiveIntensity: 0 }),
     foliage: windTrees(stdMat({ color: '#ffffff', roughness: 0.95 }), air),
     garden: stdMat({ color: '#55683a', roughness: 0.95 }),
-    water: stdMat({ color: '#4d6b80', roughness: 0.12, metalness: 0.1 }),
+    water: rich ? movingWater(stdMat({ color: '#4d6b80', roughness: 0.08, metalness: 0.1 }), air, 0.9) : stdMat({ color: '#4d6b80', roughness: 0.12, metalness: 0.1 }),
     clothRed: windCloth(stdMat({ color: '#5e2026', roughness: 0.9, side: THREE.DoubleSide }), air),
     // House banners: crimson, old gold, and the grey and black of the north.
     clothSaffron: windCloth(stdMat({ color: '#7d6a3e', roughness: 0.9, side: THREE.DoubleSide }), air),
@@ -309,7 +316,7 @@ export async function createFortWorld(
     for (let k = 0; k < 10; k += 1) {
       if (k % 2) continue;
       const a = (k / 10) * Math.PI * 2;
-      box(M.stone, x + Math.cos(a) * 1.5 * s, y + 3.25 * s, z + Math.sin(a) * 1.5 * s, 0.62 * s, 0.55 * s, 0.36 * s, -a);
+      box(M.stone, x + Math.cos(a) * 1.5 * s, y + 2.95 * s, z + Math.sin(a) * 1.5 * s, 0.62 * s, 0.55 * s, 0.36 * s, -a);
     }
   }
 
@@ -328,6 +335,7 @@ export async function createFortWorld(
   skyU.time = air.uWind;
   const cast: SkyCast = { uVeilColor: { value: fog.color }, uVeil: { value: 0 }, uGlow: { value: 0 } };
   castSky(sky, cast);
+  if (rich) Object.assign(skyU, grade);
   (skyU.sunPosition.value as THREE.Vector3).copy(SUN_DIR);
   scene.add(sky);
 
@@ -476,7 +484,7 @@ export async function createFortWorld(
     baked = { elevation, azimuth, look };
     for (const key of Object.keys(skyU)) {
       // r188 replaces turbidity with mieCoefficient (already set above).
-      if (key === 'turbidity' || key === 'noiseMap' || key in cast) continue;
+      if (key === 'turbidity' || key === 'noiseMap' || key in cast || key in grade) continue;
       const value = skyU[key].value;
       if (value && typeof value === 'object' && 'clone' in value) envSky.material.uniforms[key].value = (value as THREE.Vector3).clone();
       else envSky.material.uniforms[key].value = value;
@@ -513,13 +521,14 @@ export async function createFortWorld(
 
   // ---------------------------------------------------------------- desert floor and the rock plateau
   {
-    const ground = new THREE.PlaneGeometry(3400, 3400, 120, 120);
+    const ground = new THREE.PlaneGeometry(3400, 3400, rich ? 190 : 120, rich ? 190 : 120);
     ground.rotateX(-Math.PI / 2);
     const pos = ground.attributes.position;
     const colors: number[] = [];
     for (let i = 0; i < pos.count; i += 1) {
-      const x = pos.getX(i);
-      const z = pos.getZ(i);
+      // Finer ground has its lines close together near the town and far apart by the horizon.
+      const x = rich ? crowd(pos.getX(i) / 1700) * 1700 : pos.getX(i);
+      const z = rich ? crowd(pos.getZ(i) / 1700) * 1700 : pos.getZ(i);
       const d = Math.hypot(x, z - 30);
       const ramp = Math.min(1, Math.max(0, (d - 200) / 220));
       const dune = (Math.sin(x * 0.011 + Math.cos(z * 0.004) * 2) * 0.6 + Math.cos(z * 0.015 + x * 0.003) * 0.4) * 14 + Math.sin(x * 0.05) * Math.cos(z * 0.045) * 2;
@@ -528,7 +537,8 @@ export async function createFortWorld(
       const ridge = (1 - Math.abs(Math.sin(x * 0.0042 + Math.sin(z * 0.0031) * 1.7))) ** 2 * 0.65 + (Math.sin(x * 0.0021 + z * 0.0017) * 0.5 + 0.5) * 0.35;
       const crag = Math.sin(x * 0.019 + z * 0.013) * Math.cos(z * 0.021 - x * 0.007);
       const hill = (ridge * 165 + crag * 18) * far * far;
-      pos.setY(i, dune * ramp + hill);
+      if (rich) pos.setXYZ(i, x, fineGround(x, z, dune * ramp + hill, hill), z);
+      else pos.setY(i, dune * ramp + hill);
       // Heath and pasture on the flats with darker gorse and bracken, pine forest up the
       // lower slopes, bare grey rock above the tree line, and snow on the highest peaks.
       const heath = Math.max(0, Math.sin(x * 0.013) * Math.cos(z * 0.011) + Math.sin((x + z) * 0.004)) * 0.35 * Math.min(1, d / 260);
@@ -547,6 +557,16 @@ export async function createFortWorld(
     mesh.receiveShadow = true;
     world.add(mesh);
 
+    if (rich) {
+      const loch = new THREE.Mesh(new THREE.CircleGeometry(1, 48), movingWater(stdMat({ color: '#1d3038', roughness: 0.1, metalness: 0.1, envMapIntensity: 0.8 }), air, 9));
+      loch.rotation.x = -Math.PI / 2;
+      loch.position.set(LOCH.x, LOCH.level, LOCH.z);
+      // Out to where the bank is well above the water, whichever way the shore wanders.
+      loch.scale.set(LOCH.rx * 1.35, LOCH.rz * 1.35, 1);
+      loch.name = 'loch';
+      world.add(loch);
+    }
+
     // Plateau: the wall outline grown outwards, sampled finely so its cliffs can be broken up.
     const rand = prng(3);
     const raw = WALL.map(([x, z]) => [x * 1.24 + (rand() - 0.5) * 3, -8 + (z + 8) * 1.24 + (rand() - 0.5) * 3]);
@@ -555,14 +575,14 @@ export async function createFortWorld(
     for (let i = 0; i < raw.length; i += 1) {
       const [ax, az] = raw[i];
       const [bx, bz] = raw[(i + 1) % raw.length];
-      const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2.2));
+      const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (rich ? 1.3 : 2.2)));
       for (let s = 0; s < steps; s += 1) {
         const t = s / steps;
         pts.push(new THREE.Vector2(ax + (bx - ax) * t, -(az + (bz - az) * t)));
       }
     }
     const rock = new THREE.ExtrudeGeometry(new THREE.Shape(pts), {
-      depth: TOP - 3, steps: 6, bevelEnabled: true, bevelThickness: 3, bevelSize: 6, bevelSegments: 3, curveSegments: 1,
+      depth: TOP - 3, steps: rich ? 11 : 6, bevelEnabled: true, bevelThickness: 3, bevelSize: 6, bevelSegments: 3, curveSegments: 1,
     });
     rock.rotateX(-Math.PI / 2);
     const rp = rock.attributes.position;
@@ -576,7 +596,9 @@ export async function createFortWorld(
         Math.sin(x * 0.33 + y * 0.52) * 0.5 +
         Math.sin(z * 0.41 - y * 0.37) * 0.5 +
         Math.sin((x + z) * 0.93 + y * 1.3) * 0.28 +
-        Math.sin(y * 1.7) * 0.4;
+        Math.sin(y * 1.7) * 0.4 +
+        // Ledges and clefts, too small for the coarser cliff to show.
+        (rich ? Math.sin(x * 1.9 + z * 1.4 + Math.sin(y * 1.1) * 2) * 0.2 + Math.abs(Math.sin(y * 2.6 + (x - z) * 0.21)) * 0.3 - 0.15 : 0);
       const r = Math.hypot(x, z + 8) || 1;
       const push = n * 1.9 * fade;
       rp.setXYZ(i, x + (x / r) * push, y + Math.sin(x * 1.3 + z * 0.7) * 0.35 * fade, z + ((z + 8) / r) * push);
@@ -1137,36 +1159,67 @@ export async function createFortWorld(
 
   // ---------------------------------------------------------------- shade on the ground, smoke, shafts of light
   {
-    const outlines: number[][] = houseSpots.filter(h => !h.base).map(({ x, z, w, d, rot }) => {
+    const standing: Standing[] = houseSpots.map(({ x, z, w, d, h, rot }) => {
       const cos = Math.cos(rot) / 2;
       const sin = Math.sin(rot) / 2;
-      return [[-w, -d], [w, -d], [w, d], [-w, d]].flatMap(([a, b]) => [x + a * cos + b * sin, z - a * sin + b * cos]);
+      return { height: h, outline: [[-w, -d], [w, -d], [w, d], [-w, d]].flatMap(([a, b]) => [x + a * cos + b * sin, z - a * sin + b * cos]) };
     });
-    const round = [...treeSpots];
+    for (const [x, z, radius] of treeSpots) standing.push({ x, z, radius, height: radius * 4 });
     const corner = new THREE.Vector3();
     const bounds = new THREE.Box3();
     // Everything of the castle that stands on the plateau or in the squares, but not the ground itself.
     const flat: THREE.Material[] = [M.ground, M.rock, M.paving, M.sand];
     for (const child of world.children) {
       const mesh = child as THREE.Mesh;
-      if (!mesh.isMesh || mesh instanceof THREE.InstancedMesh || flat.includes(mesh.material as THREE.Material)) continue;
+      if (!mesh.isMesh || mesh.name === 'loch' || mesh instanceof THREE.InstancedMesh || flat.includes(mesh.material as THREE.Material)) continue;
       mesh.updateMatrixWorld();
       bounds.setFromObject(mesh);
       const foot = Math.min(Math.abs(bounds.min.y - TOP), Math.abs(bounds.min.y));
       if (bounds.max.y - bounds.min.y < 0.6 || (foot > 1.2 && !(bounds.min.y < TOP && bounds.max.y > TOP + 1))) continue;
       const box3 = mesh.geometry.boundingBox;
       if (!box3) continue;
+      const height = bounds.max.y - (bounds.max.y > TOP + 0.5 ? TOP : 0);
       if (mesh.geometry.type === 'CylinderGeometry' || mesh.geometry.type === 'LatheGeometry') {
-        round.push([mesh.position.x, mesh.position.z, (bounds.max.x - bounds.min.x) / 2]);
+        standing.push({ x: mesh.position.x, z: mesh.position.z, radius: (bounds.max.x - bounds.min.x) / 2, height });
         continue;
       }
       const { min, max } = box3;
-      outlines.push([[min.x, min.z], [max.x, min.z], [max.x, max.z], [min.x, max.z]].flatMap(([x, z]) => {
+      standing.push({ height, outline: [[min.x, min.z], [max.x, min.z], [max.x, max.z], [min.x, max.z]].flatMap(([x, z]) => {
         corner.set(x, min.y, z).applyMatrix4(mesh.matrixWorld);
         return [corner.x, corner.z];
-      }));
+      }) });
     }
-    air.uFootprints.value = own(bakeFootprints(outlines, round));
+    air.uFootprints.value = own(bakeFootprints(standing, rich));
+  }
+  if (await stop()) return null;
+  // The castle was put up stone by stone; join what shares a material, so it is drawn in a dozen calls and not hundreds.
+  {
+    const alike = new Map<string, THREE.Mesh[]>();
+    for (const child of world.children) {
+      const mesh = child as THREE.Mesh;
+      // Not the flags, which ripple from where each one stands, nor the ground, which already is one piece.
+      if (!mesh.isMesh || mesh instanceof THREE.InstancedMesh || mesh.geometry === clothGeo || embers.includes(mesh) || mesh.geometry.hasAttribute('color')) continue;
+      const key = `${(mesh.material as THREE.Material).uuid} ${mesh.castShadow} ${mesh.receiveShadow}`;
+      alike.set(key, [...(alike.get(key) ?? []), mesh]);
+    }
+    for (const meshes of alike.values()) {
+      if (meshes.length < 2) continue;
+      const { position, normal, index } = mergeShapes(meshes.map(mesh => {
+        mesh.updateMatrix();
+        const { attributes, index: corners } = mesh.geometry;
+        return { position: attributes.position.array, normal: attributes.normal.array, index: corners?.array ?? null, matrix: mesh.matrix.elements };
+      }));
+      // No uv: the pictures are laid on from where the stone stands.
+      const geometry = new THREE.BufferGeometry()
+        .setAttribute('position', new THREE.BufferAttribute(position, 3))
+        .setAttribute('normal', new THREE.BufferAttribute(normal, 3))
+        .setIndex(new THREE.BufferAttribute(index, 1));
+      const joined = new THREE.Mesh(geometry, meshes[0].material);
+      joined.castShadow = meshes[0].castShadow;
+      joined.receiveShadow = meshes[0].receiveShadow;
+      world.remove(...meshes);
+      world.add(joined);
+    }
   }
   // Smoke from the royal kitchen and some town chimneys; sparks from the watchtower.
   const hearths = houseSpots.filter(h => h.roofed && Math.hypot(h.x, h.z - 60) < 90).filter((_, i) => i % 23 === 0).slice(0, lowPower ? 5 : 9);
@@ -1177,7 +1230,10 @@ export async function createFortWorld(
   ], air);
   own(smoke.texture);
   world.add(smoke.mesh);
-  const shafts = buildSunShafts([
+  const shafts = buildSunShafts(rich ? [
+    // Long beams above the roofs and past the towers: a low sun would lay short ones along the street, out of sight.
+    [-12, 15, 46, 11, 130], [12, 21, 40, 8, 120], [-34, 10, 74, 13, 130], [30, 12, 66, 9, 120], [-16, TOP + 5, 16, 8, 80], [18, TOP + 7, -6, 7, 80],
+  ] : [
     [-18, TOP, 18, 7, 30], [5, TOP, 9, 8, 34], [20, TOP, -4, 6, 28], [-31, TOP, -12, 7, 30], [-40, 0, 62, 9, 36], [31, 0, 66, 8, 34],
   ]);
   world.add(shafts.mesh);
@@ -1335,6 +1391,11 @@ export async function createFortWorld(
     tintColor.setRGB(wx.tint[0], wx.tint[1], wx.tint[2], THREE.SRGBColorSpace).multiplyScalar(THREE.MathUtils.lerp(0.06, 1, day));
     fog.color.lerp(tintColor, wx.tintAmt);
     fog.density = THREE.MathUtils.lerp(N.fogDensity, D.fogDensity, day) * wx.fog;
+    if (rich) {
+      const { shadows, lights, vivid } = gradeFor(elevation, wx);
+      grade.uGradeShadows.value.set(shadows[0], shadows[1], shadows[2], 0);
+      grade.uGradeLights.value.set(lights[0], lights[1], lights[2], vivid);
+    }
     renderer.toneMappingExposure = THREE.MathUtils.lerp(N.exposure, D.exposure, day) * wx.exposure;
 
     // After the fog, whose colour is the veil's.
@@ -1377,7 +1438,7 @@ export async function createFortWorld(
     smoke.material.uniforms.uDay.value = day;
     const shining = shaftStrength(elevation) * wx.shafts;
     shafts.mesh.visible = shining > 0.01;
-    shafts.material.uniforms.uStrength.value = 0.2 * shining;
+    shafts.material.uniforms.uStrength.value = (rich ? 0.3 : 0.2) * shining;
     shafts.material.uniforms.uSun.value.copy(sunVec);
     shafts.material.uniforms.uColor.value.copy(sunHaloMat.uniforms.uColor.value as THREE.Color);
     if (rain) {
