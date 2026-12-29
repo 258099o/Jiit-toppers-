@@ -22,7 +22,7 @@ export async function PATCH(request: NextRequest) {
   const parsed = await parseBody(request, profileUpdateSchema, 8_000, 'INVALID_PROFILE');
   if (!parsed.ok) return parsed.response;
 
-  const { name, bio, admissionYear, currentSemester, branchCode, campusCode } = parsed.data;
+  const { name, bio, admissionYear, currentSemester, branchCode, campusCode, batch } = parsed.data;
   try {
     // Branch rows come from the official list and are created the first time someone picks one.
     let branchId: string | null | undefined;
@@ -47,6 +47,7 @@ export async function PATCH(request: NextRequest) {
         ...(bio !== undefined && { bio: bio || null }),
         ...(admissionYear !== undefined && { admissionYear }),
         ...(currentSemester !== undefined && { currentSemester }),
+        ...(batch !== undefined && { batch }),
         ...(branchId !== undefined && { branchId }),
         ...(campusId !== undefined && { campusId }),
       },

@@ -6017,3 +6017,14 @@ select.input:not([multiple]), [data-theme='dark'] select.input:not([multiple]) {
 }
 .is-spinning { animation: spin 0.9s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .is-spinning { animation: none; } }
+
+/* A classmate's timetable, offered where the empty one would be. */
+.batch-offer { display: grid; justify-items: start; gap: 10px; margin: 0 0 12px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--brass-2) 60%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--brass-1) 12%, transparent); }
+.batch-offer p { margin: 0; }
+.batch-offer-title { display: flex; align-items: center; gap: 8px; }
+.batch-offer-title svg { flex: none; }
+/* With a timetable ready to use, the box asking for one would only repeat it. */
+.batch-offer.is-ready + .tb-line-empty { display: none; }
+.study-desk .widget-head h2 svg { color: var(--accent-text); }
+.batch-offer .field, .setup-batch { width: min(100%, 240px); }
+.card > .batch-offer { margin: 0; justify-self: stretch; }

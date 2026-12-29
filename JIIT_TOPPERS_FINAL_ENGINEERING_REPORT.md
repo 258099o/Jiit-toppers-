@@ -28,7 +28,11 @@ and live. What is left needs the owner's own accounts (section 8).
 | Exams, syllabus and student questions on subject pages | #112 | [Completed] [Tested] [Deployed] |
 | Contributor role and a People screen for admins | #112 | [Completed] [Tested] [Deployed] |
 | Phone layout and contrast fixes, health check covers the new tables | #112 | [Completed] [Tested] [Deployed] |
-| Text typed before a slow page finishes loading is kept (sign-in, searches, new thread) | branch `fix/early-typing` | [Completed] [Tested]; not deployed |
+| Text typed before a slow page finishes loading is kept (sign-in, searches, new thread) | branch `feat/royal-vault` | [Completed] [Tested]; not deployed |
+| After sign-in: name and Google photo, one-tap setup first, own subjects at the top | same branch | [Completed] [Tested]; not deployed |
+| Study Vault: subjects as leather books, compact picker and file rows, a place in the phone's bottom bar | same branch | [Completed] [Tested]; not deployed |
+| Class batch on the profile, and a timetable classmates in the same campus, semester and batch can share and reuse (`BatchTimetable`, migration `20261229000200_class_batch`) | same branch | [Completed] [Tested]; not deployed |
+| Attendance shield in gold and navy; its refresh button now fetches from JIIT instead of replaying an animation | same branch | [Completed] [Tested], except the refresh, which needs a real JIIT session |
 
 ## 2. Bugs fixed  [Completed] [Tested]
 
@@ -127,7 +131,8 @@ Release of 2026-12-29, about 08:05 IST:
 - Publish the Connect add-on in a browser store, set `NEXT_PUBLIC_CONNECT_ADDON_URL`,
   and try it with a real JIIT account.
 - Publish the first announcements, exams, events and clubs at `/admin`.
-- Own Google OAuth client in Neon Auth, for one-tap Google sign-in.
+- Own Google OAuth client in Neon Auth, for one-tap Google sign-in. Google photos already
+  come through the shared client; a real Google sign-in was not made from here.
 - Change the passwords that were shared in chat.
 
 ## 9. Not implemented

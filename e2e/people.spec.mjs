@@ -9,19 +9,21 @@ test('a new student sets up once and lands on their own subjects, exams and ques
   const problems = watchForErrors(page);
   const email = `e2e-setup-${info.project.name}@mail.jiit.ac.in`;
   const question = `E2E which unit matters most ${info.project.name}`;
+  await db.user.updateMany({ where: { email }, data: { campusId: null, branchId: null, currentSemester: null, batch: null } });
   await signIn(page, email, '/dashboard');
 
   const setup = page.getByRole('form', { name: 'Set up your semester' });
   await setup.getByRole('button', { name: 'Show my subjects' }).click();
   await expect(setup.getByRole('alert')).toHaveText('Choose your campus, branch and semester.');
   expect(await db.user.findUniqueOrThrow({ where: { email } })).toMatchObject({ currentSemester: null, branchId: null });
+  await setup.getByLabel(/Class batch/).fill('b7');
   for (const [question, answer] of [['Campus', 'Sector 128'], ['Branch', 'Computer Science and Engineering'], ['Semester', 'Semester 3']]) {
     await setup.getByRole('group', { name: question }).getByRole('radio', { name: answer, exact: true }).check({ force: true });
   }
   await setup.getByRole('button', { name: 'Show my subjects' }).click();
   await expect(setup).toBeHidden();
   const saved = await db.user.findUniqueOrThrow({ where: { email }, include: { branch: true, campus: true } });
-  expect([saved.campus?.code, saved.branch?.code, saved.currentSemester]).toEqual(['128', 'CSE', 3]);
+  expect([saved.campus?.code, saved.branch?.code, saved.currentSemester, saved.batch]).toEqual(['128', 'CSE', 3, 'B7']);
   expect(await page.evaluate(() => localStorage.getItem('jiit-toppers:rooms-campus:v1'))).toBe('"128"');
 
   const subjects = page.getByRole('region', { name: 'My subjects' });

@@ -111,7 +111,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const layout = !user ? SIGNED_OUT_LAYOUT : saved.length ? saved : DEFAULT_LAYOUT;
   const firstName = user?.name?.split(' ')[0];
   const grid = layout.filter(id => id !== 'subjects');
-  const facts = user ? [branch && (branchByCode(branch)?.short ?? branch), semester && `Semester ${semester}`, user.campus?.name].filter(Boolean).join(', ') : '';
+  const facts = user ? [branch && (branchByCode(branch)?.short ?? branch), semester && `Semester ${semester}`, user.batch && `Batch ${user.batch}`, user.campus?.name].filter(Boolean).join(', ') : '';
 
   const countForStatus = (status: string) => applicationStatusCounts.find(item => item.status === status)?._count._all ?? 0;
   const totalApplications = applicationStatusCounts.reduce((total, item) => total + item._count._all, 0);
@@ -280,10 +280,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       {/* What makes the rest of the page theirs comes before anything that would still be empty. */}
-      {user && (!branch || !semester || !user.campus) && <QuickSetup initial={{ campus: user.campus?.code ?? '', branch: branch ?? '', semester: semester ? String(semester) : '' }} />}
+      {user && (!branch || !semester || !user.campus) && <QuickSetup initial={{ campus: user.campus?.code ?? '', branch: branch ?? '', semester: semester ? String(semester) : '', batch: user.batch ?? '' }} />}
       {user && semester && layout.includes('subjects') && <StudyDesk subjects={subjects} semester={semester} />}
 
-      <TodayBoard menus={menus} />
+      <TodayBoard menus={menus} signedIn={Boolean(user)} batch={user?.batch ?? null} />
 
       <DailyBrief />
       <WeeklySummaryCard />

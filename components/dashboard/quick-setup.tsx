@@ -4,22 +4,22 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/interactive';
 import { useToast } from '@/components/ui/toast';
-import { messageFor, request } from '@/lib/client/request';
+import { fieldErrorsFor, messageFor, request } from '@/lib/client/request';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { BRANCHES } from '@/lib/study/branches.mjs';
 import { CAMPUSES, CAMPUS_STORAGE_KEY } from '@/lib/study/campuses.mjs';
 
-type Answers = { campus: string; branch: string; semester: string };
+type Answers = { campus: string; branch: string; semester: string; batch: string };
 
-const QUESTIONS: { key: keyof Answers; label: string; options: { value: string; label: string; full?: string }[] }[] = [
+const QUESTIONS: { key: Exclude<keyof Answers, 'batch'>; label: string; options: { value: string; label: string; full?: string }[] }[] = [
   { key: 'campus', label: 'Campus', options: CAMPUSES.map(item => ({ value: item.code, label: item.name })) },
   { key: 'branch', label: 'Branch', options: BRANCHES.map(item => ({ value: item.code, label: item.short, full: item.name })) },
   { key: 'semester', label: 'Semester', options: Array.from({ length: 10 }, (_, index) => ({ value: String(index + 1), label: String(index + 1), full: `Semester ${index + 1}` })) },
 ];
 
 /**
- * The three things the site needs to open on a student's own subjects. Asked
- * once, first thing after signing in, with one tap for each.
+ * What the site needs to open on a student's own subjects. Asked
+ * once, first thing after signing in, with one tap for each. The batch finds the timetable classmates share.
  */
 export function QuickSetup({ initial }: { initial: Answers }) {
   const router = useRouter();
@@ -39,10 +39,10 @@ export function QuickSetup({ initial }: { initial: Answers }) {
     setError('');
     const result = await request('/api/me', {
       method: 'PATCH',
-      body: { campusCode: answers.campus, branchCode: answers.branch, currentSemester: Number(answers.semester) },
+      body: { campusCode: answers.campus, branchCode: answers.branch, currentSemester: Number(answers.semester), ...(answers.batch.trim() && { batch: answers.batch.trim() }) },
     });
     setSaving(false);
-    if (!result.ok) { setError(messageFor(result)); return; }
+    if (!result.ok) { setError(fieldErrorsFor(result).batch ?? messageFor(result)); return; }
     rememberCampus(answers.campus);
     toast.success('All set', 'Your subjects and files are ready.');
     router.refresh();
@@ -67,6 +67,10 @@ export function QuickSetup({ initial }: { initial: Answers }) {
           </div>
         </fieldset>
       ))}
+      <label className="field setup-batch">
+        <span>Class batch <span className="opt">(optional, like B7)</span></span>
+        <input className="input" maxLength={8} autoCapitalize="characters" autoComplete="off" value={answers.batch} onChange={event => { setError(''); setAnswers(current => ({ ...current, batch: event.target.value })); }} />
+      </label>
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="row" style={{ gap: 8 }}>
         <Button variant="brand" type="submit" loading={saving}>Show my subjects</Button>

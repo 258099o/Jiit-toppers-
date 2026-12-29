@@ -1,11 +1,11 @@
 # JIIT Toppers — Autonomous progress
 
-_Last updated: 2026-12-29, branch `fix/early-typing`, from `main` at `0a4e4cb`_
+_Last updated: 2026-12-29, branch `feat/royal-vault`, from `main` at `0a4e4cb`_
 
 ## State now
 
 - **Live:** `main` at `0a4e4cb` (PRs up to 112), deployed 2026-12-29 with `20261229000100_contributor_role` applied.
-- **This branch:** text typed before a slow page finishes loading is kept. Merged is not live: see "Releasing" in `docs/operations.md`.
+- **This branch:** the page after sign-in (Google photo, one-tap setup, own subjects first), subjects as leather books, Vault in the phone's bottom bar, the gold and navy attendance shield, class batches with shared timetables, and text typed before a slow page finishes loading is kept. Apply `20261229000200_class_batch` **before** deploying: every signed-in page reads the new column. Merged is not live: see "Releasing" in `docs/operations.md`.
 
 ## Needs the owner
 

@@ -10,6 +10,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Your own page after you sign in, and a royal Study Vault',
     items: [
       'After you sign in, your page opens with your name and Google photo. Three taps for campus, branch and semester, and your own subjects are right there.',
+      'Tell the site your class batch and, if a classmate has shared the timetable, use it with one tap. You can share yours with your batch from the Timetable page; nobody sees who shared it.',
       'Every subject is now a leather-bound book with its own colour. Pin one with its ribbon to keep it first.',
       'Vault has its place in the bar at the bottom of your phone. The mess menu is on the Today page and under More.',
       'File lists fit more on a phone screen.',

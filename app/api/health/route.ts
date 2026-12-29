@@ -53,7 +53,7 @@ export async function GET() {
           SELECT COUNT(*) = 5
           FROM information_schema.tables
           WHERE table_schema = current_schema()
-            AND table_name IN ('IdempotencyRecord', 'DriveAccount', 'DriveFile', 'VaultVote', 'VaultSubjectOpen')
+            AND table_name IN ('IdempotencyRecord', 'DriveAccount', 'DriveFile', 'VaultVote', 'VaultSubjectOpen', 'BatchTimetable')
         ) AS ready
     `;
     const schemaReady = schemaRows[0]?.ready === true;

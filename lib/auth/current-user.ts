@@ -18,6 +18,7 @@ export type AppUserSummary = {
   branch: { code: string; name: string } | null;
   admissionYear: number | null;
   currentSemester: number | null;
+  batch: string | null;
   bio: string | null;
   createdAt: Date;
 };
@@ -48,6 +49,7 @@ export const appUserSelect = {
   branch: { select: { code: true, name: true } },
   admissionYear: true,
   currentSemester: true,
+  batch: true,
   bio: true,
   createdAt: true,
 } as const;

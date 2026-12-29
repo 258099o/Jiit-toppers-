@@ -29,6 +29,7 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
     body: (
       <>
         <p>Your timetable, exam planner, study tasks, CGPA predictor, attendance history, flashcards and study-time log are kept in your browser. When you are signed in, a copy is saved to your account so the same data appears on your phone and laptop. Signed out, it never leaves the device.</p>
+        <p>You can choose to share your timetable with your batch. Signed-in students in the same campus, semester and batch then see its classes, times, rooms and teachers, and how many classmates share it, but not who. Stop sharing on the Timetable page and your shared copy is deleted.</p>
         <p>When a different person signs in on the same browser, the previous person&apos;s personal data is cleared from it first.</p>
       </>
     ),
