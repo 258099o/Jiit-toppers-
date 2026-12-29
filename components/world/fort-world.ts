@@ -4,7 +4,7 @@ import { HOME_PATH, STATIONS, TOP, type Station, type Vec3 } from '@/lib/world/s
 import type { FestivalLook } from '@/lib/calendar/festivals.mjs';
 import { daylightFor, type Weather } from '@/lib/world/sky.mjs';
 import { istHour, lampShare, townActivity } from '@/lib/world/town-clock.mjs';
-import { buildCityDetails, buildFestivals, buildRain, buildVillagers, inHouse, type HouseSpot } from './life';
+import { buildCityDetails, buildFestivals, buildRain, buildVillagers, inHouse, type FestivalScene, type HouseSpot } from './life';
 import { buildMobs } from './mobs';
 import { createPace } from '@/lib/world/pace.mjs';
 import { horizonGlow, lookFor, mixLooks, shaftStrength, type Look } from '@/lib/world/surface.mjs';
@@ -40,6 +40,7 @@ export type SkyState = {
   /** The real moon over JIIT Noida (see moonPosition in lib/world/sky.mjs); absent: a fixed full moon. */
   moon?: { elevation: number; azimuth: number; illumination: number; waxing: boolean };
   weather: Weather;
+  /** Only the name of the look: the sky is posted to a worker, so it must stay plain data. */
   festival: FestivalLook | null;
 };
 
@@ -1194,6 +1195,18 @@ export async function createFortWorld(
   });
   if (await stop()) return null;
   const decor = own(buildFestivals(lifeCtx));
+  let isStill = still;
+  /** The builders for the festival looks: fetched only once there is a festival to show. */
+  let festivalBuild: FestivalScene['build'] | null = null;
+  let festivalLoad: Promise<void> | null = null;
+  const loadFestival = () => (festivalLoad ??= import('./festival-scenes').then(
+    m => { festivalBuild = m.buildFestivalScene; },
+    () => { festivalLoad = null; /* Offline: the fort stays plain, and the next sky update tries again. */ },
+  ));
+  if (initialSky.festival) {
+    await loadFestival();
+    if (await stop()) return null;
+  }
   let rain: THREE.LineSegments | null = null;
   let snowfall: ReturnType<typeof buildSnowfall> | null = null;
   /** Pixels one metre covers a metre away: sizes the flakes and puffs. */
@@ -1377,7 +1390,16 @@ export async function createFortWorld(
     }
 
     // Lazy festival decorations (zero unused GPU memory) + twilight/night lighting.
-    decor.setFestival(state.festival);
+    if (!state.festival || festivalBuild) decor.setFestival(state.festival, festivalBuild ? { build: festivalBuild, still: isStill } : undefined);
+    else {
+      void loadFestival().then(() => {
+        if (released || !festivalBuild) return;
+        applySky(targetSky, renderedEl, renderedAz, renderedLook);
+        renderer.shadowMap.needsUpdate = true;
+        draw();
+        wake();
+      });
+    }
     decor.applyDaylight(day, dusk);
   }
   applySky(initialSky, renderedEl, renderedAz, renderedLook);
@@ -1387,7 +1409,6 @@ export async function createFortWorld(
   const homeLook = new THREE.CatmullRomCurve3(HOME_PATH.map(s => v3(s.look)), false, 'centripetal');
 
   let currentStation = station;
-  let isStill = still;
   let lifeOn = life;
   let lastFrame = -1;
   let lastGate = -1;

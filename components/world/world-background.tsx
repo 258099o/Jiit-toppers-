@@ -1,18 +1,18 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { festivalOn, istYmd } from '@/lib/calendar/festivals.mjs';
+import { activeFestival, istYmd } from '@/lib/calendar/festivals.mjs';
+import { lowPowerDevice, rememberSlow } from '@/lib/world/device';
 import { JIIT_NOIDA, moonPosition, phaseFor, solarAzimuth, solarElevation, type Weather } from '@/lib/world/sky.mjs';
 import { stationFor } from '@/lib/world/stations';
-import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs } from '@/lib/world/world-prefs';
+import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs, useActiveFestival } from '@/lib/world/world-prefs';
 import { startFort, type Fort } from './fort-host';
 import type { SkyState } from './fort-world';
 
-/** Set for the rest of the visit once this device proved too slow to animate the fort. */
-const SLOW_KEY = 'jt-world-slow';
-const knownSlow = () => { try { return window.sessionStorage.getItem(SLOW_KEY) === '1'; } catch { return false; } };
-const rememberSlow = () => { try { window.sessionStorage.setItem(SLOW_KEY, '1'); } catch { /* storage blocked */ } };
+/** The 2D festival effects, fetched only when there is a festival to show. */
+const FestivalLayer = dynamic(() => import('./festival-layer').then(m => m.FestivalLayer), { ssr: false });
 
 /**
  * What the sky should show now: the sun, moon, and stars always follow the real
@@ -23,7 +23,7 @@ function skyNow(liveWeather: Weather | null): SkyState {
   const now = Date.now();
   const prefs = readWorldPrefs();
   const elevation = solarElevation(now, JIIT_NOIDA.lat, JIIT_NOIDA.lon);
-  const festival = festivalOn(istYmd(now))?.look ?? null;
+  const festival = activeFestival(prefs, istYmd(now))?.look ?? null;
   return {
     mode: 'live',
     elevation,
@@ -58,6 +58,9 @@ export function WorldBackground() {
   const worldRef = useRef<Fort | null>(null);
   const stationRef = useRef(stationFor(pathname));
   const [ready, setReady] = useState(false);
+  /** The 3D fort is moving, so it shows the festival itself. */
+  const [moving, setMoving] = useState(false);
+  const festival = useActiveFestival();
   const station = stationFor(pathname);
 
   useEffect(() => {
@@ -69,12 +72,26 @@ export function WorldBackground() {
     const stage = stageRef.current;
     if (!stage) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (connection?.saveData || document.documentElement.classList.contains('lite')) return;
+    if (connection?.saveData || document.documentElement.classList.contains('lite')) {
+      // No fort here, but the painted sky and the 2D festival layer still follow the time of day.
+      const mark = () => { if (!document.hidden) markSky(skyNow(null)); };
+      mark();
+      const timer = window.setInterval(mark, 60000);
+      const stop = subscribeWorldPrefs(mark);
+      return () => { window.clearInterval(timer); stop(); };
+    }
 
     let cancelled = false;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let liveWeather: Weather | null = null;
-    const refresh = () => { const sky = skyNow(liveWeather); markSky(sky); worldRef.current?.setSky(sky); };
+    const lowPower = lowPowerDevice();
+    let tooSlow = false;
+    const isStill = () => motion.matches || lowPower || tooSlow;
+    const refresh = () => {
+      const sky = skyNow(liveWeather);
+      markSky(sky);
+      worldRef.current?.setSky(sky);
+    };
     markSky(skyNow(liveWeather));
     const loadWeather = () => {
       if (readWorldPrefs().weather !== 'live' || document.hidden) return;
@@ -84,13 +101,10 @@ export function WorldBackground() {
         refresh();
       });
     };
-    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
-    const lowPower = (navigator.hardwareConcurrency ?? 8) <= 4 || memory <= 4 || window.matchMedia('(max-width: 720px)').matches || knownSlow();
-    let tooSlow = false;
 
     const start = () => {
       if (cancelled) return;
-      worldRef.current = startFort({ stage, sky: skyNow(liveWeather), still: motion.matches || lowPower, station: stationRef.current, lowPower, life: readWorldPrefs().life === 'on', onReady: () => setReady(true), onTooSlow: () => { tooSlow = true; rememberSlow(); } });
+      worldRef.current = startFort({ stage, sky: skyNow(liveWeather), still: isStill(), station: stationRef.current, lowPower, life: readWorldPrefs().life === 'on', onReady: () => { setReady(true); setMoving(!isStill()); }, onTooSlow: () => { tooSlow = true; rememberSlow(); setMoving(false); refresh(); } });
       loadWeather();
     };
     const idleDelay = lowPower ? 1400 : 350;
@@ -98,7 +112,11 @@ export function WorldBackground() {
     const cancelIdle = window.cancelIdleCallback ?? window.clearTimeout;
     const handle = idle(start, { timeout: lowPower ? 3600 : 2500 });
 
-    const onMotion = () => worldRef.current?.setStill(motion.matches || lowPower || tooSlow);
+    const onMotion = () => {
+      worldRef.current?.setStill(isStill());
+      setMoving(Boolean(worldRef.current) && !isStill());
+      refresh();
+    };
     motion.addEventListener('change', onMotion);
     const unsubscribe = subscribeWorldPrefs(() => {
       worldRef.current?.setLife(readWorldPrefs().life === 'on');
@@ -133,6 +151,7 @@ export function WorldBackground() {
       {/* The canvas is put in here by fort-host.ts: a canvas handed to a worker cannot be reused. */}
       <div ref={stageRef} />
       <div className="world-veil" />
+      {festival && !(ready && moving) && <FestivalLayer look={festival.look} />}
     </div>
   );
 }

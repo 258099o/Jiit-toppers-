@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { dateRange, KIND } from '@/lib/calendar/format';
-import { calendarEntries } from '@/lib/calendar/jiit-calendar.mjs';
+import { calendarWithFests, EVENTS } from '@/lib/calendar/events.mjs';
 import { ASK_TOPPER_EVENT } from '@/lib/site/events';
 import { dashboardNav, primaryNav, quickActions } from '@/lib/site/nav';
 import type { SearchHit } from '@/lib/server/search';
@@ -22,16 +22,20 @@ const entries: Entry[] = [
   ...quickActions.map(action => ({ id: `action-${action.label}`, label: action.label, hint: action.hint, href: action.href, keywords: action.keywords, kind: 'action' as const })),
 ];
 
-const calendar: Entry[] = calendarEntries().map(e => ({
+const calendar: Entry[] = calendarWithFests().map(e => ({
   id: `cal-${e.start}-${e.title}`,
   label: e.title,
-  hint: `${dateRange(e)} · ${KIND[e.kind].label} · JIIT calendar`,
-  href: `/calendar#m-${e.start.slice(0, 7)}`,
+  hint: `${dateRange(e)} · ${KIND[e.kind].label} ${e.kind === 'festival' ? '' : ' · JIIT calendar'}`,
+  href: e.href ?? `/calendar#m-${e.start.slice(0, 7)}`,
   keywords: `${KIND[e.kind].label} ${e.kind === 'break' ? 'holiday vacation' : ''} ${e.kind === 'exam' ? 'exams test datesheet' : ''}`,
   kind: 'calendar' as const,
 }));
+for (const event of EVENTS) {
+  if (calendar.some(e => e.href === `/events/${event.slug}`)) continue;
+  calendar.push({ id: `event-${event.slug}`, label: event.name, hint: 'Next date not announced yet', href: `/events/${event.slug}`, keywords: 'fest event', kind: 'calendar' });
+}
 
-const GROUP_LABEL: Record<Entry['kind'], string> = { page: 'Pages', action: 'Actions', calendar: 'JIIT calendar', content: 'From the community', ask: 'Assistant' };
+const GROUP_LABEL: Record<Entry['kind'], string> = { page: 'Pages', action: 'Actions', calendar: 'Dates and fests', content: 'From the community', ask: 'Assistant' };
 
 function score(entry: Entry, query: string) {
   const haystack = `${entry.label} ${entry.hint} ${entry.keywords}`.toLowerCase();

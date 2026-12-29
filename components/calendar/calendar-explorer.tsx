@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
@@ -29,8 +30,9 @@ import {
   TERM_LABEL,
   weekday,
 } from '@/lib/calendar/format';
+import './fests.css';
 
-type FilterKind = 'all' | 'exam' | 'off' | 'deadline' | 'classes_results' | 'event';
+type FilterKind = 'all' | 'exam' | 'off' | 'deadline' | 'classes_results' | 'event' | 'festival';
 type FilterTerm = 'ALL' | CalendarEntry['term'];
 type ViewMode = 'grid' | 'timeline';
 
@@ -41,6 +43,7 @@ const FILTER_OPTIONS: Array<{ id: FilterKind; label: string }> = [
   { id: 'deadline', label: 'Deadlines' },
   { id: 'classes_results', label: 'Classes & Results' },
   { id: 'event', label: 'Campus Events' },
+  { id: 'festival', label: 'Festivals & Days' },
 ];
 
 const TERM_OPTIONS: Array<{ id: FilterTerm; label: string }> = [
@@ -58,6 +61,9 @@ function matchesKind(kind: EventKind, filter: FilterKind): boolean {
   if (filter === 'classes_results') return kind === 'classes' || kind === 'results';
   return kind === filter;
 }
+
+/** A day has room for two titles: exams first, then what happens only that day, then long ranges. */
+const cellRank = (e: CalendarEntry) => (e.kind === 'exam' ? 0 : !e.end || e.end === e.start ? 1 : 2);
 
 function monthsOfEntry(entry: CalendarEntry): string[] {
   const startYm = entry.start.slice(0, 7);
@@ -102,7 +108,7 @@ function EventRow({ entry, today }: { entry: CalendarEntry; today: string }) {
       </div>
       <div className="cal-event-body">
         <div className="cal-event-head">
-          <span className="cal-event-title">{entry.title}</span>
+          {entry.href ? <Link href={entry.href} className="cal-event-title cal-event-link">{entry.title}</Link> : <span className="cal-event-title">{entry.title}</span>}
           {now && <span className="cal-live-dot">Ongoing</span>}
           {!now && !past && days <= 14 && (
             <span className="cal-soon-pill">{days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days}d`}</span>
@@ -120,20 +126,24 @@ function EventRow({ entry, today }: { entry: CalendarEntry; today: string }) {
 export function CalendarExplorer({
   today,
   entries,
+  everything,
   source,
   festival,
 }: {
   today: string;
+  /** JIIT's own calendar, for the summary. */
   entries: CalendarEntry[];
+  /** The same with every fest and festival, for the calendar itself. */
+  everything: CalendarEntry[];
   source: { label: string; url: string; page: string; checked: string };
   festival: { name: string; wish: string } | null;
 }) {
   const allMonths = useMemo(() => {
     const activeYm = today.slice(0, 7);
-    const months = Array.from(new Set(entries.flatMap(monthsOfEntry))).sort();
+    const months = Array.from(new Set(everything.flatMap(monthsOfEntry))).sort();
     const currentAndUpcoming = months.filter(m => m >= activeYm);
     return currentAndUpcoming.length > 0 ? currentAndUpcoming : months;
-  }, [entries, today]);
+  }, [everything, today]);
 
   const currentYm = today.slice(0, 7);
   const defaultMonth = allMonths.includes(currentYm)
@@ -161,7 +171,7 @@ export function CalendarExplorer({
 
   const filteredEntries = useMemo(
     () =>
-      entries.filter(entry => {
+      everything.filter(entry => {
         if (!matchesKind(entry.kind, kindFilter)) return false;
         if (termFilter !== 'ALL' && entry.term !== termFilter) return false;
         if (hidePast && (entry.end ?? entry.start) < today) return false;
@@ -171,11 +181,11 @@ export function CalendarExplorer({
         }
         return true;
       }),
-    [entries, kindFilter, termFilter, hidePast, today, normalizedQuery],
+    [everything, kindFilter, termFilter, hidePast, today, normalizedQuery],
   );
 
   const kindCounts = useMemo(() => {
-    const base = entries.filter(e => {
+    const base = everything.filter(e => {
       if (termFilter !== 'ALL' && e.term !== termFilter) return false;
       if (hidePast && (e.end ?? e.start) < today) return false;
       return true;
@@ -187,8 +197,9 @@ export function CalendarExplorer({
       deadline: base.filter(e => matchesKind(e.kind, 'deadline')).length,
       classes_results: base.filter(e => matchesKind(e.kind, 'classes_results')).length,
       event: base.filter(e => matchesKind(e.kind, 'event')).length,
+      festival: base.filter(e => matchesKind(e.kind, 'festival')).length,
     };
-  }, [entries, termFilter, hidePast, today]);
+  }, [everything, termFilter, hidePast, today]);
 
   const nowEntries = useMemo(
     () => entries.filter(e => e.start <= today && (e.end ?? e.start) >= today),
@@ -252,7 +263,7 @@ export function CalendarExplorer({
   }
 
   function handleExportIcs() {
-    const ics = buildCalendarIcs(filteredEntries.length > 0 ? filteredEntries : entries);
+    const ics = buildCalendarIcs(filteredEntries.length > 0 ? filteredEntries : everything);
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -376,7 +387,7 @@ export function CalendarExplorer({
             <input
               type="search"
               className="input cal-search-input"
-              placeholder="Search exams, holidays, registration, viva…"
+              placeholder="Search exams, holidays, fests, festivals…"
               value={query}
               onChange={e => setQuery(e.target.value)}
               aria-label="Search academic calendar"
@@ -528,7 +539,7 @@ export function CalendarExplorer({
                   {monthCells.map(cell => {
                     const dayEvents = filteredEntries.filter(
                       e => e.start <= cell.ymd && (e.end ?? e.start) >= cell.ymd,
-                    );
+                    ).sort((a, b) => cellRank(a) - cellRank(b));
                     const isToday = cell.ymd === today;
                     const isSelected = selectedDay === cell.ymd;
                     const isWeekend = cell.dow === 0 || cell.dow === 6;
@@ -594,6 +605,8 @@ export function CalendarExplorer({
                   <span className="cal-legend-item"><i className="cal-dot cal-dot-deadline" />Deadline</span>
                   <span className="cal-legend-item"><i className="cal-dot cal-dot-results" />Results</span>
                   <span className="cal-legend-item"><i className="cal-dot cal-dot-classes" />Classes</span>
+                  <span className="cal-legend-item"><i className="cal-dot cal-dot-event" />Event</span>
+                  <span className="cal-legend-item"><i className="cal-dot cal-dot-festival" />Festival</span>
                 </div>
               </div>
 
@@ -616,7 +629,7 @@ export function CalendarExplorer({
                   <div className="cal-empty-inline">
                     <p className="small muted" style={{ margin: 0 }}>
                       {selectedDay
-                        ? 'No scheduled deadlines, exams or holidays on this date.'
+                        ? 'Nothing on the calendar on this date.'
                         : 'No matching entries in this month.'}
                     </p>
                     {selectedDay && activeMonthEntries.length > 0 && (

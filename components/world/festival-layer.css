@@ -1,0 +1,17 @@
+/* Festival effects behind the page. Loaded only with the effects themselves. */
+.festival-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; animation: festival-fade 700ms ease both; }
+/* Inside the home panel: behind its text, and faint where the text is. */
+.festival-canvas.is-panel {
+  z-index: -1; border-radius: inherit;
+  -webkit-mask-image: linear-gradient(90deg, #000 0 14%, rgba(0, 0, 0, 0.2) 30% 70%, #000 86% 100%);
+  mask-image: linear-gradient(90deg, #000 0 14%, rgba(0, 0, 0, 0.2) 30% 70%, #000 86% 100%);
+}
+@media (max-width: 899px) { .festival-canvas.is-panel { -webkit-mask-image: none; mask-image: none; opacity: 0.4; }
+  /* Fires and lamps stand beside Topper, clear of the text. */
+  .festival-canvas.is-panel:is([data-look='bonfire'], [data-look='diyas']) { opacity: 0.85; }
+  .festival-canvas.is-panel[data-look='diwali'] { opacity: 0.6; }
+}
+@keyframes festival-fade { from { opacity: 0; } }
+.calm .festival-canvas { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .festival-canvas { animation: none; } }
+@media print { .festival-canvas { display: none; } }

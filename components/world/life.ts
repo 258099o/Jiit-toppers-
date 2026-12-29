@@ -481,8 +481,35 @@ function disposeObjectTree(root: THREE.Object3D) {
   });
 }
 
+/** What festival-scenes.ts builds a look with. Everything goes in `group`, which is disposed as one. */
+export type FestivalKit = {
+  group: THREE.Group;
+  top: number;
+  lowPower: boolean;
+  /** The fort is a still picture: leave out anything that only makes sense moving. */
+  still: boolean;
+  rand: () => number;
+  /** Houses with a flat roof. */
+  flatRoofs: HouseSpot[];
+  /** Points along the top of the battlements, about `step` metres apart. */
+  wallPoints: (step: number) => THREE.Vector3[];
+  /** Points around the edges of a share of the flat roofs. */
+  roofLamps: (perSide: number) => THREE.Vector3[];
+  /** A lamp-like material that dims by day. */
+  glow: (color: string) => THREE.MeshBasicMaterial;
+  beads: (points: THREE.Vector3[], colors: string[], size: number) => THREE.InstancedMesh;
+  bunting: (a: THREE.Vector3, b: THREE.Vector3, colors: string[]) => void;
+  /** A flickering lamp or fire light, bright after dark. */
+  light: (color: string, x: number, y: number, z: number) => void;
+  fireworks: () => void;
+  onFrame: (update: (timeSec: number, day: number) => void) => void;
+};
+
+/** The separately loaded builders, and whether the fort is standing still. */
+export type FestivalScene = { build: (look: FestivalLook, kit: FestivalKit) => void; still: boolean };
+
 export type FestivalDecor = {
-  setFestival: (look: FestivalLook | null) => void;
+  setFestival: (look: FestivalLook | null, scene?: FestivalScene) => void;
   applyDaylight: (day: number, dusk: number) => void;
   update: (timeSec: number, day: number) => void;
   dispose: () => void;
@@ -496,8 +523,10 @@ export type FestivalDecor = {
 export function buildFestivals(ctx: Ctx): FestivalDecor {
   glowMaterials.length = 0;
   let activeLook: FestivalLook | null = null;
+  let activeStill = false;
+  let activeBuild: FestivalScene['build'] | undefined;
   let activeGroup: THREE.Group | null = null;
-  let nightGroups: THREE.Group[] = [];
+  let nightGroups: THREE.Object3D[] = [];
   let lights: THREE.PointLight[] = [];
   let glowList: THREE.MeshBasicMaterial[] = [];
   let updaters: Array<(t: number, day: number) => void> = [];
@@ -515,7 +544,8 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
     updaters = [];
   };
 
-  const buildLook = (look: FestivalLook) => {
+  const buildLook = (look: FestivalLook, scene?: FestivalScene) => {
+    const still = scene?.still ?? false;
     const rand = prng(73);
     const T = ctx.top;
     const wallY = T + ctx.wallHeight + 0.62;
@@ -535,52 +565,8 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
       return out;
     };
 
-    if (look === 'diwali') {
-      const diyas = [...wallTopPoints(ctx, ctx.lowPower ? 2.4 : 1.6, wallY - 0.1), ...roofHouses.flatMap(h => roofEdges(h, ctx.lowPower ? 2 : 3))];
-      g.add(beads(diyas, ['#ffb347', '#ffa133', '#ffd56b'], 0.22, rand));
-      lanterns(g, [
-        new THREE.Vector3(-4, T + 10.2, 29.2), new THREE.Vector3(0, T + 10.4, 29.2), new THREE.Vector3(4, T + 10.2, 29.2),
-        ...Array.from({ length: 6 }, (_, i) => new THREE.Vector3(-34 + Math.cos((i / 6) * Math.PI * 2 + 0.5) * 4.5, 3.6, 52 + Math.sin((i / 6) * Math.PI * 2 + 0.5) * 4.5)),
-      ], ['#ff7043', '#ffca28', '#ec407a', '#ab47bc'], rand);
-
-      // Gate courtyard Rangoli rings.
-      const rings = ['#e53935', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#fb8c00'];
-      const segs = ctx.lowPower ? 24 : 36;
-      rings.forEach((c, i) => {
-        const ring = new THREE.Mesh(new THREE.RingGeometry(0.4 + i * 0.45, 0.82 + i * 0.45, segs), new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.set(0, T + 0.08 + i * 0.002, 17);
-        g.add(ring);
-      });
-
-      // Rising floating golden sky-lanterns (kandeel) using 1 InstancedMesh.
-      const skyCount = ctx.lowPower ? 10 : 20;
-      const skySeeds = Array.from({ length: skyCount }, () => ({
-        x: (rand() - 0.5) * 140,
-        z: -45 + rand() * 140,
-        y0: T + 3 + rand() * 28,
-        speed: 1.4 + rand() * 1.4,
-        phase: rand() * Math.PI * 2,
-        scale: 0.75 + rand() * 0.55,
-      }));
-      const kandeelGeo = new THREE.CylinderGeometry(0.32, 0.22, 0.75, 6);
-      const kandeelMat = glowMat('#ffb74d');
-      const kandeelMesh = new THREE.InstancedMesh(kandeelGeo, kandeelMat, skyCount);
-      kandeelMesh.frustumCulled = false;
-      const tmp = new THREE.Object3D();
-      for (let i = 0; i < skyCount; i += 1) {
-        const s = skySeeds[i];
-        tmp.position.set(s.x, s.y0, s.z);
-        tmp.scale.setScalar(s.scale);
-        tmp.updateMatrix();
-        kandeelMesh.setMatrixAt(i, tmp.matrix);
-        kandeelMesh.setColorAt(i, new THREE.Color(i % 3 === 0 ? '#ffd56b' : '#ff9838'));
-      }
-      kandeelMesh.instanceMatrix.needsUpdate = true;
-      if (kandeelMesh.instanceColor) kandeelMesh.instanceColor.needsUpdate = true;
-      g.add(kandeelMesh);
-      nightGroups.push(kandeelMesh as unknown as THREE.Group);
-
+    /** Bursts over the fort after dark, for Diwali and New Year. */
+    const fireworks = () => {
       // Animated blooming & shimmering firework bursts in 1 batched ShaderMaterial per burst group.
       const sprite = softParticleTexture();
       const bursts = [
@@ -591,7 +577,6 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
         { c: new THREE.Vector3(4, 64, -76), r: 18, col: '#d76bff', delay: 1.2, period: 4.1 },
         { c: new THREE.Vector3(-18, 42, 46), r: 11, col: '#4cc9ff', delay: 2.8, period: 3.5 },
       ];
-      const fwGroup = new THREE.Group();
       const ptsPerBurst = ctx.lowPower ? 90 : 180;
       const totalPts = bursts.length * ptsPerBurst;
       const origins = new Float32Array(totalPts * 3);
@@ -659,9 +644,58 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
       const fwPoints = new THREE.Points(fwGeo, fwMat);
       fwPoints.frustumCulled = false;
       fwPoints.renderOrder = 4;
-      fwGroup.add(fwPoints);
-      g.add(fwGroup);
-      nightGroups.push(fwGroup);
+      g.add(fwPoints);
+      nightGroups.push(fwPoints);
+      updaters.push(t => { fwMat.uniforms.uTime.value = t; });
+    };
+
+    if (look === 'diwali') {
+      const diyas = [...wallTopPoints(ctx, ctx.lowPower ? 2.4 : 1.6, wallY - 0.1), ...roofHouses.flatMap(h => roofEdges(h, ctx.lowPower ? 2 : 3))];
+      g.add(beads(diyas, ['#ffb347', '#ffa133', '#ffd56b'], 0.22, rand));
+      lanterns(g, [
+        new THREE.Vector3(-4, T + 10.2, 29.2), new THREE.Vector3(0, T + 10.4, 29.2), new THREE.Vector3(4, T + 10.2, 29.2),
+        ...Array.from({ length: 6 }, (_, i) => new THREE.Vector3(-34 + Math.cos((i / 6) * Math.PI * 2 + 0.5) * 4.5, 3.6, 52 + Math.sin((i / 6) * Math.PI * 2 + 0.5) * 4.5)),
+      ], ['#ff7043', '#ffca28', '#ec407a', '#ab47bc'], rand);
+
+      // Gate courtyard Rangoli rings.
+      const rings = ['#e53935', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#fb8c00'];
+      const segs = ctx.lowPower ? 24 : 36;
+      rings.forEach((c, i) => {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.4 + i * 0.45, 0.82 + i * 0.45, segs), new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(0, T + 0.08 + i * 0.002, 17);
+        g.add(ring);
+      });
+
+      // Rising floating golden sky-lanterns (kandeel) using 1 InstancedMesh.
+      const skyCount = ctx.lowPower ? 10 : 20;
+      const skySeeds = Array.from({ length: skyCount }, () => ({
+        x: (rand() - 0.5) * 140,
+        z: -45 + rand() * 140,
+        y0: T + 3 + rand() * 28,
+        speed: 1.4 + rand() * 1.4,
+        phase: rand() * Math.PI * 2,
+        scale: 0.75 + rand() * 0.55,
+      }));
+      const kandeelGeo = new THREE.CylinderGeometry(0.32, 0.22, 0.75, 6);
+      const kandeelMat = glowMat('#ffb74d');
+      const kandeelMesh = new THREE.InstancedMesh(kandeelGeo, kandeelMat, skyCount);
+      kandeelMesh.frustumCulled = false;
+      const tmp = new THREE.Object3D();
+      for (let i = 0; i < skyCount; i += 1) {
+        const s = skySeeds[i];
+        tmp.position.set(s.x, s.y0, s.z);
+        tmp.scale.setScalar(s.scale);
+        tmp.updateMatrix();
+        kandeelMesh.setMatrixAt(i, tmp.matrix);
+        kandeelMesh.setColorAt(i, new THREE.Color(i % 3 === 0 ? '#ffd56b' : '#ff9838'));
+      }
+      kandeelMesh.instanceMatrix.needsUpdate = true;
+      if (kandeelMesh.instanceColor) kandeelMesh.instanceColor.needsUpdate = true;
+      if (!still) g.add(kandeelMesh);
+      nightGroups.push(kandeelMesh);
+
+      if (!still) fireworks();
 
       const baseLights: Array<[number, number, number]> = [[0, T + 4, 22], [-34, 4, 52], [0, T + 4, 0]];
       for (const [x, y, z] of baseLights) {
@@ -672,7 +706,6 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
       }
 
       updaters.push((t, day) => {
-        fwMat.uniforms.uTime.value = t;
         for (let i = 0; i < skyCount; i += 1) {
           const s = skySeeds[i];
           const rise = ((t * s.speed + s.phase * 6) % 34);
@@ -748,7 +781,7 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
       const gulal = new THREE.Points(gulalGeo, gulalMat);
       gulal.frustumCulled = false;
       gulal.renderOrder = 3;
-      g.add(gulal);
+      if (!still) g.add(gulal);
 
       // Courtyard and town square gulal splashes (1 InstancedMesh).
       const splash = new THREE.CircleGeometry(1, ctx.lowPower ? 10 : 14);
@@ -829,7 +862,7 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
       });
     } else if (look === 'lights') {
       const strands = [...wallTopPoints(ctx, ctx.lowPower ? 1.4 : 0.9, wallY + 0.62), ...roofHouses.slice(0, Math.floor(roofHouses.length * 0.6)).flatMap(h => roofEdges(h, ctx.lowPower ? 3 : 5))];
-      g.add(beads(strands, ['#fff4c2', '#ffe08a', '#ffd27a', '#fff9e3'], 0.11, rand));
+      g.add(beads(strands, ['#fff4c2', '#ffe08a', '#ffd27a', '#fff9e3'], 0.3, rand));
     } else if (look === 'eid') {
       const ew = ['#2e7d32', '#ffffff', '#43a047'];
       const spots = [
@@ -868,17 +901,43 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
       });
     }
 
+    scene?.build(look, {
+      group: g,
+      top: T,
+      lowPower: ctx.lowPower,
+      still,
+      rand,
+      flatRoofs: ctx.houses.filter(h => !h.roofed && !h.upper),
+      wallPoints: step => wallTopPoints(ctx, step, wallY + 0.05),
+      roofLamps: perSide => roofHouses.flatMap(h => roofEdges(h, perSide)),
+      glow: glowMat,
+      beads: (points, colors, size) => beads(points, colors, size, rand),
+      bunting: (a, b, colors) => bunting(g, a, b, colors),
+      light: (color, x, y, z) => {
+        const l = new THREE.PointLight(color, 0, 48, 1.5);
+        l.position.set(x, y, z);
+        g.add(l);
+        lights.push(l);
+        updaters.push((t, day) => { l.intensity = 68 * Math.max(0.18, 1 - day) * (0.88 + 0.08 * Math.sin(t * 7 + x) + 0.05 * Math.sin(t * 17 + z)); });
+      },
+      fireworks,
+      onFrame: update => { updaters.push(update); },
+    });
+
     glowList = glowMaterials.splice(0);
     activeGroup = g;
     ctx.world.add(g);
   };
 
   return {
-    setFestival(look) {
-      if (look === activeLook) return;
+    setFestival(look, scene) {
+      const still = scene?.still ?? false;
+      if (look === activeLook && (!look || (still === activeStill && scene?.build === activeBuild))) return;
       clearActive();
       activeLook = look;
-      if (look) buildLook(look);
+      activeStill = still;
+      activeBuild = scene?.build;
+      if (look) buildLook(look, scene);
     },
     applyDaylight(day, dusk) {
       for (const group of nightGroups) group.visible = day < 0.52;
