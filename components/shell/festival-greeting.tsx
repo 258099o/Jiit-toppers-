@@ -14,7 +14,6 @@ import '@/components/world/festival-stage.css';
 const SEEN_KEY = 'jiit-toppers:festival-greeted:v1';
 /** Where the card floats over the page (wide screens) it leaves by itself after this long. */
 const STAY_MS = 12000;
-const FLOATS = '(min-width: 721px)';
 
 function seen(): string[] {
   try {
@@ -72,7 +71,8 @@ export function FestivalGreeting({ firstName }: { firstName: string | null }) {
     const next = cardFor(festival, istYmd(), firstName);
     if (!next || seen().includes(next.id)) return;
     // After the intro screen has gone.
-    const timer = window.setTimeout(() => setCard(next), next.id.startsWith('preview:') ? 300 : 2600);
+    const wait = document.documentElement.classList.contains('intro-done') ? 2600 : 6500;
+    const timer = window.setTimeout(() => setCard(next), next.id.startsWith('preview:') ? 300 : wait);
     return () => window.clearTimeout(timer);
   }, [festival, firstName, off, signingIn]);
 
@@ -82,7 +82,7 @@ export function FestivalGreeting({ firstName }: { firstName: string | null }) {
     setCard(null);
   }, [id]);
   useEffect(() => {
-    if (!id || held || !window.matchMedia(FLOATS).matches) return;
+    if (!id || held) return;
     const timer = window.setTimeout(close, STAY_MS);
     return () => window.clearTimeout(timer);
   }, [id, held, close]);

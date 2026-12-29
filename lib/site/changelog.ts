@@ -9,6 +9,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-12-29',
     title: 'A new calendar, early festivals and our Discord',
     items: [
+      'The site opens like a film: you walk up to a lantern-lit castle gate, the doors swing back and you go in. Tap to skip it.',
       'Christmas, New Year, Diwali, Holi, Eid and Guru Nanak Jayanti now dress up the site a few days before.',
       'Guru Nanak Jayanti has a look of its own: marigold garlands, lamps and the full moon.',
       'The calendar is redrawn: each event is one bar across its days with its full name, and holidays are in red. Pick a month, weekday, date or type to go straight to it.',

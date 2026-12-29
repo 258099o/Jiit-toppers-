@@ -24,12 +24,20 @@
   .shell .cuisine-mode-switch { width: 100%; max-width: 100%; box-sizing: border-box; }
   .shell .cuisine-mode-btn { flex: 1 1 auto; min-width: 0; justify-content: center; padding-inline: 8px; white-space: nowrap; }
 
-  /* What is on or coming up: two short lines at the top. */
-  .shell section.festival-greeting { width: 100%; max-width: none; margin: 4px 0 0; padding: 8px 4px 8px 12px; align-items: center; }
+  /* What is on or coming up: two short lines above the tab bar, so nothing on the page moves when it arrives. */
+  .shell section.festival-greeting {
+    position: fixed; inset: auto 8px calc(70px + max(6px, env(safe-area-inset-bottom))); z-index: 61; width: auto; max-width: none; margin: 0; padding: 8px 4px 8px 12px; align-items: center;
+    background: var(--surface); box-shadow: 0 14px 34px -10px rgba(10, 14, 30, 0.55); animation: note-up 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
   .shell .festival-greeting h2 { margin: 0; font-size: 0.98rem; }
   .festival-greeting.is-soon p { display: inline; }
   .festival-greeting.is-soon p + p::before { content: ' '; }
   .festival-greeting-note { display: none; }
+
+  /* Room for what Topper says, before he says it. */
+  .shell .stage-owl { min-height: 280px; align-content: end; }
 }
 @property --more { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes tabs-more { from { --more: 26px; } 90%, to { --more: 0px; } }
+@keyframes note-up { from { opacity: 0; transform: translateY(16px); } }
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) { .shell section.festival-greeting { animation: none; } }

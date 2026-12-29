@@ -92,7 +92,7 @@ export function SignInForm({ next, domains, collegeOnly }: { next: string; domai
     setMessage('');
     try {
       const { error } = await neonAuthClient().signIn.emailOtp({ email: cleanEmail, otp: token });
-      if (error) { setMessage('That code is wrong or has expired. Request a new email if needed.'); return; }
+      if (error) { setMessage(error.status === 429 ? 'Too many tries with a code. Wait 15 minutes, or use Continue with Google above.' : 'That code is wrong or has expired. Request a new email if needed.'); return; }
       try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* storage blocked */ }
       router.replace(next);
       router.refresh();
