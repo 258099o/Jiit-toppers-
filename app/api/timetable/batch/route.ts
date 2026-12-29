@@ -1,6 +1,7 @@
 import { type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
+import { studentDb } from '@/lib/db/as-student';
 import { prisma } from '@/lib/prisma';
 import { pickBatchTimetable, sharedSlots, termStart } from '@/lib/timetable/batch.mjs';
 import { MAX_SLOTS } from '@/lib/timetable/timetable.mjs';
@@ -59,7 +60,7 @@ export async function PUT(request: NextRequest) {
   const slots = sharedSlots(parsed.data.slots);
   if (!slots.length) return jsonNoStore({ error: 'INVALID_TIMETABLE' }, 400);
   try {
-    await prisma.batchTimetable.upsert({ where: { userId: auth.user.id }, create: { userId: auth.user.id, ...mine, slots }, update: { ...mine, slots } });
+    await studentDb(auth.user.id).batchTimetable.upsert({ where: { userId: auth.user.id }, create: { userId: auth.user.id, ...mine, slots }, update: { ...mine, slots } });
     return jsonNoStore({ sharing: true, batch: mine.batch, classes: slots.length });
   } catch {
     return databaseUnavailable();
@@ -71,7 +72,7 @@ export async function DELETE(request: NextRequest) {
   const auth = await guard(request, { mutate: true, rateLimit: { scope: 'batch-timetable-put', max: 20, windowMs: 60_000 } });
   if (!auth.ok) return auth.response;
   try {
-    await prisma.batchTimetable.deleteMany({ where: { userId: auth.user.id } });
+    await studentDb(auth.user.id).batchTimetable.deleteMany({ where: { userId: auth.user.id } });
     return jsonNoStore({ sharing: false });
   } catch {
     return databaseUnavailable();

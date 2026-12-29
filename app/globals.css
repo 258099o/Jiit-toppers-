@@ -787,6 +787,12 @@ mark,
 .page-head h1 { font-size: clamp(1.9rem, 1.4rem + 2vw, 2.9rem); }
 .page-head p.lead { margin-top: 10px; max-width: 64ch; }
 .page-head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.health-stats { align-items: start; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+@media (max-width: 560px) { .health-table :is(th, td) { padding-inline: 8px; } .health-table code { overflow-wrap: anywhere; } }
+.trail ol { display: flex; flex-wrap: wrap; gap: 0 2px; margin: 0 0 6px; padding: 0; list-style: none; font-size: 0.88rem; }
+.trail li { display: inline-flex; align-items: center; min-height: 32px; color: var(--ink-2); }
+.trail li + li::before { content: '›'; margin: 0 8px; color: var(--accent-text); font-weight: 700; }
+.trail a { padding: 6px 0; color: var(--accent-text); text-underline-offset: 3px; }
 
 /* Place label: where on the semester map this page sits. */
 .eyebrow {
@@ -1298,7 +1304,7 @@ mark,
 .table tbody tr { transition: background var(--dur-fast); }
 .table tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 .table tr:last-child td { border-bottom: 0; }
-.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 @media (max-width: 640px) {
   .table-stack thead { display: none; }
@@ -4034,7 +4040,11 @@ html:not([data-theme='dark'])[data-sky='night'] .page-head .eyebrow { text-shado
 .tb-hello { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; }
 .tb-hello-text { margin: 0; font-size: 1.05rem; padding: 6px 14px; border-radius: var(--r-full); background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--border); }
 .tb { display: grid; gap: 16px; }
-.tb-skeleton { min-height: 60vh; border-radius: var(--r-xl); background: color-mix(in srgb, var(--surface) 70%, transparent); }
+/* Tall enough to fill the first screen, so the cards arriving below it move nothing in view. */
+.tb-waiting { display: grid; gap: 14px; }
+.tb-waiting > :first-child { height: 430px !important; }
+.tb-waiting > :last-child { height: 380px !important; }
+@media (max-width: 820px) { .tb-waiting > :first-child { height: 500px !important; } .tb-waiting > :last-child { height: 700px !important; } }
 .tb-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; padding: 20px 22px; background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: var(--shadow-sm); }
 .tb-date { margin: 0 0 6px; display: flex; align-items: center; gap: 10px; font-size: 0.88rem; }
 .tb-date-chip { padding: 3px 10px; border-radius: var(--r-full); background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
@@ -5572,7 +5582,8 @@ body:not(.lite) :is(.mess-meal, .mess-week-scroll, .cafe-section-card, .cafe-met
 .picker-steps .select, .picker-steps .search, .picker-steps .input { width: 100%; }
 .picker-steps .select:disabled { opacity: 0.65; cursor: not-allowed; }
 .shelf-row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-.shelf-row h2 { flex: none; }
+.shelf-row h3 { flex: none; }
+@media (max-width: 720px) { .file-progress { margin-bottom: 8px; } }
 .shelf-row .chip-group { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; padding: 3px 3px 5px; scrollbar-width: thin; }
 .shelf-row .chip { flex: none; }
 /* Titles between cards sit on the sky, so they carry their own background. */
@@ -5964,6 +5975,28 @@ select.input:not([multiple]), [data-theme='dark'] select.input:not([multiple]) {
 .batch-offer .field, .setup-batch { width: min(100%, 240px); }
 .card > .batch-offer { margin: 0; justify-self: stretch; }
 
+/* ---------- File reader ---------- */
+.reader-page { position: relative; }
+.reader-wait { position: absolute; inset: 40% 16px auto; margin: 0; text-align: center; pointer-events: none; }
+.reader-page .vault-preview { position: relative; height: calc(min(86svh, 900px) - 190px); min-height: 260px; }
+.reader-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; width: 100%; }
+.reader-steps, .reader-tools { display: flex; align-items: center; gap: 10px; }
+.reader-steps .btn, .reader-tools .btn { flex: none; min-height: 44px; }
+.reader-steps [role='status'] { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+.reader-tools { margin-left: auto; }
+.reader-tools .icon-btn { width: 44px; height: 44px; }
+.reader-tools [aria-pressed='true'].icon-btn { color: var(--accent-text); }
+.dialog-head h2 { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .dialog:has(.reader-page) .dialog-head { padding: 14px 16px 10px; }
+  .dialog:has(.reader-page) .dialog-body { padding: 10px 12px; }
+  .dialog:has(.reader-page) .dialog-foot { padding: 10px 14px 14px; }
+  .reader-page .vault-preview { height: calc(92svh - 250px); }
+  .reader-foot { flex-direction: column; align-items: stretch; }
+  .reader-steps { justify-content: space-between; }
+  .reader-tools { margin-left: 0; justify-content: space-between; }
+}
+
 /* ---------- Royal court ----------
    One voice for every section title, solid panels over the moving fort, and brass corners on the main leaves. */
 h2, h3.h4, .h5:is(h2), .tb-card-title, .reactor3d-title, .cuisine-meal-title, .empty .empty-title,
@@ -6011,7 +6044,6 @@ html body .place-kpi, html[data-theme] body:not(.lite) .cal-kpi { background: li
 .place-kpi-val { font-size: 1.4rem; }
 
 /* Room kept for what fills in a moment later, so the page does not jump. */
-.tb-skeleton { min-height: 1000px; }
 .stage-bubble { min-height: 5.4em; }
 @media (max-width: 400px) { .stage-get-app { min-height: 44px; } }
 @media (max-width: 720px) { .stage-bubble { min-height: 7.4em; } }

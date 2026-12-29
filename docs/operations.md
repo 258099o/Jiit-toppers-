@@ -17,9 +17,10 @@ A successful restore check verifies that the archive can be replayed into a clea
 
 1. Download the required backup artifact from the successful `Production Ops (Backup & Health Rollback Check)` workflow run.
 2. Verify the checksum from the same artifact: `sha256sum -c jiit-toppers-<timestamp>.dump.sha256` (adjust the filename if the artifact download tool changes the directory prefix).
-3. Restore into a new, empty PostgreSQL database first: `pg_restore --exit-on-error --no-owner --no-privileges --dbname="$RESTORE_DATABASE_URL" jiit-toppers-<timestamp>.dump`.
-4. Verify application-critical tables and row counts before changing any production connection string.
-5. Never restore over production as the first recovery test.
+3. On a new server, create the role the row rules name: `CREATE ROLE jt_student NOLOGIN NOINHERIT;`. After step 4, run `prisma/migrations/20261229000300_student_rows/migration.sql` again; it is safe to repeat and puts back the permissions a dump leaves out.
+4. Restore into a new, empty PostgreSQL database first: `pg_restore --exit-on-error --no-owner --no-privileges --dbname="$RESTORE_DATABASE_URL" jiit-toppers-<timestamp>.dump`.
+5. Verify application-critical tables and row counts before changing any production connection string.
+6. Never restore over production as the first recovery test.
 
 ## Vercel deployment health
 
@@ -51,11 +52,11 @@ Merging to `main` does not change the live site. The Vercel project is not conne
 
 Connecting the repository under the Vercel project's Git settings makes step 3 automatic. Migrations stay a separate step.
 
-On 2026-12-28 production had every migration up to `20261228000300_vault_subject_opens`. `20261229000100_contributor_role` came later. It adds one value to the role list; until it is applied, giving someone the Contributor role fails and everything else works.
+`20261229000300_student_rows` creates the role `jt_student` and `20261229000400_subject_notices` adds one column. Apply both before deploying the code that came with them: without the first, every signed-in page fails, and `/api/health` says `migration_required`. The deployment before them keeps working with both applied.
 
-The production connection role was `neondb_owner` with `BYPASSRLS = true`; RLS therefore does not constrain queries made through the current Prisma connection. The Neon Data API was disabled and no table privileges were granted to PostgreSQL PUBLIC. Do not add `FORCE ROW LEVEL SECURITY` or switch Prisma to a non-owner role without first designing and testing explicit server-side access policies and request-scoped user context on a disposable branch. Current API authorization and ownership checks remain essential.
+The site connects as `neondb_owner`, which has `BYPASSRLS`. Private records are read as `jt_student` instead; see `docs/security-posture.md`. Do not add `FORCE ROW LEVEL SECURITY`: the owner role is what runs moderation, sharing and admin work.
 
-Before a production schema release: take and restore-verify a backup, review the pending migration SQL, run `prisma migrate deploy` during an approved maintenance/release window, verify the migration ledger and table flags, then promote the matching application build. This work session did not modify the production database.
+Before a production schema release: take and restore-verify a backup, review the pending migration SQL, run `prisma migrate deploy` during an approved maintenance/release window, verify the migration ledger and table flags, then promote the matching application build.
 
 ## Authentication posture
 

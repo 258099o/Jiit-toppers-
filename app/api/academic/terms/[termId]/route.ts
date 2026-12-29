@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { asStudent, studentDb } from '@/lib/db/as-student';
 import { guard } from '@/lib/http/api';
 
 export const runtime = 'nodejs';
@@ -15,17 +15,17 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const { termId } = await params;
 
   try {
-    const term = await prisma.academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
+    const term = await studentDb(auth.user.id).academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
 
     // Never delete database metadata while a future private object still needs storage cleanup.
-    const storedImport = await prisma.academicImport.findFirst({
+    const storedImport = await studentDb(auth.user.id).academicImport.findFirst({
       where: { userId: auth.user.id, termId, storageKey: { not: null } },
       select: { id: true },
     });
     if (storedImport) return jsonNoStore({ error: 'STORAGE_CLEANUP_REQUIRED' }, 409);
 
-    await prisma.$transaction(async tx => {
+    await asStudent(auth.user.id, async tx => {
       await tx.academicImport.deleteMany({ where: { userId: auth.user.id, termId } });
       await tx.academicTerm.delete({ where: { id: termId, userId: auth.user.id } });
     });

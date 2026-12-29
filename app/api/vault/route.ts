@@ -1,11 +1,11 @@
 import { after, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { guard, jsonNoStore, trackApiTiming } from '@/lib/http/api';
-import { prisma } from '@/lib/prisma';
+import { studentDb } from '@/lib/db/as-student';
 import { refreshStaleFolder } from '@/lib/server/vault-drive';
 import { loadVaultIndex } from '@/lib/server/vault-index';
 import { BRANCH_CODES } from '@/lib/study/branches.mjs';
-import { VAULT_KINDS } from '@/lib/vault/classify.mjs';
+import { VAULT_EXAMS, VAULT_KINDS } from '@/lib/vault/classify.mjs';
 import { SORTS, queryVault, recommend } from '@/lib/vault/query.mjs';
 
 export const runtime = 'nodejs';
@@ -21,6 +21,7 @@ const schema = z.object({
   subject: z.string().regex(/^[a-z0-9-]{1,80}$/).optional(),
   kind: z.enum(VAULT_KINDS as unknown as [string, ...string[]]).optional(),
   year: z.coerce.number().int().min(2000).max(2039).optional(),
+  exam: z.enum(VAULT_EXAMS as unknown as [string, ...string[]]).optional(),
   sort: z.enum(SORTS as unknown as [string, ...string[]]).optional(),
   page: z.coerce.number().int().min(1).max(1000).optional(),
   ids: idList.optional(),
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
     const suggested = suggest ? recommend(index.items, { semester: params.semester ?? auth.user.currentSemester, branch: params.branch ?? auth.user.branch?.code, opened }) : [];
     const shown = [...result.items, ...suggested].map(item => item.id);
     const voted = shown.length
-      ? await prisma.vaultVote.findMany({ where: { userId: auth.user.id, itemId: { in: shown } }, select: { itemId: true } }).catch(() => [])
+      ? await studentDb(auth.user.id).vaultVote.findMany({ where: { userId: auth.user.id, itemId: { in: shown } }, select: { itemId: true } }).catch(() => [])
       : [];
     after(() => refreshStaleFolder().catch(() => undefined));
     return jsonNoStore({ ...result, suggested, voted: voted.map(vote => vote.itemId), complete: index.complete, libraryTotal: index.items.length });

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { studentDb } from '@/lib/db/as-student';
 import { guard } from '@/lib/http/api';
 
 export const runtime = 'nodejs';
@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   try {
-    const terms = await prisma.academicTerm.findMany({
+    const terms = await studentDb(auth.user.id).academicTerm.findMany({
       where: { userId: auth.user.id },
       orderBy: [{ academicYear: 'desc' }, { semesterNumber: 'desc' }],
       select: {

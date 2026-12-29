@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { isAuthCookie } from '@/lib/auth/identity';
 import { getNeonAuth } from '@/lib/auth/neon';
+import { eventBySlug } from '@/lib/calendar/events.mjs';
 import { getOrCreateRequestId } from '@/lib/observability/telemetry.mjs';
 import { canonicalRedirect } from '@/lib/site/canonical-host.mjs';
 import { SITE_URL } from '@/lib/site/seo';
@@ -25,11 +26,24 @@ const SESSION_PREFIXES = [
 const refreshesSession = (path: string) =>
   SESSION_EXACT.has(path) || SESSION_PREFIXES.some(prefix => path === prefix || path.startsWith(`${prefix}/`));
 
+function decodes(path: string) {
+  try { decodeURIComponent(path); return true; } catch { return false; }
+}
+
 let neonMiddleware: ((request: NextRequest) => Promise<Response>) | null = null;
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const requestId = getOrCreateRequestId(request.headers);
+
+  // An address with a broken %-code cannot be decoded by any page or route, and would crash it.
+  if (!decodes(pathname)) {
+    const missing = pathname.startsWith('/api/')
+      ? NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 })
+      : NextResponse.rewrite(new URL('/address-not-found', request.url), { status: 404 });
+    missing.headers.set('x-request-id', requestId);
+    return missing;
+  }
 
   if (request.method === 'GET' || request.method === 'HEAD') {
     const target = canonicalRedirect({ host: request.headers.get('host'), env: process.env.VERCEL_ENV, siteUrl: SITE_URL, path: pathname, search });
@@ -52,7 +66,11 @@ export async function proxy(request: NextRequest) {
   const hasSessionCookie = request.cookies.getAll().some(cookie => isAuthCookie(cookie.name));
 
   if (!refreshesSession(pathname) || (!alwaysCheckAuth && !hasSessionCookie)) {
-    const res = NextResponse.next({ request: { headers: forwardedHeaders } });
+    // The page starts streaming before it can say an event does not exist, so the 404 is set here.
+    const slug = /^\/events\/([^/]+)\/?$/.exec(pathname)?.[1];
+    const res = slug && !eventBySlug(slug)
+      ? NextResponse.rewrite(request.nextUrl, { status: 404, request: { headers: forwardedHeaders } })
+      : NextResponse.next({ request: { headers: forwardedHeaders } });
     res.headers.set('x-request-id', requestId);
     return res;
   }

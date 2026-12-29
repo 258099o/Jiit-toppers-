@@ -141,9 +141,13 @@ function BrowserButton({ next, authOrigins, googleClientId }: { next: string; au
         <div className="notice notice-warning" role="alert">
           <WifiOff size={16} aria-hidden="true" />
           <div>
-            <strong>Your network is blocking Google sign-in.</strong>
-            <p className="small">Some networks, including Jio, can&apos;t reach the service that completes Google sign-in. Use the email code below instead; it works everywhere and signs you into the same account. Or switch to another Wi-Fi or mobile data.</p>
-            <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => void startRedirect(true)}>Try Google anyway</button>
+            {/* Short, because it takes the button's place while someone may be reaching for the form below. */}
+            <strong>Your network blocks Google sign-in. Use the email code below.</strong>
+            <details>
+              <summary className="small">Why, and what else you can do</summary>
+              <p className="small">Some networks, including Jio, can&apos;t reach the service that completes Google sign-in. The email code works everywhere and signs you into the same account. Another Wi-Fi or mobile network also works.</p>
+              <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => void startRedirect(true)}>Try Google anyway</button>
+            </details>
           </div>
         </div>
       )}

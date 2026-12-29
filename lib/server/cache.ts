@@ -3,6 +3,7 @@ import 'server-only';
 import { fixedWindowCount, fixedWindowReset } from '@/lib/server/fixed-window-result.mjs';
 import { idempotencyClaimDeleteScript, idempotencyClaimSetScript } from '@/lib/server/idempotency-redis.mjs';
 import { getCircuitBreaker } from '@/lib/http/circuit-breaker.mjs';
+import { recordCacheRead } from '@/lib/observability/telemetry.mjs';
 import { createCircuitProtectedFetch } from '@/lib/server/circuit-protected-fetch.mjs';
 
 const redisCircuit = getCircuitBreaker('upstash-redis', { failureThreshold: 5, cooldownMs: 10_000 });
@@ -103,6 +104,12 @@ function pruneMemoryCache(now = Date.now()) {
 
 /** Reads a JSON value from Redis (when configured) with in-memory fallback. */
 export async function cacheGetJson<T>(key: string): Promise<T | null> {
+  const value = await readCache<T>(key);
+  recordCacheRead(value !== null);
+  return value;
+}
+
+async function readCache<T>(key: string): Promise<T | null> {
   const now = Date.now();
   if (redisConfig()) {
     const raw = await redisCommand<string | null>(['GET', key]);

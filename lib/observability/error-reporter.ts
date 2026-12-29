@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { logStructured } from './telemetry.mjs';
+import { logStructured, recordFailure } from './telemetry.mjs';
 
 export interface ServerErrorReport {
   source: string;
@@ -28,6 +28,7 @@ function errorMessage(error: unknown): { name: string; message: string; stack?: 
  * forwards non-PII diagnostic metadata without blocking or throwing.
  */
 export async function reportServerError(report: ServerErrorReport): Promise<void> {
+  recordFailure();
   const details = errorMessage(report.error);
   logStructured({
     level: 'error',
