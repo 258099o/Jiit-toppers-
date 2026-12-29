@@ -6,14 +6,17 @@ import {
   AlertTriangle,
   ArrowRight,
   Bell,
+  BookOpen,
   BriefcaseBusiness,
   CalendarClock,
   GraduationCap,
+  LibraryBig,
   ListTodo,
   Megaphone,
   MessagesSquare,
   Sparkles,
 } from 'lucide-react';
+import { QuickSetup } from '@/components/dashboard/quick-setup';
 import { CustomizeDashboard, type WidgetMeta } from '@/components/dashboard/customize-dashboard';
 import { LocalExamsWidget, LocalTasksWidget } from '@/components/dashboard/local-widgets';
 import { ViewerGate } from '@/components/shell/viewer-gate';
@@ -30,6 +33,9 @@ import { Reveal } from '@/components/ui/motion';
 import { getViewer } from '@/lib/auth/viewer';
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
 import { loadAcademicSummary } from '@/lib/server/academics';
+import { loadVaultIndex } from '@/lib/server/vault-index';
+import { VAULT_KIND_LABEL } from '@/lib/vault/classify.mjs';
+import { findSubjects, newFiles, recommend, subjectCards } from '@/lib/vault/query.mjs';
 import { quickActions } from '@/lib/site/nav';
 import { DASHBOARD_WIDGETS } from '@/lib/validation/platform.mjs';
 
@@ -41,6 +47,8 @@ type WidgetId = (typeof DASHBOARD_WIDGETS)[number];
 const WIDGETS: (WidgetMeta & { id: WidgetId })[] = [
   { id: 'academics', label: 'Academic snapshot', description: 'CGPA, latest SGPA and trend' },
   { id: 'attendance', label: 'Attendance risk', description: 'Subjects below the 75% target' },
+  { id: 'subjects', label: 'My subjects', description: 'This semester’s subjects, one tap from their files' },
+  { id: 'files', label: 'Study files', description: 'New files for your semester, or suggestions' },
   { id: 'exams', label: 'Upcoming exams', description: 'Countdowns from your exam planner' },
   { id: 'tasks', label: 'Study tasks', description: 'Progress on your revision plan' },
   { id: 'applications', label: 'Applications', description: 'Your placement pipeline' },
@@ -87,6 +95,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       safe(() => prisma.announcement.findMany({ where: { status: 'PUBLISHED' }, orderBy: { publishedAt: 'desc' }, take: 3, select: { id: true, title: true, publishedAt: true, trust: true } }), []),
     ])
     : [null, null, [], null, [], 0, await safe(() => prisma.announcement.findMany({ where: { status: 'PUBLISHED' }, orderBy: { publishedAt: 'desc' }, take: 3, select: { id: true, title: true, publishedAt: true, trust: true } }), [])];
+
+  const semester = user?.currentSemester ?? null;
+  const branch = user?.branch?.code ?? null;
+  const vault = semester ? await safe(async () => (await loadVaultIndex()).items, []) : [];
+  const subjects = findSubjects(subjectCards(vault), { semester, branch });
+  const fresh = semester ? newFiles(vault, { semester, branch }) : [];
+  const files = fresh.length ? fresh : recommend(vault, { semester, branch, limit: 5 });
 
   const saved = (preference?.dashboardWidgets ?? []).filter((id): id is WidgetId => (DASHBOARD_WIDGETS as readonly string[]).includes(id));
   const SIGNED_OUT_LAYOUT: WidgetId[] = ['exams', 'tasks', 'announcements', 'quick-links'];
@@ -136,6 +151,37 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               ) : <p className="small" style={{ flex: 1 }}><strong className="text-success">All subjects on track.</strong> <span className="muted">Every subject with a snapshot meets its target.</span></p>}
             </div>
           )} />
+        </Widget>
+      ),
+    },
+    subjects: {
+      span: 'w-6',
+      node: (
+        <Widget title="My subjects" icon={<LibraryBig size={18} />} href="/vault" cta="Open Study Vault">
+          {!user ? <SignedOutHint /> : !semester ? <NeedsSemester /> : subjects.length ? (
+            <div className="row" style={{ gap: 8 }}>
+              {subjects.slice(0, 12).map(subject => <Link key={subject.slug} href={`/vault/subject/${subject.slug}`} className="chip">{subject.name}</Link>)}
+            </div>
+          ) : <p className="muted small">Nobody has added files for semester {semester} yet. <Link href="/vault?tab=submit">Share the first one</Link></p>}
+        </Widget>
+      ),
+    },
+    files: {
+      span: 'w-6',
+      node: (
+        <Widget title={fresh.length ? 'New study files' : 'Study files for you'} icon={<BookOpen size={18} />} href="/vault?tab=library" cta="All files">
+          {!user ? <SignedOutHint /> : !semester ? <NeedsSemester /> : files.length ? (
+            <ul className="list">
+              {files.slice(0, 5).map(file => (
+                <li key={file.id} className="list-item">
+                  <div className="list-item-body">
+                    <a href={file.href} target="_blank" rel="noopener noreferrer" className="list-item-title truncate" style={{ display: 'block' }}>{file.title}</a>
+                    <div className="list-item-meta truncate">{VAULT_KIND_LABEL[file.kind]}, {file.subject}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="muted small">Nothing for semester {semester} yet. New files show here as they are added.</p>}
         </Widget>
       ),
     },
@@ -238,14 +284,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {!user && <ViewerGate viewer={viewer} next="/dashboard" feature="dashboard widgets" />}
 
-      {user && (!user.branch || !user.currentSemester) && (
-        <div className="notice" role="status">
-          <div className="row" style={{ justifyContent: 'space-between', gap: 12, width: '100%' }}>
-            <p className="small" style={{ margin: 0 }}><strong>Add your branch and semester</strong> so Study Vault, Exams and Topper open on your own subjects.</p>
-            <Link href="/account" className="btn btn-soft btn-sm">Add them</Link>
-          </div>
-        </div>
-      )}
+      {user && (!branch || !semester || !user.campus) && <QuickSetup initial={{ campus: user.campus?.code ?? '', branch: branch ?? '', semester: semester ? String(semester) : '', year: user.admissionYear ? String(user.admissionYear) : '' }} />}
 
       {user && classroomConfig() && <ClassroomPanel notice={classroom} compact />}
 
@@ -268,6 +307,10 @@ function Widget({ title, icon, href, cta, children }: { title: string; icon: Rea
       {children}
     </section>
   );
+}
+
+function NeedsSemester() {
+  return <p className="muted small"><Link href="/account">Add your semester</Link> to fill this in.</p>;
 }
 
 function SignedOutHint() {

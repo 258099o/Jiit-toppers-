@@ -11,7 +11,7 @@ Configure these repository Actions secrets:
 
 The workflow runs a compressed custom-format `pg_dump`, checks the archive with `pg_restore --list`, restores it into a disposable PostgreSQL 17 database, and uploads the dump plus SHA-256 checksum as a private Actions artifact with 14-day retention.
 
-A successful restore check verifies that the archive can be replayed into a clean PostgreSQL instance. It does not replace Neon point-in-time recovery, off-site retention, or a periodic application-level recovery drill. Keep Neon PITR enabled and choose a retention period appropriate to the data and account plan.
+A successful restore check verifies that the archive can be replayed into a clean PostgreSQL instance. It does not replace Neon point-in-time recovery, off-site retention, or a periodic application-level recovery drill. Keep Neon PITR enabled and choose a retention period appropriate to the data and account plan. On 2026-12-28 the project kept 6 hours of history, and Neon refused a snapshot schedule for it, so this workflow is the only daily backup.
 
 ### Manual restore
 
@@ -39,17 +39,19 @@ A whole hostel can share one address, so:
 
 A refused request gets status 429, a `Retry-After` header, and `{ "error": "RATE_LIMITED", "message": "…" }`. Show `message`: `messageFor` and `rateLimitText` do this.
 
-## Production schema release gate
+## Releasing
 
-A read-only Neon inspection on 2026-12-25 found the production migration ledger currently ends at `20261226000200_teacher_cabin_credit`. The following repository migrations were not recorded as applied at that inspection:
+Merging to `main` does not change the live site. The Vercel project is not connected to the GitHub repository, so each release is deployed by hand:
 
-- `20261225000200_complete_rls`
-- `20261225000300_resource_idempotency`
-- `20261226000300_teacher_cabin_rls`
-- `20261227000100_rls_remaining_tables`
-- `20261227000200_resource_idempotency` (compatibility no-op)
+1. CI is green on `main`, browser journeys included.
+2. If `prisma/migrations` has a folder that production lacks, take a Neon snapshot and run `npx prisma migrate deploy` with the direct production connection string. The free plan keeps one manual snapshot.
+3. From a clean checkout of `main` linked to the `jiit-toppers` Vercel project, run `vercel deploy --prod`.
+4. Open `/api/health` (expect `"status":"ok"`), then a page the release changed.
+5. If something is wrong, `vercel rollback` returns to the previous deployment.
 
-The live `ResourceSubmission` table did not yet contain `idempotencyKey` or `requestHash`. Do not promote a build that depends on those columns until the migrations are applied and verified. The live `UserSyncItem`, `RoomShare`, and `TeacherCabin` tables also did not have RLS enabled at that inspection.
+Connecting the repository under the Vercel project's Git settings makes step 3 automatic. Migrations stay a separate step.
+
+On 2026-12-28 production had every migration up to `20261228000300_vault_subject_opens`. `20261229000100_contributor_role` came later. It adds one value to the role list; until it is applied, giving someone the Contributor role fails and everything else works.
 
 The production connection role was `neondb_owner` with `BYPASSRLS = true`; RLS therefore does not constrain queries made through the current Prisma connection. The Neon Data API was disabled and no table privileges were granted to PostgreSQL PUBLIC. Do not add `FORCE ROW LEVEL SECURITY` or switch Prisma to a non-owner role without first designing and testing explicit server-side access policies and request-scoped user context on a disposable branch. Current API authorization and ownership checks remain essential.
 

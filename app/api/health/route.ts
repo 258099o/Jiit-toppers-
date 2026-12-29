@@ -47,6 +47,13 @@ export async function GET() {
           WHERE schemaname = current_schema()
             AND tablename = 'ResourceSubmission'
             AND indexname = 'ResourceSubmission_uploaderId_idempotencyKey_key'
+        )
+        -- Newer features each depend on a table of their own.
+        AND (
+          SELECT COUNT(*) = 5
+          FROM information_schema.tables
+          WHERE table_schema = current_schema()
+            AND table_name IN ('IdempotencyRecord', 'DriveAccount', 'DriveFile', 'VaultVote', 'VaultSubjectOpen')
         ) AS ready
     `;
     const schemaReady = schemaRows[0]?.ready === true;

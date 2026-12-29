@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ResourceStatus, ResourceType } from '@prisma/client';
 import { z } from 'zod';
-import { isModerator } from '@/lib/auth/current-user';
+import { isModerator, isTrustedContributor } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { prisma } from '@/lib/prisma';
 import { parseResourcesPagination } from '@/lib/resources/pagination.mjs';
 import { hashResourceSubmission, isGoogleDriveUrl, isPrismaUniqueConstraintError, isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
 import { guard } from '@/lib/http/api';
 import { tooManyRequests } from '@/lib/server/ip-throttle';
+import { clearVaultIndex } from '@/lib/server/vault-index';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -113,6 +114,7 @@ export async function POST(request: NextRequest) {
   const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
   if (!isValidIdempotencyKey(idempotencyKey, 80)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
   const requestHash = hashResourceSubmission(parsed.data);
+  const listed = isTrustedContributor(appUser.user);
 
   try {
     const result = await prisma.$transaction(async tx => {
@@ -148,7 +150,8 @@ export async function POST(request: NextRequest) {
         data: parsed.data.links.map(link => ({
           title: link.title,
           type: parsed.data.category,
-          status: ResourceStatus.PENDING,
+          status: listed ? ResourceStatus.APPROVED : ResourceStatus.PENDING,
+          ...(listed && { reviewerId: appUser.user.id, reviewedAt: new Date() }),
           submissionId: group.id,
           uploaderId: appUser.user.id,
           sourceUrl: link.url,
@@ -164,8 +167,9 @@ export async function POST(request: NextRequest) {
 
     if (result.kind === 'conflict') return json({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
     if (result.kind === 'limited') return tooManyRequests(15 * 60, { message: 'You have submitted several groups just now. Please wait up to 15 minutes before submitting more.' });
-    if (result.kind === 'replay') return json({ submission: result.submission, message: 'This submission was already received.' }, 200);
-    return json({ submission: result.submission, message: 'Google Drive links submitted for admin review.' }, 201);
+    if (result.kind === 'replay') return json({ submission: result.submission, listed, message: 'This submission was already received.' }, 200);
+    if (listed) clearVaultIndex();
+    return json({ submission: result.submission, listed }, 201);
   } catch (error) {
     // A concurrent retry may still hit the database unique index (for example,
     // during rolling deployments where an older worker does not take our lock).

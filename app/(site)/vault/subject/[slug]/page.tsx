@@ -3,14 +3,16 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, MessagesSquare, Upload } from 'lucide-react';
 import { ViewerGate } from '@/components/shell/viewer-gate';
-import { PageHeader } from '@/components/ui/display';
+import { PageHeader, formatDate, timeAgo } from '@/components/ui/display';
 import { SubjectFiles } from '@/components/vault/subject-files';
 import { getViewer } from '@/lib/auth/viewer';
+import { listDiscussions } from '@/lib/server/community';
+import { loadPublishedExams } from '@/lib/server/exams';
 import { prisma } from '@/lib/prisma';
 import { loadVaultIndex } from '@/lib/server/vault-index';
 import { pageMetadata } from '@/lib/site/seo';
 import { branchByCode } from '@/lib/study/branches.mjs';
-import { subjectShelf } from '@/lib/vault/query.mjs';
+import { isExamFor, subjectShelf, subjectTag } from '@/lib/vault/query.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,6 +48,13 @@ export default async function SubjectPage({ params }: Props) {
   }
   const ids = shelf.groups.flatMap(group => group.items.map(item => item.id));
   const voted = user ? await prisma.vaultVote.findMany({ where: { userId: user.id, itemId: { in: ids } }, select: { itemId: true } }).then(rows => rows.map(row => row.itemId)).catch(() => []) : [];
+  const tag = subjectTag(slug);
+  const ask = `/community/new?tag=${encodeURIComponent(tag)}`;
+  const [allExams, threads] = await Promise.all([
+    loadPublishedExams(),
+    listDiscussions({ tag, sort: 'active', page: 1, includeHidden: false }),
+  ]);
+  const exams = (allExams ?? []).filter(exam => isExamFor(exam.subjectLabel, shelf));
   const facts = [
     shelf.code,
     shelf.semesters.length ? `Semester ${shelf.semesters.join(', ')}` : null,
@@ -55,8 +64,40 @@ export default async function SubjectPage({ params }: Props) {
 
   return (
     <div className="container stack stack-lg">
-      <PageHeader title={shelf.name} lead={facts.join(', ')} actions={<>{back}<Link href="/vault?tab=submit" className="btn btn-secondary btn-sm"><Upload size={15} aria-hidden="true" /> Share a file</Link><Link href="/community" className="btn btn-secondary btn-sm"><MessagesSquare size={15} aria-hidden="true" /> Ask a question</Link></>} />
+      <PageHeader title={shelf.name} lead={facts.join(', ')} actions={<>{back}<Link href="/vault?tab=submit" className="btn btn-secondary btn-sm"><Upload size={15} aria-hidden="true" /> Share a file</Link><Link href={user ? ask : `/sign-in?next=${encodeURIComponent(ask)}`} className="btn btn-secondary btn-sm"><MessagesSquare size={15} aria-hidden="true" /> Ask a question</Link></>} />
+      {exams.length > 0 && (
+        <section className="card stack stack-sm" aria-labelledby="subject-exams">
+          <h2 className="h4" id="subject-exams">Coming exams</h2>
+          <ul className="list">
+            {exams.map(exam => (
+              <li key={exam.id} className="list-item">
+                <div className="list-item-body">
+                  <div className="list-item-title">{exam.title}</div>
+                  <div className="list-item-meta">{formatDate(exam.startsAt, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{exam.room && `, ${exam.room}`}</div>
+                  {exam.syllabus && <p className="small" style={{ whiteSpace: 'pre-line', margin: '6px 0 0' }}>{exam.syllabus}</p>}
+                  {exam.sourceUrl && <a className="small" href={exam.sourceUrl} target="_blank" rel="noopener noreferrer">See the notice</a>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <SubjectFiles key={slug} shelf={shelf} voted={voted} canVote={Boolean(user)} />
+      {threads && threads.items.length > 0 && (
+        <section className="card stack stack-sm" aria-labelledby="subject-threads">
+          <div className="widget-head"><h2 id="subject-threads">Questions from students</h2><Link href={`/community?tag=${encodeURIComponent(tag)}`} className="small">See all {threads.total}</Link></div>
+          <ul className="list">
+            {threads.items.slice(0, 5).map(thread => (
+              <li key={thread.id} className="list-item">
+                <div className="list-item-body">
+                  <Link href={`/community/${thread.id}`} className="list-item-title">{thread.title}</Link>
+                  <div className="list-item-meta">{thread._count.replies} {thread._count.replies === 1 ? 'reply' : 'replies'}, active {timeAgo(thread.lastActivityAt)}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

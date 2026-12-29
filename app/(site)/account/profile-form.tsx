@@ -5,9 +5,11 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/interactive';
 import { useToast } from '@/components/ui/toast';
 import { fieldErrorsFor, messageFor, request } from '@/lib/client/request';
+import { useLocalStorageState } from '@/lib/use-local-storage';
 import { BRANCHES } from '@/lib/study/branches.mjs';
+import { CAMPUSES, CAMPUS_STORAGE_KEY } from '@/lib/study/campuses.mjs';
 
-type Profile = { name: string | null; bio: string | null; admissionYear: number | null; currentSemester: number | null; branchCode: string | null };
+type Profile = { name: string | null; bio: string | null; admissionYear: number | null; currentSemester: number | null; branchCode: string | null; campusCode: string | null };
 
 /** Edits the fields other students can see (name, bio, batch) and the branch and semester used to tailor the site. */
 export function ProfileForm({ initial }: { initial: Profile }) {
@@ -18,6 +20,9 @@ export function ProfileForm({ initial }: { initial: Profile }) {
   const [year, setYear] = useState(initial.admissionYear ? String(initial.admissionYear) : '');
   const [semester, setSemester] = useState(initial.currentSemester ? String(initial.currentSemester) : '');
   const [branch, setBranch] = useState(initial.branchCode ?? '');
+  const [campus, setCampus] = useState(initial.campusCode ?? '');
+  // Rooms and Today open on this campus.
+  const [, rememberCampus] = useLocalStorageState<string>(CAMPUS_STORAGE_KEY, '62');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -35,6 +40,7 @@ export function ProfileForm({ initial }: { initial: Profile }) {
         admissionYear: year ? Number(year) : null,
         currentSemester: semester ? Number(semester) : null,
         branchCode: branch || null,
+        campusCode: campus || null,
       },
     });
     setBusy(false);
@@ -43,6 +49,7 @@ export function ProfileForm({ initial }: { initial: Profile }) {
       setFieldErrors(fieldErrorsFor(result));
       return;
     }
+    if (campus) rememberCampus(campus);
     toast.success('Profile saved');
     router.refresh();
   }
@@ -74,6 +81,14 @@ export function ProfileForm({ initial }: { initial: Profile }) {
             {BRANCHES.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
           </select>
           <span className="field-help">Shows your branch&apos;s subjects first.</span>
+        </label>
+        <label className="field">
+          <span>Campus</span>
+          <select className="input" value={campus} onChange={e => setCampus(e.target.value)}>
+            <option value="">Not set</option>
+            {CAMPUSES.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
+          </select>
+          <span className="field-help">Free rooms and the mess menu open on this campus.</span>
         </label>
       </div>
       <label className="field">
