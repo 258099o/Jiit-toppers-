@@ -316,7 +316,7 @@ export async function createFortWorld(
     for (let k = 0; k < 10; k += 1) {
       if (k % 2) continue;
       const a = (k / 10) * Math.PI * 2;
-      box(M.stone, x + Math.cos(a) * 1.5 * s, y + 3.25 * s, z + Math.sin(a) * 1.5 * s, 0.62 * s, 0.55 * s, 0.36 * s, -a);
+      box(M.stone, x + Math.cos(a) * 1.5 * s, y + 2.95 * s, z + Math.sin(a) * 1.5 * s, 0.62 * s, 0.55 * s, 0.36 * s, -a);
     }
   }
 
@@ -558,11 +558,11 @@ export async function createFortWorld(
     world.add(mesh);
 
     if (rich) {
-      const loch = new THREE.Mesh(new THREE.CircleGeometry(1, 48), movingWater(stdMat({ color: '#2c4552', roughness: 0.1, metalness: 0.1 }), air, 9));
+      const loch = new THREE.Mesh(new THREE.CircleGeometry(1, 48), movingWater(stdMat({ color: '#1d3038', roughness: 0.1, metalness: 0.1, envMapIntensity: 0.8 }), air, 9));
       loch.rotation.x = -Math.PI / 2;
       loch.position.set(LOCH.x, LOCH.level, LOCH.z);
       // Out to where the bank is well above the water, whichever way the shore wanders.
-      loch.scale.set(LOCH.rx * 1.4, LOCH.rz * 1.4, 1);
+      loch.scale.set(LOCH.rx * 1.35, LOCH.rz * 1.35, 1);
       loch.name = 'loch';
       world.add(loch);
     }
@@ -1230,7 +1230,10 @@ export async function createFortWorld(
   ], air);
   own(smoke.texture);
   world.add(smoke.mesh);
-  const shafts = buildSunShafts([
+  const shafts = buildSunShafts(rich ? [
+    // Long beams above the roofs and past the towers: a low sun would lay short ones along the street, out of sight.
+    [-12, 15, 46, 11, 130], [12, 21, 40, 8, 120], [-34, 10, 74, 13, 130], [30, 12, 66, 9, 120], [-16, TOP + 5, 16, 8, 80], [18, TOP + 7, -6, 7, 80],
+  ] : [
     [-18, TOP, 18, 7, 30], [5, TOP, 9, 8, 34], [20, TOP, -4, 6, 28], [-31, TOP, -12, 7, 30], [-40, 0, 62, 9, 36], [31, 0, 66, 8, 34],
   ]);
   world.add(shafts.mesh);
@@ -1435,7 +1438,7 @@ export async function createFortWorld(
     smoke.material.uniforms.uDay.value = day;
     const shining = shaftStrength(elevation) * wx.shafts;
     shafts.mesh.visible = shining > 0.01;
-    shafts.material.uniforms.uStrength.value = 0.2 * shining;
+    shafts.material.uniforms.uStrength.value = (rich ? 0.3 : 0.2) * shining;
     shafts.material.uniforms.uSun.value.copy(sunVec);
     shafts.material.uniforms.uColor.value.copy(sunHaloMat.uniforms.uColor.value as THREE.Color);
     if (rain) {

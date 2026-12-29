@@ -417,13 +417,17 @@ export function createTriplanar(air: AirUniforms, rich = false) {
         'varying vec3 vTriPos; varying vec3 vTriNormal;',
         ...(slopes ? ['uniform sampler2D slopeMap;'] : []),
       ]);
-      /** One side's share of the picture, and of the relief: u and v are where the picture's axes point in the world. */
-      const side = (axis: 'x' | 'y' | 'z', picture: string, flat: (v: string) => string, u: string, v: string) => [
+      /**
+       * One side's share of the picture, and of the relief: u and v are where the picture's axes point in the world.
+       * Inside a branch the sharpness of a read is only sure away from the branch's edge, and there the share has
+       * faded to nothing. (textureGrad would be sure everywhere, but doubled the cost of a frame.)
+       */
+      const side = (axis: 'x' | 'y' | 'z', picture: string, at: string, u: string, v: string) => [
         `if (triW.${axis} > 0.0) {`,
-        `  vec2 at = ${flat('triUv')}; vec2 dx = ${flat('triDx')}; vec2 dy = ${flat('triDy')};`,
-        `  tri += textureGrad(${picture}, at, dx, dy) * triW.${axis};`,
+        `  vec2 at = ${at};`,
+        `  tri += texture2D(${picture}, at) * triW.${axis};`,
         ...(slopes && !(top && axis === 'y') ? [
-          `  vec2 falls = textureGrad(slopeMap, at, dx, dy).rg * 2.0 - ${f1(256 / 255)};`,
+          `  vec2 falls = texture2D(slopeMap, at).rg * 2.0 - ${f1(256 / 255)};`,
           `  bump += (falls.x * ${u} + falls.y * ${v}) * triW.${axis};`,
         ] : []),
         '}',
@@ -435,11 +439,10 @@ export function createTriplanar(air: AirUniforms, rich = false) {
         'triW /= (triW.x + triW.y + triW.z);',
         `vec3 triUv = vTriPos * ${f1(1 / metresPerTile)};`,
         ...(rich ? [
-          'vec3 triDx = dFdx(triUv); vec3 triDy = dFdy(triUv);',
           'vec4 tri = vec4(0.0); vec3 bump = vec3(0.0);',
-          ...side('x', 'map', v => `vec2(${v}.z, -${v}.y)`, 'vec3(0.0, 0.0, 1.0)', 'vec3(0.0, -1.0, 0.0)'),
-          ...side('y', 'topMap', v => `${v}.xz`, 'vec3(1.0, 0.0, 0.0)', 'vec3(0.0, 0.0, 1.0)'),
-          ...side('z', 'map', v => `vec2(${v}.x, -${v}.y)`, 'vec3(1.0, 0.0, 0.0)', 'vec3(0.0, -1.0, 0.0)'),
+          ...side('x', 'map', 'vec2(triUv.z, -triUv.y)', 'vec3(0.0, 0.0, 1.0)', 'vec3(0.0, -1.0, 0.0)'),
+          ...side('y', 'topMap', 'triUv.xz', 'vec3(1.0, 0.0, 0.0)', 'vec3(0.0, 0.0, 1.0)'),
+          ...side('z', 'map', 'vec2(triUv.x, -triUv.y)', 'vec3(1.0, 0.0, 0.0)', 'vec3(0.0, -1.0, 0.0)'),
         ] : ['vec4 tri = texture2D(map, vec2(triUv.z, -triUv.y)) * triW.x + texture2D(topMap, triUv.xz) * triW.y + texture2D(map, vec2(triUv.x, -triUv.y)) * triW.z;']),
         'diffuseColor.rgb *= tri.rgb;',
         // Weathering: broad lighter and darker areas, larger than the picture's own tile, so walls do not look papered.

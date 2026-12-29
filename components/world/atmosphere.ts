@@ -154,30 +154,31 @@ export function fallingRain(rain: THREE.LineSegments, air: AirUniforms) {
 
 /**
  * Water that moves: a few crossing swells worked out in the shader, so there is
- * nothing to upload and no picture to read. The sky's own light gives the
+ * nothing to upload. The sky's own light gives the
  * reflections. It freezes over when snow lies, and rain roughens it.
  *
  * @param wave length of the longest ripple, in metres
  */
 export function movingWater(material: THREE.MeshStandardMaterial, air: AirUniforms, wave: number) {
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { uWind: air.uWind, uGust: air.uGust, uSnow: air.uSnow, uWet: air.uWet, uWave: { value: wave } });
+    Object.assign(shader.uniforms, { uWind: air.uWind, uGust: air.uGust, uSnow: air.uSnow, uWet: air.uWet, uNoise: air.uNoise, uWave: { value: wave } });
     shader.vertexShader = swap(shader.vertexShader, 'common', 'varying vec2 vAfloat;');
     shader.vertexShader = swap(shader.vertexShader, 'fog_vertex', 'vAfloat = (modelMatrix * vec4(transformed, 1.0)).xz;');
     shader.fragmentShader = swap(shader.fragmentShader, 'common', [
-      'uniform float uWind; uniform float uGust; uniform float uSnow; uniform float uWet; uniform float uWave; varying vec2 vAfloat;',
-      'vec2 swell(vec2 at, vec2 way, float speed) { return way * cos(dot(at, way) + uWind * speed); }',
+      'uniform float uWind; uniform float uGust; uniform float uSnow; uniform float uWet; uniform float uWave; uniform sampler2D uNoise; varying vec2 vAfloat;',
+      'vec2 swell(vec2 at, vec2 way, float speed, float late) { return way * cos(dot(at, way) + uWind * speed + late); }',
     ].join('\n'));
     shader.fragmentShader = swap(shader.fragmentShader, 'color_fragment', 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.7, 0.78), uSnow * 0.8);');
     shader.fragmentShader = swap(shader.fragmentShader, 'roughnessmap_fragment', 'roughnessFactor = mix(roughnessFactor + 0.12 * uWet, 0.5, uSnow);');
     shader.fragmentShader = swap(shader.fragmentShader, 'normal_fragment_maps', [
       'vec2 at = vAfloat * 6.2832 / uWave;',
-      // Bent by a slow swell, so the ripples do not line up into a grid.
-      'at += 0.7 * sin(at.yx * 0.37 + uWind * 0.21);',
-      'vec2 lean = swell(at, vec2(0.8, 0.6), 1.1) + swell(at, vec2(-0.9, 1.3), 1.5) * 0.6 + swell(at, vec2(2.3, 0.7), 2.1) * 0.35 + swell(at, vec2(-1.7, -2.9), 2.9) * 0.25;',
+      // Gusts: they hold the ripples back here and there, or they would line up into a grid, and leave smooth lanes between.
+      'float gusts = texture2D(uNoise, vAfloat / uWave * 0.045 + uWind * 0.0012).r;',
+      'float fine = texture2D(uNoise, vAfloat.yx / uWave * 0.17 - uWind * 0.002).r;',
+      'vec2 lean = swell(at, vec2(0.5, 0.87), 1.1, gusts * 6.0) + swell(at, vec2(-0.7, 1.5), 1.5, fine * 5.0) * 0.6 + swell(at, vec2(1.3, 2.3), 2.1, fine * -7.0) * 0.35 + swell(at, vec2(-2.9, 1.9), 2.9, gusts * 9.0) * 0.2;',
       // Ripples smaller than a pixel would only sparkle.
       'float seen = 1.0 / (1.0 + 2.0 * dot(fwidth(at), vec2(1.0)));',
-      'lean *= 0.07 * min(uGust, 1.8) * (1.0 - uSnow) * seen;',
+      'lean *= 0.075 * smoothstep(0.2, 0.75, gusts) * min(uGust, 1.8) * (1.0 - uSnow) * seen;',
       'normal = normalize(normal + (viewMatrix * vec4(lean.x, 0.0, lean.y, 0.0)).xyz);',
     ].join('\n'));
   };
@@ -301,7 +302,7 @@ export function buildSunShafts(spots: Array<readonly [x: number, y: number, z: n
       '  vec3 toEye = normalize(cameraPosition - aSpot);',
       '  vec3 across = cross(uSun, toEye);',
       // Looking straight along the light there is no plane to turn: fade it out.
-      '  vEdgeOn = smoothstep(0.15, 0.5, length(across));',
+      '  vEdgeOn = smoothstep(0.06, 0.3, length(across));',
       '  across = normalize(across + vec3(1e-4));',
       '  vec3 p = aSpot + uSun * (position.y + 0.5) * aSpan.y + across * position.x * aSpan.x * (1.25 - 0.45 * vAt.y);',
       '  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);',
