@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useClassroomData } from '@/components/classroom/classroom-provider';
 import { ArrowRight, Award, CalendarDays, ChevronRight, Clock, MapPin, Sparkles, User, UtensilsCrossed, X } from 'lucide-react';
+import { BatchOffer } from '@/components/timetable/batch-timetable';
 import { ArcReactorAttendance } from '@/components/today/arc-reactor-attendance';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { useJiitRecord, type JiitRecord } from '@/lib/client/jiit-record';
@@ -71,7 +72,7 @@ function resultLines(record: JiitRecord | null) {
  * student already has (timetable, synced JIIT record, Classroom, mess menu),
  * and a part with nothing to say stays out of the way.
  */
-export function TodayBoard({ menus }: { menus: Menus }) {
+export function TodayBoard({ menus, signedIn = false, batch = null }: { menus: Menus; signedIn?: boolean; batch?: string | null }) {
   const now = useNow();
   const record = useJiitRecord();
   const [slots] = useTimetable();
@@ -108,7 +109,7 @@ export function TodayBoard({ menus }: { menus: Menus }) {
 
       <div className="tb-split tb-split-balanced">
         <MessCard menus={menus} day={day} today={today} now={now} />
-        <DayTimeline slots={slots} record={record} day={day} today={today} now={now} />
+        <DayTimeline slots={slots} record={record} day={day} today={today} now={now} offer={!slots.length && signedIn ? <BatchOffer key={batch ?? ''} batch={batch} /> : null} />
       </div>
     </section>
   );
@@ -311,7 +312,7 @@ function MessCard({ menus, day, today, now }: { menus: Menus; day: number; today
   );
 }
 
-function DayTimeline({ slots, record, day, today, now }: { slots: TimetableSlot[]; record: JiitRecord | null; day: number; today: number; now: Date }) {
+function DayTimeline({ slots, record, day, today, now, offer }: { /** Shown above the empty state: a classmate's timetable to use. */ offer: ReactNode; slots: TimetableSlot[]; record: JiitRecord | null; day: number; today: number; now: Date }) {
   const list = slotsForDay(slots, day);
   const minute = istClock(now.getTime()).minute;
   // The date of the picked day this week, to check the JIIT calendar for a holiday.
@@ -325,6 +326,7 @@ function DayTimeline({ slots, record, day, today, now }: { slots: TimetableSlot[
         <Link href="/timetable?tab=week" className="small">Edit timetable</Link>
       </div>
       {off && <p className="tb-off">No classes: {off.title}. This is your usual {DAY_FULL[day - 1]}.</p>}
+      {offer}
       {!list.length ? (
         <div className="tb-line-empty">
           <span className="tb-line-empty-icon" aria-hidden="true">

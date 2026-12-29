@@ -64,7 +64,7 @@ export default async function SubjectPage({ params }: Props) {
 
   return (
     <div className="container stack stack-lg">
-      <PageHeader title={shelf.name} lead={facts.join(', ')} actions={<>{back}<Link href="/vault?tab=submit" className="btn btn-secondary btn-sm"><Upload size={15} aria-hidden="true" /> Share a file</Link><Link href={user ? ask : `/sign-in?next=${encodeURIComponent(ask)}`} className="btn btn-secondary btn-sm"><MessagesSquare size={15} aria-hidden="true" /> Ask a question</Link></>} />
+      <PageHeader title={shelf.name} lead={facts.join(', ')} actions={<div className="subject-actions">{back}<Link href="/vault?tab=submit" className="btn btn-secondary btn-sm"><Upload size={15} aria-hidden="true" /> Share a file</Link><Link href={user ? ask : `/sign-in?next=${encodeURIComponent(ask)}`} className="btn btn-secondary btn-sm"><MessagesSquare size={15} aria-hidden="true" /> Ask a question</Link></div>} />
       {exams.length > 0 && (
         <section className="card stack stack-sm" aria-labelledby="subject-exams">
           <h2 className="h4" id="subject-exams">Coming exams</h2>

@@ -61,7 +61,7 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
     <div className="container stack stack-lg">
       <PageHeader
         title="Study Vault"
-        lead={`${index.open.length.toLocaleString('en-IN')} notes, past papers and lab files for JIIT Noida. Pick your branch and semester; no sign-in needed.`}
+        lead={`${index.open.length.toLocaleString('en-IN')} notes, past papers and lab files for JIIT Noida.${signedIn ? '' : ' Pick your branch and semester; no sign-in needed.'}`}
         actions={<Link href="/vault?tab=submit" className="btn btn-brand"><Upload size={16} aria-hidden="true" /> Share a resource</Link>}
       />
       {file && FILE_NOTICE[file] && <div className="notice notice-warning" role="status"><div><strong>{FILE_NOTICE[file][0]}</strong><p className="small">{FILE_NOTICE[file][1]}</p></div></div>}

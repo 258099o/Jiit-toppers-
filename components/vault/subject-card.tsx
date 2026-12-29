@@ -20,6 +20,11 @@ export function kindSummary(subject: Subject) {
   return [...parts, rest > 0 ? `${rest} ${parts.length ? 'more' : rest === 1 ? 'file' : 'files'}` : null].filter(Boolean).join(', ');
 }
 
+/** The colour of a subject's binding. Fixed per subject, so students learn to find theirs by sight. */
+const TONES = 5;
+const tone = (slug: string) => [...slug].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7) % TONES;
+
+/** A subject as a leather-bound book on the shelf. The whole cover opens it. */
 export function SubjectCard({ subject, showSemester = false }: { subject: Subject; showSemester?: boolean }) {
   const { isPinned, toggle } = useShelf();
   const { doneIn } = useDoneFiles();
@@ -27,21 +32,19 @@ export function SubjectCard({ subject, showSemester = false }: { subject: Subjec
   const done = Math.min(subject.total, doneIn(subject.slug).length);
   const facts = [subject.code, showSemester && subject.semesters.length ? `Semester ${subject.semesters.join(', ')}` : null].filter(Boolean).join(', ');
   return (
-    <li className="card card-tight card-hover subject-card">
-      <span className="icon-tile"><SubjectIcon name={subject.name} /></span>
-      <div className="subject-card-body">
-        <Link className="subject-card-link" href={`/vault/subject/${subject.slug}`}>{subject.name}</Link>
-        {facts && <span className="small muted">{facts}</span>}
-        <span className="small">{kindSummary(subject)}</span>
-        {done > 0 && (
-          <span className="subject-card-done small">
-            <span className="progress" aria-hidden="true"><span className="progress-fill" style={{ display: 'block', width: `${(done / subject.total) * 100}%` }} /></span>
-            {done} of {subject.total} done
-          </span>
-        )}
-      </div>
-      <button type="button" className="icon-btn subject-card-pin" aria-pressed={pinned} aria-label={`${pinned ? 'Take off' : 'Keep on'} my shelf: ${subject.name}`} title={pinned ? 'Take off my shelf' : 'Keep on my shelf'} onClick={() => toggle(subject.slug)}>
-        {pinned ? <PinOff size={17} aria-hidden="true" /> : <Pin size={17} aria-hidden="true" />}
+    <li className="subject-card" data-tone={tone(subject.slug)}>
+      <span className="subject-card-seal"><SubjectIcon name={subject.name} /></span>
+      <Link className="subject-card-link" href={`/vault/subject/${subject.slug}`}>{subject.name}</Link>
+      {facts && <span className="subject-card-code">{facts}</span>}
+      <span className="subject-card-files">{kindSummary(subject)}</span>
+      {done > 0 && (
+        <span className="subject-card-done">
+          <span className="progress" aria-hidden="true"><span className="progress-fill" style={{ display: 'block', width: `${(done / subject.total) * 100}%` }} /></span>
+          {done} of {subject.total} done
+        </span>
+      )}
+      <button type="button" className="subject-card-pin" aria-pressed={pinned} aria-label={`${pinned ? 'Take off' : 'Keep on'} my shelf: ${subject.name}`} title={pinned ? 'Take off my shelf' : 'Keep on my shelf'} onClick={() => toggle(subject.slug)}>
+        {pinned ? <PinOff size={16} aria-hidden="true" /> : <Pin size={16} aria-hidden="true" />}
       </button>
     </li>
   );

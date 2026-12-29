@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, DoorOpen, MapPin, Share2, UserRound } from 'lucide-react';
 import { EmptyState, SkeletonCard } from '@/components/ui/display';
 import { useDebouncedValue } from '@/components/ui/use-debounced-value';
+import { useEarlyTyping } from '@/components/ui/use-early-typing';
 import { useTimetable, useNow, format12 } from '@/components/timetable/use-timetable';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { messageFor, request } from '@/lib/client/request';
@@ -170,6 +171,7 @@ export function FreeRoomsView() {
   const [blockFilter, setBlockFilter] = useState<'ALL' | 'CR_LT' | 'ABB' | 'JBS' | 'CL'>('ALL');
   const [statusFilter, setStatusFilter] = useState<'all' | 'free' | 'busy'>('all');
   const [query, setQuery] = useState('');
+  const queryField = useEarlyTyping(query, setQuery);
   const debouncedQuery = useDebouncedValue(query, 200);
 
   const day = when === 'now' ? (now ? isoDay(now) : 1) : pickDay || (now ? isoDay(now) : 1);
@@ -221,6 +223,7 @@ export function FreeRoomsView() {
         <label className="field">
           <span className="sr-only">Search rooms or blocks</span>
           <input
+            ref={queryField}
             className="input"
             type="search"
             placeholder="Search room (e.g. G-6, LT-2, ABB)…"
@@ -357,6 +360,7 @@ export function TeacherFinder() {
   const load = useCampusRooms(campus);
   const now = useNow();
   const [query, setQuery] = useState('');
+  const queryField = useEarlyTyping(query, setQuery);
   const debouncedQuery = useDebouncedValue(query, 200);
   const day = now ? isoDay(now) : 1;
   const minute = now ? now.getHours() * 60 + now.getMinutes() : DAY_START;
@@ -369,7 +373,7 @@ export function TeacherFinder() {
         <h2 id="teacher-title" className="h5">Find a teacher</h2>
         <CampusPicker campus={campus} setCampus={setCampus} />
         <label className="field"><span className="sr-only">Teacher&apos;s name</span>
-          <input className="input" type="search" placeholder="Type a teacher's name" value={query} onChange={e => setQuery(e.target.value)} autoComplete="off" />
+          <input ref={queryField} className="input" type="search" placeholder="Type a teacher's name" value={query} onChange={e => setQuery(e.target.value)} autoComplete="off" />
         </label>
         {load.state === 'ready' && <p className="small text-muted" style={{ margin: 0 }}>{load.data.teachers.length} teacher{load.data.teachers.length === 1 ? '' : 's'} known from shared timetables. Cabins are added by students and checked by a moderator. Office hours and leave are not shown.</p>}
       </section>
