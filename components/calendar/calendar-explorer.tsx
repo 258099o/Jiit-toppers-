@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   CalendarDays,
   Check,
@@ -14,6 +14,7 @@ import {
   LayoutGrid,
   List,
   Search,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -31,20 +32,23 @@ import {
   TERM_LABEL,
   weekday,
 } from '@/lib/calendar/format';
+import { layoutWeek } from '@/lib/calendar/month-layout.mjs';
 import './fests.css';
+import './almanac.css';
 
-type FilterKind = 'all' | 'exam' | 'off' | 'deadline' | 'classes_results' | 'event' | 'festival';
 type FilterTerm = 'ALL' | CalendarEntry['term'];
 type ViewMode = 'grid' | 'timeline';
 
-const FILTER_OPTIONS: Array<{ id: FilterKind; label: string }> = [
-  { id: 'all', label: 'All dates' },
-  { id: 'exam', label: 'Exams & Tests' },
-  { id: 'off', label: 'Holidays & Breaks' },
+/** One filter for each kind of date, in the order students look for them. */
+const KIND_OPTIONS: Array<{ id: EventKind; label: string }> = [
+  { id: 'exam', label: 'Exams' },
+  { id: 'holiday', label: 'Holidays' },
+  { id: 'break', label: 'Breaks' },
+  { id: 'event', label: 'Events' },
+  { id: 'festival', label: 'Festivals' },
   { id: 'deadline', label: 'Deadlines' },
-  { id: 'classes_results', label: 'Classes & Results' },
-  { id: 'event', label: 'Campus Events' },
-  { id: 'festival', label: 'Festivals & Days' },
+  { id: 'results', label: 'Results' },
+  { id: 'classes', label: 'Classes' },
 ];
 
 const TERM_OPTIONS: Array<{ id: FilterTerm; label: string }> = [
@@ -54,17 +58,14 @@ const TERM_OPTIONS: Array<{ id: FilterTerm; label: string }> = [
   { id: 'SUMMER', label: 'Summer' },
 ];
 
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
-function matchesKind(kind: EventKind, filter: FilterKind): boolean {
-  if (filter === 'all') return true;
-  if (filter === 'off') return kind === 'holiday' || kind === 'break';
-  if (filter === 'classes_results') return kind === 'classes' || kind === 'results';
-  return kind === filter;
+/** Whether any day of the entry is that weekday (0 is Sunday). */
+function fallsOn(entry: CalendarEntry, dow: number): boolean {
+  const first = new Date(`${entry.start}T00:00:00Z`).getUTCDay();
+  return (dow - first + 7) % 7 <= daysBetween(entry.start, entry.end ?? entry.start);
 }
-
-/** A day has room for two titles: exams first, then what happens only that day, then long ranges. */
-const cellRank = (e: CalendarEntry) => (e.kind === 'exam' ? 0 : !e.end || e.end === e.start ? 1 : 2);
 
 function monthsOfEntry(entry: CalendarEntry): string[] {
   const startYm = entry.start.slice(0, 7);
@@ -100,7 +101,7 @@ function EventRow({ entry, today }: { entry: CalendarEntry; today: string }) {
   const span = daysBetween(entry.start, end) + 1;
 
   return (
-    <li className={`cal-event cal-kind-${entry.kind}${past ? ' is-past' : ''}${now ? ' is-now' : ''}`}>
+    <li className={`cal-event kind-${entry.kind}${past ? ' is-past' : ''}${now ? ' is-now' : ''}`}>
       <div className="cal-date-pill" aria-label={dateRange(entry)}>
         <strong>{dateRange(entry)}</strong>
         <span className="tiny muted">
@@ -130,6 +131,7 @@ export function CalendarExplorer({
   everything,
   source,
   festival,
+  nextFest,
 }: {
   today: string;
   /** JIIT's own calendar, for the summary. */
@@ -138,6 +140,8 @@ export function CalendarExplorer({
   everything: CalendarEntry[];
   source: { label: string; url: string; page: string; checked: string };
   festival: { name: string; wish: string } | null;
+  /** The next fest or festival, for the summary. */
+  nextFest: { name: string; href: string; when: string; date: string } | null;
 }) {
   const allMonths = useMemo(() => {
     const activeYm = today.slice(0, 7);
@@ -151,8 +155,11 @@ export function CalendarExplorer({
     ? currentYm
     : allMonths.find(m => m >= currentYm) ?? allMonths[allMonths.length - 1];
 
-  const [kindFilter, setKindFilter] = useState<FilterKind>('all');
+  /** The one kind to show, or null for every kind. */
+  const [kind, setKind] = useState<EventKind | null>(null);
   const [termFilter, setTermFilter] = useState<FilterTerm>('ALL');
+  /** Weekday to show, 0 for Sunday, or null for any. */
+  const [dow, setDow] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const queryField = useEarlyTyping(query, setQuery);
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
@@ -161,21 +168,18 @@ export function CalendarExplorer({
   const [selectedDay, setSelectedDay] = useState<string | null>(
     today.slice(0, 7) === defaultMonth ? today : null,
   );
+  /** On phones the pickers stay folded until asked for. */
+  const [showFilters, setShowFilters] = useState(false);
   const [exported, setExported] = useState(false);
-  const monthNavRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    const activeChip = monthNavRef.current?.querySelector<HTMLElement>('.chip.is-active');
-    activeChip?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' });
-  }, [activeMonth, viewMode]);
 
   const normalizedQuery = query.trim().toLowerCase();
 
   const filteredEntries = useMemo(
     () =>
       everything.filter(entry => {
-        if (!matchesKind(entry.kind, kindFilter)) return false;
+        if (kind !== null && entry.kind !== kind) return false;
         if (termFilter !== 'ALL' && entry.term !== termFilter) return false;
+        if (dow !== null && !fallsOn(entry, dow)) return false;
         if (hidePast && (entry.end ?? entry.start) < today) return false;
         if (normalizedQuery) {
           const haystack = `${entry.title} ${KIND[entry.kind].label} ${TERM_LABEL[entry.term]}`.toLowerCase();
@@ -183,25 +187,20 @@ export function CalendarExplorer({
         }
         return true;
       }),
-    [everything, kindFilter, termFilter, hidePast, today, normalizedQuery],
+    [everything, kind, termFilter, dow, hidePast, today, normalizedQuery],
   );
 
   const kindCounts = useMemo(() => {
     const base = everything.filter(e => {
       if (termFilter !== 'ALL' && e.term !== termFilter) return false;
+      if (dow !== null && !fallsOn(e, dow)) return false;
       if (hidePast && (e.end ?? e.start) < today) return false;
       return true;
     });
-    return {
-      all: base.length,
-      exam: base.filter(e => matchesKind(e.kind, 'exam')).length,
-      off: base.filter(e => matchesKind(e.kind, 'off')).length,
-      deadline: base.filter(e => matchesKind(e.kind, 'deadline')).length,
-      classes_results: base.filter(e => matchesKind(e.kind, 'classes_results')).length,
-      event: base.filter(e => matchesKind(e.kind, 'event')).length,
-      festival: base.filter(e => matchesKind(e.kind, 'festival')).length,
-    };
-  }, [everything, termFilter, hidePast, today]);
+    const counts = new Map<EventKind, number>();
+    for (const e of base) counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
+    return { all: base.length, of: (kind: EventKind) => counts.get(kind) ?? 0 };
+  }, [everything, termFilter, dow, hidePast, today]);
 
   const nowEntries = useMemo(
     () => entries.filter(e => e.start <= today && (e.end ?? e.start) >= today),
@@ -218,12 +217,13 @@ export function CalendarExplorer({
     [entries, today],
   );
 
-  const remainingCount = useMemo(
-    () => entries.filter(e => (e.end ?? e.start) >= today).length,
-    [entries, today],
-  );
-
-  const monthCells = useMemo(() => buildMonthCells(activeMonth), [activeMonth]);
+  const weeks = useMemo(() => {
+    const cells = buildMonthCells(activeMonth);
+    return Array.from({ length: cells.length / 7 }, (_, i) => {
+      const days = cells.slice(i * 7, i * 7 + 7);
+      return { days, ...layoutWeek(days.map(d => d.ymd), filteredEntries) };
+    });
+  }, [activeMonth, filteredEntries]);
 
   const activeMonthEntries = useMemo(
     () => filteredEntries.filter(e => monthsOfEntry(e).includes(activeMonth)),
@@ -246,14 +246,14 @@ export function CalendarExplorer({
     return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   }, [filteredEntries]);
 
+  /** The first later month with something to show, for when this one has nothing. */
+  const nextMatch = activeMonthEntries.length === 0
+    ? timelineGroups.find(([ym]) => ym > activeMonth && allMonths.includes(ym))?.[0] ?? null
+    : null;
+
   function handleSelectMonth(ym: string) {
     setActiveMonth(ym);
     setSelectedDay(ym === currentYm ? today : null);
-  }
-
-  function handleJumpToday() {
-    setActiveMonth(defaultMonth);
-    setSelectedDay(defaultMonth === currentYm ? today : null);
   }
 
   function handleStepMonth(delta: number) {
@@ -282,6 +282,13 @@ export function CalendarExplorer({
   const nextExamDays = nextExam ? Math.max(0, daysBetween(today, nextExam.start)) : null;
   const nextOffDays = nextOff ? Math.max(0, daysBetween(today, nextOff.start)) : null;
   const activeIdx = allMonths.indexOf(activeMonth);
+  const filtersOn = [kind !== null, dow !== null, termFilter !== 'ALL', hidePast].filter(Boolean).length;
+  const exportButton = (
+    <button type="button" className="btn btn-sm" onClick={handleExportIcs}>
+      {exported ? <Check size={15} aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}
+      {exported ? 'Exported .ics' : 'Export .ics'}
+    </button>
+  );
 
   return (
     <div className="cal-shell stack stack-lg">
@@ -305,10 +312,7 @@ export function CalendarExplorer({
             )}
           </div>
           <div className="cal-hero-actions">
-            <button type="button" className="btn btn-sm" onClick={handleExportIcs}>
-              {exported ? <Check size={15} aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}
-              {exported ? 'Exported .ics' : 'Export .ics'}
-            </button>
+            {exportButton}
             <a href={source.url} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary">
               Official PDF
               <ExternalLink size={14} aria-hidden="true" />
@@ -371,13 +375,13 @@ export function CalendarExplorer({
             </span>
           </button>
 
-          <div className="cal-kpi cal-kpi-blue">
-            <span className="cal-kpi-label">Remaining milestones</span>
-            <strong className="cal-kpi-value">{remainingCount} dates</strong>
-            <span className="cal-kpi-sub">
-              {entries.length} total dates · Checked {fullDate(source.checked)}
-            </span>
-          </div>
+          {nextFest && (
+            <Link href={nextFest.href} className="cal-kpi cal-kpi-blue">
+              <span className="cal-kpi-label">Next fest or festival</span>
+              <strong className="cal-kpi-value">{nextFest.name}</strong>
+              <span className="cal-kpi-sub">{nextFest.when} · {nextFest.date}</span>
+            </Link>
+          )}
         </div>
       </section>
 
@@ -407,29 +411,11 @@ export function CalendarExplorer({
             )}
           </div>
 
-          <div className="cal-toolbar-right">
-            <label className="place-batch-wrap">
-              <span className="sr-only">Academic term</span>
-              <select
-                className="select place-batch-select"
-                value={termFilter}
-                onChange={e => setTermFilter(e.target.value as FilterTerm)}
-              >
-                {TERM_OPTIONS.map(t => (
-                  <option key={t.id} value={t.id}>{t.label}</option>
-                ))}
-              </select>
-            </label>
+          <button type="button" className="btn btn-sm almanac-filters" aria-expanded={showFilters} aria-controls="cal-pick" onClick={() => setShowFilters(v => !v)}>
+            <SlidersHorizontal size={15} aria-hidden="true" /> Filters{filtersOn > 0 && ` (${filtersOn})`}
+          </button>
 
-            <button
-              type="button"
-              className="chip"
-              aria-pressed={hidePast}
-              onClick={() => setHidePast(v => !v)}
-            >
-              <Clock size={14} aria-hidden="true" />
-              {hidePast ? 'Upcoming only' : 'Hide past dates'}
-            </button>
+          <div className="cal-toolbar-right">
 
             <div className="seg" role="group" aria-label="Calendar view">
               <button
@@ -454,201 +440,189 @@ export function CalendarExplorer({
           </div>
         </div>
 
-        <div className="cal-filter-row">
-          <div className="chip-group" role="group" aria-label="Filter calendar categories">
-            {FILTER_OPTIONS.map(f => (
-              <button
-                key={f.id}
-                type="button"
-                className="chip"
-                aria-pressed={kindFilter === f.id}
-                onClick={() => setKindFilter(f.id)}
-              >
-                {f.label}
-                <span className="chip-count">{kindCounts[f.id]}</span>
-              </button>
-            ))}
-          </div>
+        <div id="cal-pick" className={`almanac-pick${showFilters ? ' is-open' : ''}`} role="group" aria-label="Pick a month, day, date or type">
+          <label>
+            Month
+            <select aria-label="Month"
+              className="select"
+              value={viewMode === 'grid' ? activeMonth : ''}
+              onChange={e => {
+                if (!e.target.value) return setViewMode('timeline');
+                setViewMode('grid');
+                handleSelectMonth(e.target.value);
+                if (dow !== null) setSelectedDay(null);
+              }}
+            >
+              <option value="">All months</option>
+              {allMonths.map(m => <option key={m} value={m}>{monthShortLabel(m)}</option>)}
+            </select>
+          </label>
+          <label>
+            Day
+            <select aria-label="Day"
+              className="select"
+              value={dow ?? ''}
+              onChange={e => {
+                setDow(e.target.value === '' ? null : Number(e.target.value));
+                setSelectedDay(null);
+              }}
+            >
+              <option value="">Any day</option>
+              {DAY_NAMES.map((name, i) => <option key={name} value={i}>{name}</option>)}
+            </select>
+          </label>
+          <label>
+            Date
+            <select aria-label="Date"
+              className="select"
+              value={viewMode === 'grid' && selectedDay?.startsWith(activeMonth) ? selectedDay : ''}
+              onChange={e => {
+                setViewMode('grid');
+                setDow(null);
+                setSelectedDay(e.target.value || null);
+              }}
+            >
+              <option value="">Any date</option>
+              {weeks.flatMap(week => week.days).filter(day => day.inMonth).map(day => (
+                <option key={day.ymd} value={day.ymd}>{day.day} {WEEKDAYS[day.dow]}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Type
+            <select aria-label="Type"
+              className="select"
+              value={kind ?? ''}
+              onChange={e => {
+                setKind(e.target.value === '' ? null : e.target.value as EventKind);
+                setSelectedDay(null);
+              }}
+            >
+              <option value="">All types ({kindCounts.all})</option>
+              {KIND_OPTIONS.map(k => <option key={k.id} value={k.id}>{k.label} ({kindCounts.of(k.id)})</option>)}
+            </select>
+          </label>
+          <label>
+            Semester
+            <select aria-label="Semester" className="select" value={termFilter} onChange={e => setTermFilter(e.target.value as FilterTerm)}>
+              {TERM_OPTIONS.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={hidePast}
+            onClick={() => setHidePast(v => !v)}
+          >
+            <Clock size={14} aria-hidden="true" />
+            {hidePast ? 'Upcoming only' : 'Hide past dates'}
+          </button>
+          {(kind !== null || dow !== null || (viewMode === 'grid' && selectedDay !== null) || termFilter !== 'ALL') && (
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setKind(null); setDow(null); setSelectedDay(null); setTermFilter('ALL'); }}>
+              <X size={14} aria-hidden="true" /> Clear
+            </button>
+          )}
         </div>
 
         {viewMode === 'grid' ? (
           <div className="cal-month-view stack">
-            {/* Month picker bar */}
-            <div className="cal-month-bar">
-              <div className="cal-month-nav">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => handleStepMonth(-1)}
-                  disabled={activeIdx <= 0}
-                  aria-label="Previous month"
-                >
-                  <ChevronLeft size={16} aria-hidden="true" />
-                </button>
-                <h2 className="h3 cal-month-heading">{monthLabel(activeMonth)}</h2>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => handleStepMonth(1)}
-                  disabled={activeIdx >= allMonths.length - 1}
-                  aria-label="Next month"
-                >
-                  <ChevronRight size={16} aria-hidden="true" />
-                </button>
-              </div>
-              <div className="row" style={{ gap: 8 }}>
-                {activeMonth !== defaultMonth && (
-                  <button type="button" className="btn btn-sm btn-primary" onClick={handleJumpToday}>
-                    Jump to current month
+            <div className="almanac-split">
+              <div className="almanac" role="region" aria-label={`${monthLabel(activeMonth)} grid`}>
+                <div className="almanac-plate">
+                  <button type="button" className="almanac-step" onClick={() => handleStepMonth(-1)} disabled={activeIdx <= 0} aria-label="Previous month">
+                    <ChevronLeft size={20} aria-hidden="true" />
                   </button>
-                )}
-                {selectedDay && (
-                  <button type="button" className="btn btn-sm" onClick={() => setSelectedDay(null)}>
-                    Show full month ({activeMonthEntries.length})
+                  <div aria-live="polite">
+                    <h2>{monthLabel(activeMonth)}</h2>
+                    <p>{activeMonthEntries.length} {activeMonthEntries.length === 1 ? 'date' : 'dates'} this month</p>
+                  </div>
+                  <button type="button" className="almanac-step" onClick={() => handleStepMonth(1)} disabled={activeIdx >= allMonths.length - 1} aria-label="Next month">
+                    <ChevronRight size={20} aria-hidden="true" />
                   </button>
-                )}
-              </div>
-            </div>
-
-            <nav ref={monthNavRef} className="chip-group cal-months" aria-label="Select month">
-              {allMonths.map(m => {
-                const count = filteredEntries.filter(e => monthsOfEntry(e).includes(m)).length;
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    className={`chip${activeMonth === m ? ' is-active' : ''}${m === currentYm ? ' is-current-month' : ''}`}
-                    aria-current={activeMonth === m ? 'date' : undefined}
-                    onClick={() => handleSelectMonth(m)}
+                </div>
+                <div className="almanac-weekdays" aria-hidden="true">
+                  {WEEKDAYS.map(d => <span key={d}>{d}</span>)}
+                </div>
+                {weeks.map(week => (
+                  <div
+                    key={week.days[0].ymd}
+                    className="almanac-week"
+                    style={{ gridTemplateRows: `34px ${week.lanes ? `repeat(${week.lanes}, auto) ` : ''}minmax(${week.more.some(Boolean) ? 22 : 6}px, 1fr)` }}
                   >
-                    {monthShortLabel(m)}
-                    {count > 0 && <span className="chip-count">{count}</span>}
-                  </button>
-                );
-              })}
-            </nav>
-
-            <div className="cal-split">
-              {/* 7-column visual calendar grid */}
-              <div className="cal-board" role="region" aria-label={`${monthLabel(activeMonth)} grid`}>
-                <div className="cal-weekdays" aria-hidden="true">
-                  {WEEKDAYS.map(d => (
-                    <span key={d} className={`cal-weekday${d === 'Sun' ? ' is-sun' : ''}`}>
-                      {d}
-                    </span>
-                  ))}
-                </div>
-                <div className="cal-cells">
-                  {monthCells.map(cell => {
-                    const dayEvents = filteredEntries.filter(
-                      e => e.start <= cell.ymd && (e.end ?? e.start) >= cell.ymd,
-                    ).sort((a, b) => cellRank(a) - cellRank(b));
-                    const isToday = cell.ymd === today;
-                    const isSelected = selectedDay === cell.ymd;
-                    const isWeekend = cell.dow === 0 || cell.dow === 6;
-
-                    return (
-                      <button
-                        key={cell.ymd}
-                        type="button"
-                        className={[
-                          'cal-cell',
-                          cell.inMonth ? '' : 'is-outside',
-                          isWeekend ? 'is-weekend' : '',
-                          isToday ? 'is-today' : '',
-                          isSelected ? 'is-selected' : '',
-                          dayEvents.length > 0 ? 'has-events' : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                        onClick={() => {
-                          if (!cell.inMonth) {
-                            const targetMonth = cell.ymd.slice(0, 7);
-                            if (allMonths.includes(targetMonth)) {
-                              setActiveMonth(targetMonth);
-                            }
-                          }
-                          setSelectedDay(prev => (prev === cell.ymd ? null : cell.ymd));
-                        }}
-                        aria-label={`${fullDate(cell.ymd)}${dayEvents.length ? `, ${dayEvents.length} events` : ''}`}
-                        aria-pressed={isSelected}
+                    {week.days.map((cell, i) => {
+                      const titles = filteredEntries.filter(e => e.start <= cell.ymd && (e.end ?? e.start) >= cell.ymd);
+                      const isSelected = selectedDay === cell.ymd;
+                      return (
+                        <button
+                          key={cell.ymd}
+                          type="button"
+                          style={{ gridColumn: i + 1 }}
+                          className={[
+                            'almanac-day',
+                            cell.inMonth ? '' : 'is-outside',
+                            i === 0 || i === 6 ? 'is-weekend' : '',
+                            i === 0 || titles.some(e => e.kind === 'holiday') ? 'is-off' : '',
+                            cell.ymd === today ? 'is-today' : '',
+                            isSelected ? 'is-selected' : '',
+                            dow === i ? 'is-picked' : '',
+                          ].filter(Boolean).join(' ')}
+                          onClick={() => {
+                            const month = cell.ymd.slice(0, 7);
+                            if (!cell.inMonth && allMonths.includes(month)) setActiveMonth(month);
+                            setSelectedDay(prev => (prev === cell.ymd ? null : cell.ymd));
+                          }}
+                          aria-label={[`${fullDate(cell.ymd)}${cell.ymd === today ? ', today' : ''}`, ...titles.map(e => e.title)].join(', ')}
+                          aria-pressed={isSelected}
+                        >
+                          <span className="almanac-num">{cell.day}</span>
+                          {week.more[i] > 0 && <span className="almanac-more">+{week.more[i]} more</span>}
+                        </button>
+                      );
+                    })}
+                    {week.bars.map(bar => (
+                      <span
+                        key={`${bar.entry.start}-${bar.entry.title}`}
+                        aria-hidden="true"
+                        className={`almanac-bar kind-${bar.entry.kind}${bar.to > bar.from ? ' is-long' : ''}${bar.starts ? '' : ' is-from'}${bar.ends ? '' : ' is-to'}`}
+                        style={{ gridColumn: `${bar.from + 1} / ${bar.to + 2}`, gridRow: bar.lane + 2 }}
                       >
-                        <span className="cal-cell-top">
-                          <span className="cal-cell-num">{cell.day}</span>
-                          {isToday && <span className="cal-today-tag">Today</span>}
-                        </span>
-
-                        {dayEvents.length > 0 && (
-                          <>
-                            <span className="cal-cell-pills" aria-hidden="true">
-                              {dayEvents.slice(0, 2).map((ev, i) => (
-                                <span key={`${ev.start}-${ev.title}-${i}`} className={`cal-cell-pill cal-pill-${ev.kind}`}>
-                                  {ev.title}
-                                </span>
-                              ))}
-                              {dayEvents.length > 2 && (
-                                <span className="cal-cell-more">+{dayEvents.length - 2} more</span>
-                              )}
-                            </span>
-                            <span className="cal-cell-dots" aria-hidden="true">
-                              {dayEvents.slice(0, 3).map((ev, i) => (
-                                <span key={`${ev.start}-${i}`} className={`cal-dot cal-dot-${ev.kind}`} />
-                              ))}
-                            </span>
-                          </>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="cal-legend" aria-label="Color legend">
-                  <span className="cal-legend-item"><i className="cal-dot cal-dot-exam" />Exam</span>
-                  <span className="cal-legend-item"><i className="cal-dot cal-dot-holiday" />Holiday</span>
-                  <span className="cal-legend-item"><i className="cal-dot cal-dot-break" />Break</span>
-                  <span className="cal-legend-item"><i className="cal-dot cal-dot-deadline" />Deadline</span>
-                  <span className="cal-legend-item"><i className="cal-dot cal-dot-results" />Results</span>
-                  <span className="cal-legend-item"><i className="cal-dot cal-dot-classes" />Classes</span>
-                  <span className="cal-legend-item"><i className="cal-dot cal-dot-event" />Event</span>
-                  <span className="cal-legend-item"><i className="cal-dot cal-dot-festival" />Festival</span>
-                </div>
+                        {/* A soft hyphen, because the word is wider than a day. */}
+                        {bar.entry.title.replace(/(supplemen)(tary)/i, '$1\u00AD$2')}
+                      </span>
+                    ))}
+                  </div>
+                ))}
+                <p className="almanac-legend" aria-label="Colour key">
+                  {KIND_OPTIONS.map(k => <span key={k.id} className={`kind-${k.id}`}><i aria-hidden="true" />{KIND[k.id].label}</span>)}
+                </p>
               </div>
 
-              {/* Right agenda drawer */}
-              <aside className="cal-agenda" aria-label="Month and selected day schedule">
-                <div className="cal-agenda-head">
-                  <div>
-                    <h3 className="h4" style={{ margin: 0 }}>
-                      {selectedDay ? fullDate(selectedDay) : `${monthLabel(activeMonth)} schedule`}
-                    </h3>
-                    <p className="tiny muted" style={{ margin: '2px 0 0' }}>
-                      {selectedDay
-                        ? `${selectedDayEntries.length} ${selectedDayEntries.length === 1 ? 'entry' : 'entries'} on this date`
-                        : `${activeMonthEntries.length} ${activeMonthEntries.length === 1 ? 'entry' : 'entries'} this month · Click a day to focus`}
-                    </p>
-                  </div>
+              <aside className="almanac-agenda" aria-label="Month and selected day schedule">
+                <div className="almanac-agenda-head">
+                  <h3>{selectedDay ? fullDate(selectedDay) : `${dow === null ? '' : `${DAY_NAMES[dow]}s in `}${monthLabel(activeMonth)}`}</h3>
+                  <p className="small muted">
+                    {selectedDayEntries.length === 0
+                      ? selectedDay ? 'Nothing on the calendar on this date.' : 'No matching dates in this month.'
+                      : selectedDay
+                        ? `${selectedDayEntries.length} on this date`
+                        : 'Pick a day to see only that day.'}
+                  </p>
+                  {nextMatch && (
+                    <button type="button" className="btn btn-sm" onClick={() => { handleSelectMonth(nextMatch); setSelectedDay(null); }}>Go to {monthLabel(nextMatch)}</button>
+                  )}
+                  {activeMonth !== defaultMonth && (
+                    <button type="button" className="btn btn-sm" onClick={() => handleSelectMonth(defaultMonth)}>Back to today</button>
+                  )}
+                  {selectedDay && activeMonthEntries.length > 0 && (
+                    <button type="button" className="btn btn-sm" onClick={() => setSelectedDay(null)}>
+                      Show the whole month ({activeMonthEntries.length})
+                    </button>
+                  )}
                 </div>
-
-                {selectedDayEntries.length === 0 ? (
-                  <div className="cal-empty-inline">
-                    <p className="small muted" style={{ margin: 0 }}>
-                      {selectedDay
-                        ? 'Nothing on the calendar on this date.'
-                        : 'No matching entries in this month.'}
-                    </p>
-                    {selectedDay && activeMonthEntries.length > 0 && (
-                      <button type="button" className="btn btn-sm" onClick={() => setSelectedDay(null)}>
-                        View all {activeMonthEntries.length} dates in {monthShortLabel(activeMonth)}
-                      </button>
-                    )}
-                  </div>
-                ) : (
+                {selectedDayEntries.length > 0 && (
                   <ul className="cal-event-list">
                     {selectedDayEntries.map(entry => (
-                      <EventRow
-                        key={`${entry.start}-${entry.kind}-${entry.title}`}
-                        entry={entry}
-                        today={today}
-                      />
+                      <EventRow key={`${entry.start}-${entry.kind}-${entry.title}`} entry={entry} today={today} />
                     ))}
                   </ul>
                 )}
@@ -665,8 +639,9 @@ export function CalendarExplorer({
                   type="button"
                   className="btn btn-sm"
                   onClick={() => {
-                    setKindFilter('all');
+                    setKind(null);
                     setTermFilter('ALL');
+                    setDow(null);
                     setQuery('');
                     setHidePast(false);
                   }}
@@ -711,6 +686,7 @@ export function CalendarExplorer({
             )}
           </div>
         )}
+        <div className="almanac-export">{exportButton}</div>
       </section>
     </div>
   );

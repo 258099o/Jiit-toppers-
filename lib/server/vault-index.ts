@@ -89,7 +89,24 @@ async function build(): Promise<VaultIndex> {
       return [{ ...item, helpful: helpful.get(item.id) ?? 0 }];
     });
   };
-  const listed = [...published, ...curatedItems()].map(withId);
+  const curated = curatedItems();
+  const metaByDriveId = new Map(
+    curated.flatMap(item => {
+      const id = driveIdIn(item.href);
+      return id ? [[id, { code: item.code, branches: item.branches }]] : [];
+    }),
+  );
+  const codeBySlug = new Map(curated.filter(item => item.code).map(item => [item.subjectSlug, item.code]));
+  const enrichedPublished = published.map(item => {
+    const id = driveIdIn(item.href);
+    const meta = id ? metaByDriveId.get(id) : undefined;
+    return {
+      ...item,
+      code: item.code ?? meta?.code ?? codeBySlug.get(item.subjectSlug) ?? null,
+      branches: item.branches.length ? item.branches : (meta?.branches ?? []),
+    };
+  });
+  const listed = [...enrichedPublished, ...curated].map(withId);
   return { items: once([...student.map(withId), ...listed, ...drive]), open: once(listed), complete };
 }
 

@@ -30,5 +30,7 @@ export declare function nextDate(event: EventPage, ymd: string): EventDate | nul
 export declare function lastDate(event: EventPage, ymd: string): EventDate | null;
 export declare function eventsByDate(ymd?: string): Array<{ event: EventPage; date: EventDate | null }>;
 export declare function campusAround(date: EventDate, around?: number): CalendarEntry[];
+/** The event to announce on `ymd`, or null on a day of mourning. */
+export declare function upcomingEvent(ymd: string): { event: EventPage; date: EventDate } | null;
 export declare function calendarWithFests(): CalendarEntry[];
 export declare function eventIcs(event: EventPage, date: EventDate): string;

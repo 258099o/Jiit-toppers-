@@ -18,7 +18,7 @@ export function Torchlight() {
     const apply = () => {
       frame = 0;
       if (!last) return;
-      const card = (last.target instanceof Element ? last.target.closest<HTMLElement>('.card') : null);
+      const card = (last.target instanceof Element ? last.target.closest<HTMLElement>('.card, .tb-card, .reactor3d-card, .launch-stage') : null);
       if (card !== lit) {
         lit?.classList.remove('is-lit');
         lit = card;

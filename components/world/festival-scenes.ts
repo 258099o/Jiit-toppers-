@@ -364,18 +364,73 @@ export function buildFestivalScene(look: FestivalLook, kit: FestivalKit) {
   const many = (n: number) => (kit.lowPower ? Math.round(n * 0.45) : n);
   switch (look) {
     case 'snow':
-    case 'newyear':
       snowCaps(kit);
-      kit.group.add(kit.beads(kit.wallPoints(kit.lowPower ? 1.8 : 1.1), look === 'snow' ? ['#ff5a5f', '#ffd24a', '#35c98a', '#7cc4ff'] : ['#fff4c2', '#ffe08a', '#ffd27a'], 0.14));
-      if (look === 'snow') {
-        christmasTree(kit, 0, T, 15, 1);
-        christmasTree(kit, SQUARE.x + 9, 0, SQUARE.z + 10, 1.15);
-      }
+      kit.group.add(kit.beads(kit.wallPoints(kit.lowPower ? 1.8 : 1.1), ['#ff5a5f', '#ffd24a', '#35c98a', '#7cc4ff'], 0.14));
+      christmasTree(kit, 0, T, 15, 1);
+      christmasTree(kit, SQUARE.x + 9, 0, SQUARE.z + 10, 1.15);
+      if (moving) falling(kit, { count: many(8400), colours: ['#ffffff', '#eef4ff', '#dce8ff'], size: 4.5, fall: 2.2, shape: 'flake' });
+      break;
+    case 'newyear': {
+      const nyPalette = ['#fff6d1', '#ffd166', '#ffb347', '#fffbe6', '#ff8fb1', '#7dd3fc'];
+      const warmStrand = ['#fff6d1', '#ffe08a', '#ffd166', '#ffb347'];
+      snowCaps(kit);
+      // Castle: warm parapet wall string, gatehouse & keep festoon strands, tower rings, and courtyard point lights.
+      const towerRing = (tx: number, ty: number, tz: number, tr: number, count: number) =>
+        Array.from({ length: count }, (_, i) => {
+          const a = (i / count) * Math.PI * 2;
+          return new THREE.Vector3(tx + Math.cos(a) * tr, ty, tz + Math.sin(a) * tr);
+        });
+      const castleStrands = [
+        ...kit.wallPoints(kit.lowPower ? 1.8 : 1.1).map(p => new THREE.Vector3(p.x, p.y + 0.42, p.z)),
+        ...kit.stringPoints(new THREE.Vector3(-9.5, T + 11.5, 29.5), new THREE.Vector3(9.5, T + 11.5, 29.5), 0.9, 1.3),
+        ...kit.stringPoints(new THREE.Vector3(-4.8, T + 8.6, 28.8), new THREE.Vector3(4.8, T + 8.6, 28.8), 0.8, 0.9),
+        ...kit.stringPoints(new THREE.Vector3(-30, T + 11.0, 20.5), new THREE.Vector3(-6.5, T + 13.8, 26.5), 1.2, 1.6),
+        ...kit.stringPoints(new THREE.Vector3(6.5, T + 13.8, 26.5), new THREE.Vector3(34, T + 11.0, 18.5), 1.2, 1.6),
+        ...kit.stringPoints(new THREE.Vector3(-20, T + 15.2, -18), new THREE.Vector3(20, T + 15.2, -18), 1.4, 1.8),
+        ...towerRing(-6.5, T + 13.8, 26, 3.6, 12),
+        ...towerRing(6.5, T + 13.8, 26, 3.6, 12),
+        ...towerRing(-30, T + 11.0, 20, 3.4, 12),
+        ...towerRing(-42, T + 11.0, 4, 3.4, 12),
+        ...towerRing(34, T + 11.0, 18, 3.4, 12),
+        ...towerRing(44, T + 11.0, 0, 3.4, 12),
+        ...towerRing(4, T + 18.8, -2, 3.9, 12),
+        ...towerRing(24, T + 22.8, -16, 4.4, 12),
+        ...towerRing(0, T + 15.2, -30, 4.8, 14),
+      ];
+      kit.group.add(kit.beads(castleStrands, warmStrand, 0.34));
+      kit.group.add(kit.halos(castleStrands, warmStrand, 4.8));
+      kit.light('#ffd166', 0, T + 5.5, 25);
+      kit.light('#ffb347', 0, T + 6.5, -6);
+
+      // Village: fairy lights along outer roof eaves & roof ridges, glowing canopies across both squares, and warm street pools.
+      const townLights = [
+        ...kit.villageLights(kit.lowPower ? 2 : 3),
+        ...Array.from({ length: 6 }, (_, i) => {
+          const a = (i / 6) * Math.PI * 2;
+          const b = ((i + 1) / 6) * Math.PI * 2;
+          return kit.stringPoints(
+            new THREE.Vector3(SQUARE.x + Math.cos(a) * 11, 5.8, SQUARE.z + Math.sin(a) * 11),
+            new THREE.Vector3(SQUARE.x + Math.cos(b) * 11, 5.8, SQUARE.z + Math.sin(b) * 11),
+            0.9,
+            0.7,
+          );
+        }).flat(),
+        ...kit.stringPoints(new THREE.Vector3(24, 6.2, 52), new THREE.Vector3(48, 6.2, 56), 1.2, 1.1),
+        ...kit.stringPoints(new THREE.Vector3(-6, 6.5, 74), new THREE.Vector3(18, 6.5, 74), 1.2, 1.1),
+        ...kit.stringPoints(new THREE.Vector3(-8, 6.5, 108), new THREE.Vector3(18, 6.5, 108), 1.2, 1.1),
+      ];
+      kit.group.add(kit.beads(townLights, nyPalette, 0.32));
+      kit.group.add(kit.halos(townLights, nyPalette, 4.4));
+      kit.light('#ffbe55', SQUARE.x, 5.2, SQUARE.z);
+      kit.light('#ffd166', 36, 5.4, 54);
+      kit.light('#ffb347', 6, 5.6, 86);
+
       if (moving) {
-        falling(kit, { count: many(look === 'snow' ? 9000 : 6000), colours: ['#ffffff', '#f1f6ff'], size: 4.6, fall: 3.4, shape: 'flake' });
-        if (look === 'newyear') kit.fireworks();
+        falling(kit, { count: many(6800), colours: ['#ffffff', '#eef4ff', '#dce8ff'], size: 4.5, fall: 2.2, shape: 'flake' });
+        kit.fireworks();
       }
       break;
+    }
     case 'bonfire':
       bonfires(kit, [[-19, T, 28, 1.15], [19, T, 26.5, 1.15], [SQUARE.x + 11, 0, SQUARE.z + 9, 1.25]]);
       dressTown(kit, ['#d6452c', '#f2a516', '#f7e3b4']);
@@ -396,6 +451,15 @@ export function buildFestivalScene(look: FestivalLook, kit: FestivalKit) {
       kit.group.add(kit.beads([...kit.wallPoints(kit.lowPower ? 2.4 : 1.5), ...kit.roofLamps(kit.lowPower ? 2 : 3)], ['#ffb347', '#ffa133', '#ffd56b'], 0.22));
       kit.light('#ffae55', 0, T + 4, 20);
       kit.light('#ffae55', SQUARE.x, 4, SQUARE.z);
+      break;
+    case 'gurpurab':
+      // Marigolds on the walls, lamps on the roofs, saffron and navy over the square.
+      kit.group.add(kit.beads(garland(kit), ['#ff9f1c', '#ffc928', '#f77f00'], 0.24));
+      kit.group.add(kit.beads(kit.roofLamps(kit.lowPower ? 2 : 3), ['#ffb347', '#ffd56b'], 0.22));
+      dressTown(kit, ['#ff8a00', '#1f3a7a', '#ffc21a']);
+      kit.light('#ffae55', 0, T + 4, 20);
+      kit.light('#ffae55', SQUARE.x, 4, SQUARE.z);
+      if (moving) falling(kit, { count: many(1200), colours: ['#ffc928', '#ff9f1c', '#ffe066'], size: 9, fall: 1.9, shape: 'petal' });
       break;
     case 'confetti':
       dressTown(kit, ['#e5484d', '#f2a516', '#2f9e6d', '#2f7fe0', '#a24bd6']);

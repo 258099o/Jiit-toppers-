@@ -15,8 +15,9 @@ type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number, t: number, nig
 /**
  * Space kept clear above and below: the site header and the phone tab bar, or nothing inside a panel.
  * `beside`: something stands in the middle of the floor (Topper, on phones), so keep to its two sides.
+ * `panel`: inside a card, where words fill the middle on a phone.
  */
-type Frame = { top: number; bottom: number; beside?: boolean };
+type Frame = { top: number; bottom: number; beside?: boolean; panel?: boolean };
 type Sprite = HTMLCanvasElement;
 
 export type FestivalCanvas = {
@@ -85,51 +86,30 @@ function stamp(ctx: CanvasRenderingContext2D, s: Sprite, x: number, y: number, s
 
 // ------------------------------------------------------------------ snow
 function snow(count: number): Draw {
-  // By day a white flake needs a cool edge to show against a pale sky.
+  // Multi-plane layered snowfall with soft radial bloom, gentle diagonal winter breeze & subtle glint.
   const flake = (rgb: string, edge: number) => sprite(32, 32, ctx => {
     const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-    g.addColorStop(0, '#fff');
-    g.addColorStop(0.5, 'rgba(255,255,255,0.95)');
-    g.addColorStop(0.72, `rgba(${rgb},${edge})`);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.45, 'rgba(255,255,255,0.92)');
+    g.addColorStop(0.74, `rgba(${rgb},${edge})`);
     g.addColorStop(1, `rgba(${rgb},0)`);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 32, 32);
   });
-  const crystal = (ink: string) => sprite(48, 48, ctx => {
-    ctx.translate(24, 24);
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 6; i += 1) {
-      ctx.rotate(TAU / 6);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(0, -20);
-      ctx.moveTo(-5, -17);
-      ctx.lineTo(0, -12);
-      ctx.lineTo(5, -17);
-      ctx.stroke();
-    }
-  });
-  const dayFlake = flake('120,146,184', 0.55);
-  const nightFlake = flake('214,228,255', 0.4);
-  const dayCrystal = crystal('#7f9cc4');
-  const nightCrystal = crystal('#eaf2ff');
+  const dayFlake = flake('130,158,196', 0.44);
+  const nightFlake = flake('214,228,255', 0.34);
   return (ctx, w, h, t, night) => {
+    const tex = night ? nightFlake : dayFlake;
     for (let i = 0; i < count; i += 1) {
-      const near = hash(i + 1);
-      const speed = 20 + near * 46;
-      const y = frac(hash(i + 200) + (t * speed) / (h + 40)) * (h + 40) - 20;
-      const x = toSides(hash(i + 400), w) * w + Math.sin(t * 0.3 + i) * 26 * near + Math.sin(t * 0.8 + i * 2) * 9;
-      ctx.globalAlpha = 0.45 + near * 0.55;
-      if (i % 7 === 0) {
-        const size = 13 + near * 12;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(t * 0.25 + i);
-        stamp(ctx, night ? nightCrystal : dayCrystal, 0, 0, size);
-        ctx.restore();
-      } else stamp(ctx, night ? nightFlake : dayFlake, x, y, 4 + near * 8);
+      const depth = hash(i + 1); // 0 = far, 1 = close foreground
+      const speed = 22 + depth * 44;
+      const y = frac(hash(i + 200) + (t * speed) / (h + 60)) * (h + 60) - 30;
+      const breeze = t * (8 + depth * 12) + Math.sin(t * 0.42 + i * 1.15) * (18 + depth * 16) + Math.cos(t * 0.95 + i * 2.3) * 6;
+      const x = frac(toSides(hash(i + 400), w) + breeze / Math.max(360, w)) * w;
+      const glint = 0.85 + 0.15 * Math.sin(t * 2.2 + i * 3.1);
+      ctx.globalAlpha = (depth > 0.88 ? 0.32 : 0.4 + depth * 0.52) * glint;
+      const size = depth > 0.88 ? 11 + depth * 5 : 2.8 + depth * 5.8;
+      stamp(ctx, tex, x, y, size);
     }
   };
 }
@@ -370,6 +350,63 @@ function pennants(colours: string[], frame: Frame): Draw {
       ctx.lineWidth = 0.8;
       ctx.stroke();
     });
+  };
+}
+
+// ------------------------------------------------------------------ marigold garlands and a full moon
+function garlands(frame: Frame): Draw {
+  const flower = (light: string, dark: string) => sprite(40, 40, ctx => {
+    for (const [r, n, c] of [[14, 11, dark], [9, 8, light], [4, 5, dark]] as const) {
+      ctx.fillStyle = c;
+      for (let i = 0; i < n; i += 1) {
+        const a = (i / n) * TAU;
+        ctx.beginPath();
+        ctx.arc(20 + Math.cos(a) * r, 20 + Math.sin(a) * r, 5.5, 0, TAU);
+        ctx.fill();
+      }
+    }
+  });
+  const flowers = [flower('#ffb01f', '#ee7d00'), flower('#ffd34a', '#f2a100')];
+  return (ctx, w, h, t, night) => {
+    const small = w < 720;
+    const size = small ? 15 : 19;
+    ctx.globalAlpha = night ? 0.92 : 1;
+    eachOnString(w, frame.top, small ? 11 : 14, (x, y, i) => stamp(ctx, flowers[i % 2], x, y, size));
+    // Strands hang where the garland is tied up, longest at the sides.
+    const ties = small ? 2 : 4;
+    for (let s = 0; s <= ties; s += 1) {
+      const x = Math.min(w - size, Math.max(size, (s / ties) * w));
+      const beads = Math.round((s === 0 || s === ties ? 0.3 : 0.07) * h / (size * 0.72));
+      for (let i = 1; i <= beads; i += 1) {
+        stamp(ctx, flowers[i % 2], x + Math.sin(t * 1.1 + s * 2) * i * 0.35, frame.top + i * size * 0.72, size * (i === beads ? 1.5 : 0.9));
+      }
+    }
+  };
+}
+
+/** Guru Nanak Jayanti falls on the full moon of Kartik. Only after dark. */
+function fullMoon(frame: Frame): Draw {
+  const halo = soft('rgba(255,226,160,0.7)');
+  const disc = sprite(120, 120, ctx => {
+    ctx.fillStyle = '#fbeec4';
+    ctx.beginPath();
+    ctx.arc(60, 60, 56, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(190,160,100,0.28)';
+    for (const [x, y, r] of [[42, 44, 13], [74, 38, 8], [70, 74, 16], [38, 80, 7]] as const) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.fill();
+    }
+  });
+  return (ctx, w, h, t, night) => {
+    if (!night || (frame.panel && w < 720)) return;
+    const size = w < 720 ? 52 : 84;
+    const x = w * (w < 720 ? 0.8 : 0.84);
+    ctx.globalAlpha = 0.55 + 0.05 * Math.sin(t * 0.8);
+    stamp(ctx, halo, x, h * 0.27, size * 2.6);
+    ctx.globalAlpha = 1;
+    stamp(ctx, disc, x, h * 0.27, size);
   };
 }
 
@@ -648,8 +685,8 @@ const FESTIVE = ['#ff5a5f', '#ffd24a', '#35c98a', '#4aa8ff'];
 function layersFor(look: FestivalLook, low: boolean, area: number, frame: Frame): Draw[] {
   const some = (most: number) => Math.round(Math.min(1, Math.max(0.4, area / 1_300_000)) * most * (low ? 0.55 : 1));
   switch (look) {
-    case 'snow': return [snow(some(150)), lightString(FESTIVE, frame)];
-    case 'newyear': return [fireworks(low ? 2 : 4, low ? 26 : 44), snow(some(90)), lightString(WARM, frame)];
+    case 'snow': return [snow(some(165)), lightString(FESTIVE, frame)];
+    case 'newyear': return [fireworks(low ? 2 : 4, low ? 26 : 44), snow(some(125)), lightString(WARM, frame)];
     case 'bonfire': return [bonfire(low, frame)];
     case 'kites': return [kites(low ? 5 : 10, KITE_COLOURS)];
     case 'tricolour': return [kites(low ? 4 : 7, KITE_TRICOLOUR), pennants(['#ff9933', '#ffffff', '#138808'], frame)];
@@ -659,6 +696,7 @@ function layersFor(look: FestivalLook, low: boolean, area: number, frame: Frame)
     case 'diyas': return [diyas(some(26), frame)];
     case 'eid': return [crescentLanterns(frame)];
     case 'confetti': return [balloons(low ? 5 : 9, some(70))];
+    case 'gurpurab': return [fullMoon(frame), petals(some(22)), diyas(some(14), frame), garlands(frame)];
     default: return [lightString(WARM, frame)];
   }
 }
@@ -719,7 +757,7 @@ export function startFestivalCanvas(canvas: HTMLCanvasElement, options: { look: 
     const narrow = w < 720;
     // A phone sees only the top of the panel, so its floor is where Topper stands, not the panel's foot.
     const floor = options.panel && narrow ? options.floor?.() ?? null : null;
-    const edge: Frame = options.panel ? { top: 12, bottom: floor === null ? 0 : Math.max(0, h - floor), beside: floor !== null } : { top: narrow ? 64 : 86, bottom: narrow ? 74 : 0 };
+    const edge: Frame = options.panel ? { top: 12, bottom: floor === null ? 0 : Math.max(0, h - floor), beside: floor !== null, panel: true } : { top: narrow ? 64 : 86, bottom: narrow ? 74 : 0 };
     layers = w && h ? layersFor(options.look, options.low, w * h, edge) : [];
     if (still && !paused) paint(STILL_AT);
     sync();

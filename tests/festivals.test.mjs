@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
-  activeFestival, ANNUAL_FESTIVALS, DATED_FESTIVALS, FESTIVAL_LOOKS, festivalOn, festivalsToPreview, festivalWish, nextFestival, previewedFestival,
+  activeFestival, ANNUAL_FESTIVALS, comingFestival, DATED_FESTIVALS, FESTIVAL_LOOKS, festivalOn, festivalsToPreview, festivalWish, nextFestival, previewedFestival,
 } from '../lib/calendar/festivals.mjs';
 import { entriesOn, JIIT_HOLIDAYS } from '../lib/calendar/jiit-calendar.mjs';
 
@@ -16,9 +16,14 @@ test('Christmas and New Year snow, and the New Year window wraps the year', () =
   assert.equal(festivalOn('2026-12-30'), null);
   assert.deepEqual(on('2026-12-31'), ['New Year', 'newyear']);
   assert.deepEqual(on('2027-01-01'), ['New Year', 'newyear']);
-  assert.equal(festivalOn('2027-01-02'), null);
+  assert.deepEqual(on('2027-01-10'), ['New Year', 'newyear']);
+  assert.equal(festivalOn('2027-01-11'), null);
+  assert.equal(activeFestival(null, '2027-01-10')?.name, 'New Year');
+  assert.equal(activeFestival(null, '2027-01-11'), null);
   assert.deepEqual(on('2027-12-31'), ['New Year', 'newyear']);
   assert.deepEqual(on('2028-01-01'), ['New Year', 'newyear']);
+  assert.deepEqual(on('2028-01-10'), ['New Year', 'newyear']);
+  assert.equal(festivalOn('2028-01-11'), null);
 });
 
 test('Lohri, Makar Sankranti and Pongal are three days in a row, each with its own look', () => {
@@ -103,7 +108,7 @@ test('a preview shows for the day it was picked, and off means off', () => {
   assert.equal(activeFestival(preview, '2026-12-28')?.name, 'Lohri');
   assert.equal(previewedFestival(preview, '2026-12-28')?.name, 'Lohri');
   // Next day it is over, and a real festival shows as usual.
-  assert.equal(activeFestival(preview, '2026-12-29'), null);
+  assert.equal(activeFestival({ ...preview, previewDay: '2027-01-19' }, '2027-01-20'), null);
   assert.equal(activeFestival(preview, '2026-12-31')?.name, 'New Year');
   assert.equal(activeFestival({ festival: 'none' }, '2026-12-31'), null);
   assert.equal(activeFestival({ festival: 'auto' }, '2026-12-31')?.name, 'New Year');
@@ -118,4 +123,25 @@ test('greetings fit the day, and snow is never called weather', () => {
     assert.ok(body.length > 20 && body.length < 180, f.key);
   }
   for (const day of ['2026-12-25', '2026-12-31']) assert.match(festivalWish(festivalOn(day)).body, /make-believe snow/i);
+});
+
+test('the biggest festivals dress the site up early, and nothing else does', () => {
+  const early = ymd => activeFestival({ festival: 'auto' }, ymd)?.name ?? null;
+  for (const [name, first, before] of [
+    ['Christmas', '2027-12-19', '2027-12-18'], ['New Year', '2026-12-26', null], ['Diwali', '2027-10-22', '2027-10-21'],
+    ['Holi', '2027-03-18', '2027-03-17'], ['Eid-ul-Fitr', '2027-03-07', null], ['Eid-ul-Adha', '2027-05-14', '2027-05-13'], ['Guru Nanak Jayanti', '2027-11-12', '2027-11-11'],
+  ]) {
+    assert.equal(early(first), name, first);
+    if (before) assert.equal(early(before), null, before);
+  }
+  // The day's own festival comes first, and off means off.
+  assert.equal(early('2027-03-06'), 'Maha Shivratri');
+  assert.equal(early('2027-03-22'), 'Holika Dahan');
+  assert.equal(early('2027-01-12'), null);
+  assert.equal(activeFestival({ festival: 'none' }, '2026-12-29'), null);
+  // The same object each time, so a page can compare it.
+  assert.equal(activeFestival(null, '2026-12-29'), activeFestival(null, '2026-12-29'));
+  // Days of mourning stay plain.
+  for (const day of ['2027-03-26', '2027-06-16', '2027-11-24']) assert.equal(early(day), null);
+  assert.equal(comingFestival('2026-12-29').date, '2026-12-31');
 });

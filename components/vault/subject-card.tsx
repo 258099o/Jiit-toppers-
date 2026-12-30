@@ -1,51 +1,133 @@
 'use client';
 
 import Link from 'next/link';
-import { Pin, PinOff } from 'lucide-react';
-import { VAULT_KINDS } from '@/lib/vault/classify.mjs';
+import { FolderOpen, Pin, PinOff } from 'lucide-react';
+import { VAULT_KINDS, VAULT_KIND_LABEL } from '@/lib/vault/classify.mjs';
 import type { SubjectCard as Subject } from '@/lib/vault/query.mjs';
-import { SubjectIcon } from './subject-icon';
+import { SubjectSandookGraphic, sandookPaletteOf } from './sandook-chest';
 import { useDoneFiles, useShelf } from './use-vault';
 
-const SHORT: Partial<Record<string, [string, string]>> = {
-  NOTE: ['note', 'notes'], SLIDES: ['slide deck', 'slide decks'], ASSIGNMENT: ['assignment', 'assignments'], TUTORIAL: ['tutorial', 'tutorials'],
-  PYQ: ['past paper', 'past papers'], LAB: ['lab file', 'lab files'], BOOK: ['book', 'books'],
-};
-
-/** "18 notes, 7 past papers": the two largest types, then the rest as a total. */
-export function kindSummary(subject: Subject) {
-  const known = VAULT_KINDS.filter(kind => SHORT[kind] && subject.kinds[kind]).sort((a, b) => (subject.kinds[b] ?? 0) - (subject.kinds[a] ?? 0)).slice(0, 2);
-  const parts = known.map(kind => `${subject.kinds[kind]} ${SHORT[kind]![subject.kinds[kind] === 1 ? 0 : 1]}`);
-  const rest = subject.total - known.reduce((sum, kind) => sum + (subject.kinds[kind] ?? 0), 0);
+function kindSummary(subject: Subject) {
+  const parts: string[] = [];
+  let rest = 0;
+  for (const kind of VAULT_KINDS) {
+    const n = subject.kinds[kind] ?? 0;
+    if (!n) continue;
+    if (parts.length < 2) parts.push(`${n} ${VAULT_KIND_LABEL[kind].toLowerCase()}`);
+    else rest += n;
+  }
   return [...parts, rest > 0 ? `${rest} ${parts.length ? 'more' : rest === 1 ? 'file' : 'files'}` : null].filter(Boolean).join(', ');
 }
 
-/** The colour of a subject's binding. Fixed per subject, so students learn to find theirs by sight. */
-const TONES = 5;
-const tone = (slug: string) => [...slug].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7) % TONES;
-
-/** A subject as a leather-bound book on the shelf. The whole cover opens it. */
-export function SubjectCard({ subject, showSemester = false }: { subject: Subject; showSemester?: boolean }) {
+/**
+ * Each subject rendered AS a genuine 3D Treasure Sandook chest (wider domed trunk + rear hinges + tapered body).
+ * All pills, engraved subject name, file count, Pin toggle, and Open action live strictly inside the two yellow chest straps.
+ */
+export function SubjectCard({
+  subject,
+  paletteIndex,
+  showSemester = false,
+  onSelectSandook,
+}: {
+  subject: Subject;
+  paletteIndex?: number;
+  showSemester?: boolean;
+  onSelectSandook?: (subject: Subject, idx?: number) => void;
+}) {
   const { isPinned, toggle } = useShelf();
   const { doneIn } = useDoneFiles();
   const pinned = isPinned(subject.slug);
   const done = Math.min(subject.total, doneIn(subject.slug).length);
-  const facts = [subject.code, showSemester && subject.semesters.length ? `Semester ${subject.semesters.join(', ')}` : null].filter(Boolean).join(', ');
+  const palette = sandookPaletteOf(subject.slug, paletteIndex);
+  const fileCountLabel = `${subject.total} ${subject.total === 1 ? 'File' : 'Files'}`;
+  const semLabel = showSemester && subject.semesters.length ? `Sem ${subject.semesters.join(', ')}` : null;
+
   return (
-    <li className="subject-card" data-tone={tone(subject.slug)}>
-      <span className="subject-card-seal"><SubjectIcon name={subject.name} /></span>
-      <Link className="subject-card-link" href={`/vault/subject/${subject.slug}`}>{subject.name}</Link>
-      {facts && <span className="subject-card-code">{facts}</span>}
-      <span className="subject-card-files">{kindSummary(subject)}</span>
-      {done > 0 && (
-        <span className="subject-card-done">
-          <span className="progress" aria-hidden="true"><span className="progress-fill" style={{ display: 'block', width: `${(done / subject.total) * 100}%` }} /></span>
-          {done} of {subject.total} done
-        </span>
-      )}
-      <button type="button" className="subject-card-pin" aria-pressed={pinned} aria-label={`${pinned ? 'Take off' : 'Keep on'} my shelf: ${subject.name}`} title={pinned ? 'Take off my shelf' : 'Keep on my shelf'} onClick={() => toggle(subject.slug)}>
-        {pinned ? <PinOff size={16} aria-hidden="true" /> : <Pin size={16} aria-hidden="true" />}
-      </button>
+    <li
+      className={`subject-card sandook-card sandook-chest-tile${onSelectSandook ? ' is-interactive' : ''}`}
+      style={{
+        '--sandook-top': palette.woodTop,
+        '--sandook-mid': palette.woodMid,
+        '--sandook-deep': palette.woodDeep,
+        '--sandook-rim': palette.rimLight,
+        '--sandook-tint': palette.woodTop,
+        '--sandook-glow': palette.glow,
+        '--sandook-accent': palette.accent,
+      } as React.CSSProperties}
+      onClick={event => {
+        if (!onSelectSandook) return;
+        const target = event.target as HTMLElement;
+        if (target.closest('button')) return;
+        onSelectSandook(subject, paletteIndex);
+      }}
+    >
+      <SubjectSandookGraphic slug={subject.slug} paletteIndex={paletteIndex} />
+
+      <div className="sandook-chest-overlay">
+        {/* Top lid bay strictly inside the two yellow straps */}
+        <div className="sandook-chest-lid-meta">
+          {subject.code && <span className="sandook-code-pill">{subject.code}</span>}
+          <span className="sandook-count-pill">{fileCountLabel}</span>
+          {semLabel && <span className="sandook-kind-pill">{semLabel}</span>}
+        </div>
+
+        {/* Front wooden chest bay strictly inside the two yellow straps */}
+        <div className="sandook-chest-face">
+          <Link
+            className="subject-card-link"
+            href={`/vault/subject/${subject.slug}`}
+            onClick={event => {
+              if (!onSelectSandook) return;
+              if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+              event.preventDefault();
+              onSelectSandook(subject, paletteIndex);
+            }}
+          >
+            {subject.name}
+          </Link>
+
+          <span className="subject-card-files">{kindSummary(subject) || 'Curated JIIT vault'}</span>
+
+          <div className="sandook-chest-footer">
+            {done > 0 && (
+              <span className="subject-card-done">
+                <span className="progress" aria-hidden="true">
+                  <span className="progress-fill" style={{ display: 'block', width: `${(done / subject.total) * 100}%` }} />
+                </span>
+                <span>{done}/{subject.total} done</span>
+              </span>
+            )}
+
+            <button
+              type="button"
+              className="subject-card-pin sandook-tile-pin"
+              aria-pressed={pinned}
+              aria-label={`${pinned ? 'Take off' : 'Keep on'} my shelf: ${subject.name}`}
+              title={pinned ? 'Take off my shelf' : 'Keep on my shelf'}
+              onClick={() => toggle(subject.slug)}
+            >
+              {pinned ? <PinOff size={13} aria-hidden="true" /> : <Pin size={13} aria-hidden="true" />}
+            </button>
+
+            {onSelectSandook ? (
+              <button
+                type="button"
+                className="sandook-row-open"
+                aria-label={`Open ${subject.name} Sandook`}
+                onClick={() => onSelectSandook(subject, paletteIndex)}
+              >
+                <FolderOpen size={12} aria-hidden="true" />
+                <span>Open &rsaquo;</span>
+              </button>
+            ) : (
+              <Link className="sandook-row-open" href={`/vault/subject/${subject.slug}`} aria-label={`Open ${subject.name}`}>
+                <FolderOpen size={12} aria-hidden="true" />
+                <span>Open &rsaquo;</span>
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
     </li>
   );
 }

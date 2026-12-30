@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ slug: string }> };
 
 /** Looks made of light are shown on a dark banner in both themes. */
-const NIGHT = new Set(['diwali', 'lights', 'eid', 'newyear', 'bonfire', 'diyas']);
+const NIGHT = new Set(['diwali', 'lights', 'eid', 'newyear', 'bonfire', 'diyas', 'gurpurab']);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
-import { festivalOn, festivalsToPreview, istYmd, nextFestival, previewedFestival } from '@/lib/calendar/festivals.mjs';
+import { comingFestival, festivalOn, festivalsToPreview, istYmd, nextFestival, previewedFestival } from '@/lib/calendar/festivals.mjs';
 import { JIIT_NOIDA, timeOfDay, WEATHER_LABEL, WEATHERS } from '@/lib/world/sky.mjs';
 import { useCampusWeather, useWorldPrefs, type WorldPrefs } from '@/lib/world/world-prefs';
 
@@ -60,6 +60,7 @@ export function WorldSettings() {
   const partOfDay = usePartOfDay();
   const festival = today ? festivalOn(today) : null;
   const upcoming = today ? nextFestival(today) : null;
+  const coming = today ? comingFestival(today) : null;
   const off = prefs.festival === 'none';
   const preview = today ? previewedFestival(prefs, today) : null;
   const update = (patch: Partial<WorldPrefs>) => setPrefs({ ...prefs, ...patch });
@@ -82,7 +83,7 @@ export function WorldSettings() {
             {clock(live.data.sunrise) && clock(live.data.sunset) && `. Sunrise ${clock(live.data.sunrise)}, sunset ${clock(live.data.sunset)}`}.
           </>
         )}{' '}
-        {festival ? `${festival.greeting}!${off ? '' : ' The fort is decorated today.'}` : upcoming ? `Next festival: ${upcoming.festival.name} on ${shortDate(upcoming.date)}.` : null}
+        {festival ? `${festival.greeting}!${off ? '' : ' The fort is decorated today.'}` : upcoming ? `Next festival: ${upcoming.festival.name} on ${shortDate(upcoming.date)}.${coming && !off ? ` The fort is dressed up early for ${coming.festival.name}.` : ''}` : null}
       </p>
 
       <Choice
@@ -103,6 +104,7 @@ export function WorldSettings() {
         onChange={next => update({ festival: next === 'off' ? 'none' : 'auto', previewDay: null })}
         options={[['on', 'On festival days'], ['off', 'Off']]}
       />
+      <p className="small muted">The biggest festivals start a few days early. Off also stops festival and event pop-ups.</p>
       {!off && (
         <div className="stack stack-sm">
           <label className="small strong" htmlFor="festival-preview">Preview a festival</label>

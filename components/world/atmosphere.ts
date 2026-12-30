@@ -85,7 +85,7 @@ export function snowTops(material: THREE.Material, air: AirUniforms) {
     shader.vertexShader = swap(shader.vertexShader, 'common', 'varying float vFacingUp;');
     shader.vertexShader = swap(shader.vertexShader, 'defaultnormal_vertex', 'vFacingUp = normalize((vec4(transformedNormal, 0.0) * viewMatrix).xyz).y;');
     shader.fragmentShader = swap(shader.fragmentShader, 'common', 'uniform float uSnow;\nvarying float vFacingUp;');
-    shader.fragmentShader = swap(shader.fragmentShader, 'color_fragment', 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.84, 0.9), uSnow * smoothstep(0.42, 0.68, vFacingUp) * 0.93);');
+    shader.fragmentShader = swap(shader.fragmentShader, 'color_fragment', 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0), uSnow * smoothstep(0.28, 0.58, vFacingUp) * 0.95);');
   };
   material.customProgramCacheKey = () => 'snow-tops';
 }
@@ -122,7 +122,7 @@ export function windTrees(material: THREE.MeshStandardMaterial, air: AirUniforms
     ].join('\n'));
     shader.fragmentShader = swap(shader.fragmentShader, 'common', 'uniform float uSnow;\nvarying float vUpward;');
     // Thickest near the top of each tier, thinning to green at the skirt.
-    shader.fragmentShader = swap(shader.fragmentShader, 'color_fragment', 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.84, 0.9), uSnow * smoothstep(0.12, 0.6, vUpward) * 0.85);');
+    shader.fragmentShader = swap(shader.fragmentShader, 'color_fragment', 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0), uSnow * smoothstep(0.12, 0.56, vUpward) * 0.9);');
   };
   material.customProgramCacheKey = () => 'wind-trees';
   return material;

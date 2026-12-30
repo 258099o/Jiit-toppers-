@@ -62,6 +62,9 @@ export function startFort({ stage, sky, still: startStill, station: startStation
   const settings = (): FortSettings => ({ view: view(), scroll: progress(), visible: !document.hidden, still, station, lowPower, ...latest });
 
   let measuring = 0;
+  let ptrFrame = 0;
+  let ptrX = 0;
+  let ptrY = 0;
   /** Measures the page at most once per frame, however many scroll events arrive. */
   const onScroll = () => {
     if (still || measuring) return;
@@ -70,6 +73,25 @@ export function startFort({ stage, sky, still: startStill, station: startStation
       measuring = 0;
       send('setScroll', progress());
     });
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (still || event.pointerType === 'touch') return;
+    const w = window.innerWidth || 1;
+    const h = window.innerHeight || 1;
+    ptrX = Math.max(-1, Math.min(1, (event.clientX / w) * 2 - 1));
+    ptrY = Math.max(-1, Math.min(1, (event.clientY / h) * 2 - 1));
+    if (!ptrFrame) {
+      ptrFrame = window.requestAnimationFrame(() => {
+        ptrFrame = 0;
+        send('setPointer', ptrX, ptrY);
+      });
+    }
+  };
+  const onPointerLeave = () => {
+    if (still) return;
+    ptrX = 0;
+    ptrY = 0;
+    send('setPointer', 0, 0);
   };
   const onVisibility = () => {
     send('setVisible', !document.hidden);
@@ -169,6 +191,8 @@ export function startFort({ stage, sky, still: startStill, station: startStation
 
   layoutObserver.observe(document.body);
   window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  document.documentElement.addEventListener('pointerleave', onPointerLeave);
   document.addEventListener('visibilitychange', onVisibility);
 
   return {
@@ -194,10 +218,13 @@ export function startFort({ stage, sky, still: startStill, station: startStation
       if (disposed) return;
       disposed = true;
       window.cancelAnimationFrame(measuring);
+      window.cancelAnimationFrame(ptrFrame);
       watch.stop();
       observer.disconnect();
       layoutObserver.disconnect();
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('pointermove', onPointerMove);
+      document.documentElement.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       stop();
       stage.replaceChildren();

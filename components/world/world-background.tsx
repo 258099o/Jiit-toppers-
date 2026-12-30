@@ -146,10 +146,47 @@ export function WorldBackground() {
     };
   }, []);
 
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    if (moving || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      stage.style.transform = '';
+      return;
+    }
+    let raf = 0;
+    let tx = 0;
+    let ty = 0;
+    const apply = () => {
+      raf = 0;
+      stage.style.transform = `scale(1.045) translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      const nx = (e.clientX / (window.innerWidth || 1)) * 2 - 1;
+      const ny = (e.clientY / (window.innerHeight || 1)) * 2 - 1;
+      tx = -nx * 18;
+      ty = -ny * 10;
+      if (!raf) raf = window.requestAnimationFrame(apply);
+    };
+    const onLeave = () => {
+      tx = 0;
+      ty = 0;
+      if (!raf) raf = window.requestAnimationFrame(apply);
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onLeave);
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', onMove);
+      document.documentElement.removeEventListener('pointerleave', onLeave);
+      stage.style.transform = '';
+    };
+  }, [moving]);
+
   return (
     <div className="world" data-ready={ready || undefined} data-station={station} aria-hidden="true">
       {/* The canvas is put in here by fort-host.ts: a canvas handed to a worker cannot be reused. */}
-      <div ref={stageRef} />
+      <div ref={stageRef} className="world-stage" />
       <div className="world-veil" />
       {festival && !(ready && moving) && <FestivalLayer look={festival.look} />}
     </div>

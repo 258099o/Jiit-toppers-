@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { isAuthCookie } from '@/lib/auth/identity';
 import { getNeonAuth } from '@/lib/auth/neon';
+import { eventBySlug } from '@/lib/calendar/events.mjs';
 import { getOrCreateRequestId } from '@/lib/observability/telemetry.mjs';
 import { canonicalRedirect } from '@/lib/site/canonical-host.mjs';
 import { SITE_URL } from '@/lib/site/seo';
@@ -52,7 +53,11 @@ export async function proxy(request: NextRequest) {
   const hasSessionCookie = request.cookies.getAll().some(cookie => isAuthCookie(cookie.name));
 
   if (!refreshesSession(pathname) || (!alwaysCheckAuth && !hasSessionCookie)) {
-    const res = NextResponse.next({ request: { headers: forwardedHeaders } });
+    // The page starts streaming before it can say an event does not exist, so the 404 is set here.
+    const slug = /^\/events\/([^/]+)\/?$/.exec(pathname)?.[1];
+    const res = slug && !eventBySlug(slug)
+      ? NextResponse.rewrite(request.nextUrl, { status: 404, request: { headers: forwardedHeaders } })
+      : NextResponse.next({ request: { headers: forwardedHeaders } });
     res.headers.set('x-request-id', requestId);
     return res;
   }

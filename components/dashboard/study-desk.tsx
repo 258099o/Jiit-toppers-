@@ -24,7 +24,7 @@ export function StudyDesk({ subjects, semester }: { subjects: Subject[]; semeste
         <Link href="/vault" className="link-arrow small">Open Study Vault <ArrowRight size={14} aria-hidden="true" /></Link>
       </div>
       {books.length ? (
-        <ul className="subject-grid book-row">{books.map(subject => <SubjectCard key={subject.slug} subject={subject} />)}</ul>
+        <ul className="subject-grid book-row">{books.map((subject, idx) => <SubjectCard key={subject.slug} subject={subject} paletteIndex={idx} />)}</ul>
       ) : (
         <p className="muted small">Nobody has added files for semester {semester} yet. If you have notes or papers, share the first one.</p>
       )}
