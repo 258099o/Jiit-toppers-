@@ -1,18 +1,20 @@
 # JIIT Toppers — Autonomous progress
 
-_Last updated: 2026-12-29, branch `feat/vault-reader`, merged with `main` at `0e90637`_
+_Last updated: 2026-12-31, `main` at `690bfae`_
 
 ## State now
 
-- **Live:** `main` with PRs up to 115, deployed 2026-12-29 at 10:34 IST, with `20261229000200_class_batch` applied.
-- **Branch `feat/vault-reader`:** file reader, past papers by exam, damaged addresses answer 404, a dashboard that no longer waits or jumps, private records locked per student in the database, notices about one subject, breadcrumbs, the admin Site health screen, and `docs/google-sign-in.md`.
-- **Two migrations to apply before deploying it:** `20261229000300_student_rows`, then `20261229000400_subject_notices`. Both only add things, and the version now live keeps working with them. See "Releasing" in `docs/operations.md`.
+- **Live:** `main` at `690bfae` with PRs up to 122, released 2026-12-31 with all 28 migrations applied.
+- **My JIIT has no bookmark.** Computers use the Connect add-on. Phones import a copied portal page or its PDF, or show what was connected on a computer with the same account.
+- **Why an add-on:** Google gives JIIT's sign-in only to JIIT's own address, so a website cannot read it. The developer of CampOS told the owner the same, and that he released an Android app for that reason.
+- **Nothing is waiting to be released.** Release details are in section 7 of `JIIT_TOPPERS_FINAL_ENGINEERING_REPORT.md`.
 
 ## Needs the owner
 
 - Add `DATABASE_DIRECT_URL` to the repository's Actions secrets. No nightly backup has succeeded without it.
 - Connect both Drive accounts at `/admin/drive`.
-- Publish the Connect add-on (`docs/connect-add-on.md`) and try it with a real JIIT account.
+- Publish the Connect add-on (`docs/connect-add-on.md`) and try it with a real JIIT account. Until then students install it by hand in developer mode.
+- Give one real copied page each of attendance, marks, datesheet and SGPA/CGPA, with name and enrollment number removed, to check import.
 - Put our Google client in Neon Auth: `docs/google-sign-in.md`.
 - Publish the first announcements, exams, events and clubs at `/admin`. Production has none.
 - Change the passwords that were shared in chat.
