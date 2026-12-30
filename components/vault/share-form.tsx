@@ -1,5 +1,6 @@
 'use client';
 
+import { transferToDrive } from '@/lib/client/drive-transfer';
 import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2, Plus, Trash2, Upload } from 'lucide-react';
@@ -48,16 +49,10 @@ export function ShareForm({ subjects, initialSubject = '', initialCategory = 'NO
     const total = files.length;
     for (const [index, file] of files.entries()) {
       setProgress(`Uploading ${index + 1} of ${total}`);
-      const started = await request<{ id: string; url: string; mime: string }>('/api/resources/upload', { method: 'POST', body: { semester: Number(semester), subjectName: subject.trim(), category, name: file.name, size: file.size } });
+      const started = await request<{ id: string; url: string; mime: string }>('/api/resources/upload', { method: 'POST', timeoutMs: 60_000, body: { semester: Number(semester), subjectName: subject.trim(), category, name: file.name, size: file.size } });
       if (!started.ok) return say(started);
-      const { id, url, mime } = started.data;
-      const sent = await fetch(url, { method: 'PUT', headers: { 'Content-Type': mime }, body: file }).then(response => response.ok, () => false);
-      const checked = sent ? await request(`/api/resources/upload/${encodeURIComponent(id)}`, { method: 'POST', timeoutMs: 60_000 }) : null;
-      if (!checked?.ok) {
-        // Leaves no half-uploaded entry behind.
-        await request(`/api/resources/${encodeURIComponent(id)}`, { method: 'DELETE' });
-        return checked ? say(checked) : `${file.name} could not be uploaded. Check your connection and try again.`;
-      }
+      const problem = await transferToDrive(file, started.data);
+      if (problem) return file.name + ': ' + problem;
       setFiles(current => current.filter(item => item !== file));
     }
     return null;
@@ -77,7 +72,7 @@ export function ShareForm({ subjects, initialSubject = '', initialCategory = 'NO
     sending.current = true;
     setBusy(true);
     let problem: string | null;
-    let message = 'Files submitted. They appear once a moderator approves them.';
+    let message = 'Files submitted. They appear once an admin approves them.';
     if (files.length) problem = await uploadFiles();
     else {
       submissionKey.current ??= crypto.randomUUID();
@@ -106,7 +101,7 @@ export function ShareForm({ subjects, initialSubject = '', initialCategory = 'NO
 
   return (
     <form className="stack" ref={form} onSubmit={submit} noValidate aria-label="Share a resource">
-      <p className="small muted">A moderator checks every upload. Then it is listed under its subject with your <Link href="/account">profile</Link> name as credit. Only share what you are allowed to share.</p>
+      <p className="small muted">An admin checks every file upload. Then it is listed under its subject with your <Link href="/account">profile</Link> name as credit. Only share what you are allowed to share.</p>
       <div className="form-grid two">
         <label className="field"><span>Semester</span>
           <select className="input" value={semester} onChange={event => { edited(); setSemester(event.target.value); }}>{Array.from({ length: 8 }, (_, index) => <option key={index + 1} value={index + 1}>Semester {index + 1}</option>)}</select>
