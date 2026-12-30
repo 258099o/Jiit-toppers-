@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { guard } from '@/lib/http/api';
+import { forgetUserAcademics } from '@/lib/server/academic-cache';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -173,6 +174,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }, { timeout: 15_000 });
 
     if (!result) return jsonNoStore({ error: 'IMPORT_LIMIT_REACHED' }, 429);
+    await forgetUserAcademics(auth.user.id);
     return jsonNoStore(result, 201);
   } catch (error) {
     if (error instanceof Error && error.message === 'ACADEMIC_OWNERSHIP_CONFLICT') return jsonNoStore({ error: 'SUBJECT_OWNERSHIP_CONFLICT' }, 409);
@@ -252,6 +254,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       await tx.attendanceSnapshot.deleteMany({ where: { userId: auth.user.id, termId, importId } });
       await tx.academicImport.delete({ where: { id: importId, userId: auth.user.id, termId } });
     });
+    await forgetUserAcademics(auth.user.id);
     return jsonNoStore({ deleted: true });
   } catch {
     return jsonNoStore({ error: 'DATABASE_UNAVAILABLE' }, 503);

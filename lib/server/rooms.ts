@@ -35,5 +35,10 @@ export async function loadCampusRooms(campus: string): Promise<CampusRooms> {
 
 /** A student's own change shows up straight away across Redis & local cache. */
 export async function forgetCampusRooms() {
-  await Promise.all([cacheDelete(keyFor('SECTOR_62')), cacheDelete(keyFor('SECTOR_128'))]);
+  await Promise.all([
+    cacheDelete(keyFor('62')),
+    cacheDelete(keyFor('128')),
+    cacheDelete(keyFor('SECTOR_62')),
+    cacheDelete(keyFor('SECTOR_128')),
+  ]);
 }

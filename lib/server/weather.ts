@@ -1,8 +1,13 @@
 import 'server-only';
 import { getCircuitBreaker } from '@/lib/http/circuit-breaker.mjs';
+import { cacheGetJson, cacheSetJson } from '@/lib/server/cache';
 import { JIIT_NOIDA, weatherFromCode, type Weather } from '@/lib/world/sky.mjs';
 
 const weatherBreaker = getCircuitBreaker('open-meteo', { failureThreshold: 4, cooldownMs: 60_000 });
+const WEATHER_FRESH_KEY = 'weather:jiit-noida:v1';
+const WEATHER_STALE_KEY = 'weather:jiit-noida:stale:v1';
+const WEATHER_FRESH_TTL_S = 900;
+const WEATHER_STALE_TTL_S = 21_600;
 
 const SOURCE = 'https://open-meteo.com/';
 const URL_NOW =
@@ -34,21 +39,26 @@ export type CampusWeather = {
   source: string;
 };
 
-/** Current weather at the JIIT Noida campus from Open-Meteo (no key, nothing about the user is sent). Cached 15 minutes. */
+/** Current weather at the JIIT Noida campus from Open-Meteo (no key, nothing about the user is sent). Cached in Redis & memory with stale fallback. */
 export async function loadCampusWeather(): Promise<CampusWeather | null> {
-  if (!weatherBreaker.canAttempt()) return null;
+  const cached = await cacheGetJson<CampusWeather>(WEATHER_FRESH_KEY);
+  if (cached) return cached;
+
+  if (!weatherBreaker.canAttempt()) {
+    return cacheGetJson<CampusWeather>(WEATHER_STALE_KEY);
+  }
   try {
     const response = await fetch(URL_NOW, { next: { revalidate: 900 }, signal: AbortSignal.timeout(6000) });
     if (!response.ok) {
       weatherBreaker.recordFailure();
-      return null;
+      return cacheGetJson<CampusWeather>(WEATHER_STALE_KEY);
     }
     weatherBreaker.recordSuccess();
     const data = (await response.json()) as OpenMeteo;
     const c = data.current ?? {};
     const code = num(c.weather_code);
     const visibility = num(c.visibility);
-    return {
+    const payload: CampusWeather = {
       place: 'JIIT Noida (Sector 62)',
       observedAt: typeof c.time === 'string' ? `${c.time}+05:30` : null,
       weather: weatherFromCode(code, visibility ?? undefined),
@@ -63,8 +73,13 @@ export async function loadCampusWeather(): Promise<CampusWeather | null> {
       sunset: data.daily?.sunset?.[0] ?? null,
       source: SOURCE,
     };
+    await Promise.all([
+      cacheSetJson(WEATHER_FRESH_KEY, payload, WEATHER_FRESH_TTL_S),
+      cacheSetJson(WEATHER_STALE_KEY, payload, WEATHER_STALE_TTL_S),
+    ]);
+    return payload;
   } catch {
     weatherBreaker.recordFailure();
-    return null;
+    return cacheGetJson<CampusWeather>(WEATHER_STALE_KEY);
   }
 }

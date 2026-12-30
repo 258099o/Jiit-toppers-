@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { createWithinUserQuota } from '@/lib/academic/create-within-user-quota.mjs';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { guard } from '@/lib/http/api';
+import { forgetUserAcademics, getCachedAcademicTerms, setCachedAcademicTerms } from '@/lib/server/academic-cache';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,9 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   try {
+    const cached = await getCachedAcademicTerms<unknown[]>(auth.user.id);
+    if (cached) return jsonNoStore({ terms: cached });
+
     const terms = await prisma.academicTerm.findMany({
       where: { userId: auth.user.id },
       orderBy: [{ academicYear: 'desc' }, { semesterNumber: 'desc' }],
@@ -33,6 +37,7 @@ export async function GET(request: NextRequest) {
         },
       },
     });
+    await setCachedAcademicTerms(auth.user.id, terms);
     return jsonNoStore({ terms });
   } catch {
     return jsonNoStore({ error: 'DATABASE_UNAVAILABLE' }, 503);
@@ -68,6 +73,7 @@ export async function POST(request: NextRequest) {
       create: () => tx.academicTerm.create({ data: { ...parsed.data, userId: auth.user.id } }),
     }));
     if (!term) return jsonNoStore({ error: 'TERM_LIMIT_REACHED' }, 429);
+    await forgetUserAcademics(auth.user.id);
     return jsonNoStore({ term }, 201);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {

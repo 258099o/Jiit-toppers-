@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { guard } from '@/lib/http/api';
+import { forgetUserAcademics } from '@/lib/server/academic-cache';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,6 +30,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       await tx.academicImport.deleteMany({ where: { userId: auth.user.id, termId } });
       await tx.academicTerm.delete({ where: { id: termId, userId: auth.user.id } });
     });
+    await forgetUserAcademics(auth.user.id);
     return jsonNoStore({ deleted: true });
   } catch {
     return jsonNoStore({ error: 'DATABASE_UNAVAILABLE' }, 503);

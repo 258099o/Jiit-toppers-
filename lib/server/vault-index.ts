@@ -2,16 +2,21 @@ import 'server-only';
 
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
 import { loadCatalogue } from '@/lib/resources/catalogue.mjs';
+import { cacheDelete, cacheGetJson, cacheSetJson } from '@/lib/server/cache';
 import { STUDY_CATALOG, publicCode } from '@/lib/study/catalog.mjs';
 import { VAULT_KINDS, type VaultExam, type VaultKind } from '@/lib/vault/classify.mjs';
 import { subjectSlug, type VaultItem } from '@/lib/vault/query.mjs';
 
 const TTL_MS = 60_000;
+const VAULT_CACHE_KEY = 'vault:index:v1';
 let cached: { at: number; value: Promise<VaultIndex> } | null = null;
 
 export type VaultIndex = { items: VaultItem[]; /** Curated, link-shared files anyone may browse without signing in. */ open: VaultItem[]; /** False when part of the library could not be read. */ complete: boolean };
 
-export function clearVaultIndex() { cached = null; }
+export function clearVaultIndex() {
+  cached = null;
+  void cacheDelete(VAULT_CACHE_KEY);
+}
 
 const kindOf = (value: string): VaultKind => ((VAULT_KINDS as readonly string[]).includes(value) ? (value as VaultKind) : 'OTHER');
 
@@ -110,10 +115,16 @@ async function build(): Promise<VaultIndex> {
   return { items: once([...student.map(withId), ...listed, ...drive]), open: once(listed), complete };
 }
 
-/** Every file students may see, from Drive, the curated list and approved uploads. Shared by all requests for a minute. */
+/** Every file students may see, from Drive, the curated list and approved uploads. Shared across requests via Redis & process memory. */
 export function loadVaultIndex(): Promise<VaultIndex> {
   if (!cached || Date.now() - cached.at > TTL_MS) {
-    const value = build();
+    const value = (async () => {
+      const distributed = await cacheGetJson<VaultIndex>(VAULT_CACHE_KEY);
+      if (distributed) return distributed;
+      const built = await build();
+      await cacheSetJson(VAULT_CACHE_KEY, built, built.complete ? 60 : 5);
+      return built;
+    })();
     const entry = { at: Date.now(), value };
     cached = entry;
     // Try again soon instead of serving half a library for a minute.
