@@ -156,22 +156,35 @@ export function WorldBackground() {
     let raf = 0;
     let tx = 0;
     let ty = 0;
-    const apply = () => {
-      raf = 0;
-      stage.style.transform = `scale(1.045) translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
+    let cx = 0;
+    let cy = 0;
+    const step = () => {
+      cx += (tx - cx) * 0.16;
+      cy += (ty - cy) * 0.16;
+      if (Math.abs(tx - cx) < 0.04 && Math.abs(ty - cy) < 0.04) {
+        cx = tx;
+        cy = ty;
+        raf = 0;
+      } else {
+        raf = window.requestAnimationFrame(step);
+      }
+      stage.style.transform = `scale(1.045) translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0)`;
+    };
+    const startLoop = () => {
+      if (!raf) raf = window.requestAnimationFrame(step);
     };
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
-      const nx = (e.clientX / (window.innerWidth || 1)) * 2 - 1;
-      const ny = (e.clientY / (window.innerHeight || 1)) * 2 - 1;
+      const nx = Math.max(-1, Math.min(1, (e.clientX / (window.innerWidth || 1)) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, (e.clientY / (window.innerHeight || 1)) * 2 - 1));
       tx = -nx * 18;
       ty = -ny * 10;
-      if (!raf) raf = window.requestAnimationFrame(apply);
+      startLoop();
     };
     const onLeave = () => {
       tx = 0;
       ty = 0;
-      if (!raf) raf = window.requestAnimationFrame(apply);
+      startLoop();
     };
     window.addEventListener('pointermove', onMove, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave);

@@ -1414,12 +1414,12 @@ export async function createFortWorld(
 
   function applyPointerParallax(out: THREE.Vector3, outLook: THREE.Vector3) {
     if (isStill || (Math.abs(curPtrX) <= 0.0005 && Math.abs(curPtrY) <= 0.0005)) return;
-    const dist = Math.max(24, out.distanceTo(outLook));
+    const dist = Math.max(24, Math.min(180, out.distanceTo(outLook)));
     camRight.subVectors(outLook, out).cross(camera.up).normalize();
-    out.addScaledVector(camRight, curPtrX * dist * 0.15);
-    out.y += -curPtrY * dist * 0.055;
+    out.addScaledVector(camRight, curPtrX * dist * 0.09);
+    out.y += -curPtrY * dist * 0.04;
     outLook.addScaledVector(camRight, -curPtrX * dist * 0.015);
-    outLook.y += -curPtrY * dist * 0.012;
+    outLook.y += curPtrY * dist * 0.012;
   }
 
   function target(out: THREE.Vector3, outLook: THREE.Vector3) {
@@ -1515,7 +1515,7 @@ export async function createFortWorld(
       curPtrX = 0;
       curPtrY = 0;
     } else {
-      const pk = 1 - Math.exp(-dt * 4.8);
+      const pk = 1 - Math.exp(-dt * 10.5);
       curPtrX += (wantPtrX - curPtrX) * pk;
       curPtrY += (wantPtrY - curPtrY) * pk;
     }
@@ -1536,7 +1536,7 @@ export async function createFortWorld(
       camLook.copy(flight.fromLook).lerp(wantLook, e);
       if (k >= 1) flight = null;
     } else {
-      const k = 1 - Math.exp(-dt * 3.2);
+      const k = 1 - Math.exp(-dt * 6.5);
       camPos.lerp(wantPos, k);
       camLook.lerp(wantLook, k);
     }
