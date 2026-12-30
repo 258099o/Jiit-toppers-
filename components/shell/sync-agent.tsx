@@ -9,6 +9,8 @@ import { clearPortalSession } from '@/lib/client/portal-store';
 
 const META_KEY = 'jt-sync-meta';
 const LOCAL_EVENT = 'jiit-local-storage-change';
+/** Coming back to the page checks for other devices' changes at most this often. */
+const RECHECK_MS = 10_000;
 export const SYNC_STATUS_EVENT = 'jt-sync-status';
 export const SYNC_NOW_EVENT = 'jt-sync-now';
 /** Ask the agent to save pending changes now; it answers with SYNC_FLUSHED_EVENT. */
@@ -48,7 +50,7 @@ function status(state: 'synced' | 'syncing' | 'offline', at?: number) {
  * in their account. On load it takes newer copies from the account and
  * sends newer local ones up; while the page is open it sends each change a
  * moment after it happens and checks for changes from other devices when
- * the tab comes back into view. When the student signs out, their personal
+ * the student comes back to the page or the network returns. When the student signs out, their personal
  * data is removed from this browser (it stays in the account).
  */
 export function SyncAgent({ state, userId }: { state: ViewerState; userId: string | null }) {
@@ -80,6 +82,7 @@ export function SyncAgent({ state, userId }: { state: ViewerState; userId: strin
     let alive = true;
     let pushTimer = 0;
     let pulling = false;
+    let lastPull = 0;
     let current: Promise<void> | null = null;
     let meta = readMeta();
 
@@ -146,7 +149,7 @@ export function SyncAgent({ state, userId }: { state: ViewerState; userId: strin
             delete meta.dirty[key];
           }
         }
-        meta.lastSync = Date.now();
+        lastPull = meta.lastSync = Date.now();
         writeMeta(meta);
         status('synced', meta.lastSync);
         await push();
@@ -165,9 +168,11 @@ export function SyncAgent({ state, userId }: { state: ViewerState; userId: strin
       if (noteChanges(meta, SYNC_KEYS, get, Date.now())) { writeMeta(meta); schedule(); }
     };
     const onPageHide = () => void push(true);
+    // Saving does not count as checking: this device may be busy while another one changes something else.
+    const onReturn = () => { if (Date.now() - lastPull > RECHECK_MS) void pull(); };
     const onVisible = () => {
       if (document.visibilityState === 'hidden') void push(true);
-      else if (Date.now() - meta.lastSync > 30_000) void pull();
+      else onReturn();
     };
 
     void pull();
@@ -180,6 +185,9 @@ export function SyncAgent({ state, userId }: { state: ViewerState; userId: strin
     window.addEventListener(SYNC_FLUSH_EVENT, onFlush);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener(SYNC_NOW_EVENT, onSyncNow);
+    // Two windows side by side are both visible, so switching between them only moves the focus.
+    window.addEventListener('focus', onReturn);
+    window.addEventListener('online', onSyncNow);
     window.addEventListener('pagehide', onPageHide);
 
     return () => {
@@ -190,6 +198,8 @@ export function SyncAgent({ state, userId }: { state: ViewerState; userId: strin
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener(SYNC_NOW_EVENT, onSyncNow);
+      window.removeEventListener('focus', onReturn);
+      window.removeEventListener('online', onSyncNow);
       window.removeEventListener(SYNC_FLUSH_EVENT, onFlush);
     };
   }, [state, userId]);
