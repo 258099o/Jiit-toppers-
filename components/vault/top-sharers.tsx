@@ -1,26 +1,34 @@
-'use client';
+import Link from 'next/link';
+import { achievements, boards } from '@/lib/server/contributors';
 
-import { useEffect, useState } from 'react';
-import { request } from '@/lib/client/request';
-
-type Sharers = { contributors: { name: string; approved: number; you: boolean }[]; myApproved: number };
-
-/** Students whose shared files were approved. Shown to signed-in students only. */
-export function TopSharers() {
-  const [data, setData] = useState<Sharers | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    void request<Sharers>('/api/resources?limit=1', { signal: controller.signal }).then(result => { if (result.ok && !controller.signal.aborted) setData(result.data); });
-    return () => controller.abort();
-  }, []);
-  if (!data?.contributors?.length) return null;
-  return (
-    <section className="card stack stack-sm" aria-labelledby="sharers-title">
-      <h2 className="h4" id="sharers-title">Thanks to these students</h2>
-      <ol className="popular-list">
-        {data.contributors.map((entry, index) => <li key={`${entry.name}-${index}`}><span className={entry.you ? 'strong' : undefined}>{entry.name}{entry.you ? ' (you)' : ''}</span><span className="small muted">{entry.approved} {entry.approved === 1 ? 'file' : 'files'}</span></li>)}
+export async function TopSharers({ userId }: { userId: string }) {
+  const data = await Promise.all([boards(), achievements(userId)]).catch(() => null);
+  if (!data) return null;
+  const [{ monthly, lifetime }, mine] = data;
+  function list(rows: typeof monthly) {
+    if (!rows.length) return <p className="small muted">No approved contributions yet.</p>;
+    return (
+      <ol className="stack stack-sm" style={{ padding: 0, listStyle: 'none' }}>
+        {rows.map(row => (
+          <li key={row.id} style={{ display: 'grid', gridTemplateColumns: '3ch minmax(0,1fr) auto', alignItems: 'center', gap: 10 }}>
+            <span className="small muted">#{row.rank}</span>
+            <Link className="truncate" href={'/community/u/' + row.id}>{row.name}{row.id === userId ? ' (you)' : ''}</Link>
+            <span className="badge badge-accent">{row.count} {row.count === 1 ? 'file' : 'files'}</span>
+          </li>
+        ))}
       </ol>
-      {data.myApproved > 0 && <p className="small">You have shared {data.myApproved} approved {data.myApproved === 1 ? 'file' : 'files'}.</p>}
+    );
+  }
+  return (
+    <section className="card stack" aria-labelledby="sharers-title">
+      <h2 className="h4" id="sharers-title">Vault leaderboard</h2>
+      <p className="small muted">Top 10 by approved files submitted this month (IST). Equal totals share a rank.</p>
+      {list(monthly)}
+      <p className="small">Your contributions · {mine.recent} this month · {mine.total} all time</p>
+      <details><summary className="strong">All-time leaders</summary>{list(lifetime)}</details>
+      <details><summary>How to earn badges</summary>
+        <p className="small">Earn Contributor at 1 approved file, Regular contributor at 5, Study guide at 10 and Vault mentor at 25. The top three ranks also earn a profile badge for the current month.</p>
+      </details>
     </section>
   );
 }

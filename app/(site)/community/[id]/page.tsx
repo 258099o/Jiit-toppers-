@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, EyeOff, MessagesSquare } from 'lucide-react';
 import { HelpfulButton } from '@/components/community/helpful-button';
-import { ReplyActions, ReplyComposer, ThreadActions } from '@/components/community/thread-actions';
+import { QuoteReply, ReplyDraftProvider, ReplyActions, ReplyComposer, ThreadActions } from '@/components/community/thread-actions';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { Avatar, EmptyState, formatDate, timeAgo } from '@/components/ui/display';
 import { isModerator } from '@/lib/auth/current-user';
@@ -91,6 +91,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
         <ThreadActions discussion={discussion} isAuthor={isAuthor} isModerator={moderator} signedIn={Boolean(user)} />
       </article>
 
+      <ReplyDraftProvider key={discussion.id}>
       <section className="stack" aria-labelledby="replies-title">
         <h2 id="replies-title" className="h4">{visibleCount} {visibleCount === 1 ? 'reply' : 'replies'}</h2>
         {replies.length > 0 && (
@@ -118,6 +119,9 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
                   {user && !mine && !reply.isHidden
                     ? <HelpfulButton key={`${reply.helpful}-${votes.mine.has(reply.id)}`} replyId={reply.id} helpful={reply.helpful} voted={votes.mine.has(reply.id)} />
                     : reply.helpful > 0 && <span className="tiny muted">{reply.helpful} found this helpful</span>}
+                  {user && !reply.isHidden && !discussion.isHidden && (
+                    <QuoteReply author={reply.author?.name?.slice(0, 60) || 'JIIT student'} excerpt={reply.body.slice(0, 160) + (reply.body.length > 160 ? '…' : '')} />
+                  )}
                   <ReplyActions
                     reply={reply}
                     discussionId={discussion.id}
@@ -135,6 +139,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
         )}
         {discussion.isHidden && !moderator ? null : user ? <ReplyComposer discussionId={discussion.id} /> : <ViewerGate viewer={viewer} next={`/community/${discussion.id}`} feature="replies" />}
       </section>
+      </ReplyDraftProvider>
     </div>
   );
 }

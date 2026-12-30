@@ -25,7 +25,7 @@ type Line = { id: string; headline: string; sub: string | null };
 const ask = (prompt: string) => window.dispatchEvent(new CustomEvent(ASK_TOPPER_EVENT, { detail: { prompt } }));
 const t12 = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`; };
 const REACTIONS: Mood[] = ['cheer', 'dance', 'wave', 'look'];
-const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce), (max-width: 720px)').matches;
 
 /** The lines Topper takes turns saying, all worked out from the student's own data. */
 function useLines(menus: Menus): Line[] {

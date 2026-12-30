@@ -1,3 +1,4 @@
+import { ContributorBadges } from '@/components/vault/contributor-badges';
 import type { Metadata } from 'next';
 import { ROLE_INFO } from '@/lib/auth/roles.mjs';
 import Link from 'next/link';
@@ -26,6 +27,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
         <Avatar name={profile.name} size="lg" />
         <div className="stack stack-sm">
           <h1 className="h3">{profile.name ?? 'JIIT student'}</h1>
+            <ContributorBadges id={id} />
           {profile.college && <VerifiedBadge />}
           <p className="small muted">
             {profile.role !== 'STUDENT' && `${ROLE_INFO[profile.role].label} · `}
