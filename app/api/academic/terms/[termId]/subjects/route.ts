@@ -1,11 +1,10 @@
 import { Prisma } from '@prisma/client';
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { requireAppUser } from '@/lib/auth/current-user';
-import { prisma } from '@/lib/prisma';
+import { asStudent, studentDb } from '@/lib/db/as-student';
 import { createWithinUserQuota } from '@/lib/academic/create-within-user-quota.mjs';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { guard } from '@/lib/http/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,19 +14,17 @@ function jsonNoStore(body: unknown, status = 200) {
 }
 
 async function ownedTerm(userId: string, termId: string) {
-  return prisma.academicTerm.findFirst({ where: { id: termId, userId }, select: { id: true } });
+  return studentDb(userId).academicTerm.findFirst({ where: { id: termId, userId }, select: { id: true } });
 }
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic-subjects:get', request, 120, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { rateLimit: { scope: 'academic-subjects:get', max: 120, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
 
   try {
     if (!await ownedTerm(auth.user.id, termId)) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
-    const subjects = await prisma.studentSubject.findMany({
+    const subjects = await studentDb(auth.user.id).studentSubject.findMany({
       where: { userId: auth.user.id, termId },
       orderBy: { code: 'asc' },
       include: {
@@ -48,12 +45,8 @@ const subjectSchema = z.object({
 }).strict();
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic-subjects:write', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  if (request.headers.get('origin') !== request.nextUrl.origin) {
-    return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  }
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'academic-subjects:write', max: 30, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
 
   const boundedBody = await readJsonBounded(request, 32_000);
@@ -68,7 +61,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!parsed.success) return jsonNoStore({ error: 'INVALID_SUBJECT' }, 400);
 
   try {
-    const subject = await prisma.$transaction(async tx => {
+    const subject = await asStudent(auth.user.id, async tx => {
       const term = await tx.academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
       if (!term) return { kind: 'missing' as const };
       const created = await createWithinUserQuota(tx, {
@@ -105,10 +98,8 @@ const subjectUpdateSchema = z.object({
 }).strict();
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic-subjects:update', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  if (request.headers.get('origin') !== request.nextUrl.origin) return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'academic-subjects:update', max: 30, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
 
   const boundedBody = await readJsonBounded(request, 32_000);
@@ -124,12 +115,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   try {
     if (!await ownedTerm(auth.user.id, termId)) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
-    const existing = await prisma.studentSubject.findFirst({
+    const existing = await studentDb(auth.user.id).studentSubject.findFirst({
       where: { id: parsed.data.id, userId: auth.user.id, termId },
       select: { id: true },
     });
     if (!existing) return jsonNoStore({ error: 'SUBJECT_NOT_FOUND' }, 404);
-    const subject = await prisma.studentSubject.update({
+    const subject = await studentDb(auth.user.id).studentSubject.update({
       where: { id: existing.id, userId: auth.user.id, termId },
       data: { name: parsed.data.name, credits: parsed.data.credits },
     });
@@ -141,26 +132,22 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic-subjects:delete', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  if (request.headers.get('origin') !== request.nextUrl.origin) {
-    return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  }
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'academic-subjects:delete', max: 20, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
   const subjectId = request.nextUrl.searchParams.get('subjectId')?.trim();
   if (!subjectId || subjectId.length > 100) return jsonNoStore({ error: 'INVALID_SUBJECT' }, 400);
 
   try {
     if (!await ownedTerm(auth.user.id, termId)) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
-    const subject = await prisma.studentSubject.findFirst({
+    const subject = await studentDb(auth.user.id).studentSubject.findFirst({
       where: { id: subjectId, userId: auth.user.id, termId },
       select: { id: true, code: true },
     });
     if (!subject) return jsonNoStore({ error: 'SUBJECT_NOT_FOUND' }, 404);
 
     // The schema's cascading relations remove this subject's private grades and attendance snapshots.
-    await prisma.studentSubject.delete({
+    await studentDb(auth.user.id).studentSubject.delete({
       where: { id: subject.id, userId: auth.user.id, termId },
     });
     return jsonNoStore({ deleted: true, subjectCode: subject.code });

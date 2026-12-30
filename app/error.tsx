@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { BrandCrest } from '@/components/shell/brand-crest';
 
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
@@ -22,11 +23,13 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
   }, [error]);
 
   return (
-    <main className="jt-container jt-error" role="alert">
-      <p className="jt-kicker">JIIT TOPPERS</p>
-      <h1>Something went wrong.</h1>
-      <p className="jt-lead">The page could not be loaded. Please try again.</p>
-      <button className="jt-primary" onClick={() => reset()}>Try again</button>
+    <main className="gate-page" role="alert">
+      <div className="card gate-card">
+        <BrandCrest size={64} />
+        <h1>Something went wrong.</h1>
+        <p>The page could not be loaded. Please try again.</p>
+        <button type="button" className="btn btn-primary" onClick={() => reset()}>Try again</button>
+      </div>
     </main>
   );
 }

@@ -1,18 +1,16 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { requireAppUser } from '@/lib/auth/current-user';
-import { allowAsync } from '@/lib/server/ip-throttle';
-import { prisma } from '@/lib/prisma';
+import { studentDb } from '@/lib/db/as-student';
+import { guard } from '@/lib/http/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
-  if (!(await allowAsync('academic:export', request, 10, 60000))) return NextResponse.json({ error: 'RATE_LIMITED' }, { status: 429, headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
-  const auth = await requireAppUser();
-  if (!auth.ok) return NextResponse.json({ error: auth.code }, { status: auth.status, headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
+  const auth = await guard(request, { rateLimit: { scope: 'academic:export', max: 10, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
 
   try {
-    const terms = await prisma.academicTerm.findMany({
+    const terms = await studentDb(auth.user.id).academicTerm.findMany({
       where: { userId: auth.user.id },
       orderBy: [{ academicYear: 'desc' }, { semesterNumber: 'desc' }],
       select: {

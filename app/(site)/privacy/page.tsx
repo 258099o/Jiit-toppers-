@@ -29,6 +29,7 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
     body: (
       <>
         <p>Your timetable, exam planner, study tasks, CGPA predictor, attendance history, flashcards and study-time log are kept in your browser. When you are signed in, a copy is saved to your account so the same data appears on your phone and laptop. Signed out, it never leaves the device.</p>
+        <p>You can choose to share your timetable with your batch. Signed-in students in the same campus, semester and batch then see its classes, times, rooms and teachers, and how many classmates share it, but not who. Stop sharing on the Timetable page and your shared copy is deleted.</p>
         <p>When a different person signs in on the same browser, the previous person&apos;s personal data is cleared from it first.</p>
       </>
     ),
@@ -38,8 +39,9 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
     title: 'The JIIT portal (My JIIT)',
     body: (
       <>
-        <p>You sign in to the JIIT portal with Google on JIIT’s own site, so we never see a password or your Google account. The “Send to JIIT Toppers” bookmark copies only the session that sign-in creates, inside the link’s #part, which is never sent to servers. That session stays in that browser tab, or, if you choose “Stay connected”, on that device until JIIT ends it or you press Disconnect. While it lasts, attendance refreshes in the background from your browser. Our servers never keep the session.</p>
-        <p>Attendance, exam dates and results are fetched from the portal when you open them. We keep only the attendance counts, on your device and in your synced data, so the site can show trends and warn you early.</p>
+        <p>You sign in to the JIIT portal with Google on JIIT’s own site, so we never see a password or your Google account. The Connect add-on carries over only the session that sign-in creates. It reads it only after you press Connect, or each time you sign in to the portal if you chose “Stay connected”, passes it to My JIIT in the same browser and contacts no server itself. The session stays in that browser tab, or, if you choose “Stay connected”, on that device until JIIT ends it, you press Disconnect or you sign out of JIIT Toppers. While it lasts, attendance refreshes in the background from your browser. Requests to the portal pass through our server, which never keeps the session.</p>
+        <p>Attendance, exam dates, marks, grade cards and results are saved on your device when they are fetched, so they stay readable after JIIT ends the session. When you are signed in to JIIT Toppers, that copy is also saved to your account, with your name and enrollment number, so it appears on your other devices. Fees and hostel details are only shown, never saved.</p>
+        <p>You can also import a portal page yourself, by pasting its text or choosing its PDF. It is read inside your browser: the text and the file are not uploaded, and only the rows you check and save are kept, marked as imported by you.</p>
       </>
     ),
   },

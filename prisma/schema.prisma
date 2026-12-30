@@ -16,6 +16,7 @@ enum DataTrust {
 
 enum UserRole {
   STUDENT
+  CONTRIBUTOR
   MODERATOR
   ADMIN
 }
@@ -136,6 +137,8 @@ model User {
   branchId        String?
   admissionYear   Int?
   currentSemester Int?
+  /// Timetable batch, like "B7". The admission year is a separate field.
+  batch           String?  @db.VarChar(8)
   bio             String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -165,7 +168,9 @@ model User {
   messMenus            MessMenu[]            @relation("MessMenuAuthor")
   syncItems            UserSyncItem[]
   roomShare            RoomShare?
+  batchTimetable       BatchTimetable?
   teacherCabins        TeacherCabin[]        @relation("TeacherCabinSubmitter")
+  vaultVotes           VaultVote[]
 
   @@index([campusId, branchId, admissionYear])
   @@index([role])
@@ -238,6 +243,7 @@ model AcademicImport {
   @@unique([userId, termId, kind, checksum])
   @@index([userId, createdAt])
   @@index([userId, status])
+  @@index([termId])
 }
 
 model GradeRecord {
@@ -264,6 +270,8 @@ model GradeRecord {
   @@unique([userId, termId, studentSubjectId])
   @@index([userId, termId, observedAt])
   @@index([importId])
+  @@index([termId])
+  @@index([studentSubjectId])
 }
 
 model AttendanceSnapshot {
@@ -288,6 +296,7 @@ model AttendanceSnapshot {
   @@index([userId, termId, observedAt])
   @@index([studentSubjectId, observedAt])
   @@index([importId])
+  @@index([termId])
 }
 
 model Campus {
@@ -409,6 +418,7 @@ model Resource {
   @@index([uploaderId, createdAt])
   @@index([reviewerId])
   @@index([submissionId, status, createdAt])
+  @@index([submissionId])
   @@index([checksum])
   @@index([status, duplicateFlag, createdAt])
 }
@@ -518,6 +528,8 @@ model Announcement {
   content         String
   sourceUrl       String?
   sourceCheckedAt DateTime?
+  /// The subject this is about, as typed: name, code or initials. Empty for everyone.
+  subjectLabel    String?
   trust           DataTrust          @default(OFFICIAL)
   status          AnnouncementStatus @default(DRAFT)
   publishedAt     DateTime?
@@ -825,6 +837,20 @@ model RoomShare {
   @@index([campus])
 }
 
+/// One student's timetable, shared with their batch so classmates can use it. Never shown with a name.
+model BatchTimetable {
+  userId    String   @id
+  campus    String   @db.VarChar(8)
+  semester  Int
+  batch     String   @db.VarChar(8)
+  slots     Json
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([campus, semester, batch, updatedAt])
+}
+
 /// A teacher's cabin, suggested by a student and shown only once a moderator approves it.
 model TeacherCabin {
   id            String         @id @default(cuid())
@@ -846,4 +872,114 @@ model TeacherCabin {
   @@unique([submittedById, campus, teacherKey])
   @@index([campus, status, teacherKey])
   @@index([status, createdAt])
+}
+
+/// A Google account whose chosen folders feed the Study Vault (read-only access).
+model DriveAccount {
+  id            String   @id @default(cuid())
+  email         String   @unique @db.VarChar(320)
+  /// Encrypted refresh token; never leaves the server.
+  token         String   @db.Text
+  /// ACTIVE, or RECONNECT once Google stops accepting the token.
+  status        String   @default("ACTIVE") @db.VarChar(16)
+  connectedById String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  folders DriveFolder[]
+}
+
+/// A folder an admin chose to publish from a connected account.
+model DriveFolder {
+  id           String    @id @default(cuid())
+  accountId    String
+  driveId      String    @db.VarChar(128)
+  name         String    @db.VarChar(300)
+  /// List fully recognised files straight away; everything else waits for a check.
+  autoPublish  Boolean   @default(true)
+  /// Where an unfinished sync left off.
+  cursor       Json?
+  runStartedAt DateTime?
+  leaseUntil   DateTime?
+  lastSyncAt   DateTime?
+  lastError    String?   @db.VarChar(60)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  account DriveAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  files   DriveFile[]
+
+  @@unique([accountId, driveId])
+}
+
+/// Details of one Drive file. The file itself stays in Drive.
+model DriveFile {
+  id              String    @id @default(cuid())
+  folderId        String
+  driveId         String    @unique @db.VarChar(128)
+  name            String    @db.VarChar(300)
+  title           String    @db.VarChar(300)
+  mimeType        String    @db.VarChar(160)
+  sizeBytes       BigInt?
+  path            String    @db.Text
+  isPublic        Boolean   @default(false)
+  campus          String?   @db.VarChar(8)
+  branches        String[]  @default([])
+  semester        Int?
+  subject         String?   @db.VarChar(120)
+  code            String?   @db.VarChar(20)
+  kind            String    @default("OTHER") @db.VarChar(16)
+  exam            String?   @db.VarChar(12)
+  year            Int?
+  /// REVIEW, PUBLISHED or HIDDEN.
+  status          String    @default("REVIEW") @db.VarChar(12)
+  /// An admin set the details, so a sync must not change them.
+  edited          Boolean   @default(false)
+  /// Set when the file was removed from Drive or can no longer be opened.
+  missingAt       DateTime?
+  driveCreatedAt  DateTime?
+  driveModifiedAt DateTime?
+  seenAt          DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  folder DriveFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+
+  @@index([status, missingAt])
+  @@index([folderId, seenAt])
+}
+
+/// One student marking one vault file as helpful.
+model VaultVote {
+  userId    String
+  itemId    String   @db.VarChar(100)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, itemId])
+  @@index([itemId])
+}
+
+/// How often a subject's files are opened each day. Counts only; no student is recorded.
+model VaultSubjectOpen {
+  day   DateTime @db.Date
+  slug  String   @db.VarChar(80)
+  opens Int      @default(1)
+
+  @@id([day, slug])
+}
+
+/// Remembers a submission for a few minutes so a retry cannot post it twice.
+model IdempotencyRecord {
+  /// SHA-256 of the student, address and key; none of them is stored as text.
+  key         String   @id @db.VarChar(64)
+  token       String   @db.VarChar(36)
+  requestHash String   @db.VarChar(128)
+  /// Empty until the first attempt has finished.
+  status      Int?
+  body        Json?
+  expiresAt   DateTime
+
+  @@index([expiresAt])
 }

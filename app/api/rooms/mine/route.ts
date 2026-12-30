@@ -1,8 +1,7 @@
 import { type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
-import { prisma } from '@/lib/prisma';
-import { allowAsync } from '@/lib/server/ip-throttle'
+import { studentDb } from '@/lib/db/as-student';
 import { forgetCampusRooms } from '@/lib/server/rooms';
 import { CAMPUSES, MAX_SHARED_SLOTS, roomsFromTimetable } from '@/lib/rooms/free-rooms.mjs';
 
@@ -28,11 +27,10 @@ const putSchema = z
 
 /** Whether the caller shares their rooms, and for which campus. */
 export async function GET(request: NextRequest) {
-  if (!(await allowAsync('rooms-mine', request, 60, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  const auth = await guard(request);
+  const auth = await guard(request, { rateLimit: { scope: 'rooms-mine', max: 60, windowMs: 60_000 } });
   if (!auth.ok) return auth.response;
   try {
-    const row = await prisma.roomShare.findUnique({ where: { userId: auth.user.id }, select: { campus: true, updatedAt: true } });
+    const row = await studentDb(auth.user.id).roomShare.findUnique({ where: { userId: auth.user.id }, select: { campus: true, updatedAt: true } });
     return jsonNoStore({ sharing: !!row, campus: row?.campus ?? null, updatedAt: row?.updatedAt ?? null });
   } catch {
     return databaseUnavailable();
@@ -41,15 +39,14 @@ export async function GET(request: NextRequest) {
 
 /** Shares (or refreshes) the caller's rooms. Only room, weekday, time and teacher are kept. */
 export async function PUT(request: NextRequest) {
-  if (!(await allowAsync('rooms-put', request, 20, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  const auth = await guard(request, { mutate: true });
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'rooms-put', max: 20, windowMs: 60_000 } });
   if (!auth.ok) return auth.response;
   const parsed = await parseBody(request, putSchema, 40_000, 'INVALID_ROOMS');
   if (!parsed.ok) return parsed.response;
   // The server reduces the slots itself, whatever the client sent.
   const slots = roomsFromTimetable(parsed.data.slots);
   try {
-    await prisma.roomShare.upsert({
+    await studentDb(auth.user.id).roomShare.upsert({
       where: { userId: auth.user.id },
       create: { userId: auth.user.id, campus: parsed.data.campus, slots },
       update: { campus: parsed.data.campus, slots },
@@ -63,11 +60,10 @@ export async function PUT(request: NextRequest) {
 
 /** Stops sharing and deletes what was shared. */
 export async function DELETE(request: NextRequest) {
-  if (!(await allowAsync('rooms-put', request, 20, 60_000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  const auth = await guard(request, { mutate: true });
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'rooms-put', max: 20, windowMs: 60_000 } });
   if (!auth.ok) return auth.response;
   try {
-    await prisma.roomShare.deleteMany({ where: { userId: auth.user.id } });
+    await studentDb(auth.user.id).roomShare.deleteMany({ where: { userId: auth.user.id } });
     forgetCampusRooms();
     return jsonNoStore({ sharing: false });
   } catch {

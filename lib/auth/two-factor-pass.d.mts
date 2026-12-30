@@ -1,0 +1,10 @@
+export type TwoFactorSetup = { enabled: true; secret: string; recoveryHash?: string; enrolledAt: string };
+type PassInput = { secret: string; userId: string; enrolledAt: string; now?: number };
+export declare const TWO_FACTOR_KEY: string;
+export declare const TWO_FACTOR_PENDING_KEY: string;
+export declare const PRIVATE_KEY_PREFIX: string;
+export declare const TWO_FACTOR_COOKIE: string;
+export declare const TWO_FACTOR_PASS_S: number;
+export declare function signPass(input: PassInput): string;
+export declare function passIsValid(pass: string | undefined, input: PassInput): boolean;
+export declare function readSetup(value: string | null | undefined): TwoFactorSetup | 'off' | 'broken';

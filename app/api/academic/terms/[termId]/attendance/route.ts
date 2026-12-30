@@ -1,10 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { requireAppUser } from '@/lib/auth/current-user';
-import { prisma } from '@/lib/prisma';
+import { asStudent, studentDb } from '@/lib/db/as-student';
 import { createWithinUserQuota } from '@/lib/academic/create-within-user-quota.mjs';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { guard } from '@/lib/http/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,16 +13,14 @@ function jsonNoStore(body: unknown, status = 200) {
 }
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('attendance:get', request, 120, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { rateLimit: { scope: 'attendance:get', max: 120, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
 
   try {
-    const term = await prisma.academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
+    const term = await studentDb(auth.user.id).academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
-    const snapshots = await prisma.attendanceSnapshot.findMany({
+    const snapshots = await studentDb(auth.user.id).attendanceSnapshot.findMany({
       where: { userId: auth.user.id, termId },
       orderBy: { observedAt: 'desc' },
       include: { subject: { select: { id: true, code: true, name: true, credits: true } } },
@@ -46,12 +43,8 @@ const attendanceSchema = z.object({
 });
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('attendance:write', request, 30, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  if (request.headers.get('origin') !== request.nextUrl.origin) {
-    return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  }
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'attendance:write', max: 30, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
 
   const boundedBody = await readJsonBounded(request, 32_000);
@@ -66,7 +59,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!parsed.success) return jsonNoStore({ error: 'INVALID_ATTENDANCE' }, 400);
 
   try {
-    const result = await prisma.$transaction(async tx => {
+    const result = await asStudent(auth.user.id, async tx => {
       const term = await tx.academicTerm.findFirst({
         where: { id: termId, userId: auth.user.id },
         select: { id: true },
@@ -113,12 +106,8 @@ const attendanceDeleteSchema = z.object({
 }).strict();
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('attendance:delete', request, 20, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  if (request.headers.get('origin') !== request.nextUrl.origin) {
-    return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  }
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'attendance:delete', max: 20, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
 
   const boundedBody = await readJsonBounded(request, 16_000);
@@ -132,13 +121,13 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (!parsed.success) return jsonNoStore({ error: 'INVALID_ATTENDANCE' }, 400);
 
   try {
-    const term = await prisma.academicTerm.findFirst({
+    const term = await studentDb(auth.user.id).academicTerm.findFirst({
       where: { id: termId, userId: auth.user.id },
       select: { id: true },
     });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
 
-    const result = await prisma.attendanceSnapshot.deleteMany({
+    const result = await studentDb(auth.user.id).attendanceSnapshot.deleteMany({
       where: { id: parsed.data.snapshotId, userId: auth.user.id, termId },
     });
     if (!result.count) return jsonNoStore({ error: 'SNAPSHOT_NOT_FOUND' }, 404);

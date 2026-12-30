@@ -89,7 +89,7 @@ export function CgpaPredictor({ fromRecords = [] }: { fromRecords?: Sem[] }) {
   if (!record) {
     return (
       <section className="card stack cp-empty">
-        <h3 className="row" style={{ gap: 8 }}><Sparkles size={18} aria-hidden="true" /> Your prediction appears here by itself</h3>
+        <h2 className="row h4" style={{ gap: 8 }}><Sparkles size={18} aria-hidden="true" /> Your prediction appears here by itself</h2>
         <p className="small muted" style={{ margin: 0 }}>Connect your JIIT portal once. Your subjects, credits, past grade cards and marks sync in, and this page predicts every grade, your SGPA and your CGPA. Nothing to type.</p>
         <div><Link href="/portal" className="btn btn-brand">Connect JIIT portal</Link></div>
       </section>
@@ -99,7 +99,7 @@ export function CgpaPredictor({ fromRecords = [] }: { fromRecords?: Sem[] }) {
   return (
     <div className="stack">
       <section className="card stack cp-hero" aria-labelledby="cp-hero">
-        <h3 id="cp-hero" className="sr-only">Prediction</h3>
+        <h2 id="cp-hero" className="sr-only">Prediction</h2>
         <div className="cp-figures">
           {sgpa && <div><span className="small muted">SGPA this semester</span><strong>{f2(sgpa.sgpa)}</strong>{sgpaRange && sgpaRange.high - sgpaRange.low >= 0.1 && <span className="tiny muted">likely {f2(sgpaRange.low)} to {f2(sgpaRange.high)}</span>}</div>}
           {(after ?? now) && <div><span className="small muted">{after ? 'CGPA after this semester' : 'CGPA now'}</span><strong>{f2((after ?? now)!.cgpa)}</strong></div>}

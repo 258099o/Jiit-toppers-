@@ -1,0 +1,4 @@
+/* Festivals on the calendar: burgundy, the royal theme's second colour. */
+.cal-event.cal-kind-festival { border-left-color: #7d1d2a; }
+[data-theme='dark'] .cal-event.cal-kind-festival { border-left-color: #e58a9a; }
+.cal-event-link { color: inherit; text-decoration: underline; text-decoration-color: var(--brass-2); text-underline-offset: 3px; }

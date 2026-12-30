@@ -1,9 +1,10 @@
 import { type NextRequest } from 'next/server';
-import { allowAsync } from '@/lib/server/ip-throttle';
 import { NextResponse } from 'next/server';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
+import { studentDb } from '@/lib/db/as-student';
+import { eraseAccount } from '@/lib/db/erase-account.mjs';
 import { prisma } from '@/lib/prisma';
-import { activeAuthProvider, isAuthCookie, signOutCurrent } from '@/lib/auth/identity';
+import { activeAuthProvider, clearSignInCookies, signOutCurrent } from '@/lib/auth/identity';
 import { getNeonAuth } from '@/lib/auth/neon';
 import { deleteAccountSchema } from '@/lib/validation/platform.mjs';
 
@@ -12,21 +13,20 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Permanently deletes the caller's account. Private records (academics,
- * applications, resumes, preferences, notifications) cascade; public posts
- * remain but lose their author link.
+ * applications, resumes, preferences, notifications) go with it; public posts
+ * remain but lose their author link and any name or email typed with them.
  */
 export async function DELETE(request: NextRequest) {
-  if (!(await allowAsync('settings:account-delete', request, 3, 3600000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  const auth = await guard(request, { mutate: true });
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'settings:account-delete', max: 3, windowMs: 3_600_000 } });
   if (!auth.ok) return auth.response;
   const parsed = await parseBody(request, deleteAccountSchema, 2_000, 'CONFIRMATION_REQUIRED');
   if (!parsed.ok) return parsed.response;
 
   try {
     // Stored private import files would need storage cleanup first; none are stored today.
-    const stored = await prisma.academicImport.count({ where: { userId: auth.user.id, storageKey: { not: null } } });
+    const stored = await studentDb(auth.user.id).academicImport.count({ where: { userId: auth.user.id, storageKey: { not: null } } });
     if (stored > 0) return jsonNoStore({ error: 'STORAGE_CLEANUP_REQUIRED' }, 409);
-    await prisma.user.delete({ where: { id: auth.user.id } });
+    await eraseAccount(prisma, auth.user.id);
   } catch {
     return databaseUnavailable();
   }
@@ -47,8 +47,6 @@ export async function DELETE(request: NextRequest) {
     { deleted: true, authIdentityDeleted: authDeleted },
     { headers: { 'Cache-Control': 'private, no-store, max-age=0' } },
   );
-  for (const cookie of request.cookies.getAll()) {
-    if (isAuthCookie(cookie.name)) response.cookies.delete(cookie.name);
-  }
+  clearSignInCookies(request, response);
   return response;
 }

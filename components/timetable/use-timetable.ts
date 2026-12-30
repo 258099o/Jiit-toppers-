@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocalStorageState } from '@/lib/use-local-storage';
+import { CLASS_CHANGES_KEY, isChangeList, weekFrom, type ClassChange } from '@/lib/calendar/class-changes.mjs';
 import { MAX_SLOTS, normaliseSlot, type TimetableSlot } from '@/lib/timetable/timetable.mjs';
 
-/** The timetable lives in this browser only; nothing is sent to JIIT Toppers. */
+/** Kept in this browser, and synced with the account when signed in. */
 export const TIMETABLE_KEY = 'jiit-toppers:timetable:v1';
 const EMPTY: TimetableSlot[] = [];
 
@@ -17,6 +18,23 @@ function isTimetable(value: unknown): value is TimetableSlot[] {
 
 export function useTimetable() {
   return useLocalStorageState<TimetableSlot[]>(TIMETABLE_KEY, EMPTY, isTimetable);
+}
+
+const NO_CHANGES: ClassChange[] = [];
+/** One-off changes: a class cancelled, moved or added on one date. */
+export function useClassChanges() {
+  return useLocalStorageState<ClassChange[]>(CLASS_CHANGES_KEY, NO_CHANGES, isChangeList);
+}
+
+/** "YYYY-MM-DD" on this device's clock, the same clock the timetable's times are read on. */
+export const localYmd = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+/** The classes that will really be held in the coming seven days, with one-off changes applied. */
+export function useComingClasses(now: Date | null) {
+  const [slots] = useTimetable();
+  const [changes] = useClassChanges();
+  const today = now ? localYmd(now) : null;
+  return useMemo(() => (today && changes.length ? weekFrom(slots, changes, today) : slots), [slots, changes, today]);
 }
 
 /** The current time, refreshed every 30 seconds. Null until mounted, so server and client markup match. */

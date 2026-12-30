@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { forgetAddonSession } from '@/lib/client/connect-addon';
 import type { PortalSession, SubjectAttendance } from '@/lib/portal/protocol.mjs';
 
 /**
@@ -14,7 +15,8 @@ const SESSION_KEY = 'jiit-toppers:portal-session:v1';
 const SNAPSHOT_KEY = 'jiit-toppers:portal-attendance:v1';
 const EVENT = 'jiit-toppers:portal-changed';
 
-export type AttendanceSnapshot = { semesterCode: string; savedAt: string; subjects: SubjectAttendance[] };
+/** `source` is set when the student imported the page themselves instead of syncing from JIIT. */
+export type AttendanceSnapshot = { semesterCode: string; savedAt: string; subjects: SubjectAttendance[]; source?: 'import' };
 
 const DEVICE_KEY = 'jiit-toppers:portal-on-device:v1';
 
@@ -92,6 +94,7 @@ export function clearPortalSession() {
   write(SNAPSHOT_KEY, null);
   write(SESSION_KEY, null);
   try { window.localStorage.removeItem(DEVICE_KEY); } catch { /* storage blocked */ }
+  forgetAddonSession();
 }
 
 /** Whether a new session should be kept on this device (default yes). */

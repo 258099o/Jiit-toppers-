@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { BookOpen, CalendarCheck, GraduationCap, LayoutDashboard } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
+import { GoogleLink } from './google-link';
 import type { ViewerState } from '@/lib/auth/viewer';
 
 const KEY = 'jt-signin-nudge';
@@ -19,7 +20,7 @@ const PERKS = [
 ];
 
 /**
- * Asks signed-out visitors, once a week at most, to sign in. Waits a few
+ * Asks signed-out visitors, once a week at most, to sign in. Waits twenty
  * seconds so it never covers the page someone just opened, and stays away
  * from the sign-in and account pages.
  */
@@ -32,25 +33,24 @@ export function SignInNudge({ state }: { state: ViewerState }) {
     let last = 0;
     try { last = Number(window.localStorage.getItem(KEY)) || 0; } catch { /* storage blocked */ }
     if (Date.now() - last < QUIET_DAYS * 864e5) return;
-    const timer = window.setTimeout(() => setOpen(true), 4000);
+    const timer = window.setTimeout(() => setOpen(true), 20_000);
     return () => window.clearTimeout(timer);
   }, [state, pathname]);
 
-  const close = () => {
-    setOpen(false);
-    try { window.localStorage.setItem(KEY, String(Date.now())); } catch { /* storage blocked */ }
-  };
+  const remember = () => { try { window.localStorage.setItem(KEY, String(Date.now())); } catch { /* storage blocked */ } };
+  const close = () => { setOpen(false); remember(); };
 
   return (
     <Dialog
       open={open}
       onClose={close}
       title="Sign in for the full experience"
-      description="Use your JIIT college email. You get a one-time code, no password."
+      description="Use your college Google account, or get a one-time code by email. No password."
       footer={
         <div className="row" style={{ gap: 8, justifyContent: 'flex-end', width: '100%' }}>
           <button type="button" className="btn btn-ghost" onClick={close}>Not now</button>
-          <Link href={`/sign-in?next=${encodeURIComponent(pathname)}`} className="btn btn-brand" onClick={close}>Sign in</Link>
+          <Link href={`/sign-in?next=${encodeURIComponent(pathname)}`} className="btn btn-secondary" onClick={close}>Email code</Link>
+          <span onClickCapture={remember}><GoogleLink next={pathname} /></span>
         </div>
       }
     >

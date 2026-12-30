@@ -1,10 +1,11 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2, EyeOff, Eye, Flag, Pencil, Trash2 } from 'lucide-react';
 import { DiscussionForm } from '@/components/community/discussion-form';
 import type { CATEGORY_LABEL } from '@/lib/site/community';
+import { useSingleAction } from '@/components/use-single-action';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/interactive';
@@ -17,13 +18,14 @@ function useActions() {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
+  const { busy, run } = useSingleAction();
 
   const report = async (target: Target) => {
     const answer = await confirm({
       title: target.type === 'DISCUSSION' ? 'Report this thread?' : 'Report this reply?',
       description: 'Moderators will review it. Reports are anonymous to the author.',
       confirmLabel: 'Send report',
-      requireReason: { label: 'What is wrong?', placeholder: 'Spam, harassment, personal information, cheating…', maxLength: 500 },
+      requireReason: { label: 'What is wrong? (at least 5 characters)', placeholder: 'Spam, harassment, personal information, cheating…', maxLength: 500 },
     });
     if (!answer.confirmed) return;
     if (answer.reason.trim().length < 5) { toast.error('Please describe the problem in a few words.'); return; }
@@ -47,7 +49,7 @@ function useActions() {
     router.refresh();
   };
 
-  return { router, toast, confirm, report, moderate };
+  return { router, toast, confirm, report, moderate, busy, run };
 }
 
 export function ThreadActions({ discussion, isAuthor, isModerator, signedIn }: {
@@ -56,7 +58,7 @@ export function ThreadActions({ discussion, isAuthor, isModerator, signedIn }: {
   isModerator: boolean;
   signedIn: boolean;
 }) {
-  const { router, toast, confirm, report, moderate } = useActions();
+  const { router, toast, confirm, report, moderate, busy, run } = useActions();
   const [editing, setEditing] = useState(false);
 
   const remove = async () => {
@@ -73,11 +75,11 @@ export function ThreadActions({ discussion, isAuthor, isModerator, signedIn }: {
   return (
     <div className="row" style={{ gap: 4 }}>
       {isAuthor && <Button variant="ghost" size="sm" onClick={() => setEditing(true)}><Pencil size={14} aria-hidden="true" /> Edit</Button>}
-      {(isAuthor || isModerator) && <Button variant="ghost" size="sm" onClick={() => void remove()}><Trash2 size={14} aria-hidden="true" /> Delete</Button>}
-      {!isAuthor && <Button variant="ghost" size="sm" onClick={() => void report({ type: 'DISCUSSION', id: discussion.id })}><Flag size={14} aria-hidden="true" /> Report</Button>}
+      {(isAuthor || isModerator) && <Button variant="ghost" size="sm" disabled={busy} onClick={() => void run(remove)}><Trash2 size={14} aria-hidden="true" /> Delete</Button>}
+      {!isAuthor && <Button variant="ghost" size="sm" disabled={busy} onClick={() => void run(() => report({ type: 'DISCUSSION', id: discussion.id }))}><Flag size={14} aria-hidden="true" /> Report</Button>}
       {isModerator && (discussion.isHidden
-        ? <Button variant="ghost" size="sm" onClick={() => void moderate({ type: 'DISCUSSION', id: discussion.id }, 'UNHIDE')}><Eye size={14} aria-hidden="true" /> Restore</Button>
-        : <Button variant="ghost" size="sm" onClick={() => void moderate({ type: 'DISCUSSION', id: discussion.id }, 'HIDE')}><EyeOff size={14} aria-hidden="true" /> Hide</Button>)}
+        ? <Button variant="ghost" size="sm" disabled={busy} onClick={() => void run(() => moderate({ type: 'DISCUSSION', id: discussion.id }, 'UNHIDE'))}><Eye size={14} aria-hidden="true" /> Restore</Button>
+        : <Button variant="ghost" size="sm" disabled={busy} onClick={() => void run(() => moderate({ type: 'DISCUSSION', id: discussion.id }, 'HIDE'))}><EyeOff size={14} aria-hidden="true" /> Hide</Button>)}
       <Dialog open={editing} onClose={() => setEditing(false)} title="Edit thread" size="lg">
         <DiscussionForm initial={discussion} onDone={() => setEditing(false)} />
       </Dialog>
@@ -94,10 +96,11 @@ export function ReplyActions({ reply, discussionId, isAuthor, isModerator, canAc
   isAccepted: boolean;
   signedIn: boolean;
 }) {
-  const { router, toast, confirm, report, moderate } = useActions();
+  const { router, toast, confirm, report, moderate, busy, run } = useActions();
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(reply.body);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const accept = async () => {
     const result = await request(`/api/community/discussions/${discussionId}/accept`, { method: 'POST', body: { replyId: isAccepted ? null : reply.id } });
@@ -108,10 +111,12 @@ export function ReplyActions({ reply, discussionId, isAuthor, isModerator, canAc
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
+    if (saving) return;
     setSaving(true);
+    setError('');
     const result = await request(`/api/community/replies/${reply.id}`, { method: 'PATCH', body: { body } });
     setSaving(false);
-    if (!result.ok) { toast.error(messageFor(result)); return; }
+    if (!result.ok) { setError(messageFor(result)); return; }
     setEditing(false);
     toast.success('Reply updated');
     router.refresh();
@@ -131,20 +136,20 @@ export function ReplyActions({ reply, discussionId, isAuthor, isModerator, canAc
     <>
       <div className="row" style={{ gap: 2 }}>
         {canAccept && !reply.isHidden && (
-          <Button variant={isAccepted ? 'soft' : 'ghost'} size="xs" onClick={() => void accept()} aria-pressed={isAccepted}>
+          <Button variant={isAccepted ? 'soft' : 'ghost'} size="xs" disabled={busy} onClick={() => void run(accept)} aria-pressed={isAccepted}>
             <CheckCircle2 size={13} aria-hidden="true" /> {isAccepted ? 'Accepted' : 'Accept answer'}
           </Button>
         )}
         {isAuthor && <Button variant="ghost" size="xs" onClick={() => setEditing(true)}><Pencil size={13} aria-hidden="true" /> Edit</Button>}
-        {(isAuthor || isModerator) && <Button variant="ghost" size="xs" onClick={() => void remove()}><Trash2 size={13} aria-hidden="true" /> Delete</Button>}
-        {!isAuthor && <Button variant="ghost" size="xs" onClick={() => void report({ type: 'REPLY', id: reply.id })}><Flag size={13} aria-hidden="true" /> Report</Button>}
+        {(isAuthor || isModerator) && <Button variant="ghost" size="xs" disabled={busy} onClick={() => void run(remove)}><Trash2 size={13} aria-hidden="true" /> Delete</Button>}
+        {!isAuthor && <Button variant="ghost" size="xs" disabled={busy} onClick={() => void run(() => report({ type: 'REPLY', id: reply.id }))}><Flag size={13} aria-hidden="true" /> Report</Button>}
         {isModerator && (reply.isHidden
-          ? <Button variant="ghost" size="xs" onClick={() => void moderate({ type: 'REPLY', id: reply.id }, 'UNHIDE')}><Eye size={13} aria-hidden="true" /> Restore</Button>
-          : <Button variant="ghost" size="xs" onClick={() => void moderate({ type: 'REPLY', id: reply.id }, 'HIDE')}><EyeOff size={13} aria-hidden="true" /> Hide</Button>)}
+          ? <Button variant="ghost" size="xs" disabled={busy} onClick={() => void run(() => moderate({ type: 'REPLY', id: reply.id }, 'UNHIDE'))}><Eye size={13} aria-hidden="true" /> Restore</Button>
+          : <Button variant="ghost" size="xs" disabled={busy} onClick={() => void run(() => moderate({ type: 'REPLY', id: reply.id }, 'HIDE'))}><EyeOff size={13} aria-hidden="true" /> Hide</Button>)}
       </div>
       <Dialog open={editing} onClose={() => setEditing(false)} title="Edit reply" footer={<><Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button><Button variant="brand" type="submit" form={`edit-${reply.id}`} loading={saving} disabled={body.trim().length < 2}>Save</Button></>}>
         <form id={`edit-${reply.id}`} onSubmit={save}>
-          <label className="field"><span className="sr-only">Reply</span><textarea className="input" rows={7} maxLength={6000} value={body} onChange={e => setBody(e.target.value)} /></label>
+          <label className="field"><span className="sr-only">Reply</span><textarea className="input" rows={7} maxLength={6000} value={body} aria-invalid={Boolean(error) || undefined} onChange={e => setBody(e.target.value)} />{error && <span className="field-error" role="alert">{error}</span>}</label>
         </form>
       </Dialog>
     </>
@@ -157,14 +162,21 @@ export function ReplyComposer({ discussionId }: { discussionId: string }) {
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const sending = useRef(false);
+  // The same key for the same text, so a retry after a lost answer never posts twice.
+  const key = useRef<string | null>(null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (sending.current) return;
+    sending.current = true;
     setSaving(true);
     setError('');
-    const result = await request(`/api/community/discussions/${discussionId}/replies`, { method: 'POST', body: { body } });
+    const result = await request(`/api/community/discussions/${discussionId}/replies`, { method: 'POST', body: { body }, idempotencyKey: key.current ?? (key.current = crypto.randomUUID()) });
+    sending.current = false;
     setSaving(false);
     if (!result.ok) { setError(messageFor(result)); return; }
+    key.current = null;
     setBody('');
     toast.success('Reply posted');
     router.refresh();
@@ -174,9 +186,9 @@ export function ReplyComposer({ discussionId }: { discussionId: string }) {
     <form className="card stack" onSubmit={submit} noValidate>
       <label className="field">
         <span>Your reply</span>
-        <textarea className="input" rows={5} maxLength={6000} value={body} onChange={e => setBody(e.target.value)} placeholder="Be specific and kind. Share sources where you can." />
+        <textarea className="input" rows={5} maxLength={6000} value={body} aria-invalid={Boolean(error) || undefined} onChange={e => { key.current = null; setError(''); setBody(e.target.value); }} placeholder="Be specific and kind. Share sources where you can." />
+        {error && <span className="field-error" role="alert">{error}</span>}
       </label>
-      {error && <p className="field-error" role="alert">{error}</p>}
       <Button variant="brand" type="submit" loading={saving} disabled={body.trim().length < 2} style={{ justifySelf: 'start' }}>Post reply</Button>
     </form>
   );

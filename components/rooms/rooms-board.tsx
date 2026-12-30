@@ -1,17 +1,19 @@
 'use client';
 
 import Link from 'next/link';
+import { failureText, rateLimitText } from '@/lib/client/api-errors.mjs';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, DoorOpen, MapPin, Share2, UserRound } from 'lucide-react';
-import { EmptyState, SkeletonCard } from '@/components/ui/display';
+import { EmptyState } from '@/components/ui/display';
 import { useDebouncedValue } from '@/components/ui/use-debounced-value';
+import { useEarlyTyping } from '@/components/ui/use-early-typing';
 import { useTimetable, useNow, format12 } from '@/components/timetable/use-timetable';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { messageFor, request } from '@/lib/client/request';
 import { DAYS, isoDay } from '@/lib/timetable/timetable.mjs';
-import { blockOf, DAY_END, DAY_START, freeFor, freePeriods, roomsAt, roomsForPeriod, roomsFromTimetable, searchTeachers, teacherAt, teacherKey, type Campus, type RoomUse, type Teacher } from '@/lib/rooms/free-rooms.mjs';
+import { CAMPUS_STORAGE_KEY } from '@/lib/study/campuses.mjs';
+import { blockOf, buildRoomIndex, DAY_END, DAY_START, freeFor, freePeriods, roomsAt, roomsForPeriod, roomsFromTimetable, searchTeachers, serialiseIndex, teacherAt, teacherKey, type Campus, type RoomUse, type Teacher } from '@/lib/rooms/free-rooms.mjs';
 
-const CAMPUS_KEY = 'jiit-toppers:rooms-campus:v1';
 /** The campus a student shares their rooms for, or '' when not sharing. */
 export const SHARE_KEY = 'jiit-toppers:rooms-share:v1';
 const SHARED_HASH_KEY = 'jiit-toppers:rooms-shared-hash:v1';
@@ -24,7 +26,7 @@ type Data = { rooms: RoomUse[]; teachers: Teacher[]; contributors: number };
 type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: Data };
 
 function useCampus() {
-  return useLocalStorageState<Campus>(CAMPUS_KEY, '62', isCampus);
+  return useLocalStorageState<Campus>(CAMPUS_STORAGE_KEY, '62', isCampus);
 }
 
 function useCampusRooms(campus: Campus): Load {
@@ -35,7 +37,7 @@ function useCampusRooms(campus: Campus): Load {
       .then(async res => {
         const body = await res.json().catch(() => null);
         if (!live) return;
-        if (!res.ok || !body) setResult({ campus, load: { state: 'error', message: res.status === 503 ? 'Room data is unavailable right now. Try again in a minute.' : 'Could not load rooms. Check your connection and try again.' } });
+        if (!res.ok || !body) setResult({ campus, load: { state: 'error', message: rateLimitText(body) ? rateLimitText(body)! : res.status === 503 ? 'Room data is unavailable right now. Try again in a minute.' : 'Could not load rooms. Check your connection and try again.' } });
         else setResult({ campus, load: { state: 'ready', data: body as Data } });
       })
       .catch(() => live && setResult({ campus, load: { state: 'error', message: 'Could not load rooms. Check your connection and try again.' } }));
@@ -160,35 +162,84 @@ function MyFreePeriods({ rooms }: { rooms: RoomUse[] }) {
 export function FreeRoomsView() {
   const [campus, setCampus] = useCampus();
   const load = useCampusRooms(campus);
+  const [localSlots] = useTimetable();
   const now = useNow();
   const [when, setWhen] = useState<'now' | 'pick'>('now');
   const [pickDay, setPickDay] = useState(0);
   const [pickTime, setPickTime] = useState('10:00');
   const [need, setNeed] = useState(0);
+  const [blockFilter, setBlockFilter] = useState<'ALL' | 'CR_LT' | 'ABB' | 'JBS' | 'CL'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'free' | 'busy'>('all');
   const [query, setQuery] = useState('');
+  const queryField = useEarlyTyping(query, setQuery);
   const debouncedQuery = useDebouncedValue(query, 200);
 
   const day = when === 'now' ? (now ? isoDay(now) : 1) : pickDay || (now ? isoDay(now) : 1);
   const minute = when === 'now' ? (now ? now.getHours() * 60 + now.getMinutes() : DAY_START) : (Number(pickTime.slice(0, 2)) * 60 + Number(pickTime.slice(3, 5)));
   const closed = day === 7 || minute < DAY_START || minute >= DAY_END;
 
+  const localFallbackRooms = useMemo(() => {
+    const shared = roomsFromTimetable(localSlots);
+    return shared.length > 0 ? serialiseIndex(buildRoomIndex([shared])) : [];
+  }, [localSlots]);
+  const usingLocalTimetable = (load.state === 'error' || (load.state === 'ready' && load.data.rooms.length === 0)) && localFallbackRooms.length > 0;
+  const effectiveRooms = useMemo(() => {
+    if (load.state === 'ready' && load.data.rooms.length > 0) return load.data.rooms;
+    return usingLocalTimetable ? localFallbackRooms : [];
+  }, [load, usingLocalTimetable, localFallbackRooms]);
+
   const list = useMemo(() => {
-    if (load.state !== 'ready') return null;
+    if (effectiveRooms.length === 0) return null;
     const q = debouncedQuery.trim().toUpperCase();
-    const all = roomsAt(load.data.rooms, day, minute).filter(r => !q || r.room.includes(q.replace(/\s+/g, '-')));
-    const free = need ? freeFor(load.data.rooms, day, minute, need).filter(r => !q || r.room.includes(q.replace(/\s+/g, '-'))) : all.filter(r => r.free);
-    return { free, busy: all.filter(r => !r.free) };
-  }, [load, day, minute, need, debouncedQuery]);
+    const matchesBlock = (room: string) => {
+      if (blockFilter === 'ALL') return true;
+      const b = blockOf(room).toUpperCase();
+      if (blockFilter === 'CR_LT') return room.startsWith('CR') || room.startsWith('LT') || room.startsWith('G') || b.includes('LECTURE');
+      if (blockFilter === 'CL') return room.startsWith('CL') || b.includes('LAB');
+      return b.includes(blockFilter) || room.startsWith(blockFilter);
+    };
+    const matchesQuery = (room: string) => {
+      if (!q) return true;
+      const compact = q.replace(/\s+/g, '');
+      const dashed = q.replace(/\s+/g, '-');
+      return room.includes(dashed) || room.replace(/-/g, '').includes(compact) || blockOf(room).toUpperCase().includes(q);
+    };
+    const all = roomsAt(effectiveRooms, day, minute).filter(r => matchesBlock(r.room) && matchesQuery(r.room));
+    const free = need
+      ? freeFor(effectiveRooms, day, minute, need).filter(r => matchesBlock(r.room) && matchesQuery(r.room))
+      : all.filter(r => r.free);
+    const busy = all.filter(r => !r.free);
+    return { free, busy };
+  }, [effectiveRooms, day, minute, need, blockFilter, debouncedQuery]);
 
   return (
     <div className="stack">
       <section className="card stack stack-sm" aria-labelledby="rooms-when-title">
-        <h2 id="rooms-when-title" className="h5">When and where</h2>
-        <CampusPicker campus={campus} setCampus={setCampus} />
+        <div className="row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <h2 id="rooms-when-title" className="h5">Room Search & Availability</h2>
+          <CampusPicker campus={campus} setCampus={setCampus} />
+        </div>
+
+        <label className="field">
+          <span className="sr-only">Search rooms or blocks</span>
+          <input
+            ref={queryField}
+            className="input"
+            type="search"
+            placeholder="Search room (e.g. G-6, LT-2, ABB)…"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+          />
+        </label>
+
         <div className="chip-group" role="group" aria-label="Time">
           <button type="button" className={when === 'now' ? 'chip is-active' : 'chip'} aria-pressed={when === 'now'} onClick={() => setWhen('now')}>Right now</button>
           <button type="button" className={when === 'pick' ? 'chip is-active' : 'chip'} aria-pressed={when === 'pick'} onClick={() => { setWhen('pick'); if (!pickDay && now) setPickDay(Math.min(6, isoDay(now))); }}>Pick a time</button>
+          {[[0, 'Any length'], [60, '1 hour'], [120, '2 hours']].map(([m, label]) => (
+            <button key={m} type="button" className={need === m ? 'chip is-active' : 'chip'} aria-pressed={need === m} onClick={() => setNeed(m as number)}>{label}</button>
+          ))}
         </div>
+
         {when === 'pick' && (
           <div className="rooms-pick">
             <label className="field"><span>Day</span>
@@ -199,59 +250,104 @@ export function FreeRoomsView() {
             <label className="field"><span>Time</span><input className="input" type="time" min="08:00" max="18:00" value={pickTime} onChange={e => setPickTime(e.target.value || '10:00')} /></label>
           </div>
         )}
-        <div className="chip-group" role="group" aria-label="How long you need it">
-          {[[0, 'Any length'], [60, '1 hour'], [120, '2 hours']].map(([m, label]) => (
-            <button key={m} type="button" className={need === m ? 'chip is-active' : 'chip'} aria-pressed={need === m} onClick={() => setNeed(m as number)}>{label}</button>
-          ))}
+
+        <div className="row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <div className="chip-group" role="group" aria-label="Filter by block">
+            {([
+              ['ALL', 'All Blocks'],
+              ['CR_LT', 'LT / CR / G'],
+              ['ABB', 'ABB'],
+              ['JBS', 'JBS'],
+              ['CL', 'Labs (CL)'],
+            ] as const).map(([id, label]) => (
+              <button key={id} type="button" className={blockFilter === id ? 'chip is-active' : 'chip'} aria-pressed={blockFilter === id} onClick={() => setBlockFilter(id)}>{label}</button>
+            ))}
+          </div>
+
+          <div className="chip-group" role="group" aria-label="Filter room availability">
+            {([
+              ['all', 'All'],
+              ['free', 'Free only'],
+              ['busy', 'In class'],
+            ] as const).map(([id, label]) => (
+              <button key={id} type="button" className={statusFilter === id ? 'chip is-active' : 'chip'} aria-pressed={statusFilter === id} onClick={() => setStatusFilter(id)}>{label}</button>
+            ))}
+          </div>
         </div>
-        <label className="field"><span className="sr-only">Search rooms</span>
-          <input className="input" type="search" placeholder="Search a room or block, e.g. CR or G-1" value={query} onChange={e => setQuery(e.target.value)} />
-        </label>
       </section>
 
-      {load.state === 'ready' && load.data.rooms.length > 0 && <MyFreePeriods rooms={load.data.rooms} />}
+      {effectiveRooms.length > 0 && <MyFreePeriods rooms={effectiveRooms} />}
       {load.state === 'loading' && <div className="skeleton" style={{ height: 220 }} aria-hidden="true" />}
-      {load.state === 'error' && <p className="card text-muted" role="alert">{load.message}</p>}
-      {load.state === 'ready' && (load.data.rooms.length === 0 ? <NoData /> : list && (
+      {load.state === 'error' && !usingLocalTimetable && <p className="card text-muted" role="alert">{load.message}</p>}
+      {(load.state === 'ready' || usingLocalTimetable) && (effectiveRooms.length === 0 ? <NoData /> : list && (
         <section className="card stack stack-sm" aria-labelledby="rooms-free-title">
           <div className="row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
             <h2 id="rooms-free-title" className="h5">
-              {closed ? 'Outside class hours' : `${list.free.length} free ${when === 'now' ? 'now' : `on ${DAYS[day - 1]} at ${clock(minute)}`}`}
+              {closed
+                ? 'Outside class hours'
+                : `${list.free.length} free ${list.busy.length ? `· ${list.busy.length} in class` : ''} ${when === 'now' ? 'right now' : `on ${DAYS[day - 1]} at ${clock(minute)}`}`}
             </h2>
-            <span className="badge">Sector {campus}</span>
+            <span className="badge">{usingLocalTimetable ? 'Your timetable rooms' : `Sector ${campus}`}</span>
           </div>
-          {closed && <p className="small text-muted" style={{ margin: 0 }}>Classes run {clock(DAY_START)} to {clock(DAY_END)}, Monday to Saturday. Pick a time to plan ahead.</p>}
-          {!closed && (list.free.length === 0
-            ? <p className="text-muted" style={{ margin: 0 }}>{need ? `No known room stays free for ${need / 60} hour${need === 60 ? '' : 's'} from then. Try a shorter time.` : 'Every known room has a class right now.'}</p>
-            : (
-              <ul className="list">
-                {list.free.map(r => (
-                  <li key={r.room} className="list-item">
-                    <div className="list-item-body">
-                      <span className="list-item-title">{r.room}</span>
-                      <span className="list-item-meta">{r.free && r.freeUntil >= DAY_END ? 'Free for the rest of the day' : `Free until ${clock(r.free ? r.freeUntil : 0)}`} · {blockOf(r.room)} block</span>
-                    </div>
-                    <span className="badge badge-success">Free</span>
-                  </li>
-                ))}
-              </ul>
-            ))}
-          {!closed && list.busy.length > 0 && (
-            <details>
-              <summary className="small strong">In use ({list.busy.length})</summary>
-              <ul className="list">
-                {list.busy.map(r => (
-                  <li key={r.room} className="list-item">
-                    <div className="list-item-body">
-                      <span className="list-item-title">{r.room}</span>
-                      <span className="list-item-meta">Class until {clock(r.free ? 0 : r.busyUntil)}</span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </details>
+          {closed && <p className="small text-muted" style={{ margin: 0 }}>Classes run {clock(DAY_START)} to {clock(DAY_END)}, Monday to Saturday. Pick a time above to search rooms.</p>}
+          {!closed && (
+            <>
+              {(statusFilter === 'all' || statusFilter === 'free') && (
+                list.free.length === 0 ? (
+                  statusFilter === 'free' && <p className="text-muted" style={{ margin: 0 }}>{need ? `No known room stays free for ${need / 60} hour${need === 60 ? '' : 's'} from then.` : 'No matching rooms are free right now.'}</p>
+                ) : (
+                  <ul className="rooms-grid-cards">
+                    {list.free.map(r => (
+                      <li key={r.room} className="room-tile is-free">
+                        <div className="room-tile-top">
+                          <strong className="room-tile-code">{r.room}</strong>
+                          <span className="badge badge-success">Free</span>
+                        </div>
+                        <span className="room-tile-block">{blockOf(r.room)}</span>
+                        <span className="room-tile-until">
+                          {r.free && r.freeUntil >= DAY_END ? 'Free for rest of day' : `Free until ${clock(r.free ? r.freeUntil : 0)}`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              )}
+
+              {(statusFilter === 'all' || statusFilter === 'busy') && list.busy.length > 0 && (
+                statusFilter === 'busy' ? (
+                  <ul className="rooms-grid-cards">
+                    {list.busy.map(r => (
+                      <li key={r.room} className="room-tile is-busy">
+                        <div className="room-tile-top">
+                          <strong className="room-tile-code">{r.room}</strong>
+                          <span className="badge badge-warning">In class</span>
+                        </div>
+                        <span className="room-tile-block">{blockOf(r.room)}</span>
+                        <span className="room-tile-until">Occupied until {clock(r.free ? 0 : r.busyUntil)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <details>
+                    <summary className="small strong">Rooms currently in class ({list.busy.length})</summary>
+                    <ul className="rooms-grid-cards" style={{ marginTop: 10 }}>
+                      {list.busy.map(r => (
+                        <li key={r.room} className="room-tile is-busy">
+                          <div className="room-tile-top">
+                            <strong className="room-tile-code">{r.room}</strong>
+                            <span className="badge badge-warning">In class</span>
+                          </div>
+                          <span className="room-tile-block">{blockOf(r.room)}</span>
+                          <span className="room-tile-until">Class until {clock(r.free ? 0 : r.busyUntil)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )
+              )}
+            </>
           )}
-          <Basis contributors={load.data.contributors} />
+          <Basis contributors={usingLocalTimetable || load.state !== 'ready' ? 1 : load.data.contributors} />
         </section>
       ))}
     </div>
@@ -264,6 +360,7 @@ export function TeacherFinder() {
   const load = useCampusRooms(campus);
   const now = useNow();
   const [query, setQuery] = useState('');
+  const queryField = useEarlyTyping(query, setQuery);
   const debouncedQuery = useDebouncedValue(query, 200);
   const day = now ? isoDay(now) : 1;
   const minute = now ? now.getHours() * 60 + now.getMinutes() : DAY_START;
@@ -276,7 +373,7 @@ export function TeacherFinder() {
         <h2 id="teacher-title" className="h5">Find a teacher</h2>
         <CampusPicker campus={campus} setCampus={setCampus} />
         <label className="field"><span className="sr-only">Teacher&apos;s name</span>
-          <input className="input" type="search" placeholder="Type a teacher's name" value={query} onChange={e => setQuery(e.target.value)} autoComplete="off" />
+          <input ref={queryField} className="input" type="search" placeholder="Type a teacher's name" value={query} onChange={e => setQuery(e.target.value)} autoComplete="off" />
         </label>
         {load.state === 'ready' && <p className="small text-muted" style={{ margin: 0 }}>{load.data.teachers.length} teacher{load.data.teachers.length === 1 ? '' : 's'} known from shared timetables. Cabins are added by students and checked by a moderator. Office hours and leave are not shown.</p>}
       </section>
@@ -329,7 +426,7 @@ export function ShareRoomsCard({ signedIn }: { signedIn: boolean }) {
     setBusy(true); setMessage(null);
     const res = await fetch('/api/rooms/mine', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campus, slots: shareable }) }).catch(() => null);
     setBusy(false);
-    if (!res?.ok) { setMessage('Could not share right now. Try again in a minute.'); return; }
+    if (!res?.ok) { setMessage(await failureText(res, 'Could not share right now. Try again in a minute.')); return; }
     setShare(campus);
     window.localStorage.setItem(SHARED_HASH_KEY, JSON.stringify([campus, shareable]));
     setMessage('Shared. Thank you: free rooms and teachers now include your timetable, and it updates when you edit it.');
@@ -338,7 +435,7 @@ export function ShareRoomsCard({ signedIn }: { signedIn: boolean }) {
     setBusy(true); setMessage(null);
     const res = await fetch('/api/rooms/mine', { method: 'DELETE' }).catch(() => null);
     setBusy(false);
-    if (!res?.ok) { setMessage('Could not stop sharing right now. Try again in a minute.'); return; }
+    if (!res?.ok) { setMessage(await failureText(res, 'Could not stop sharing right now. Try again in a minute.')); return; }
     setShare('');
     window.localStorage.removeItem(SHARED_HASH_KEY);
     setMessage('Stopped. What you shared has been deleted.');

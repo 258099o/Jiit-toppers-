@@ -1,8 +1,9 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEarlyTyping } from '@/components/ui/use-early-typing';
 
 /** Button with a built-in pending state. Variant names map to `.btn-*` classes. */
 export function Button({
@@ -32,58 +33,13 @@ export function Button({
 }
 
 export function SearchInput({ value, onChange, placeholder, label }: { value: string; onChange: (value: string) => void; placeholder: string; label: string }) {
+  const field = useEarlyTyping(value, onChange);
   return (
     <label className="search">
       <span className="sr-only">{label}</span>
       <Search size={16} aria-hidden="true" />
-      <input className="input" type="search" value={value} placeholder={placeholder} onChange={event => onChange(event.target.value)} />
+      <input ref={field} className="input" type="search" value={value} placeholder={placeholder} onChange={event => onChange(event.target.value)} />
     </label>
-  );
-}
-
-/** Animated accordion. Each item is independently expandable. */
-export function Accordion({ items, defaultOpen }: { items: { id: string; title: ReactNode; content: ReactNode }[]; defaultOpen?: string }) {
-  const [open, setOpen] = useState<string | null>(defaultOpen ?? null);
-  const baseId = useId();
-  return (
-    <div className="accordion">
-      {items.map(item => {
-        const expanded = open === item.id;
-        return (
-          <div className="accordion-item" key={item.id}>
-            <h3 style={{ margin: 0 }}>
-              <button
-                type="button"
-                className="accordion-trigger"
-                aria-expanded={expanded}
-                aria-controls={`${baseId}-${item.id}`}
-                id={`${baseId}-${item.id}-trigger`}
-                onClick={() => setOpen(expanded ? null : item.id)}
-              >
-                <span>{item.title}</span>
-                <ChevronDown size={18} aria-hidden="true" />
-              </button>
-            </h3>
-            <AnimatePresence initial={false}>
-              {expanded && (
-                <motion.div
-                  id={`${baseId}-${item.id}`}
-                  role="region"
-                  aria-labelledby={`${baseId}-${item.id}-trigger`}
-                  className="accordion-panel"
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  <div className="accordion-panel-inner">{item.content}</div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        );
-      })}
-    </div>
   );
 }
 
@@ -148,30 +104,6 @@ export function Menu({ trigger, label, children, align = 'right' }: { trigger: R
         )}
       </AnimatePresence>
     </div>
-  );
-}
-
-export function Tooltip({ content, children }: { content: string; children: ReactNode }) {
-  const [visible, setVisible] = useState(false);
-  const id = useId();
-  return (
-    <span
-      className="tooltip-wrap"
-      onMouseEnter={() => setVisible(true)}
-      onMouseLeave={() => setVisible(false)}
-      onFocus={() => setVisible(true)}
-      onBlur={() => setVisible(false)}
-      aria-describedby={visible ? id : undefined}
-    >
-      {children}
-      <AnimatePresence>
-        {visible && (
-          <motion.span id={id} role="tooltip" className="tooltip" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }}>
-            {content}
-          </motion.span>
-        )}
-      </AnimatePresence>
-    </span>
   );
 }
 

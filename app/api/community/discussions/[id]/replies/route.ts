@@ -1,6 +1,8 @@
 import { type NextRequest } from 'next/server';
 import { isModerator } from '@/lib/auth/current-user';
+import { withIdempotency } from '@/lib/http/idempotency';
 import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/api';
+import { tooManyRequests } from '@/lib/server/ip-throttle';
 import { createReplyWithinLimit } from '@/lib/community/create-reply.mjs';
 import { prisma } from '@/lib/prisma';
 import { notify } from '@/lib/server/notify';
@@ -15,33 +17,36 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!auth.ok) return auth.response;
   const { id } = await params;
   if (!isId(id)) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
-  const parsed = await parseBody(request, replyCreateSchema, 24_000, 'INVALID_REPLY');
-  if (!parsed.ok) return parsed.response;
 
-  try {
-    const discussion = await prisma.discussion.findUnique({ where: { id }, select: { id: true, title: true, authorId: true, isHidden: true } });
-    if (!discussion || (discussion.isHidden && !isModerator(auth.user))) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
+  return withIdempotency(request, auth.user.id, async () => {
+    const parsed = await parseBody(request, replyCreateSchema, 24_000, 'INVALID_REPLY');
+    if (!parsed.ok) return parsed.response;
 
-    const reply = await prisma.$transaction(tx => createReplyWithinLimit(tx, {
-      discussionId: id,
-      authorId: auth.user.id,
-      body: parsed.data.body,
-      max: 20,
-      windowMinutes: 10,
-    }));
-    if (!reply) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
+    try {
+      const discussion = await prisma.discussion.findUnique({ where: { id }, select: { id: true, title: true, authorId: true, isHidden: true } });
+      if (!discussion || (discussion.isHidden && !isModerator(auth.user))) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
 
-    if (discussion.authorId && discussion.authorId !== auth.user.id) {
-      await notify({
-        userId: discussion.authorId,
-        type: 'REPLY',
-        title: `${auth.user.name ?? 'A student'} replied to your thread`,
-        body: discussion.title,
-        href: `/community/${id}#reply-${reply.id}`,
-      });
+      const reply = await prisma.$transaction(tx => createReplyWithinLimit(tx, {
+        discussionId: id,
+        authorId: auth.user.id,
+        body: parsed.data.body,
+        max: 20,
+        windowMinutes: 10,
+      }));
+      if (!reply) return tooManyRequests(10 * 60, { message: 'You have posted many replies just now. Please wait up to 10 minutes before posting another.' });
+
+      if (discussion.authorId && discussion.authorId !== auth.user.id) {
+        await notify({
+          userId: discussion.authorId,
+          type: 'REPLY',
+          title: `${auth.user.name ?? 'A student'} replied to your thread`,
+          body: discussion.title,
+          href: `/community/${id}#reply-${reply.id}`,
+        });
+      }
+      return jsonNoStore({ reply }, 201);
+    } catch {
+      return databaseUnavailable();
     }
-    return jsonNoStore({ reply }, 201);
-  } catch {
-    return databaseUnavailable();
-  }
+  });
 }

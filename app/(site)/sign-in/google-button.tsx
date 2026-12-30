@@ -2,18 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { WifiOff } from 'lucide-react';
+import { GoogleLink, GoogleMark } from '@/components/shell/google-link';
 import { neonAuthClient } from '@/lib/auth/neon-client';
-
-function GoogleMark() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-    </svg>
-  );
-}
+import { wrongHostMessage } from '@/components/shell/canonical-host-guard';
 
 type GoogleId = {
   accounts: { id: {
@@ -51,6 +42,10 @@ function focusEmail() {
 /**
  * Google sign-in through Neon Auth.
  *
+ * `direct` is the usual way once the project's own Google client is in Neon: our server talks to Google
+ * and Neon, so the browser only visits Google and this site, and it needs no
+ * script from Google. It wins over the two older ways below.
+ *
  * With NEXT_PUBLIC_GOOGLE_CLIENT_ID set (the project's own Google OAuth client,
  * also added to Neon Auth as the Google provider), Google's button returns a
  * signed ID token here and our /api/auth relay exchanges it for a session, so
@@ -61,7 +56,11 @@ function focusEmail() {
  * up, so the address is checked first and students are pointed to the email
  * code instead of a "site can't be reached" page.
  */
-export function GoogleSignInButton({ next, authOrigins, googleClientId }: { next: string; authOrigins: string[]; googleClientId: string | null }) {
+export function GoogleSignInButton({ direct, ...rest }: { next: string; authOrigins: string[]; googleClientId: string | null; direct: boolean }) {
+  return direct ? <GoogleLink next={rest.next} className="btn btn-google btn-lg" /> : <BrowserButton {...rest} />;
+}
+
+function BrowserButton({ next, authOrigins, googleClientId }: { next: string; authOrigins: string[]; googleClientId: string | null }) {
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [message, setMessage] = useState('');
@@ -100,6 +99,14 @@ export function GoogleSignInButton({ next, authOrigins, googleClientId }: { next
     return () => { cancelled = true; };
   }, [googleClientId, next, callbackURL]);
 
+  // A blocked network is found before the button is pressed, not after.
+  useEffect(() => {
+    if (googleClientId || !authOrigins.length) return;
+    let cancelled = false;
+    void canReach(authOrigins).then(ok => { if (!cancelled && !ok) setBlocked(true); });
+    return () => { cancelled = true; };
+  }, [googleClientId, authOrigins]);
+
   async function startRedirect(skipCheck = false) {
     setBusy(true);
     setMessage('');
@@ -111,9 +118,9 @@ export function GoogleSignInButton({ next, authOrigins, googleClientId }: { next
     }
     try {
       const { error } = await neonAuthClient().signIn.social({ provider: 'google', callbackURL: callbackURL() });
-      if (error) { setMessage('Google sign-in could not start. Use the email code instead.'); setBusy(false); }
+      if (error) { setMessage(wrongHostMessage() ?? 'Google sign-in could not start. Use the email code instead.'); setBusy(false); }
     } catch {
-      setMessage('Google sign-in is temporarily unavailable. Use the email code instead.');
+      setMessage(wrongHostMessage() ?? 'Google sign-in is temporarily unavailable. Use the email code instead.');
       setBusy(false);
     }
   }
@@ -125,7 +132,7 @@ export function GoogleSignInButton({ next, authOrigins, googleClientId }: { next
           <div ref={slot} className="gsi-slot" aria-busy={!gsiReady || busy} />
           {busy && <p className="tiny muted" role="status">Signing you in…</p>}
         </>
-      ) : (
+      ) : !blocked && (
         <button type="button" className="btn btn-google btn-lg" onClick={() => void startRedirect()} disabled={busy}>
           <GoogleMark /> {busy ? 'Opening Google…' : 'Continue with Google'}
         </button>
@@ -134,9 +141,13 @@ export function GoogleSignInButton({ next, authOrigins, googleClientId }: { next
         <div className="notice notice-warning" role="alert">
           <WifiOff size={16} aria-hidden="true" />
           <div>
-            <strong>Your network is blocking Google sign-in.</strong>
-            <p className="small">Some networks, including Jio, can&apos;t reach the service that completes Google sign-in. Use the email code below instead; it works everywhere and signs you into the same account. Or switch to another Wi-Fi or mobile data.</p>
-            <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => void startRedirect(true)}>Try Google anyway</button>
+            {/* Short, because it takes the button's place while someone may be reaching for the form below. */}
+            <strong>Your network blocks Google sign-in. Use the email code below.</strong>
+            <details>
+              <summary className="small">Why, and what else you can do</summary>
+              <p className="small">Some networks, including Jio, can&apos;t reach the service that completes Google sign-in. The email code works everywhere and signs you into the same account. Another Wi-Fi or mobile network also works.</p>
+              <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => void startRedirect(true)}>Try Google anyway</button>
+            </details>
           </div>
         </div>
       )}

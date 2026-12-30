@@ -1,23 +1,16 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ResourceStatus } from '@prisma/client';
 import { z } from 'zod';
-import { requireAppUser } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { allowAsync } from '@/lib/server/ip-throttle';
 import { prisma } from '@/lib/prisma';
+import { guard } from '@/lib/http/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  if (request.headers.get('origin') !== request.nextUrl.origin) {
-    return NextResponse.json({ error: 'ORIGIN_NOT_ALLOWED' }, { status: 403 });
-  }
-  if (!(await allowAsync('resources:report', request, 10, 60_000))) {
-    return NextResponse.json({ error: 'RATE_LIMITED' }, { status: 429 });
-  }
-  const appUser = await requireAppUser();
-  if (!appUser.ok) return NextResponse.json({ error: appUser.code }, { status: appUser.status });
+  const appUser = await guard(request, { mutate: true, rateLimit: { scope: 'resources:report', max: 10, windowMs: 60_000 } });
+  if (!appUser.ok) return appUser.response;
 
   const bounded = await readJsonBounded(request, 4_096);
   if (!bounded.ok) {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { FESTIVAL_LOOKS, type FestivalLook } from '@/lib/calendar/festivals.mjs';
+import { activeFestival, festivalsToPreview, istYmd, type Festival } from '@/lib/calendar/festivals.mjs';
 import { WEATHERS, type Weather } from '@/lib/world/sky.mjs';
 
 /** How the fort's sky picks its weather and festival. Saved in this browser only. */
@@ -9,14 +9,17 @@ export type WorldPrefs = {
   /** live: the real time of day at JIIT; day / night: a fixed look. */
   sky: 'live' | 'day' | 'night';
   weather: 'live' | Weather;
-  festival: 'auto' | 'none' | FestivalLook;
+  /** auto: on the day; none: never; or the key of a festival to preview. */
+  festival: string;
+  /** India date the preview was picked on: it ends with that day, so it never hides a real festival later. */
+  previewDay: string | null;
   /** People and animals walking about. Never moves when the device asks for reduced motion. */
   life: 'on' | 'off';
 };
 
 const KEY = 'jt-world';
 const EVENT = 'jt-world-change';
-const DEFAULTS: WorldPrefs = { sky: 'live', weather: 'live', festival: 'auto', life: 'on' };
+const DEFAULTS: WorldPrefs = { sky: 'live', weather: 'live', festival: 'auto', previewDay: null, life: 'on' };
 let cache: { raw: string | null; value: WorldPrefs } | null = null;
 
 export function readWorldPrefs(): WorldPrefs {
@@ -34,9 +37,8 @@ export function readWorldPrefs(): WorldPrefs {
       sky: parsed.sky === 'day' || parsed.sky === 'night' ? parsed.sky : 'live',
       weather: parsed.weather === 'live' || WEATHERS.includes(parsed.weather as Weather) ? (parsed.weather as WorldPrefs['weather']) : 'live',
       festival:
-        parsed.festival === 'auto' || parsed.festival === 'none' || FESTIVAL_LOOKS.includes(parsed.festival as FestivalLook)
-          ? (parsed.festival as WorldPrefs['festival'])
-          : 'auto',
+        parsed.festival === 'none' || festivalsToPreview().some(f => f.key === parsed.festival) ? (parsed.festival as string) : 'auto',
+      previewDay: typeof parsed.previewDay === 'string' ? parsed.previewDay : null,
       life: parsed.life === 'off' ? 'off' : 'on',
     };
   } catch {
@@ -68,6 +70,18 @@ export function subscribeWorldPrefs(callback: () => void) {
 export function useWorldPrefs(): [WorldPrefs, (next: WorldPrefs) => void] {
   const prefs = useSyncExternalStore(subscribeWorldPrefs, readWorldPrefs, () => DEFAULTS);
   return [prefs, useCallback((next: WorldPrefs) => writeWorldPrefs(next), [])];
+}
+
+function subscribeFestival(callback: () => void) {
+  const stop = subscribeWorldPrefs(callback);
+  // The date can roll over while a page is open.
+  const minute = window.setInterval(callback, 60000);
+  return () => { stop(); window.clearInterval(minute); };
+}
+
+/** The festival to show now on this device: the day's own, the student's preview, or null. Null on the server. */
+export function useActiveFestival(): Festival | null {
+  return useSyncExternalStore(subscribeFestival, () => activeFestival(readWorldPrefs(), istYmd()), () => null);
 }
 
 export type CampusWeather = {

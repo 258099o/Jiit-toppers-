@@ -41,15 +41,21 @@ export function siteJsonLd() {
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
 }
 
+/** Tells search engines where a page sits, matching the trail shown on it. */
+export function trailJsonLd(trail: { label: string; href?: string }[], path: string) {
+  const itemListElement = trail.map(({ label, href }, index) => ({ '@type': 'ListItem', position: index + 1, name: label, item: `${SITE_URL}${href ?? path}` }));
+  return JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement }).replace(/</g, '\\u003c');
+}
+
 /**
  * Search & Open Graph metadata for one public page: a keyword-led title (the layout adds
- * "Â· JIIT Toppers"), a description, a canonical address and matching
+ * "· JIIT Toppers"), a description, a canonical address and matching
  * link-preview card so every shared link shows rich Open Graph & Twitter metadata.
  */
 export function pageMetadata({ path, title, description }: { path: string; title: string; description: string }) {
   // A title that already names the site is used as written, not suffixed twice.
   const named = title.includes('JIIT Toppers');
-  const full = named ? title : `${title} Â· JIIT Toppers`;
+  const full = named ? title : `${title} · JIIT Toppers`;
   return {
     title: named ? { absolute: title } : title,
     description,

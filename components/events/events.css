@@ -1,0 +1,92 @@
+/* Fests and festivals: the moving banner on each page and the cards in the list. */
+.event-look { --event: #c88d19; }
+.event-look:is([data-look='snow'], [data-look='newyear']) { --event: #5f8fcf; }
+.event-look[data-look='quiet'] { --event: #8089a0; }
+.event-look[data-look='bonfire'] { --event: #d9621b; }
+.event-look[data-look='kites'] { --event: #2f8bc8; }
+.event-look:is([data-look='petals'], [data-look='diyas'], [data-look='diwali']) { --event: #dc8a17; }
+.event-look[data-look='holi'] { --event: #d1489b; }
+.event-look[data-look='eid'] { --event: #2f9568; }
+.event-look[data-look='tricolour'] { --event: #e07b20; }
+.event-look[data-look='confetti'] { --event: #cc4a86; }
+
+/* The royal finish: ivory by day, navy by night, a brass edge and a fine inner frame. */
+.event-hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; place-items: center; min-height: clamp(380px, 52vh, 500px);
+  padding: clamp(40px, 7vw, 84px) 24px; border-radius: 18px; text-align: center; color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--brass-2) 70%, var(--border-strong));
+  outline: 1px solid color-mix(in srgb, var(--brass-2) 55%, transparent); outline-offset: -9px;
+  background: radial-gradient(90% 70% at 50% 0%, color-mix(in srgb, var(--event) 16%, transparent), transparent), linear-gradient(180deg, #fffaf0, #f6ebd2);
+  box-shadow: var(--glass3d-shadow, var(--shadow-md));
+}
+/* Lamps, fires and fireworks need the dark, whatever the theme. */
+[data-theme='dark'] .event-hero, .event-hero[data-night] {
+  color: #fbf1da;
+  background: radial-gradient(110% 80% at 50% 110%, color-mix(in srgb, var(--event) 26%, transparent), transparent), linear-gradient(180deg, #14204a, #0b1330);
+}
+.event-hero-text { display: grid; justify-items: center; gap: 12px; max-width: 620px; }
+.event-hero h1 { margin: 0; color: inherit; font-size: clamp(2.2rem, 1.5rem + 3.4vw, 4rem); text-wrap: balance;  font-variant-caps: small-caps; letter-spacing: 0.01em; }
+.event-hero h1::after {
+  content: ''; display: block; width: min(260px, 70%); height: 12px; margin: 12px auto 0;
+  background:
+    linear-gradient(90deg, transparent, var(--brass-2) 18%, var(--brass-2) 44%, transparent 44%, transparent 56%, var(--brass-2) 56%, var(--brass-2) 82%, transparent) center / 100% 1.5px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M6 0.5L11.5 6L6 11.5L0.5 6Z' fill='%237d1d2a' stroke='%23b88a22'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+}
+.event-gilt { color: inherit; }
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  @media (forced-colors: none) {
+    :is([data-theme='dark'] .event-hero, .event-hero[data-night]) .event-gilt {
+      background: linear-gradient(180deg, #fff8e4 0%, #fbe9b8 38%, #ecc766 72%, #cf9f38 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+  }
+}
+@media (forced-colors: active) { .event-hero h1::after { display: none; } }
+.event-hero p { margin: 0; color: inherit; }
+.event-hero .event-count { font-size: 1.15rem; font-weight: 700; }
+.event-hero[data-night] .btn-ghost { color: inherit; }
+.event-hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
+
+.event-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--grid-gap, 16px); align-items: start; }
+@media (max-width: 860px) { .event-body { grid-template-columns: minmax(0, 1fr); } }
+.event-marks { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; }
+.event-marks li::marker { content: '◆  '; font-size: 0.7em; color: var(--event); }
+
+@media (max-width: 640px) {
+  /* One slim row each on a phone, so the whole year is a short scroll. */
+  .event-list { gap: 10px; }
+  .shell a.event-card { padding: 14px 18px; }
+  .event-card .stack { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; }
+  .event-card h3 { grid-column: 1; }
+  .event-card p { grid-column: 1; }
+  .event-card p + p { grid-column: 2; grid-row: 1; }
+}
+
+/* In the list each festival's colour is a jewel beside its name. */
+.shell a.event-card { border-color: color-mix(in srgb, var(--brass-2) 45%, var(--border)); }
+.shell a.event-card:hover { border-color: var(--brass-2); }
+.event-card h3::before {
+  content: ''; display: inline-block; width: 9px; height: 9px; margin: 0 10px 2px 2px; transform: rotate(45deg);
+  background: var(--event); outline: 1px solid var(--brass-2); outline-offset: 1px;
+}
+.event-card p + p { margin-top: 0; }
+.event-waiting { display: flex; flex-wrap: wrap; gap: 8px; }
+.event-waiting .chip { min-height: 40px; text-decoration: none; }
+.event-source { display: inline-flex; align-items: center; gap: 6px; }
+.event-source svg { flex: none; }
+.event-card h3 { margin: 0; }
+.event-next { display: flex; justify-content: space-between; gap: 12px; }
+.event-next a:last-child { margin-left: auto; text-align: right; }
+
+@media (max-width: 640px) {
+  /* The corner mounts would sit on the jewel and the words of so slim a row. */
+  .shell a.event-card::before { display: none; }
+  .event-list.grid-auto { gap: 6px; }
+  .shell a.event-card { padding: 10px 14px; border-radius: 12px; }
+  .event-hero { min-height: 340px; padding: 56px 20px 72px; }
+  .event-hero-actions { gap: 8px; }
+  .event-next { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+.shell .event-next .btn { background: var(--surface); border-color: var(--border-strong); }
+@media (max-width: 640px) { .shell .event-next .btn { height: auto; min-height: 48px; padding: 8px 12px; white-space: normal; line-height: 1.25; } }

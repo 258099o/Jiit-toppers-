@@ -1,14 +1,17 @@
 import 'server-only';
 
-import { NextResponse, type NextRequest } from 'next/server';
+import { headers as requestHeaders } from 'next/headers';
+import { after, NextResponse, type NextRequest } from 'next/server';
 import type { ZodType } from 'zod';
 import { requireAppUser, type AppUserSummary } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
-import { getOrCreateRequestId, logStructured, recordRouteLatency } from '@/lib/observability/telemetry.mjs';
+import { shareFigures } from '@/lib/observability/figures';
+import { getOrCreateRequestId, logStructured, markRequestFailed, recordFailure, recordRouteLatency, routeOf, takeRequestFailed } from '@/lib/observability/telemetry.mjs';
 import { reportServerError } from '@/lib/observability/error-reporter';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { limitAccount, limitAddress } from '@/lib/server/ip-throttle';
+import { addressCeiling } from '@/lib/server/rate-limit-core.mjs';
 
-export class ApiTimeoutError extends Error {
+class ApiTimeoutError extends Error {
   constructor(label = 'operation', timeoutMs = 8000) {
     super(`${label} timed out after ${timeoutMs}ms`);
     this.name = 'ApiTimeoutError';
@@ -31,8 +34,14 @@ export async function withTimeout<T>(promise: Promise<T>, timeoutMs = 8000, labe
   }
 }
 
+/** Tells `measure` that the request now being answered failed. The proxy gives every request its ID. */
+async function noteFailure() {
+  try { markRequestFailed((await requestHeaders()).get('x-request-id')); } catch { /* Outside a request there is nothing to mark. */ }
+}
+
 /** Private JSON response: never cached by browsers or shared caches. */
 export function jsonNoStore(body: unknown, status = 200, requestId?: string) {
+  if (status >= 500) void noteFailure();
   const headers: Record<string, string> = { 'Cache-Control': 'private, no-store, max-age=0' };
   if (requestId) headers['x-request-id'] = requestId;
   return NextResponse.json(body, { status, headers });
@@ -47,28 +56,58 @@ type Guarded =
   | { ok: true; user: AppUserSummary }
   | { ok: false; response: NextResponse };
 
+type RateLimit = {
+  /** Shared by every route that names it. Default: this method and path. */
+  scope?: string;
+  /** Requests one account may make in the window. */
+  max: number;
+  windowMs: number;
+  /** Hold the whole address to `max` too. For routes that check a code. */
+  strictAddress?: boolean;
+};
+
+/** Requests whose time is already measured by `trackApiTiming`. */
+const timed = new WeakSet<Request>();
+
+/** Measures from here until the answer has been sent, for every route that uses `guard`. */
+function measure(request: NextRequest) {
+  if (timed.has(request)) return;
+  timed.add(request);
+  const start = performance.now();
+  try {
+    after(() => {
+      const failed = takeRequestFailed(request.headers.get('x-request-id'));
+      recordRouteLatency(`${request.method} ${routeOf(request.nextUrl.pathname)}`, performance.now() - start, failed ? 500 : 200);
+      return shareFigures();
+    });
+  } catch {
+    // Outside a request, as in a unit test, there is nothing to measure.
+  }
+}
+
 /**
- * Authenticates the caller, enforces same-origin for mutating methods,
- * applies RBAC, and enforces distributed per-IP rate limiting across guarded routes.
+ * Authenticates the caller, enforces same-origin for mutating methods and
+ * applies RBAC. Limits the account, and before sign-in is checked holds the
+ * address to a much higher ceiling, since a whole hostel can share one.
  */
 export async function guard(
   request: NextRequest,
-  options: { mutate?: boolean; role?: 'ADMIN' | 'MODERATOR'; rateLimit?: { max: number; windowMs: number } | false } = {},
+  options: { mutate?: boolean; role?: 'ADMIN' | 'MODERATOR'; rateLimit?: RateLimit; beforeSecondStep?: boolean } = {},
 ): Promise<Guarded> {
+  measure(request);
   if (options.mutate && !sameOrigin(request)) {
     return { ok: false, response: jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403) };
   }
 
-  if (options.rateLimit !== false) {
-    const limit = options.rateLimit ?? (options.mutate ? { max: 60, windowMs: 60_000 } : { max: 180, windowMs: 60_000 });
-    const scope = `guard:${request.method}:${request.nextUrl.pathname}`;
-    if (!(await allowAsync(scope, request, limit.max, limit.windowMs))) {
-      return { ok: false, response: jsonNoStore({ error: 'RATE_LIMITED' }, 429) };
-    }
-  }
+  const limit = options.rateLimit ?? { max: options.mutate ? 60 : 180, windowMs: 60_000 };
+  const scope = limit.scope ?? `guard:${request.method}:${request.nextUrl.pathname}`;
+  const crowded = await limitAddress(scope, request, limit.strictAddress ? limit.max : addressCeiling(limit.max, limit.windowMs), limit.windowMs);
+  if (crowded) return { ok: false, response: crowded };
 
-  const auth = await requireAppUser();
+  const auth = await requireAppUser({ beforeSecondStep: options.beforeSecondStep });
   if (!auth.ok) return { ok: false, response: jsonNoStore({ error: auth.code }, auth.status) };
+  const over = await limitAccount(scope, auth.user.id, limit.max, limit.windowMs);
+  if (over) return { ok: false, response: over };
   if (options.role === 'ADMIN' && auth.user.role !== 'ADMIN') {
     return { ok: false, response: jsonNoStore({ error: 'FORBIDDEN' }, 403) };
   }
@@ -84,8 +123,10 @@ export async function trackApiTiming<T extends NextResponse>(
   request: NextRequest,
   fn: () => Promise<T>,
 ): Promise<T> {
+  timed.add(request);
   const start = performance.now();
   const requestId = getOrCreateRequestId(request.headers);
+  try { after(shareFigures); } catch { /* Outside a request there is nothing to share. */ }
   try {
     const response = await fn();
     const durationMs = performance.now() - start;
@@ -136,6 +177,7 @@ export async function parseBody<T>(request: NextRequest, schema: ZodType<T>, max
 }
 
 export function databaseUnavailable() {
+  recordFailure();
   return jsonNoStore({ error: 'DATABASE_UNAVAILABLE' }, 503);
 }
 

@@ -1,8 +1,11 @@
+import './timetable.css';
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site/seo';
 import { SavedWhere } from '@/components/shell/saved-where';
 import { CalendarDays, Clock3, Pencil } from 'lucide-react';
 import { EditView, TodayView, WeekView } from '@/components/timetable/timetable-views';
+import { BatchTimetable } from '@/components/timetable/batch-timetable';
+import { getViewer } from '@/lib/auth/viewer';
 import { PageHeader } from '@/components/ui/display';
 import { LeavePlanner, RestPlanner, SharedTimetableImport } from '@/components/lazy-panels';
 import { UrlTabs } from '@/components/ui/url-tabs';
@@ -20,7 +23,7 @@ type Tab = (typeof TABS)[number];
 const ALIAS: Record<string, Tab> = { edit: 'week' };
 
 export default async function TimetablePage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab } = await searchParams;
+  const [{ tab }, { user }] = await Promise.all([searchParams, getViewer()]);
   const initial: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : ALIAS[tab ?? ''] ?? 'today';
 
   return (
@@ -40,6 +43,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
         ]}
         panels={{ today: <TodayView />, week: <div className="stack stack-lg"><WeekView /><details className="card" open={tab === 'edit'}><summary className="strong"><Pencil size={15} aria-hidden="true" /> Edit classes</summary><div style={{ marginTop: 12 }}><EditView /></div></details></div> }}
       />
+      {user && <BatchTimetable key={user.batch ?? ''} batch={user.batch} />}
       <SharedTimetableImport />
       <LeavePlanner />
       <RestPlanner />

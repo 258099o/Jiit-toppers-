@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'motion/react';
-import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 export type TabOption<T extends string> = { value: T; label: ReactNode; count?: number; icon?: ReactNode };
 
@@ -25,6 +25,11 @@ export function Tabs<T extends string>({
   const generated = useId();
   const prefix = idPrefix ?? generated;
   const listRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const selectedTab = listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    selectedTab?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' });
+  }, [value]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const index = options.findIndex(option => option.value === value);
@@ -69,7 +74,7 @@ export function Tabs<T extends string>({
 
 export function TabPanel({ idPrefix, value, children }: { idPrefix: string; value: string; children: ReactNode }) {
   return (
-    <div id={`${idPrefix}-panel-${value}`} role="tabpanel" aria-labelledby={`${idPrefix}-tab-${value}`} tabIndex={0} style={{ outline: 'none' }}>
+    <div id={`${idPrefix}-panel-${value}`} role="tabpanel" aria-labelledby={`${idPrefix}-tab-${value}`} tabIndex={0}>
       {children}
     </div>
   );

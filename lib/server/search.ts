@@ -1,7 +1,10 @@
 import 'server-only';
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
 import { cacheGetJson, cacheSetJson } from '@/lib/server/cache';
+import { VAULT_KIND_LABEL } from '@/lib/vault/classify.mjs';
+import { queryVault } from '@/lib/vault/query.mjs';
 import { searchCacheKey } from './search-cache-key.mjs';
+import { loadVaultIndex } from './vault-index';
 
 export type SearchHit = { id: string; kind: 'note' | 'discussion' | 'hackathon' | 'club' | 'event' | 'announcement' | 'company'; title: string; hint: string; href: string };
 
@@ -20,13 +23,8 @@ export async function searchContent(q: string, signedIn: boolean): Promise<Searc
   try {
     const cached = await cacheGetJson<SearchHit[]>(cacheKey);
     if (cached) return cached;
-    const [notes, threads, hackathons, clubs, events, news, companies] = await Promise.all([
-      !signedIn ? Promise.resolve([]) : prisma.resource.findMany({
-        where: { status: 'APPROVED', OR: [{ title: contains(q) }, { description: contains(q) }, { subject: { OR: [{ name: contains(q) }, { code: contains(q) }] } }] },
-        select: { id: true, title: true, type: true, subject: { select: { code: true, name: true } } },
-        orderBy: { createdAt: 'desc' },
-        take: 5,
-      }),
+    const files = signedIn ? queryVault((await loadVaultIndex()).items, { q, pageSize: 6 }) : null;
+    const [threads, hackathons, clubs, events, news, companies] = await Promise.all([
       prisma.discussion.findMany({
         where: { isHidden: false, OR: [{ title: contains(q) }, { body: contains(q) }] },
         select: { id: true, title: true, category: true },
@@ -45,7 +43,8 @@ export async function searchContent(q: string, signedIn: boolean): Promise<Searc
       prisma.company.findMany({ where: { OR: [{ name: contains(q) }, { description: contains(q) }] }, select: { id: true, name: true }, take: 4 }),
     ]);
     const hits: SearchHit[] = [
-      ...notes.map(n => ({ id: `note-${n.id}`, kind: 'note' as const, title: n.title, hint: [n.subject?.code, n.subject?.name, n.type.toLowerCase().replace(/_/g, ' ')].filter(Boolean).join(' · '), href: `/vault?q=${encodeURIComponent(n.title)}` })),
+      ...(files?.facets.subjects.slice(0, 3) ?? []).map(subject => ({ id: `subject-${subject.slug}`, kind: 'note' as const, title: subject.name, hint: `Subject, ${subject.count} ${subject.count === 1 ? 'file' : 'files'}`, href: `/vault/subject/${subject.slug}` })),
+      ...(files?.items ?? []).map(item => ({ id: `note-${item.id}`, kind: 'note' as const, title: item.title, hint: [VAULT_KIND_LABEL[item.kind], item.subject].filter(Boolean).join(', '), href: `/vault?q=${encodeURIComponent(item.title.slice(0, 80))}` })),
       ...threads.map(t => ({ id: `thread-${t.id}`, kind: 'discussion' as const, title: t.title, hint: `Community ${t.category.toLowerCase()}`, href: `/community/${t.id}` })),
       ...hackathons.map(h => ({ id: `hack-${h.id}`, kind: 'hackathon' as const, title: h.title, hint: `Hackathon · starts ${h.eventStartDate}`, href: `/campus?tab=hackathons&q=${encodeURIComponent(h.title)}` })),
       ...clubs.map(c => ({ id: `club-${c.id}`, kind: 'club' as const, title: c.name, hint: `Club · ${clip(c.category, 40)}`, href: '/campus?tab=clubs' })),

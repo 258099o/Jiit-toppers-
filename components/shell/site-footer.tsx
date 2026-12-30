@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { primaryNav } from '@/lib/site/nav';
 import { OWNER, OWNER_LINKS, PROJECT_LINKS } from '@/lib/site/owner';
+import { BrandCrest } from './brand-crest';
 import { OwnerIcon } from './owner-icon';
 import { FeedbackLinks } from './feedback-links';
 
@@ -22,7 +23,7 @@ export function SiteFooter() {
       <div className="container">
         <div className="footer-grid">
           <div className="stack stack-sm footer-about">
-            <Link href="/" className="brand"><span className="brand-mark" aria-hidden="true">JT</span> JIIT Toppers</Link>
+            <Link href="/" className="brand"><span className="brand-mark" aria-hidden="true"><BrandCrest /></span> JIIT Toppers</Link>
             <p className="muted small" style={{ maxWidth: '42ch' }}>
               A student-built academic workspace for JIIT Noida (Sector 62 &amp; Sector 128). Not an official university portal.
               Official information is always linked to its JIIT source.

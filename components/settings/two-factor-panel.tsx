@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { rateLimitText } from '@/lib/client/api-errors.mjs';
 import { Copy, KeyRound, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/components/ui/toast';
 
@@ -42,9 +43,9 @@ export function TwoFactorPanel() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'enroll' }),
       });
-      const data = (await res.json()) as { secret?: string; uri?: string; error?: string };
+      const data = (await res.json()) as { secret?: string; uri?: string; error?: string; message?: string };
       if (!res.ok || !data.secret || !data.uri) {
-        const msg = data.error === 'DATABASE_UNAVAILABLE' ? 'Database is unavailable right now.' : 'Could not start 2FA setup.';
+        const msg = rateLimitText(data) ?? (data.error === 'DATABASE_UNAVAILABLE' ? 'Database is unavailable right now.' : 'Could not start 2FA setup.');
         setError(msg);
         toast.error('2FA setup failed', msg);
         return;
@@ -63,8 +64,9 @@ export function TwoFactorPanel() {
   async function handleVerify(event: FormEvent) {
     event.preventDefault();
     const clean = code.trim();
-    if (!/^\d{6}$/.test(clean)) {
-      setError('Enter the 6-digit code from your authenticator app.');
+    // Turning it off also takes the recovery code, for a lost phone.
+    if (enabled ? clean.length < 6 : !/^\d{6}$/.test(clean)) {
+      setError(enabled ? 'Enter the 6-digit code from your authenticator app, or your recovery code.' : 'Enter the 6-digit code from your authenticator app.');
       return;
     }
     setError('');
@@ -76,9 +78,9 @@ export function TwoFactorPanel() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, code: clean }),
       });
-      const data = (await res.json()) as { ok?: boolean; enabled?: boolean; enrolledAt?: string; recoveryCode?: string; error?: string };
+      const data = (await res.json()) as { ok?: boolean; enabled?: boolean; enrolledAt?: string; recoveryCode?: string; error?: string; message?: string };
       if (!res.ok || !data.ok) {
-        const msg = data.error === 'INVALID_TOTP_CODE' ? 'That 6-digit code did not match. Check your device clock and try again.' : 'Could not update 2FA settings.';
+        const msg = rateLimitText(data) ?? (data.error === 'INVALID_TOTP_CODE' ? 'That 6-digit code did not match. Check your device clock and try again.' : 'Could not update 2FA settings.');
         setError(msg);
         toast.error('Verification failed', msg);
         return;
@@ -155,10 +157,10 @@ export function TwoFactorPanel() {
             <span className="small strong">{enabled ? 'Enter 6-digit code to disable 2FA' : 'Enter 6-digit verification code'}</span>
             <input
               type="text"
-              inputMode="numeric"
-              maxLength={6}
+              inputMode={enabled ? 'text' : 'numeric'}
+              maxLength={enabled ? 32 : 6}
               value={code}
-              onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              onChange={e => setCode(enabled ? e.target.value.trim() : e.target.value.replace(/\D/g, '').slice(0, 6))}
               placeholder="000000"
               aria-invalid={Boolean(error)}
               className="input"

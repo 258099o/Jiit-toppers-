@@ -1,6 +1,10 @@
 import 'server-only';
 
+import { cookies } from 'next/headers';
+import type { NextRequest, NextResponse } from 'next/server';
+import { googlePhoto } from './google-photo.mjs';
 import { getNeonAuth, neonAuthConfigured } from './neon';
+import { TWO_FACTOR_COOKIE } from './two-factor-pass.mjs';
 
 export type AuthProvider = 'neon';
 
@@ -11,6 +15,8 @@ export type AuthIdentity = {
   email: string | null;
   emailVerified: boolean;
   name: string | null;
+  /** The Google profile photo's address. Shown to the student only, never stored. */
+  photo: string | null;
 };
 
 export type IdentityResult =
@@ -35,6 +41,16 @@ export async function getIdentity(): Promise<IdentityResult> {
 
   const auth = getNeonAuth();
   if (!auth) return { kind: 'unconfigured' };
+
+  // Fast-path: if the request carries no session cookie at all, skip remote auth lookup.
+  try {
+    const store = await cookies();
+    const hasSessionCookie = store.getAll().some(cookie => isAuthCookie(cookie.name));
+    if (!hasSessionCookie) return { kind: 'signed-out', expired: false };
+  } catch {
+    // Fall through if called outside a Next.js request context.
+  }
+
   try {
     const { data, error } = await auth.getSession();
     if (error) {
@@ -45,7 +61,7 @@ export async function getIdentity(): Promise<IdentityResult> {
     if (!user) return { kind: 'signed-out', expired: false };
     return {
       kind: 'ok',
-      identity: { id: user.id, email: user.email ?? null, emailVerified: Boolean(user.emailVerified), name: cleanName(user.name) },
+      identity: { id: user.id, email: user.email ?? null, emailVerified: Boolean(user.emailVerified), name: cleanName(user.name), photo: googlePhoto(user.image) },
     };
   } catch {
     return { kind: 'unavailable' };
@@ -82,5 +98,20 @@ export async function signOutEverywhere(): Promise<boolean> {
 
 /** Cookie names each provider sets, for clearing on sign-out. */
 export function isAuthCookie(name: string) {
-  return name.includes('better-auth') || name.startsWith('__Secure-neon-auth') || name.startsWith('neon-auth') || name.startsWith('__Secure-better-auth');
+  return (
+    name.includes('better-auth') ||
+    name.includes('neon-auth') ||
+    name.includes('neon_auth')
+  );
+}
+
+/**
+ * Removes every sign-in cookie from this browser. Browsers ignore changes to a
+ * `__Secure-` cookie that do not say Secure themselves, so a bare delete would
+ * leave the student signed in.
+ */
+export function clearSignInCookies(request: NextRequest, response: NextResponse) {
+  for (const { name } of request.cookies.getAll()) {
+    if (isAuthCookie(name) || name === TWO_FACTOR_COOKIE) response.cookies.set(name, '', { path: '/', maxAge: 0, httpOnly: true, secure: true, sameSite: 'lax' });
+  }
 }

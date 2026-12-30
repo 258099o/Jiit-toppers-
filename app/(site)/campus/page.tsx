@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import type { ReactNode } from 'react';
 import { pageMetadata } from '@/lib/site/seo';
 import { BarChart3, CalendarDays, ExternalLink, Globe, Megaphone, Users } from 'lucide-react';
 import { InterviewExperiencesSection } from '@/components/careers/interview-experiences';
-import { PlacementsAnalytics } from '@/components/lazy-panels';
+import { PlacementsAnalytics } from '@/components/placements-analytics';
 import { EmptyState, PageHeader, formatDate } from '@/components/ui/display';
 import { UrlTabs } from '@/components/ui/url-tabs';
 import { getViewer } from '@/lib/auth/viewer';
@@ -31,6 +32,7 @@ const merge = (p: Record<Exclude<Tab, 'updates'> | 'announcements' | 'events', R
       <section className="stack" aria-label="Events">
         <h2 className="h4 section-plaque">Events</h2>
         {p.events}
+        <div><Link href="/events" className="btn btn-secondary btn-sm">Every fest and festival, with dates</Link></div>
       </section>
       <section className="stack" aria-label="Announcements">
         <h2 className="h4 section-plaque">Announcements</h2>
@@ -103,6 +105,7 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
                 <article key={item.id} id={`announcement-${item.id}`} className="card stack stack-sm" style={{ scrollMarginTop: 96 }}>
                   <div className="row" style={{ gap: 8 }}>
                     {item.campus && <span className="badge">{item.campus.name}</span>}
+                    {item.subjectLabel && <span className="badge">{item.subjectLabel}</span>}
                     {item.publishedAt && <span className="tiny muted">{formatDate(item.publishedAt)}</span>}
                   </div>
                   <h3>{item.title}</h3>

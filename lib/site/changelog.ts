@@ -6,6 +6,98 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-29',
+    title: 'Read file after file in the Study Vault, and a faster dashboard',
+    items: [
+      'Open a file and go to the next one with a tap or the arrow keys. Mark it done, save it or download it without closing it.',
+      'Past papers can be narrowed to T1, T2, T3, mid-term or end semester, on each subject and in the Past papers tab.',
+      'Your dashboard shows your day straight away on slow phones, and no longer jumps while it loads.',
+      'Notices about one subject, such as a moved class, now show on that subject’s page and on the dashboards of students who take it.',
+      'Your marks, attendance, planners, applications and other private records are now locked to your account inside the database too, not only by the site.',
+    ],
+  },
+  {
+    date: '2026-12-29',
+    title: 'A new calendar, early festivals and our Discord',
+    items: [
+      'The site opens like a film: you walk up to a lantern-lit castle gate, the doors swing back and you go in. Tap to skip it.',
+      'Christmas, New Year, Diwali, Holi, Eid and Guru Nanak Jayanti now dress up the site a few days before.',
+      'Guru Nanak Jayanti has a look of its own: marigold garlands, lamps and the full moon.',
+      'The calendar is redrawn: each event is one bar across its days with its full name, and holidays are in red. Pick a month, weekday, date or type to go straight to it.',
+      'The Type filter shows only exams, holidays, breaks, events, festivals, deadlines, results or classes.',
+      'Pages use the full width of your phone. The calendar opens on the month, with its pickers behind one Filters button.',
+      'We are on Discord. The link is on the Community and Contact pages.',
+      'On other days a small note tells you about the next event, once for each. Turn it off with festival effects in Settings.',
+    ],
+  },
+  {
+    date: '2026-12-29',
+    title: 'Your own page after you sign in, and a royal Study Vault',
+    items: [
+      'After you sign in, your page opens with your name and Google photo. Three taps for campus, branch and semester, and your own subjects are right there.',
+      'Tell the site your class batch and, if a classmate has shared the timetable, use it with one tap. You can share yours with your batch from the Timetable page; nobody sees who shared it.',
+      'Every subject is now a leather-bound book with its own colour. Pin one with its ribbon to keep it first.',
+      'Vault has its place in the bar at the bottom of your phone. The mess menu is on the Today page and under More.',
+      'File lists fit more on a phone screen.',
+      'The attendance shield is now gold and navy, and its refresh button brings the latest from JIIT.',
+    ],
+  },
+  {
+    date: '2026-12-29',
+    title: 'My JIIT connects from the JIIT portal, and a dashboard that knows your semester',
+    items: [
+      'On a computer, the Connect add-on brings you back to My JIIT connected after you sign in on the JIIT portal.',
+      'Set your campus, branch and semester once on your dashboard. It then shows your own subjects and study files.',
+      'Subject pages now show coming exams with their syllabus, and questions other students asked about that subject.',
+      'Signing out of JIIT Toppers also forgets your JIIT portal session, so shared computers are safe.',
+      'Community threads and the form for sharing files fit properly on phones.',
+      'On a slow connection, what you type while a page is still loading is no longer lost.',
+    ],
+  },
+  {
+    date: '2026-12-29',
+    title: 'A page for every fest and festival',
+    items: [
+      'Fests & festivals, under Campus, has a page for each one, from Impressions and Cyber Srishti to Lohri, Eid and Diwali, with its own moving scene.',
+      'Each page counts down to the day, says what it is about, and shows any JIIT exams or breaks around it. Add it to your calendar, or dress up the whole site with it for the day.',
+      'The calendar now shows every fest and festival too, from Lohri and Raksha Bandhan to Ethnic Evening and Convocation. Tap one to open its page.',
+      'New pages for the Jaypee Agentic AI Summit, the SIH Internal Hackathon and the Startup Summit.',
+      'If a fest’s next date has not been announced, its page says so. We never guess a date.',
+      'The home page runs more smoothly on laptops: the cards further down turn only while you can see them.',
+      'Easier on phones: larger labels in the bottom bar, bigger buttons to press, and calendar filters in one row you can swipe.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    title: 'Festivals come to life',
+    items: [
+      'The site dresses up on festival days: make-believe snow for Christmas and New Year, bonfires for Lohri, kites for Makar Sankranti, tricolour kites for Republic Day and Independence Day, diyas and fireworks for Diwali, and flying colours for Holi.',
+      'Eid, Basant Panchami, Ram Navami, Raksha Bandhan, Engineer’s Day and more have looks of their own, each with a short wish. Eid depends on the moon, so its day may move.',
+      'It works without the 3D fort too, with a lighter version on phones and a still picture if you have asked your device for less motion.',
+      'In Settings you can preview any festival for the day, or turn the effects off on this device.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    title: 'A royal look, and quicker sign-in',
+    items: [
+      'The whole site has a new look: ivory and brass in the light theme, navy and gold in the dark one, with clearer buttons and tabs.',
+      'Continue with Google is now the first thing you see when a page needs you to sign in, and it brings you back to that page.',
+      'If your network blocks Google sign-in, the site tells you before you press the button. The email code works everywhere.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    title: 'A new Study Vault, and a faster site',
+    items: [
+      'Pick your branch and semester and go straight to a subject, or type its name, code or initials ("DAA") to find it in any semester. No sign-in needed for the shared Drive files.',
+      'Each subject has its own page: choose notes, tutorials or past papers from one menu, or search them all, then preview or download.',
+      'Keep subjects on your shelf, pick up where you left off, and tick files off as you finish them. Your shelf and ticks follow your account.',
+      'Popular this week shows which subjects are being opened most. It counts opens, never who opened them.',
+      'The 3D fort no longer slows down scrolling: on phones and laptops that struggle with it, it becomes a still picture.',
+    ],
+  },
+  {
     date: '2026-12-24',
     title: 'The Android app, teacher cabins and a campus switch',
     items: [

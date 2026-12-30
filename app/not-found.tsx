@@ -1,12 +1,17 @@
 import Link from 'next/link';
+import { OwlFigure } from '@/components/assistant/topper-pet';
 
 export default function NotFound() {
   return (
-    <main className="jt-container jt-error">
-      <p className="jt-kicker">404 · PAGE NOT FOUND</p>
-      <h1>We couldn’t find that page.</h1>
-      <p className="jt-lead">The link may be outdated, or the page may have moved.</p>
-      <Link className="jt-primary jt-link-button" href="/">Back to home</Link>
+    <main className="gate-page">
+      <div className="card gate-card">
+        {/* Topper looks puzzled; the figure is decoration, so it is hidden from screen readers. */}
+        <span className="topper-button gate-owl" data-mood="think"><OwlFigure mood="think" /></span>
+        <p className="small muted">Page not found (404)</p>
+        <h1>This gate leads nowhere.</h1>
+        <p>We couldn’t find that page. The link may be old, or the page may have moved.</p>
+        <div className="gate-actions"><Link className="btn btn-primary" href="/">Back to home</Link><Link className="btn btn-secondary" href="/dashboard">Open today</Link></div>
+      </div>
     </main>
   );
 }

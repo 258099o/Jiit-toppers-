@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ResourceStatus, ResourceType } from '@prisma/client';
 import { z } from 'zod';
-import { isModerator, requireAppUser } from '@/lib/auth/current-user';
+import { isModerator, isTrustedContributor } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { prisma } from '@/lib/prisma';
 import { parseResourcesPagination } from '@/lib/resources/pagination.mjs';
 import { hashResourceSubmission, isGoogleDriveUrl, isPrismaUniqueConstraintError, isValidIdempotencyKey } from '@/lib/resources/submission.mjs';
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { guard } from '@/lib/http/api';
+import { tooManyRequests } from '@/lib/server/ip-throttle';
+import { clearVaultIndex } from '@/lib/server/vault-index';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,9 +28,8 @@ function json(body: unknown, status = 200) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!(await allowAsync('resources:get', request, 90, 60_000))) return json({ error: 'RATE_LIMITED' }, 429);
-  const appUser = await requireAppUser();
-  if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
+  const appUser = await guard(request, { rateLimit: { scope: 'resources:get', max: 90, windowMs: 60_000 } });
+  if (!appUser.ok) return appUser.response;
   const canModerate = isModerator(appUser.user);
   const isAdmin = appUser.user.role === 'ADMIN';
 
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest) {
         resources: {
           where: canModerate ? {} : { OR: [
             { status: ResourceStatus.APPROVED },
-            { status: ResourceStatus.PENDING, uploaderId: appUser.user.id },
+            { status: { in: [ResourceStatus.PENDING, ResourceStatus.REJECTED] }, uploaderId: appUser.user.id },
           ] },
           orderBy: { createdAt: 'asc' },
           select: {
@@ -91,16 +92,16 @@ export async function GET(request: NextRequest) {
 
     const safeSubmissions = submissions.map(group => ({ ...group, resources: group.resources.map(({ storageKey, ...resource }) => ({ ...resource, reviewUrl: isAdmin && storageKey ? 'https://drive.google.com/file/d/' + encodeURIComponent(storageKey) + '/view' : null })) }));
     return json({ submissions: safeSubmissions, isAdmin: canModerate, pendingReports, contributors, myApproved: mine, pagination: { page, limit, hasMore } });
-  } catch {
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' && /^P\d{4}$/.test(error.code) ? error.code : 'UNKNOWN';
+    console.error('[resources:get] Database or serialization failure', { code });
     return json({ error: 'RESOURCES_UNAVAILABLE' }, 503);
   }
 }
 
 export async function POST(request: NextRequest) {
-  if (request.headers.get('origin') !== request.nextUrl.origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  if (!(await allowAsync('resources:post', request, 15, 60_000))) return json({ error: 'RATE_LIMITED' }, 429);
-  const appUser = await requireAppUser();
-  if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
+  const appUser = await guard(request, { mutate: true, rateLimit: { scope: 'resources:post', max: 15, windowMs: 60_000 } });
+  if (!appUser.ok) return appUser.response;
 
   const bounded = await readJsonBounded(request, 128_000);
   if (!bounded.ok) return json(
@@ -113,6 +114,7 @@ export async function POST(request: NextRequest) {
   const idempotencyKey = request.headers.get('idempotency-key')?.trim() ?? '';
   if (!isValidIdempotencyKey(idempotencyKey, 80)) return json({ error: 'IDEMPOTENCY_KEY_REQUIRED' }, 400);
   const requestHash = hashResourceSubmission(parsed.data);
+  const listed = isTrustedContributor(appUser.user);
 
   try {
     const result = await prisma.$transaction(async tx => {
@@ -148,7 +150,8 @@ export async function POST(request: NextRequest) {
         data: parsed.data.links.map(link => ({
           title: link.title,
           type: parsed.data.category,
-          status: ResourceStatus.PENDING,
+          status: listed ? ResourceStatus.APPROVED : ResourceStatus.PENDING,
+          ...(listed && { reviewerId: appUser.user.id, reviewedAt: new Date() }),
           submissionId: group.id,
           uploaderId: appUser.user.id,
           sourceUrl: link.url,
@@ -163,9 +166,10 @@ export async function POST(request: NextRequest) {
     });
 
     if (result.kind === 'conflict') return json({ error: 'IDEMPOTENCY_KEY_REUSED' }, 409);
-    if (result.kind === 'limited') return json({ error: 'RATE_LIMITED', message: 'Please wait before submitting more resource groups.' }, 429);
-    if (result.kind === 'replay') return json({ submission: result.submission, message: 'This submission was already received.' }, 200);
-    return json({ submission: result.submission, message: 'Google Drive links submitted for admin review.' }, 201);
+    if (result.kind === 'limited') return tooManyRequests(15 * 60, { message: 'You have submitted several groups just now. Please wait up to 15 minutes before submitting more.' });
+    if (result.kind === 'replay') return json({ submission: result.submission, listed, message: 'This submission was already received.' }, 200);
+    if (listed) clearVaultIndex();
+    return json({ submission: result.submission, listed }, 201);
   } catch (error) {
     // A concurrent retry may still hit the database unique index (for example,
     // during rolling deployments where an older worker does not take our lock).

@@ -1,25 +1,32 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useClassroomData } from '@/components/classroom/classroom-provider';
-import { ArrowRight, Award, CalendarDays, Clock, MapPin, Sparkles, User, UtensilsCrossed, X } from 'lucide-react';
+import { ArrowRight, Award, CalendarDays, ChevronRight, Clock, MapPin, Sparkles, User, UtensilsCrossed, X } from 'lucide-react';
+import { Skeleton } from '@/components/ui/display';
+import { BatchOffer } from '@/components/timetable/batch-timetable';
+import { ArcReactorAttendance } from '@/components/today/arc-reactor-attendance';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { useJiitRecord, type JiitRecord } from '@/lib/client/jiit-record';
-import { useNow, useTimetable } from '@/components/timetable/use-timetable';
-import { slotsForDay, type TimetableSlot } from '@/lib/timetable/timetable.mjs';
+import { useClassChanges, useNow, useTimetable } from '@/components/timetable/use-timetable';
+import { classesOn } from '@/lib/calendar/class-changes.mjs';
+import { type TimetableSlot } from '@/lib/timetable/timetable.mjs';
 import { mealNow, mealsFor, MEALS, MEAL_LABEL, type Meal, type MessMenuBody } from '@/lib/mess/mess.mjs';
 import { entriesOn } from '@/lib/calendar/jiit-calendar.mjs';
 import { istClock } from '@/lib/home/agenda.mjs';
+import { CAMPUS_STORAGE_KEY } from '@/lib/study/campuses.mjs';
 
 type Menus = Array<{ mess: string; menu: MessMenuBody }> | null;
 
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const CAMPUS_KEY = 'jiit-toppers:rooms-campus:v1';
 const SEEN_KEY = 'jiit-toppers:seen-results:v1';
+const LOCAL_MESS_KEY = 'jiit-toppers:my-mess-menu:v1';
 const isCampus = (v: unknown): v is '62' | '128' => v === '62' || v === '128';
 const isSeen = (v: unknown): v is string[] | null => v === null || (Array.isArray(v) && v.every(x => typeof x === 'string'));
+const isMessBody = (v: unknown): v is MessMenuBody | null =>
+  v === null || (typeof v === 'object' && Array.isArray((v as MessMenuBody).days) && (v as MessMenuBody).days.length <= 7);
 const KIND = { lecture: 'Lecture', tutorial: 'Tutorial', lab: 'Lab' } as const;
 
 const t12 = (hhmm: string) => {
@@ -67,19 +74,18 @@ function resultLines(record: JiitRecord | null) {
  * student already has (timetable, synced JIIT record, Classroom, mess menu),
  * and a part with nothing to say stays out of the way.
  */
-export function TodayBoard({ menus }: { menus: Menus }) {
-  const now = useNow();
+export function TodayBoard({ menus, serverTime, signedIn = false, batch = null }: { menus: Menus; /** When the page was made, so the day is on screen before anything loads. */ serverTime: number; signedIn?: boolean; batch?: string | null }) {
+  const clientNow = useNow();
+  const now = clientNow ?? new Date(serverTime);
   const record = useJiitRecord();
   const [slots] = useTimetable();
-  const [campus, setCampus] = useLocalStorageState<'62' | '128'>(CAMPUS_KEY, '62', isCampus);
-  const clock = now ? istClock(now.getTime()) : null;
-  const today = clock?.iso ?? 1;
+  const [campus, setCampus] = useLocalStorageState<'62' | '128'>(CAMPUS_STORAGE_KEY, '62', isCampus);
+  const today = istClock(now.getTime()).iso;
   const [picked, setPicked] = useState<number | null>(null);
-  const day = picked ?? (today === 7 ? 1 : today);
+  const day = picked ?? today;
 
-  if (!now || !clock) return <div className="tb tb-skeleton" aria-hidden="true" />;
   const dateLabel = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
-  const title = day === today ? 'Today’s schedule' : `${DAY_FULL[day - 1]}’s schedule`;
+  const title = `${DAY_FULL[day - 1]}’s schedule`;
 
   return (
     <section className="tb" aria-labelledby="tb-title">
@@ -97,15 +103,18 @@ export function TodayBoard({ menus }: { menus: Menus }) {
         </div>
       </header>
 
+      {/* What is saved on this device is not known yet; empty cards would flash past before the real ones. */}
+      {!clientNow ? <div className="tb-waiting" aria-hidden="true"><Skeleton radius={18} /><Skeleton radius={18} /></div> : <>
       <NewResults record={record} />
       <DueSoon now={now} />
 
-      <div className="tb-split">
-        <AttendanceCard record={record} />
-        <MessCard menus={menus} now={now} />
-      </div>
+      <ArcReactorAttendance record={record} />
 
-      <DayTimeline slots={slots} record={record} day={day} today={today} now={now} />
+      <div className="tb-split tb-split-balanced">
+        <MessCard menus={menus} day={day} today={today} now={now} />
+        <DayTimeline slots={slots} record={record} day={day} today={today} now={now} offer={!slots.length && signedIn ? <BatchOffer key={batch ?? ''} batch={batch} /> : null} />
+      </div>
+      </>}
     </section>
   );
 }
@@ -168,135 +177,195 @@ function DueSoon({ now }: { now: Date }) {
   );
 }
 
-function AttendanceCard({ record }: { record: JiitRecord | null }) {
-  const subjects = record?.attendance?.subjects ?? [];
-  if (!subjects.length) {
-    return (
-      <div className="tb-card tb-att tb-empty">
-        <h2 className="tb-card-title">Subject attendance</h2>
-        <p className="small muted" style={{ margin: 0 }}>Your attendance shows up here after My JIIT syncs.</p>
-        <Link href="/portal" className="btn btn-soft btn-sm" style={{ justifySelf: 'start' }}>Open My JIIT</Link>
-      </div>
-    );
-  }
-  const held = subjects.reduce((s, x) => s + (x.held ?? 0), 0);
-  const attended = subjects.reduce((s, x) => s + (x.attended ?? 0), 0);
-  const overall = held ? (attended / held) * 100 : null;
-  const below = subjects.filter(s => (pct(s.percentage) ?? 100) < 75).length;
-  const r = 52;
-  const c = 2 * Math.PI * r;
-  const sorted = [...subjects].sort((a, b) => (pct(a.percentage) ?? 101) - (pct(b.percentage) ?? 101));
-  return (
-    <div className="tb-card tb-att">
-      <div className="tb-card-row">
-        <h2 className="tb-card-title">Subject attendance</h2>
-        <Link href="/portal" className="small">Details</Link>
-      </div>
-      <div className="tb-att-top">
-        <svg viewBox="0 0 120 120" className={`tb-ring tone-${tone(overall)}`} role="img" aria-label={`Overall attendance ${overall?.toFixed(1) ?? 'unknown'}%`}>
-          <circle cx="60" cy="60" r={r} className="tb-ring-track" />
-          <circle cx="60" cy="60" r={r} className="tb-ring-fill" strokeDasharray={c} strokeDashoffset={c * (1 - (overall ?? 0) / 100)} transform="rotate(-90 60 60)" />
-          <text x="60" y="58" textAnchor="middle" className="tb-ring-num">{overall?.toFixed(1) ?? '—'}%</text>
-          <text x="60" y="76" textAnchor="middle" className="tb-ring-label">overall</text>
-        </svg>
-        <p className="tb-att-sum">
-          <span>{below ? <><strong className="text-danger">{below} subject{below === 1 ? '' : 's'}</strong> below 75%.</> : <strong className="text-success">Every subject at 75% or above.</strong>}</span>
-          <span className="small muted"> {attended} of {held} classes attended.</span>
-          <Link href="/timetable#leave" className="small">Plan a day off</Link>
-        </p>
-      </div>
-      <ul className="tb-subjects">
-        {sorted.map(s => {
-          const p = pct(s.percentage);
-          return (
-            <li key={s.subjectId || s.code} className={`tb-subject tone-${tone(p)}`}>
-              <span className="tb-subject-name" title={s.name}>{s.name}</span>
-              <span className="tb-subject-pct">{p === null ? '—' : `${p.toFixed(1)}%`}</span>
-              <span className="tb-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, p ?? 0)}%` }} /></span>
-              <span className="tb-subject-count small muted">{s.attended ?? '–'}/{s.held ?? '–'}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-function MessCard({ menus, now }: { menus: Menus; now: Date }) {
-  const first = menus?.[0];
-  const at = first ? mealNow(first.menu, now) : null;
-  const auto: Meal = at?.current?.meal ?? at?.next?.meal ?? 'lunch';
+function MessCard({ menus, day, today, now }: { menus: Menus; day: number; today: number; now: Date }) {
+  const [localMenu] = useLocalStorageState<MessMenuBody | null>(LOCAL_MESS_KEY, null, isMessBody);
   const [meal, setMeal] = useState<Meal | null>(null);
-  const shown = meal ?? auto;
-  if (!first || !at) {
+
+  const source = menus?.[0] ?? (localMenu ? { mess: 'My Mess', menu: localMenu } : null);
+  const offset = day === today ? 0 : today === 7 ? day : day - today;
+  const targetDateLabel = new Date(now.getTime() + offset * 86_400_000).toLocaleDateString('en-IN', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  });
+
+  const dayMeals = source ? mealsFor(source.menu, day) : null;
+  const hasAnyItem = Boolean(dayMeals && MEALS.some(m => dayMeals[m].length > 0));
+
+  if (!source || !hasAnyItem) {
     return (
-      <div className="tb-card tb-mess tb-empty">
-        <h2 className="tb-card-title"><UtensilsCrossed size={17} aria-hidden="true" /> Mess menu</h2>
-        <p className="small muted" style={{ margin: 0 }}>This week’s menu isn’t up yet.</p>
-        <Link href="/mess" className="btn btn-soft btn-sm" style={{ justifySelf: 'start' }}>Open mess</Link>
+      <div className="tb-card tb-mess tb-mess-is-empty">
+        <div className="tb-card-row">
+          <div>
+            <h2 className="tb-card-title">
+              <UtensilsCrossed size={17} aria-hidden="true" /> Mess Menu
+            </h2>
+            <p className="tb-mess-sub">
+              {day === today ? "Today's Schedule" : `${DAY_FULL[day - 1]}'s Menu`} · {targetDateLabel}
+            </p>
+          </div>
+          <Link href="/mess" className="tb-full-menu-pill">
+            Full Menu <ChevronRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+
+        <div className="tb-line-empty">
+          <span className="tb-line-empty-icon" aria-hidden="true">
+            <UtensilsCrossed size={22} />
+          </span>
+          <strong>No Mess Menu Scheduled</strong>
+          <p className="tb-line-empty-copy">
+            No menu is uploaded for {DAY_FULL[day - 1]} yet. Check campus cafe items or add your own copy.
+          </p>
+          <div className="tb-empty-actions">
+            <Link href="/mess?tab=cafe" className="btn btn-brand btn-sm">
+              Check Cafe Menu <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+            <Link href="/mess" className="btn btn-soft btn-sm">
+              Add menu
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
-  const day = at.current ? at.day : at.next?.dayOffset === 0 ? at.next.day : at.day;
-  const items = mealsFor(first.menu, day)?.[shown] ?? [];
-  const time = first.menu.times?.[shown];
+
+  const at = mealNow(source.menu, now);
+  const auto: Meal = at.current?.meal ?? at.next?.meal ?? 'lunch';
+  const shown = meal ?? auto;
+  const items = dayMeals?.[shown] ?? [];
+  const time = source.menu.times?.[shown];
+  const otherMeals = MEALS.filter(m => m !== shown);
+
   return (
     <div className="tb-card tb-mess">
       <div className="tb-card-row">
-        <h2 className="tb-card-title"><UtensilsCrossed size={17} aria-hidden="true" /> {first.mess}</h2>
-        <Link href="/mess" className="small">Full menu</Link>
+        <div>
+          <h2 className="tb-card-title">
+            <UtensilsCrossed size={17} aria-hidden="true" /> {source.mess} Menu
+          </h2>
+          <p className="tb-mess-sub">
+            {day === today ? "Today's Schedule" : `${DAY_FULL[day - 1]}'s Menu`} · {targetDateLabel}
+          </p>
+        </div>
+        <Link href="/mess" className="tb-full-menu-pill">
+          Full Menu <ChevronRight size={14} aria-hidden="true" />
+        </Link>
       </div>
+
       <div className="tb-meals" role="group" aria-label="Meal">
         {MEALS.map(m => (
-          <button key={m} type="button" className={`tb-meal${shown === m ? ' is-active' : ''}`} aria-pressed={shown === m} onClick={() => setMeal(m)}>
-            {MEAL_LABEL[m]}{at.current?.meal === m && <span className="tb-live" aria-label="now" />}
+          <button
+            key={m}
+            type="button"
+            className={`tb-meal${shown === m ? ' is-active' : ''}`}
+            aria-pressed={shown === m}
+            onClick={() => setMeal(m)}
+          >
+            {MEAL_LABEL[m]}
+            {day === today && at.current?.meal === m && <span className="tb-live" aria-label="now" />}
           </button>
         ))}
       </div>
+
       <div className="tb-menu">
-        {time && <p className="tb-menu-time"><Clock size={14} aria-hidden="true" /> {t12(time.start)} to {t12(time.end)}</p>}
+        <div className="tb-menu-head">
+          <span className="tb-menu-hours-label">
+            <span className={`tb-status-dot${day === today && at.current?.meal === shown ? ' is-live' : ''}`} aria-hidden="true" />
+            {MEAL_LABEL[shown]} Hours:
+          </span>
+          {time && (
+            <span className="tb-menu-hours-pill">
+              {t12(time.start)} – {t12(time.end)}
+            </span>
+          )}
+        </div>
         {items.length ? (
-          <ul className="tb-dishes">{items.map(item => <li key={item}>{item}</li>)}</ul>
-        ) : <p className="small muted" style={{ margin: 0 }}>Nothing listed for {MEAL_LABEL[shown].toLowerCase()}.</p>}
+          <ul className="tb-dishes">
+            {items.map(item => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="small muted" style={{ margin: 0 }}>
+            Nothing listed for {MEAL_LABEL[shown].toLowerCase()}.
+          </p>
+        )}
+      </div>
+
+      {/* Balanced day overview of the other 3 meals so Mess fills comfortably beside Schedule */}
+      <div className="tb-other-meals" aria-label={`${DAY_FULL[day - 1]} other meals`}>
+        {otherMeals.map(m => {
+          const list = dayMeals?.[m] ?? [];
+          const w = source.menu.times?.[m];
+          return (
+            <button key={m} type="button" className="tb-other-meal-row" onClick={() => setMeal(m)}>
+              <span className="tb-other-meal-left">
+                <strong>{MEAL_LABEL[m]}</strong>
+                {w && <span className="tb-other-meal-time">{t12(w.start)}</span>}
+              </span>
+              <span className="tb-other-meal-items truncate">
+                {list.length ? list.join(', ') : 'Not listed'}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
 }
 
-function DayTimeline({ slots, record, day, today, now }: { slots: TimetableSlot[]; record: JiitRecord | null; day: number; today: number; now: Date }) {
-  const list = slotsForDay(slots, day);
+function DayTimeline({ slots, record, day, today, now, offer }: { /** Shown above the empty state: a classmate's timetable to use. */ offer: ReactNode; slots: TimetableSlot[]; record: JiitRecord | null; day: number; today: number; now: Date }) {
   const minute = istClock(now.getTime()).minute;
   // The date of the picked day this week, to check the JIIT calendar for a holiday.
-  const offset = today === 7 ? day : day - today;
+  const offset = day === today ? 0 : today === 7 ? day : day - today;
   const ymd = istClock(now.getTime() + offset * 86_400_000).ymd;
   const off = entriesOn(ymd).find(e => e.kind === 'holiday' || e.kind === 'break');
+  const [changes] = useClassChanges();
+  const list = classesOn(slots, changes, ymd);
   return (
     <div className="tb-card tb-line">
       <div className="tb-card-row">
         <h2 className="tb-card-title"><CalendarDays size={17} aria-hidden="true" /> {DAY_FULL[day - 1]}’s classes</h2>
-        <Link href="/timetable?tab=week" className="small">Edit timetable</Link>
+        <Link href="/timetable?tab=week" className="link-arrow small">Edit timetable</Link>
       </div>
       {off && <p className="tb-off">No classes: {off.title}. This is your usual {DAY_FULL[day - 1]}.</p>}
+      {offer}
       {!list.length ? (
-        <p className="small muted" style={{ margin: 0 }}>
-          {slots.length ? `No classes on ${DAY_FULL[day - 1]}.` : 'Add your timetable once and every day shows up here.'}{' '}
-          {!slots.length && <Link href="/timetable?tab=week">Add classes</Link>}
-        </p>
+        <div className="tb-line-empty">
+          <span className="tb-line-empty-icon" aria-hidden="true">
+            <CalendarDays size={22} />
+          </span>
+          <strong>
+            {slots.length ? `No classes on ${DAY_FULL[day - 1]}` : 'No timetable uploaded yet'}
+          </strong>
+          <p className="tb-line-empty-copy">
+            {slots.length
+              ? `Enjoy your break on ${DAY_FULL[day - 1]} — switch days above or edit your weekly schedule anytime.`
+              : 'Add your weekly classes once and every lecture, lab, room, and live attendance skip impact appears here.'}
+          </p>
+          <Link href="/timetable?tab=week" className="btn btn-brand btn-sm">
+            {slots.length ? 'Edit timetable' : 'Add or Import Timetable'} <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
       ) : (
         <ol className={`tb-slots${off ? ' is-off' : ''}`}>
           {list.map(slot => {
-            const live = !off && day === today && minute >= toMin(slot.start) && minute < toMin(slot.end);
+            const cancelled = slot.change === 'cancelled';
+            const live = !cancelled && !off && day === today && minute >= toMin(slot.start) && minute < toMin(slot.end);
             const past = !off && day === today && minute >= toMin(slot.end);
-            const att = attendanceFor(record, slot);
+            const att = cancelled ? null : attendanceFor(record, slot);
             return (
               <li key={slot.id} className={`tb-slot kind-${slot.kind}${live ? ' is-live' : ''}${past ? ' is-past' : ''}`}>
                 <div className="tb-slot-top">
                   <span className="tb-slot-time"><Clock size={14} aria-hidden="true" /> {t12(slot.start)} – {t12(slot.end)}</span>
                   <span className="tb-kind">{KIND[slot.kind]}</span>
                   {live && <span className="tb-now">Now</span>}
+                  {slot.change && <span className={`badge ${cancelled ? 'badge-danger' : 'badge-warm'}`}>{cancelled ? 'Cancelled' : slot.change === 'extra' ? 'Extra class' : 'Changed'}</span>}
                   {att && <span className={`tb-att-pill tone-${tone(att.now)}`} title={att.skipDrop !== null ? `Skipping this class takes ${slot.subject} to ${(att.now - att.skipDrop).toFixed(1)}%` : undefined}>{att.now.toFixed(1)}%{att.skipDrop !== null && !past && <span className="tb-skip"> skip: −{att.skipDrop.toFixed(1)}%</span>}</span>}
                 </div>
-                <strong className="tb-slot-subject">{slot.subject}</strong>
+                <strong className="tb-slot-subject" style={cancelled ? { textDecoration: 'line-through' } : undefined}>{slot.subject}</strong>
                 {slot.code && <span className="tb-slot-code">{slot.code}</span>}
                 <div className="tb-slot-meta">
                   {slot.room && <span><MapPin size={13} aria-hidden="true" /> {slot.room}</span>}

@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { allowAsync } from '@/lib/server/ip-throttle';
-import { requireAppUser } from '@/lib/auth/current-user';
-import { prisma } from '@/lib/prisma';
+import { asStudent, studentDb } from '@/lib/db/as-student';
+import { guard } from '@/lib/http/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,26 +10,22 @@ function jsonNoStore(body: unknown, status = 200) {
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ termId: string }> }) {
-  if (!(await allowAsync('academic-term:delete', request, 10, 60000))) return jsonNoStore({ error: 'RATE_LIMITED' }, 429);
-  if (request.headers.get('origin') !== request.nextUrl.origin) {
-    return jsonNoStore({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  }
-  const auth = await requireAppUser();
-  if (!auth.ok) return jsonNoStore({ error: auth.code }, auth.status);
+  const auth = await guard(request, { mutate: true, rateLimit: { scope: 'academic-term:delete', max: 10, windowMs: 60_000 } });
+  if (!auth.ok) return auth.response;
   const { termId } = await params;
 
   try {
-    const term = await prisma.academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
+    const term = await studentDb(auth.user.id).academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
 
     // Never delete database metadata while a future private object still needs storage cleanup.
-    const storedImport = await prisma.academicImport.findFirst({
+    const storedImport = await studentDb(auth.user.id).academicImport.findFirst({
       where: { userId: auth.user.id, termId, storageKey: { not: null } },
       select: { id: true },
     });
     if (storedImport) return jsonNoStore({ error: 'STORAGE_CLEANUP_REQUIRED' }, 409);
 
-    await prisma.$transaction(async tx => {
+    await asStudent(auth.user.id, async tx => {
       await tx.academicImport.deleteMany({ where: { userId: auth.user.id, termId } });
       await tx.academicTerm.delete({ where: { id: termId, userId: auth.user.id } });
     });

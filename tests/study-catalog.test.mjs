@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { catalogProblems, STUDY_CATALOG, subjectKey, subjectsFor } from '../lib/study/catalog.mjs';
+import { catalogProblems, STUDY_CATALOG, subjectKey, subjectsFor, publicCode } from '../lib/study/catalog.mjs';
 
 test('the study catalog is valid (semesters, codes, drive links)', () => {
   assert.deepEqual(catalogProblems(STUDY_CATALOG), []);
@@ -44,4 +44,10 @@ test('a branch keeps its own and common subjects', () => {
   assert.deepEqual(subjectsFor(3, [], catalog, 'CSE').map(s => s.code), ['CS301', 'HS301']);
   assert.equal(subjectsFor(3, [], catalog).length, 3);
   assert.ok(catalogProblems([{ semester: 1, code: 'X101', name: 'X', branches: ['Computer'] }]).some(p => /branch/.test(p)));
+});
+
+test('placeholder subject ids are never shown as JIIT codes', () => {
+  assert.equal(publicCode('JT4ARTIFI35'), null);
+  assert.equal(publicCode('15B11CI411'), '15B11CI411');
+  assert.equal(publicCode(null), null);
 });

@@ -1,22 +1,12 @@
 import type { NextConfig } from 'next';
+import { contentSecurityPolicy, FILE_POLICY } from './lib/http/csp.mjs';
 
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client",
-  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
-  "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
-  "connect-src 'self' https://www.googleapis.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com https://accounts.google.com/gsi/ https://*.neon.tech",
-  "frame-src https://accounts.google.com/gsi/",
-  "worker-src 'self' blob:",
-  "frame-ancestors 'none'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self' https://accounts.google.com",
-].join('; ');
+// Pages rendered on each request get a stricter one, with a nonce, from proxy.ts.
+const CSP = contentSecurityPolicy({ dev: process.env.NODE_ENV === 'development' });
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
   // Enable Next.js response compression; Vercel's edge negotiates Brotli where supported.
   compress: true,
 
@@ -34,10 +24,22 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           // Topper's voice conversation needs the microphone on this site only.
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
-          // Report-only for now: it logs what a strict policy would block without breaking sign-in or the on-device AI download.
-          { key: 'Content-Security-Policy-Report-Only', value: CSP },
+          { key: 'Content-Security-Policy', value: CSP },
           { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
         ],
+      },
+      {
+        // Study Vault files are shown in a preview on this site's own pages.
+        source: '/api/vault/files/:id',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: FILE_POLICY },
+        ],
+      },
+      {
+        // The opening screen's pictures: kept for a month, so later visits open at once.
+        source: '/intro/:file',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000' }],
       },
       {
         // The service worker must always be fresh so updates reach installed apps.

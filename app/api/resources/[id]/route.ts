@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ResourceStatus } from '@prisma/client';
 import { z } from 'zod';
-import { isModerator, requireAppUser } from '@/lib/auth/current-user';
+import { isModerator } from '@/lib/auth/current-user';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { prisma } from '@/lib/prisma';
 import { verifyDriveUpload, deleteDriveUpload } from '@/lib/drive-upload';
+import { guard } from '@/lib/http/api';
 
-import { allowAsync } from '@/lib/server/ip-throttle';
+import { audit } from '@/lib/server/notify';
+import { clearVaultIndex } from '@/lib/server/vault-index';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,10 +26,8 @@ const actionSchema = z.object({
 }).strict();
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  if (request.headers.get('origin') !== request.nextUrl.origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  if (!(await allowAsync('resources:moderate', request, 40, 60_000))) return json({ error: 'RATE_LIMITED' }, 429);
-  const appUser = await requireAppUser();
-  if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
+  const appUser = await guard(request, { mutate: true, rateLimit: { scope: 'resources:moderate', max: 40, windowMs: 60_000 } });
+  if (!appUser.ok) return appUser.response;
   if (!isModerator(appUser.user)) return json({ error: 'MODERATOR_OR_ADMIN_ONLY' }, 403);
 
   const { id } = await context.params;
@@ -49,12 +49,15 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         data: { resolvedAt: new Date(), reviewedById: appUser.user.id },
       });
       if (report.count === 0) return json({ error: 'REPORT_NOT_FOUND' }, 404);
+      await audit(appUser.user.id, 'RESOURCE_REPORT_RESOLVED', 'Resource', id, { reportId: parsed.data.reportId });
       return json({ resolved: true });
     }
 
     if (parsed.data.action === 'UPDATE_TITLE') {
       if (!parsed.data.title) return json({ error: 'TITLE_REQUIRED' }, 400);
       const updated = await prisma.resource.update({ where: { id }, data: { title: parsed.data.title } });
+      clearVaultIndex();
+      await audit(appUser.user.id, 'RESOURCE_RENAMED', 'Resource', id);
       return json({ resource: { id: updated.id, title: updated.title } });
     }
 
@@ -86,6 +89,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       },
       select: { id: true, status: true, title: true, rejectionNote: true },
     });
+    clearVaultIndex();
+    await audit(appUser.user.id, `RESOURCE_${status}`, 'Resource', id);
     return json({ resource });
   } catch {
     return json({ error: 'RESOURCE_UPDATE_FAILED' }, 503);
@@ -93,10 +98,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 }
 
 export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  if (request.headers.get('origin') !== request.nextUrl.origin) return json({ error: 'ORIGIN_NOT_ALLOWED' }, 403);
-  if (!(await allowAsync('resources:delete', request, 20, 60_000))) return json({ error: 'RATE_LIMITED' }, 429);
-  const appUser = await requireAppUser();
-  if (!appUser.ok) return json({ error: appUser.code }, appUser.status);
+  const appUser = await guard(request, { mutate: true, rateLimit: { scope: 'resources:delete', max: 20, windowMs: 60_000 } });
+  if (!appUser.ok) return appUser.response;
   const { id } = await context.params;
 
   try {
@@ -108,6 +111,8 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     if (resource.storageKey && appUser.user.role !== 'ADMIN' && (resource.uploaderId !== appUser.user.id || resource.status !== ResourceStatus.PENDING)) return json({ error: 'ADMIN_ONLY' }, 403);
     if (resource.storageKey && resource.status === ResourceStatus.PENDING) await deleteDriveUpload(resource.storageKey);
     await prisma.resource.delete({ where: { id } });
+    clearVaultIndex();
+    if (resource.uploaderId !== appUser.user.id) await audit(appUser.user.id, 'RESOURCE_DELETED', 'Resource', id);
     return json({ deleted: true });
   } catch {
     return json({ error: 'RESOURCE_DELETE_FAILED' }, 503);

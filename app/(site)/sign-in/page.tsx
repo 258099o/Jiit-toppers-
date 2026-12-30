@@ -1,3 +1,4 @@
+import './sign-in.css';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertTriangle, RotateCw, Settings2, ShieldCheck } from 'lucide-react';
@@ -6,6 +7,8 @@ import { RegionBanner } from '@/components/landing/region-banner';
 import { parseDomains } from '@/lib/auth/college-email.mjs';
 import { safeRelativePath } from '@/lib/security/safe-redirect.mjs';
 import { activeAuthProvider, getIdentity } from '@/lib/auth/identity';
+import { directGoogleSignIn } from '@/lib/server/google-sign-in';
+import { pageMetadata } from '@/lib/site/seo';
 import { GoogleSignInButton } from './google-button';
 import { SignInForm } from './sign-in-form';
 
@@ -23,12 +26,24 @@ function neonAuthOrigins(baseUrl: string | undefined) {
   }
 }
 
-export const metadata: Metadata = { title: 'Sign in', robots: { index: false } };
+/** What went wrong with the last attempt, and what to do about it. */
+const PROBLEMS: Record<string, [title: string, detail: string]> = {
+  auth_callback_failed: ['That link didn’t work.', 'It may have expired or already been used. Request a new one below.'],
+  google_denied: ['Google sign-in was cancelled.', 'Nothing was shared. Try again, or get a code by email.'],
+  google_expired: ['That sign-in took too long.', 'Google’s answer didn’t match an attempt from this browser. Press Continue with Google again.'],
+  google_failed: ['Google sign-in didn’t go through.', 'Try again, or get a code by email. Both open the same account.'],
+  google_unavailable: ['Google sign-in is unavailable right now.', 'Get a code by email instead. It opens the same account.'],
+};
+
+export const metadata: Metadata = {
+  ...pageMetadata({ path: '/sign-in', title: 'Sign in', description: 'Sign in with your college Google account or an email code to keep your timetable, attendance plans and saved files on every device.' }),
+  robots: { index: false },
+};
 export const dynamic = 'force-dynamic';
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
   const provider = activeAuthProvider();
-  const [identity, params] = await Promise.all([getIdentity(), searchParams]);
+  const [identity, params, direct] = await Promise.all([getIdentity(), searchParams, directGoogleSignIn()]);
   const auth = {
     configured: provider !== null,
     reachable: identity.kind !== 'unavailable',
@@ -37,21 +52,19 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() || null;
   const authOrigins = neonAuthOrigins(process.env.NEON_AUTH_BASE_URL);
   const next = safeRelativePath(params.next, '/dashboard');
-  const callbackFailed = params.error === 'auth_callback_failed';
+  const problem = typeof params.error === 'string' && Object.hasOwn(PROBLEMS, params.error) ? PROBLEMS[params.error] : null;
   const domains = parseDomains(process.env.NEXT_PUBLIC_COLLEGE_EMAIL_DOMAINS);
   const collegeOnly = process.env.NEXT_PUBLIC_COLLEGE_EMAIL_ONLY === 'true';
 
   return (
     <div className="container auth-wrap">
       <section className="card auth-card stack" aria-labelledby="signin-title">
-        <RegionBanner region="portal" />
-        <CampusNow note="The gate above follows it." />
+        <div className="auth-art"><RegionBanner region="portal" /></div>
         <div className="stack stack-sm">
           <h1 id="signin-title" className="h2">Start your semester</h1>
-          <p className="muted">Use the same Google account you use for the JIIT portal and Classroom (ending in {domains[0]}) to get the verified badge{collegeOnly ? '' : ', or any Gmail'}. Or get a one-time code by email; no password to remember.</p>
-          <p className="small muted">Once you&apos;re in, your timetable, plans and settings follow you to every device, and the site opens on your branch and semester.</p>
+          <p className="muted">Your timetable, plans and saved files on every device. Use your college Google account (ending in {domains[0]}) for the verified badge{collegeOnly ? '' : ', or any Gmail'}.</p>
         </div>
-        {callbackFailed && <div className="notice notice-danger" role="alert"><AlertTriangle size={16} aria-hidden="true" /><div><strong>That link didn&apos;t work.</strong><p className="small">It may have expired or already been used. Request a new one below.</p></div></div>}
+        {problem && !auth.email && <div className="notice notice-danger" role="alert"><AlertTriangle size={16} aria-hidden="true" /><div><strong>{problem[0]}</strong><p className="small">{problem[1]}</p></div></div>}
         {!auth.configured ? (
           <div className="notice notice-warning" role="status"><Settings2 size={16} aria-hidden="true" /><div><strong>Sign-in is not configured on this deployment.</strong><p className="small">Sign-in is unavailable here right now. No email has been sent.</p></div></div>
         ) : !auth.reachable ? (
@@ -66,15 +79,25 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           </div>
         ) : (
           <div className="stack">
-            <GoogleSignInButton next={next} authOrigins={authOrigins} googleClientId={googleClientId} />
+            <GoogleSignInButton next={next} authOrigins={authOrigins} googleClientId={googleClientId} direct={direct} />
             <div className="auth-divider" role="separator"><span>or</span></div>
             <SignInForm next={next} domains={domains} collegeOnly={collegeOnly} />
+            <details>
+              <summary className="small strong">Can’t get into your account?</summary>
+              <ul className="small stack stack-sm" style={{ paddingLeft: 18, marginBlock: 10 }}>
+                <li>There is no password to reset. Google and the email code open the same account when the address is the same, so if one does not work, use the other.</li>
+                <li>No email? Check spam, then ask for a new code. Only the newest code works.</li>
+                <li>Lost the mailbox, or left college? <Link href="/contact">Write to us</Link> from another address and say which email the account uses. We never ask for a password or a code.</li>
+              </ul>
+            </details>
           </div>
         )}
         <p className="tiny muted row" style={{ gap: 6, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
           <ShieldCheck size={14} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
           <span>An account doesn&apos;t imply JIIT affiliation or give access to university records. Your data stays private to you; see <Link href="/settings#data">data &amp; privacy</Link>.</span>
         </p>
+        {/* Last, because it arrives late: anything it pushed down could move a button from under a tap. */}
+        <CampusNow />
       </section>
     </div>
   );

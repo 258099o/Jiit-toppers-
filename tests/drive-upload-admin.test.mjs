@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import * as signature from '../lib/files/file-signature.mjs';
+import { addressCeiling } from '../lib/server/rate-limit-core.mjs';
 import ts from 'typescript';
 import { z } from 'zod';
 import { ResourceType, ResourceStatus } from '@prisma/client';
@@ -35,10 +37,10 @@ function request(body, method = 'POST', requestOrigin = origin) {
   req.nextUrl = new URL(req.url);
   return req;
 }
-function fixture({ role = 'ADMIN', signedIn = true, allowed = true, verified = true, count = 0, fail = false, missing = false } = {}) {
+function fixture({ role = 'ADMIN', signedIn = true, allowed = true, verified = true, count = 0, fail = false, missing = false, record, liveDrive } = {}) {
   const writes = [];
-  const resource = { id: 'r1', uploaderId: 'u1', storageKey: 'file1', sizeBytes: 100n, mimeType: mime, status: 'PENDING', sourceUrl: null };
-  const drive = load('lib/drive-upload.ts', { 'server-only': {} });
+  const resource = { id: 'r1', uploaderId: 'u1', storageKey: 'file1', sizeBytes: 100n, mimeType: mime, status: 'PENDING', sourceUrl: null, ...record };
+  const drive = load('lib/drive-upload.ts', { 'server-only': {}, '@/lib/files/file-signature.mjs': signature });
   const db = {
     resource: {
       count: async () => count,
@@ -52,7 +54,7 @@ function fixture({ role = 'ADMIN', signedIn = true, allowed = true, verified = t
     },
     $transaction: async fn => fn({
       resourceSubmission: { create: async () => ({ id: 'g1' }) },
-      resource: { create: async ({ data }) => { writes.push(data); return { id: 'r1' }; } },
+      resource: { create: async ({ data }) => { writes.push(data); Object.assign(resource, data); return { id: 'r1' }; } },
     }),
   };
   const deps = {
@@ -63,11 +65,19 @@ function fixture({ role = 'ADMIN', signedIn = true, allowed = true, verified = t
       requireAppUser: async () => signedIn ? { ok: true, user: { id: 'u1', role } } : { ok: false, code: 'UNAUTHENTICATED', status: 401 },
       isModerator: user => ['ADMIN', 'MODERATOR'].includes(user.role),
     },
-    '@/lib/server/ip-throttle': { allowAsync: async () => allowed },
+    '@/lib/server/ip-throttle': { limitAddress: async () => allowed ? null : new Response(null, { status: 429 }), limitAccount: async () => null },
     '@/lib/prisma': { prisma: db },
     '@/lib/http/read-json-bounded.mjs': { readJsonBounded },
-    '@/lib/drive-upload': { ...drive, beginDriveUpload: async () => { if (fail) throw new Error('offline'); return { id: 'file1', url: 'https://www.googleapis.com/upload/test' }; }, verifyDriveUpload: async () => { if (fail) throw new Error('offline'); return verified; } },
+    '@/lib/drive-upload': liveDrive ?? { ...drive, beginDriveUpload: async () => { if (fail) throw new Error('offline'); return { id: 'file1', url: 'https://www.googleapis.com/upload/test' }; }, verifyDriveUpload: async () => { if (fail) throw new Error('offline'); return verified; } },
   };
+  deps['@/lib/http/api'] = load('lib/http/api.ts', {
+    ...deps, 'server-only': {}, 'next/headers': {}, globals: { performance },
+    '@/lib/server/rate-limit-core.mjs': { addressCeiling },
+    '@/lib/observability/figures': {}, '@/lib/observability/telemetry.mjs': {},
+    '@/lib/observability/error-reporter': {},
+  });
+  deps['@/lib/server/notify'] = { audit: async () => {} };
+  deps['@/lib/server/vault-index'] = { clearVaultIndex: () => {} };
   return { writes, init: load('app/api/resources/upload/route.ts', deps).POST, verify: load('app/api/resources/upload/[id]/route.ts', deps).POST, patch: load('app/api/resources/[id]/route.ts', deps).PATCH };
 }
 test('upload initialization validates file type and size', async () => {
@@ -131,5 +141,46 @@ test('admin approval and rejection persist reviewer and status', async () => {
     assert.equal(f.writes[0].status, status);
     assert.equal(f.writes[0].reviewerId, 'u1');
     assert.equal(f.writes[0].rejectionNote, body.rejectionNote ?? null);
+  }
+});
+
+/** Opt in only with a disposable Drive folder. The database and accounts stay isolated. */
+test('live Google Drive upload, verification and admin decision', {
+  skip: process.env.RUN_LIVE_DRIVE !== '1' && 'requires RUN_LIVE_DRIVE=1 and Drive credentials',
+}, async () => {
+  for (const key of ['CLIENT_ID', 'CLIENT_SECRET', 'REFRESH_TOKEN', 'FOLDER_ID']) {
+    assert.ok(process.env['DRIVE_UPLOAD_' + key], 'Missing DRIVE_UPLOAD_' + key);
+  }
+  const drive = load('lib/drive-upload.ts', {
+    'server-only': {}, '@/lib/files/file-signature.mjs': signature,
+    globals: { fetch, process },
+  });
+  const student = fixture({ role: 'STUDENT', liveDrive: drive });
+  // Single blank page, including the PDF cross-reference table.
+  const bytes = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> >>\nendobj\nxref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \ntrailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n203\n%%EOF\n");
+  const init = await student.init(request({ ...valid, name: 'drive-check-' + Date.now() + '.pdf', size: bytes.length }));
+  assert.equal(init.status, 201);
+  const { url } = await init.json();
+  const { storageKey } = student.writes[0];
+  assert.ok(storageKey);
+  try {
+    assert.equal((await student.verify(request({}), context)).status, 409);
+    const upload = await fetch(url, {
+      method: 'PUT', headers: { 'Content-Type': mime }, body: bytes,
+      signal: AbortSignal.timeout(30000), redirect: 'error',
+    });
+    assert.ok(upload.ok, 'Drive PUT failed with HTTP ' + upload.status);
+    assert.equal((await student.verify(request({}), context)).status, 200);
+    assert.equal(await drive.verifyDriveUpload(storageKey, BigInt(bytes.length + 1), mime), false);
+    const body = { action: 'APPROVE', sourceUrl: 'https://drive.google.com/file/d/' + storageKey + '/view' };
+    assert.equal((await student.patch(request(body, 'PATCH'), context)).status, 403);
+    const admin = fixture({ liveDrive: drive, record: student.writes[0] });
+    const result = await admin.patch(request(body, 'PATCH'), context);
+    assert.equal(result.status, 200);
+    assert.equal(admin.writes[0].status, 'APPROVED');
+    assert.equal(admin.writes[0].sourceUrl, body.sourceUrl);
+  } finally {
+    await drive.deleteDriveUpload(storageKey);
+    assert.equal(await drive.verifyDriveUpload(storageKey, BigInt(bytes.length), mime), false);
   }
 });

@@ -1,9 +1,10 @@
 import 'server-only';
 
-import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { NextRequest, NextResponse } from 'next/server';
 import { secureCookieOptions } from '@/lib/auth/cookie-options';
 import { readClassroomResponse, readGoogleToken } from '@/lib/classroom/upstream.mjs';
+import { keyFrom, open, seal } from '@/lib/server/sealed';
 import { classifyWork, sortWork } from '@/lib/classroom/leftover.mjs';
 
 /**
@@ -42,26 +43,7 @@ export function classroomConfig() {
   const clientSecret = process.env.GOOGLE_CLASSROOM_CLIENT_SECRET?.trim();
   const secret = process.env.CLASSROOM_TOKEN_SECRET?.trim();
   if (!clientId || !clientSecret || !secret || secret.length < 32) return null;
-  return { clientId, clientSecret, key: createHash('sha256').update(secret).digest() };
-}
-
-function seal(value: unknown, key: Buffer) {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
-  const body = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
-  return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64url');
-}
-
-function open<T>(sealed: string | undefined, key: Buffer): T | null {
-  if (!sealed) return null;
-  try {
-    const raw = Buffer.from(sealed, 'base64url');
-    const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12));
-    decipher.setAuthTag(raw.subarray(12, 28));
-    return JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8')) as T;
-  } catch {
-    return null;
-  }
+  return { clientId, clientSecret, key: keyFrom(secret) };
 }
 
 const cookieBase = (request: NextRequest) => {
@@ -120,10 +102,6 @@ export async function finishAuthorization(request: NextRequest, response: NextRe
   const tokens: Tokens = { uid: userId, refresh: token.refresh_token ?? null, access: token.access_token, exp: Date.now() + (token.expires_in - 60) * 1000 };
   response.cookies.set(TOKEN_COOKIE, seal(tokens, config.key), { ...cookieBase(request), maxAge: 60 * 60 * 24 * 180 });
   return true;
-}
-
-export function hasClassroomCookie(request: NextRequest) {
-  return Boolean(request.cookies.get(TOKEN_COOKIE)?.value);
 }
 
 export async function disconnect(request: NextRequest, response: NextResponse) {

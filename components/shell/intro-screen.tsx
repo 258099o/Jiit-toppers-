@@ -1,38 +1,77 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { BrandCrest } from './brand-crest';
+import './intro-screen.css';
+
+const TITLE = ['JIIT', 'Toppers'];
 
 /**
- * The starting screen: the fort gates open onto JIIT Toppers, once per visit.
- * It is decorative (hidden from screen readers), takes about 1.6 s, hides
- * itself with CSS even before scripts load, and is skipped by a click, a key,
- * a later page load in the same session, or a reduced-motion preference.
+ * The opening screen, once per visit. The camera moves up to a lantern-lit
+ * castle gate, the doors swing back, we pass through and the name appears over
+ * the fort at dawn, then the page itself. Any key or tap skips it.
+ *
+ * The movement is all CSS, so it plays on time even while the page is still
+ * starting. It waits for its pictures (lib/site/intro-script.ts), which
+ * scripts/render-intro.mjs makes.
  */
 export function IntroScreen() {
   const [gone, setGone] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
-    const skip = () => setGone(true);
-    window.addEventListener('keydown', skip, { once: true });
-    const done = window.setTimeout(skip, 850);
-    return () => { window.removeEventListener('keydown', skip); window.clearTimeout(done); };
+    const screen = ref.current;
+    if (!screen) return;
+    const finish = () => {
+      setGone(true);
+      // Fetched ahead, so the page loader has its picture the first time it shows.
+      const still = document.documentElement.classList.contains('lite') || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      new Image().src = still ? '/intro/sphere-still.webp' : '/intro/sphere.webp';
+    };
+    // It may have ended, or been turned off, before React arrived.
+    const style = getComputedStyle(screen);
+    const early = style.visibility === 'hidden' || style.display === 'none' ? window.setTimeout(finish, 0) : undefined;
+    const onEnd = (event: AnimationEvent) => { if (event.animationName === 'intro-out') finish(); };
+    screen.addEventListener('animationend', onEnd);
+    window.addEventListener('keydown', finish, { once: true });
+    window.addEventListener('pointerup', finish, { once: true });
+    return () => {
+      window.clearTimeout(early);
+      screen.removeEventListener('animationend', onEnd);
+      window.removeEventListener('keydown', finish);
+      window.removeEventListener('pointerup', finish);
+    };
   }, []);
+
   if (gone) return null;
+
+  let letter = 0;
   return (
-    <div className="intro-screen" aria-hidden="true" onClick={() => setGone(true)}>
-      <div className="intro-inner">
-        <svg viewBox="-80 -100 160 104" className="intro-gate">
-          <rect x="-76" y="-92" width="28" height="92" className="fp-stone" />
-          <rect x="48" y="-92" width="28" height="92" className="fp-stone" />
-          <path d="M-76 -92v-8h8v8h6v-8h8v8h6v-8h0" className="fp-stone" />
-          <rect x="-48" y="-74" width="96" height="74" className="fp-stone-2" />
-          <path d="M-30 0V-38Q-30 -62 0 -66Q30 -62 30 -38V0Z" className="fp-window intro-light" />
-          <path d="M-30 0V-38Q-30 -62 0 -66V0Z" className="fp-indigo intro-door intro-door-l" />
-          <path d="M30 0V-38Q30 -62 0 -66V0Z" className="fp-indigo intro-door intro-door-r" />
-        </svg>
-        <p className="intro-title">JIIT Toppers</p>
-        <p className="intro-sub">Your JIIT day, in one place</p>
-        <span className="intro-bar"><span /></span>
+    <div className="intro-screen" ref={ref} aria-hidden="true">
+      <div className="intro-dawn" />
+      <div className="intro-stage">
+        <div className="intro-camera">
+          <div className="intro-door intro-door-l" />
+          <div className="intro-door intro-door-r" />
+          <div className="intro-wall" />
+        </div>
       </div>
+      <div className="intro-flare" />
+      <div className="intro-words">
+        <span className="intro-crest"><BrandCrest size={76} /></span>
+        <p className="intro-title">
+          {TITLE.map(word => (
+            <span key={word} className="intro-word">
+              {[...word].map(char => <span key={letter} style={{ animationDelay: `${3.3 + letter++ * 0.055}s` }}>{char}</span>)}
+            </span>
+          ))}
+        </p>
+        <span className="intro-rule" />
+        <p className="intro-sub">Your college day, in one place</p>
+      </div>
+      <span className="intro-bar" />
+      <span className="intro-bar intro-bar-end" />
+      <span className="intro-skip">Tap to skip</span>
     </div>
   );
 }

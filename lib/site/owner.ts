@@ -15,11 +15,15 @@ export const OWNER_LINKS = [
   { key: 'portfolio', label: 'Portfolio', value: 'kaustubhdua.vercel.app', href: OWNER.portfolio },
 ] as const;
 
+/** Our Discord server. This invite never expires. */
+export const DISCORD_INVITE = 'https://discord.gg/9VvHSc4K6M';
+
 /** The project's own accounts, separate from the builder's personal ones. */
 export const PROJECT_LINKS = [
   { key: 'github', label: 'GitHub', value: 'github.com/Jiit-toppers', href: 'https://github.com/Jiit-toppers' },
   { key: 'instagram', label: 'Instagram', value: '@jiittoppers', href: 'https://www.instagram.com/jiittoppers' },
   { key: 'linkedin', label: 'LinkedIn', value: 'JIIT Toppers', href: 'https://www.linkedin.com/company/jiit-toppers' },
+  { key: 'discord', label: 'Discord', value: 'Chat with other students', href: DISCORD_INVITE },
 ] as const;
 
 /** People who help run JIIT Toppers, shown on /contact. */

@@ -11,14 +11,17 @@ import { SyncAgent } from '@/components/shell/sync-agent';
 import { IntroScreen } from '@/components/shell/intro-screen';
 import { IdleSignOut } from '@/components/shell/idle-sign-out';
 import { ServiceWorkerSetup } from '@/components/shell/app-install';
+import { CanonicalHostGuard } from '@/components/shell/canonical-host-guard';
 import { KeyboardShortcuts } from '@/components/shell/keyboard-shortcuts';
 import { PortalAutoSync } from '@/components/portal/portal-auto-sync';
+import { PortalBridge } from '@/components/portal/portal-bridge';
 import { ReminderAgent } from '@/components/automation/reminder-agent';
 import { RoomShareAgent } from '@/components/rooms/rooms-board';
 import { ClassroomProvider } from '@/components/classroom/classroom-provider';
 import { classroomConfig } from '@/lib/server/classroom';
 import type { ClassroomAvailability } from '@/lib/classroom/client-resource.mjs';
 import { FestivalGreeting } from '@/components/shell/festival-greeting';
+import '@/components/shell/phone.css';
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer();
@@ -44,7 +47,9 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           <SiteAssistant firstName={firstName} />
           <SignInNudge state={viewer.state} />
           <ServiceWorkerSetup />
+          <CanonicalHostGuard env={process.env.VERCEL_ENV} />
           <KeyboardShortcuts />
+          <PortalBridge />
           <PortalAutoSync />
           <ReminderAgent />
           <RoomShareAgent signedIn={viewer.state === 'signed-in'} />

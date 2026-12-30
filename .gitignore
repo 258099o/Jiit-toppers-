@@ -21,3 +21,7 @@ android/app-release-*.apk
 
 # Owner-only notes and setup guides (kept on this computer, never published)
 private/
+
+# Playwright output
+test-results/
+playwright-report/

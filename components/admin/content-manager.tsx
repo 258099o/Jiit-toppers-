@@ -3,12 +3,13 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { useSingleAction } from '@/components/use-single-action';
 import { useConfirm } from '@/components/ui/confirm';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState, formatDate } from '@/components/ui/display';
 import { Button } from '@/components/ui/interactive';
 import { useToast } from '@/components/ui/toast';
-import { messageFor, request } from '@/lib/client/request';
+import { fieldErrorsFor, messageFor, request } from '@/lib/client/request';
 import { CONTENT_KINDS, type AdminField, type ContentKind } from '@/lib/site/admin-fields';
 import { FileText } from 'lucide-react';
 
@@ -52,20 +53,25 @@ export function ContentManager({ kind, rows }: { kind: ContentKind; rows: Conten
   const toast = useToast();
   const confirm = useConfirm();
   const [editing, setEditing] = useState<{ id: string | null; values: Record<string, string> } | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { busy, run } = useSingleAction();
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const clear = () => { setError(''); setFieldErrors({}); };
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = async () => {
     if (!editing) return;
-    setSaving(true);
-    setError('');
+    clear();
     const body = toPayload(config.fields, editing.values);
     const result = editing.id
       ? await request(`/api/admin/content/${kind}/${editing.id}`, { method: 'PATCH', body })
       : await request(`/api/admin/content/${kind}`, { method: 'POST', body });
-    setSaving(false);
-    if (!result.ok) { setError(messageFor(result)); return; }
+    if (!result.ok) {
+      const fields = fieldErrorsFor(result);
+      setFieldErrors(fields);
+      // Beside its field when there is one, below the form when there is not.
+      if (!config.fields.some(field => fields[field.name])) setError(messageFor(result));
+      return;
+    }
     toast.success(editing.id ? 'Saved' : `New ${config.singular} created`);
     setEditing(null);
     router.refresh();
@@ -86,7 +92,7 @@ export function ContentManager({ kind, rows }: { kind: ContentKind; rows: Conten
     <div className="stack">
       <div className="row-between">
         <p className="small muted">{rows.length} {rows.length === 1 ? config.singular : config.label.toLowerCase()} (latest 100)</p>
-        <Button variant="brand" onClick={() => { setError(''); setEditing({ id: null, values: toForm(config.fields, null, config.defaults) }); }}><Plus size={15} aria-hidden="true" /> New {config.singular}</Button>
+        <Button variant="brand" onClick={() => { clear(); setEditing({ id: null, values: toForm(config.fields, null, config.defaults) }); }}><Plus size={15} aria-hidden="true" /> New {config.singular}</Button>
       </div>
       {rows.length === 0 ? (
         <EmptyState icon={FileText} title={`No ${config.label.toLowerCase()} yet`} description="Published items appear on the public pages immediately." />
@@ -102,8 +108,8 @@ export function ContentManager({ kind, rows }: { kind: ContentKind; rows: Conten
                   <td className="small muted">{formatDate(row.updatedAt)}</td>
                   <td className="num">
                     <div className="row" style={{ gap: 2, justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
-                      <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label={`Edit ${row[config.titleField]}`} onClick={() => { setError(''); setEditing({ id: row.id, values: toForm(config.fields, row, config.defaults) }); }}><Pencil size={15} /></button>
-                      <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label={`Delete ${row[config.titleField]}`} onClick={() => void remove(row)}><Trash2 size={15} /></button>
+                      <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label={`Edit ${row[config.titleField]}`} onClick={() => { clear(); setEditing({ id: row.id, values: toForm(config.fields, row, config.defaults) }); }}><Pencil size={15} /></button>
+                      <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label={`Delete ${row[config.titleField]}`} disabled={busy} onClick={() => void run(() => remove(row))}><Trash2 size={15} /></button>
                     </div>
                   </td>
                 </tr>
@@ -118,20 +124,21 @@ export function ContentManager({ kind, rows }: { kind: ContentKind; rows: Conten
         onClose={() => setEditing(null)}
         title={editing?.id ? `Edit ${config.singular}` : `New ${config.singular}`}
         size="lg"
-        footer={<><Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button><Button variant="brand" type="submit" form={`content-${kind}`} loading={saving}>Save</Button></>}
+        footer={<><Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button><Button variant="brand" type="submit" form={`content-${kind}`} loading={busy}>Save</Button></>}
       >
         {editing && (
-          <form id={`content-${kind}`} className="form-grid two" onSubmit={save} noValidate>
+          <form id={`content-${kind}`} className="form-grid two" onSubmit={(event: FormEvent) => { event.preventDefault(); void run(save); }} noValidate>
             {config.fields.map(field => (
               <label key={field.name} className="field" style={field.type === 'textarea' ? { gridColumn: '1 / -1' } : undefined}>
                 <span>{field.label}{!field.required && field.type !== 'select' && <span className="opt"> (optional)</span>}</span>
                 {field.type === 'textarea' ? (
-                  <textarea className="input" rows={5} maxLength={field.max} value={editing.values[field.name]} onChange={e => set(field.name, e.target.value)} />
+                  <textarea className="input" rows={5} aria-invalid={Boolean(fieldErrors[field.name]) || undefined} maxLength={field.max} value={editing.values[field.name]} onChange={e => set(field.name, e.target.value)} />
                 ) : field.type === 'select' ? (
-                  <select className="input" value={editing.values[field.name]} onChange={e => set(field.name, e.target.value)}>{field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+                  <select className="input" aria-invalid={Boolean(fieldErrors[field.name]) || undefined} value={editing.values[field.name]} onChange={e => set(field.name, e.target.value)}>{field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
                 ) : (
                   <input
                     className="input"
+                    aria-invalid={Boolean(fieldErrors[field.name]) || undefined}
                     type={field.type === 'datetime' ? 'datetime-local' : field.type === 'number' ? 'number' : field.type === 'url' ? 'url' : field.type === 'date' ? 'date' : 'text'}
                     maxLength={field.max}
                     min={field.type === 'number' ? 1 : undefined}
@@ -141,6 +148,7 @@ export function ContentManager({ kind, rows }: { kind: ContentKind; rows: Conten
                     placeholder={field.type === 'url' ? 'https://' : undefined}
                   />
                 )}
+                {fieldErrors[field.name] && <span className="field-error" role="alert">{fieldErrors[field.name]}</span>}
                 {field.help && <span className="field-help">{field.help}</span>}
               </label>
             ))}
