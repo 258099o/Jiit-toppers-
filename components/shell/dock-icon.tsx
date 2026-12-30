@@ -101,6 +101,14 @@ export function DockIcon({ name, active = false }: { name: DockIconName; active?
           <circle cx="14.8" cy="10" r="1" fill="currentColor" stroke="none" />
         </svg>
       );
+    case 'hackathons':
+      return (
+        <svg {...props}>
+          <path d="M7.5 4.5h9v5.2a4.5 4.5 0 0 1-9 0V4.5Z" fill="currentColor" fillOpacity={fillOpacity} />
+          <path d="M7.5 6.5H5a1.5 1.5 0 0 0-1.5 1.5v.8a2.7 2.7 0 0 0 4 2.4M16.5 6.5H19a1.5 1.5 0 0 1 1.5 1.5v.8a2.7 2.7 0 0 1-4 2.4" />
+          <path d="M12 14.2v3.8M8.5 19.5h7" />
+        </svg>
+      );
     case 'more':
     default:
       return (

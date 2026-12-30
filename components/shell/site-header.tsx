@@ -76,6 +76,7 @@ const BOTTOM_DOCK: DockEntry[] = [
   { href: '/timetable', label: 'Timetable', icon: 'timetable' },
   { href: '/vault', label: 'Vault', icon: 'vault' },
   { href: '/portal', label: 'Portal', icon: 'portal' },
+  { href: '/hackathons', label: 'Hackathons', icon: 'hackathons' },
   // On a phone the mess menu is on the Today page and under More.
   { href: '/mess', label: 'Mess', icon: 'mess', desktopOnly: true },
   { href: '/rooms', label: 'Rooms', icon: 'rooms', desktopOnly: true },

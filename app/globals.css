@@ -718,7 +718,7 @@ mark,
     width: auto;
     max-width: none;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     padding: 6px;
     border-radius: 22px;
   }
@@ -6645,7 +6645,7 @@ body :is(.place-kpi-label, .cal-kpi-label) { font-size: 0.8rem; font-weight: 650
 /* ---------- Easier to read and to press ---------- */
 .tabbar a { font-size: 0.75rem; }
 .brand-name small { font-size: 0.72rem; }
-@media (max-width: 720px) { .tabbar a { font-size: 0.74rem; letter-spacing: -0.01em; } }
+@media (max-width: 720px) { .tabbar a { font-size: 0.66rem; letter-spacing: -0.02em; } }
 @media (max-width: 350px) { .tabbar a { font-size: 0.68rem; } }
 :is(.cal-live-dot, .cal-soon-pill, .cal-today-tag, .cal-term-tag, .cal-cell-pill, .cal-cell-more, .cuisine-eyebrow, .jt-kicker) { font-size: 0.75rem; }
 .cal-live-dot { background: #17653a; }
