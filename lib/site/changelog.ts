@@ -6,6 +6,16 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-31',
+    title: 'Your saved things follow you to every device',
+    items: [
+      'Your Vault branch and the subjects you opened recently now follow you when you sign in on another phone or computer. A setup card you hid stays hidden.',
+      'When you sign out on a shared computer, those are cleared from it too. They stay in your account.',
+      'With two windows open, a change in one shows in the other when you switch to it.',
+      'Settings tells you if something you saved is too large to sync.',
+    ],
+  },
+  {
     date: '2026-12-29',
     title: 'Read file after file in the Study Vault, and a faster dashboard',
     items: [

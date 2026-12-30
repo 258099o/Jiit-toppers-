@@ -1,6 +1,6 @@
 # JIIT Toppers — Final Engineering Report
 
-_Last updated 2026-12-31 • live: `main` at `690bfae`, with PRs up to #122_
+_Last updated 2026-12-31 • live: `main` at `416464d`, with PRs up to #123_
 
 Status keys: **[Completed]** code written · **[Tested]** ran and passed here ·
 **[Deployed]** live in production · **[Awaiting]** needs an owner authorization ·
@@ -54,6 +54,14 @@ and live. What is left needs the owner's own accounts (section 8).
 | Fort: normal maps, wall shade, finer ground, moving water, a grade that varies | #117 | [Completed] [Deployed]; not measured again on a phone after release |
 | Past papers page, attendance view, subject overview | #117 | [Completed] [Tested] [Deployed] |
 | Simpler phone navigation, contributor ranks, community replies | [#122](https://github.com/Jiit-toppers/web/pull/122) | [Completed] [Tested] [Deployed] |
+
+### Waiting to be released
+
+| Work | PR | Status |
+|------|----|--------|
+| Vault branch, recently opened subjects and the hidden setup card follow the student to other devices, and leave a shared browser at sign-out | [#125](https://github.com/Jiit-toppers/web/pull/125) | [Completed] [Tested] |
+| Changes from other devices also arrive when the window regains focus or the network returns; Settings names an item too large to sync | #125 | [Completed] [Tested] |
+| A test fails when a tool saves something that is neither synced nor listed as device-only | #125 | [Completed] [Tested] |
 
 ## 2. Bugs fixed  [Completed] [Tested]
 
@@ -131,7 +139,8 @@ forged-callback refusal, encrypted-token check, unselected-folder isolation;
 student sign-in → onboard → vault → sign-out; access rules (401/404/403);
 concurrent first requests → one account; shared link → moderator approval →
 credited listing; community ask → answer; career submission saved once on double
-send; attendance planner; 31-route no-side-scroll / no-console-error sweep.
+send; two devices on one account (every personal item, edit, removal, offline edit,
+sign-out on a shared computer); attendance planner; 31-route no-side-scroll / no-console-error sweep.
 
 ## 7. Deployment  [Deployed]
 
@@ -152,6 +161,10 @@ Release of 2026-12-31 (PRs #116 to #122): deployment `jiit-toppers-jthxtbx7f` of
 - Not checked live: pages after signing in, and a real JIIT account.
 - To go back: `vercel rollback` returns to `jiit-toppers-mca0x7i4z`, which worked with
   these migrations applied (`/api/health` checked before the release).
+
+Later on 2026-12-31 the site was deployed twice more. `jiit-toppers-oszjktl0t` held the
+unmerged branch of PR #124 (a notice on the sign-in page), before its CI had been read.
+It was replaced soon after by `main` at `416464d`, and PR #124 was closed.
 
 Release of 2026-12-29, 10:34 IST (PR #115, faster fort and fest pages): deployment
 `jiit-toppers-nirev8ji1`, made in a separate session. No database change.

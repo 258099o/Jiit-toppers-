@@ -1,19 +1,20 @@
 # JIIT Toppers — Autonomous progress
 
-_Last updated: 2026-12-31, `main` at `690bfae`_
+_Last updated: 2026-12-31, with PR #125_
 
 ## State now
 
-- **Live:** `main` at `690bfae` with PRs up to 122, released 2026-12-31 with all 28 migrations applied.
+- **Live:** `main` at `416464d` with PRs up to 123, deployed 2026-12-31 with all 28 migrations applied.
 - **My JIIT has no bookmark.** Computers use the Connect add-on. Phones import a copied portal page or its PDF, or show what was connected on a computer with the same account.
 - **Why an add-on:** Google gives JIIT's sign-in only to JIIT's own address, so a website cannot read it. The developer of CampOS told the owner the same, and that he released an Android app for that reason.
-- **Nothing is waiting to be released.** Release details are in section 7 of `JIIT_TOPPERS_FINAL_ENGINEERING_REPORT.md`.
+- **Waiting to be released: PR #125.** Three saved items never followed a student to other devices: the vault branch, recently opened subjects and the hidden setup card. It has no migration. Release details are in section 7 of `JIIT_TOPPERS_FINAL_ENGINEERING_REPORT.md`.
 
 ## Needs the owner
 
 - Add `DATABASE_DIRECT_URL` to the repository's Actions secrets. No nightly backup has succeeded without it.
 - Connect both Drive accounts at `/admin/drive`.
 - Publish the Connect add-on (`docs/connect-add-on.md`) and try it with a real JIIT account. Until then students install it by hand in developer mode.
+- Sign in on two real devices, once with an emailed code, to confirm sync on the live site. It is tested only with a stand-in sign-in service.
 - Give one real copied page each of attendance, marks, datesheet and SGPA/CGPA, with name and enrollment number removed, to check import.
 - Put our Google client in Neon Auth: `docs/google-sign-in.md`.
 - Publish the first announcements, exams, events and clubs at `/admin`. Production has none.
