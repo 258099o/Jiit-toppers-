@@ -73,6 +73,9 @@ test('Portal client/server fixes match ktjiit payload & world uses castle mashaa
   const portalSrc = read('lib/server/portal.ts');
   assert.match(portalSrc, /syncClockSkew/);
   assert.match(portalSrc, /value:\s*\{\s*instituteid:\s*ctx\.instituteId\s*\}/);
+  assert.match(portalSrc, /portalEmptyFallback/);
+  assert.match(portalSrc, /PORTAL_PROXY_URL/);
+  assert.match(portalSrc, /isKnownNoDataReply/);
   const attendanceMetaBlock = portalSrc.slice(portalSrc.indexOf('export async function attendanceMeta'), portalSrc.indexOf('export async function attendance('));
   assert.doesNotMatch(attendanceMetaBlock, /PORTAL_REJECTED[\s\S]*SESSION_EXPIRED/);
   assert.match(attendanceMetaBlock, /PORTAL_REJECTED/);

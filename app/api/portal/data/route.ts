@@ -9,6 +9,7 @@ import {
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 /** Read-only portal data for the signed-in student's own token. Only these operations are relayed. */
 export async function POST(request: NextRequest) {
