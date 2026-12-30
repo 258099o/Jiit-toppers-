@@ -126,7 +126,10 @@ function fireworks(bursts: number, sparks: number): Draw {
       const turn = Math.floor(clock);
       const p = clock - turn;
       const seed = b * 91 + turn * 17;
-      const cx = w * (0.06 + hash(seed) * 0.88);
+      // Guarantee balanced bursts on both the left and right sides of the sky.
+      const cx = b % 2 === 0
+        ? w * (0.07 + hash(seed) * 0.31)
+        : w * (0.62 + hash(seed) * 0.31);
       const cy = h * (0.12 + hash(seed + 1) * 0.36);
       const glow = colours[Math.floor(hash(seed + 2) * colours.length)];
       if (p < 0.24) {
@@ -686,7 +689,7 @@ function layersFor(look: FestivalLook, low: boolean, area: number, frame: Frame)
   const some = (most: number) => Math.round(Math.min(1, Math.max(0.4, area / 1_300_000)) * most * (low ? 0.55 : 1));
   switch (look) {
     case 'snow': return [snow(some(165)), lightString(FESTIVE, frame)];
-    case 'newyear': return [fireworks(low ? 2 : 4, low ? 26 : 44), snow(some(125)), lightString(WARM, frame)];
+    case 'newyear': return [fireworks(low ? 4 : 6, low ? 26 : 44), snow(some(125))];
     case 'bonfire': return [bonfire(low, frame)];
     case 'kites': return [kites(low ? 5 : 10, KITE_COLOURS)];
     case 'tricolour': return [kites(low ? 4 : 7, KITE_TRICOLOUR), pennants(['#ff9933', '#ffffff', '#138808'], frame)];

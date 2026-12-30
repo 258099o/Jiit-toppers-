@@ -647,17 +647,21 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
       return pts;
     };
 
-    /** Bursts over the fort after dark, for Diwali and New Year. */
+    /** Bursts across left, center, and right sky above the fort after dark, for Diwali and New Year. */
     const fireworks = () => {
       // Animated blooming & shimmering firework bursts in 1 batched ShaderMaterial per burst group.
       const sprite = softParticleTexture();
       const bursts = [
-        { c: new THREE.Vector3(-34, 48, -32), r: 14, col: '#ffd54f', delay: 0.0, period: 3.4 },
+        // Left-side sky bursts (clearly visible on the left side of the Home viewport)
+        { c: new THREE.Vector3(-96, 52, -16), r: 16, col: '#ffd54f', delay: 0.2, period: 3.1 },
+        { c: new THREE.Vector3(-82, 60, -48), r: 17, col: '#ff5c93', delay: 1.4, period: 3.5 },
+        { c: new THREE.Vector3(-112, 46, 16), r: 14, col: '#5ef5a8', delay: 2.2, period: 3.3 },
+        // Center & right-side sky bursts above castle and village
+        { c: new THREE.Vector3(-34, 54, -36), r: 15, col: '#4cc9ff', delay: 0.0, period: 3.4 },
         { c: new THREE.Vector3(24, 56, -54), r: 16, col: '#ff4f8b', delay: 0.85, period: 3.8 },
-        { c: new THREE.Vector3(48, 44, -14), r: 12, col: '#5ef5a8', delay: 1.7, period: 3.2 },
-        { c: new THREE.Vector3(-58, 52, 2), r: 14, col: '#ff9e42', delay: 2.3, period: 3.6 },
-        { c: new THREE.Vector3(4, 64, -76), r: 18, col: '#d76bff', delay: 1.2, period: 4.1 },
-        { c: new THREE.Vector3(-18, 42, 46), r: 11, col: '#4cc9ff', delay: 2.8, period: 3.5 },
+        { c: new THREE.Vector3(48, 46, -14), r: 14, col: '#ff9e42', delay: 1.7, period: 3.2 },
+        { c: new THREE.Vector3(4, 64, -76), r: 18, col: '#d76bff', delay: 1.1, period: 4.0 },
+        { c: new THREE.Vector3(-58, 52, 2), r: 14, col: '#ffd54f', delay: 2.6, period: 3.6 },
       ];
       const ptsPerBurst = ctx.lowPower ? 90 : 180;
       const totalPts = bursts.length * ptsPerBurst;

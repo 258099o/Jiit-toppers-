@@ -234,6 +234,99 @@ function bonfires(kit: FestivalKit, spots: Array<[number, number, number, number
   });
 }
 
+/** Wall-mounted or bastion mashaal (flaming torches) on castle battlements, gatehouse & towers. */
+function mashaals(kit: FestivalKit, spots: Array<[number, number, number]>) {
+  const poleGeo = new THREE.CylinderGeometry(0.14, 0.11, 2.3, 7);
+  const poleMat = new THREE.MeshStandardMaterial({ color: '#3b2618', roughness: 0.9, metalness: 0.25 });
+  const bowlGeo = new THREE.CylinderGeometry(0.42, 0.18, 0.55, 8);
+  const bowlMat = new THREE.MeshStandardMaterial({ color: '#6b421f', roughness: 0.65, metalness: 0.45 });
+  const tmp = new THREE.Object3D();
+
+  const poles = new THREE.InstancedMesh(poleGeo, poleMat, spots.length);
+  const bowls = new THREE.InstancedMesh(bowlGeo, bowlMat, spots.length);
+  spots.forEach(([x, y, z], i) => {
+    tmp.position.set(x, y + 1.15, z);
+    tmp.rotation.set(0, 0, 0);
+    tmp.scale.setScalar(1);
+    tmp.updateMatrix();
+    poles.setMatrixAt(i, tmp.matrix);
+
+    tmp.position.set(x, y + 2.38, z);
+    tmp.updateMatrix();
+    bowls.setMatrixAt(i, tmp.matrix);
+  });
+  poles.instanceMatrix.needsUpdate = true;
+  bowls.instanceMatrix.needsUpdate = true;
+  kit.group.add(poles, bowls);
+
+  // Warm emissive halos at every mashaal cup so torches read crisply even from afar.
+  const cupTips = spots.map(([x, y, z]) => new THREE.Vector3(x, y + 2.85, z));
+  kit.group.add(kit.halos(cupTips, ['#ffcf56', '#ff8c2b', '#ffb347'], 3.2));
+
+  // Animated crackling flame cones & rising sparks above each mashaal.
+  const perTorch = kit.lowPower ? 18 : 34;
+  const total = spots.length * perTorch;
+  const base = new Float32Array(total * 3);
+  const meta = new Float32Array(total * 4);
+  const isSpark = new Float32Array(total);
+  let n = 0;
+  for (const [x, y, z] of spots) {
+    for (let i = 0; i < perTorch; i += 1) {
+      const a = kit.rand() * Math.PI * 2;
+      const r = Math.sqrt(kit.rand()) * 0.36;
+      base.set([x, y + 2.55, z], n * 3);
+      meta.set([Math.cos(a) * r, Math.sin(a) * r, 0.9 + kit.rand() * 0.85, kit.rand()], n * 4);
+      isSpark[n] = i >= perTorch * 0.72 && !kit.still ? 1 : 0;
+      n += 1;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(base, 3));
+  geo.setAttribute('aMeta', new THREE.BufferAttribute(meta, 4));
+  geo.setAttribute('aSpark', new THREE.BufferAttribute(isSpark, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 1.5 }, uDay: { value: 1 } },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: [
+      'attribute vec4 aMeta; attribute float aSpark;',
+      'uniform float uTime; varying vec4 vColor;',
+      'void main() {',
+      '  float p = fract(uTime * aMeta.z + aMeta.w);',
+      '  vec3 pos = position;',
+      '  float flutter = sin(uTime * 8.5 + aMeta.w * 42.0) * (0.14 + p * 0.25);',
+      '  pos.xz += aMeta.xy * mix(1.0 - p * 0.75, 1.5 + p * 2.2, aSpark) + vec2(flutter, -flutter * 0.6);',
+      '  pos.y += p * mix(2.2, 5.2, aSpark);',
+      '  vec3 core = vec3(1.0, 0.9, 0.52); vec3 flame = vec3(1.0, 0.48, 0.1); vec3 tail = vec3(0.82, 0.16, 0.04);',
+      '  vec3 c = p < 0.35 ? mix(core, flame, p / 0.35) : mix(flame, tail, (p - 0.35) / 0.65);',
+      '  vColor = vec4(c, smoothstep(0.0, 0.12, p) * (1.0 - p) * mix(0.95, 0.85, aSpark));',
+      '  vec4 mv = modelViewMatrix * vec4(pos, 1.0);',
+      '  float sz = mix(1.25 * (1.0 - p * 0.55), 0.28, aSpark);',
+      '  gl_PointSize = clamp(sz * 820.0 / max(8.0, -mv.z), 2.0, 68.0);',
+      '  gl_Position = projectionMatrix * mv;',
+      '}',
+    ].join('\n'),
+    fragmentShader: [
+      'uniform float uDay; varying vec4 vColor;',
+      'void main() {',
+      '  float d = length(gl_PointCoord * 2.0 - 1.0);',
+      '  float a = 1.0 - smoothstep(0.0, 1.0, d);',
+      '  gl_FragColor = vec4(vColor.rgb * mix(1.35, 0.95, uDay), a * vColor.a);',
+      '  #include <colorspace_fragment>',
+      '}',
+    ].join('\n'),
+  });
+  const flamePoints = new THREE.Points(geo, mat);
+  flamePoints.frustumCulled = false;
+  flamePoints.renderOrder = 4;
+  kit.group.add(flamePoints);
+  kit.onFrame((t, day) => {
+    mat.uniforms.uTime.value = t;
+    mat.uniforms.uDay.value = day;
+  });
+}
+
 const KITE_COLOURS = [['#e53957', '#ffd23f'], ['#1f8fe0', '#ffffff'], ['#ff8a1f', '#7a2fb8'], ['#16a374', '#ffe066'], ['#d63384', '#38c6d9']];
 /** Cloth colours only, with no chakra: these are kites, not the national flag. */
 const KITE_TRICOLOUR = [['#ff9933', '#ffffff', '#138808']];
@@ -372,37 +465,23 @@ export function buildFestivalScene(look: FestivalLook, kit: FestivalKit) {
       break;
     case 'newyear': {
       const nyPalette = ['#fff6d1', '#ffd166', '#ffb347', '#fffbe6', '#ff8fb1', '#7dd3fc'];
-      const warmStrand = ['#fff6d1', '#ffe08a', '#ffd166', '#ffb347'];
       snowCaps(kit);
-      // Castle: warm parapet wall string, gatehouse & keep festoon strands, tower rings, and courtyard point lights.
-      const towerRing = (tx: number, ty: number, tz: number, tr: number, count: number) =>
-        Array.from({ length: count }, (_, i) => {
-          const a = (i / count) * Math.PI * 2;
-          return new THREE.Vector3(tx + Math.cos(a) * tr, ty, tz + Math.sin(a) * tr);
-        });
-      const castleStrands = [
-        ...kit.wallPoints(kit.lowPower ? 1.8 : 1.1).map(p => new THREE.Vector3(p.x, p.y + 0.42, p.z)),
-        ...kit.stringPoints(new THREE.Vector3(-9.5, T + 11.5, 29.5), new THREE.Vector3(9.5, T + 11.5, 29.5), 0.9, 1.3),
-        ...kit.stringPoints(new THREE.Vector3(-4.8, T + 8.6, 28.8), new THREE.Vector3(4.8, T + 8.6, 28.8), 0.8, 0.9),
-        ...kit.stringPoints(new THREE.Vector3(-30, T + 11.0, 20.5), new THREE.Vector3(-6.5, T + 13.8, 26.5), 1.2, 1.6),
-        ...kit.stringPoints(new THREE.Vector3(6.5, T + 13.8, 26.5), new THREE.Vector3(34, T + 11.0, 18.5), 1.2, 1.6),
-        ...kit.stringPoints(new THREE.Vector3(-20, T + 15.2, -18), new THREE.Vector3(20, T + 15.2, -18), 1.4, 1.8),
-        ...towerRing(-6.5, T + 13.8, 26, 3.6, 12),
-        ...towerRing(6.5, T + 13.8, 26, 3.6, 12),
-        ...towerRing(-30, T + 11.0, 20, 3.4, 12),
-        ...towerRing(-42, T + 11.0, 4, 3.4, 12),
-        ...towerRing(34, T + 11.0, 18, 3.4, 12),
-        ...towerRing(44, T + 11.0, 0, 3.4, 12),
-        ...towerRing(4, T + 18.8, -2, 3.9, 12),
-        ...towerRing(24, T + 22.8, -16, 4.4, 12),
-        ...towerRing(0, T + 15.2, -30, 4.8, 14),
+      // Castle: flaming wall & tower mashaals (no string light garlands on the fort).
+      const castleMashaals: Array<[number, number, number]> = [
+        [-6.5, T + 13.8, 26], [6.5, T + 13.8, 26],
+        [-30, T + 11.0, 20], [-42, T + 11.0, 4], [-40, T + 11.0, -20], [-26, T + 11.0, -36],
+        [0, T + 15.2, -30], [24, T + 22.8, -16], [4, T + 18.8, -2],
+        [34, T + 11.0, 18], [44, T + 11.0, 0], [40, T + 11.0, -22],
+        ...kit.wallPoints(14).map((p): [number, number, number] => [p.x, p.y - 0.1, p.z]),
       ];
-      kit.group.add(kit.beads(castleStrands, warmStrand, 0.34));
-      kit.group.add(kit.halos(castleStrands, warmStrand, 4.8));
-      kit.light('#ffd166', 0, T + 5.5, 25);
-      kit.light('#ffb347', 0, T + 6.5, -6);
+      mashaals(kit, castleMashaals);
+      kit.light('#ff8c2b', -8, T + 12, 26);
+      kit.light('#ff9436', 8, T + 12, 26);
+      kit.light('#ff8426', -30, T + 11, 14);
+      kit.light('#ff8426', 32, T + 11, 12);
+      kit.light('#ff9436', 0, T + 16, -24);
 
-      // Village: fairy lights along outer roof eaves & roof ridges, glowing canopies across both squares, and warm street pools.
+      // Village: warm house roof eaves & square lanterns below.
       const townLights = [
         ...kit.villageLights(kit.lowPower ? 2 : 3),
         ...Array.from({ length: 6 }, (_, i) => {

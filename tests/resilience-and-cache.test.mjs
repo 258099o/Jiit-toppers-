@@ -68,3 +68,20 @@ test('Offline-resilient API routes and /today redirect + (site) error boundary e
   assert.match(read('app/(site)/today/page.tsx'), /redirect\(['"]\/dashboard['"]\)/);
   assert.match(read('app/(site)/error.tsx'), /reset/);
 });
+
+test('Portal client/server fixes match ktjiit payload & world uses castle mashaals + balanced fireworks', () => {
+  const portalSrc = read('lib/server/portal.ts');
+  assert.match(portalSrc, /syncClockSkew/);
+  assert.match(portalSrc, /value:\s*\{\s*instituteid:\s*ctx\.instituteId\s*\}/);
+  const attendanceMetaBlock = portalSrc.slice(portalSrc.indexOf('export async function attendanceMeta'), portalSrc.indexOf('export async function attendance('));
+  assert.doesNotMatch(attendanceMetaBlock, /PORTAL_REJECTED[\s\S]*SESSION_EXPIRED/);
+  assert.match(attendanceMetaBlock, /PORTAL_REJECTED/);
+
+  const festivalSrc = read('components/world/festival-scenes.ts');
+  assert.match(festivalSrc, /function mashaals\(/);
+  assert.doesNotMatch(festivalSrc, /castleStrands/);
+
+  const canvasSrc = read('components/world/festival-canvas.ts');
+  assert.doesNotMatch(canvasSrc, /case 'newyear':[^\n]*lightString/);
+  assert.match(canvasSrc, /b % 2 === 0/);
+});

@@ -20,15 +20,31 @@ export type PortalFailure = { ok: false; code: 'PORTAL_REJECTED' | 'SESSION_EXPI
 export type PortalResult<T> = { ok: true; data: T } | PortalFailure;
 
 const TIMEOUT_MS = 15_000;
+const PORTAL_ORIGIN = new URL(PORTAL_API).origin;
+const PORTAL_REFERER = `${PORTAL_ORIGIN}/studentportal/`;
+const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const portalBreaker = getCircuitBreaker('jiit-portal', { failureThreshold: 5, cooldownMs: 30_000 });
+let portalClockSkewMs = 0;
+
+function syncClockSkew(dateHeader: string | null) {
+  if (!dateHeader) return;
+  const parsed = Date.parse(dateHeader);
+  if (Number.isFinite(parsed)) portalClockSkewMs = parsed - Date.now();
+}
+
+const portalNow = () => new Date(Date.now() + portalClockSkewMs);
 
 type Body = { kind: 'raw'; value: string } | { kind: 'json'; value: unknown };
 
-async function call(path: string, options: { method?: 'GET' | 'POST'; body?: Body; token?: string } = {}): Promise<PortalResult<Record<string, unknown>>> {
-  if (!portalBreaker.canAttempt()) {
-    return { ok: false, code: 'PORTAL_UNAVAILABLE', message: 'JIIT WebKiosk is temporarily unavailable. Retrying automatically shortly.' };
-  }
-  const headers: Record<string, string> = { 'Content-Type': 'application/json', LocalName: await localName() };
+async function exchange(path: string, options: { method?: 'GET' | 'POST'; body?: Body; token?: string }): Promise<PortalResult<Record<string, unknown>> & { empty?: boolean }> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json, text/plain, */*',
+    Origin: PORTAL_ORIGIN,
+    Referer: PORTAL_REFERER,
+    'User-Agent': BROWSER_UA,
+    LocalName: await localName(portalNow()),
+  };
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
   let response: Response;
   try {
@@ -44,13 +60,13 @@ async function call(path: string, options: { method?: 'GET' | 'POST'; body?: Bod
     if (!(err instanceof CircuitOpenError)) portalBreaker.recordFailure();
     return { ok: false, code: 'PORTAL_UNREACHABLE', message: null };
   }
+  syncClockSkew(response.headers.get('date'));
   if (response.status === 401) {
     portalBreaker.recordSuccess();
     return { ok: false, code: 'SESSION_EXPIRED', message: null };
   }
   if (response.status === 513 || response.status >= 500) {
     portalBreaker.recordFailure();
-    // Keep the portal's own explanation when it sends one (never request data).
     let message: string | null = null;
     try { message = portalErrorMessage(await response.json()); } catch { /* not JSON */ }
     return { ok: false, code: 'PORTAL_UNAVAILABLE', message };
@@ -60,8 +76,8 @@ async function call(path: string, options: { method?: 'GET' | 'POST'; body?: Bod
   let json: Record<string, unknown>;
   try {
     const raw = await response.text();
-    // The portal answers "nothing here yet" with an empty 200.
-    if (response.ok && !raw.trim()) return { ok: true, data: {} };
+    // Around midnight or under load, JIIT answers with an empty 200 (carrying Date header for clock alignment).
+    if (response.ok && !raw.trim()) return { ok: true, data: {}, empty: true };
     json = JSON.parse(raw) as Record<string, unknown>;
   } catch {
     return { ok: false, code: 'PORTAL_BAD_RESPONSE', message: null };
@@ -71,6 +87,20 @@ async function call(path: string, options: { method?: 'GET' | 'POST'; body?: Bod
     return { ok: false, code: response.status === 403 ? 'SESSION_EXPIRED' : 'PORTAL_REJECTED', message: portalErrorMessage(json) };
   }
   return { ok: true, data: (json.response ?? {}) as Record<string, unknown> };
+}
+
+async function call(path: string, options: { method?: 'GET' | 'POST'; body?: Body; token?: string } = {}): Promise<PortalResult<Record<string, unknown>>> {
+  if (!portalBreaker.canAttempt()) {
+    return { ok: false, code: 'PORTAL_UNAVAILABLE', message: 'JIIT WebKiosk is temporarily unavailable. Retrying automatically shortly.' };
+  }
+  const first = await exchange(path, options);
+  // Mirror ktjiit's Transport: retry once after aligning clock skew / transient gateway drops.
+  const shouldRetry =
+    (first.ok && first.empty) ||
+    (!first.ok && (first.code === 'PORTAL_UNAVAILABLE' || first.code === 'PORTAL_UNREACHABLE'));
+  if (!shouldRetry) return first;
+  await new Promise(resolve => setTimeout(resolve, 250));
+  return exchange(path, options);
 }
 
 // Since JIIT moved to Google sign-in, the portal takes plain JSON bodies
@@ -106,15 +136,23 @@ export async function renewSession(ctx: PortalContext): Promise<PortalResult<{ r
 }
 
 export async function attendanceMeta(ctx: PortalContext) {
-  const result = await call('/StudentClassAttendance/getstudentInforegistrationforattendence', {
+  // Match ktjiit's exact primary payload ({ instituteid }), then fall back to clientid/membertype if needed.
+  let result = await call('/StudentClassAttendance/getstudentInforegistrationforattendence', {
     token: ctx.token,
-    body: { kind: 'json', value: { clientid: ctx.clientId, instituteid: ctx.instituteId, membertype: ctx.memberType } },
+    body: { kind: 'json', value: { instituteid: ctx.instituteId } },
   });
+  if ((!result.ok && result.code !== 'SESSION_EXPIRED') || (result.ok && Object.keys(result.data).length === 0)) {
+    const alt = await call('/StudentClassAttendance/getstudentInforegistrationforattendence', {
+      token: ctx.token,
+      body: { kind: 'json', value: { clientid: ctx.clientId, instituteid: ctx.instituteId, membertype: ctx.memberType } },
+    });
+    if (alt.ok && Object.keys(alt.data).length > 0) result = alt;
+    else if (!result.ok) result = alt;
+  }
   if (!result.ok) return result;
-  // JIIT answers an expired or invalid session with an empty 200 instead of a
-  // 401, which would look like "no data". Every enrolled student has at least
-  // one attendance registration, so an empty reply here means the session ended.
-  if (Object.keys(result.data).length === 0) return { ok: false as const, code: 'SESSION_EXPIRED' as const, message: null };
+  if (Object.keys(result.data).length === 0) {
+    return { ok: false as const, code: 'PORTAL_REJECTED' as const, message: 'No attendance registration was returned by the portal.' };
+  }
   return { ok: true as const, data: normalizeAttendanceMeta(result.data) };
 }
 
@@ -155,10 +193,16 @@ async function subjectClassCounts(ctx: PortalContext, semester: { id: string; co
 }
 
 export async function examSemesters(ctx: PortalContext) {
-  const result = await call('/studentcommonsontroller/getsemestercode-withstudentexamevents', {
+  let result = await call('/studentcommonsontroller/getsemestercode-withstudentexamevents', {
     token: ctx.token,
-    body: await sealed({ clientid: ctx.clientId, instituteid: ctx.instituteId, memberid: ctx.memberId }),
+    body: await sealed({ clientid: ctx.clientId, instituteid: ctx.instituteId }),
   });
+  if (!result.ok && result.code !== 'SESSION_EXPIRED') {
+    result = await call('/studentcommonsontroller/getsemestercode-withstudentexamevents', {
+      token: ctx.token,
+      body: await sealed({ clientid: ctx.clientId, instituteid: ctx.instituteId, memberid: ctx.memberId }),
+    });
+  }
   return result.ok ? { ok: true as const, data: normalizeExamSemesters(result.data) } : result;
 }
 
@@ -208,10 +252,16 @@ export async function semesterGrades(ctx: PortalContext) {
 
 /** Semesters the student registered for (used for subjects & faculty). */
 export async function registrations(ctx: PortalContext) {
-  const result = await call('/reqsubfaculty/getregistrationList', {
+  let result = await call('/reqsubfaculty/getregistrationList', {
     token: ctx.token,
-    body: await sealed({ instituteid: ctx.instituteId, studentid: ctx.memberId }),
+    body: await sealed({ instituteid: ctx.instituteId }),
   });
+  if (!result.ok && result.code !== 'SESSION_EXPIRED') {
+    result = await call('/reqsubfaculty/getregistrationList', {
+      token: ctx.token,
+      body: await sealed({ instituteid: ctx.instituteId, studentid: ctx.memberId }),
+    });
+  }
   return result.ok ? { ok: true as const, data: normalizeRegistrations(result.data) } : result;
 }
 
