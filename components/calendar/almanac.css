@@ -112,8 +112,8 @@
   .cal-shell .cal-hero.card { padding: 10px 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
   .cal-shell .cal-hero.card::before, .cal-shell .cal-hero.card::after, .cal-hero-head { display: none; }
   .cal-shell .cal-hero.card { padding: 0; }
-  .cal-shell .cal-kpis { display: flex; gap: 8px; margin-inline: -12px; padding: 2px 12px 6px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 12px; scrollbar-width: none; overscroll-behavior-x: contain; }
-  .cal-shell .cal-kpi { flex: 0 0 156px; scroll-snap-align: start; gap: 2px; padding: 9px 11px; }
+  .cal-shell .cal-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-inline: 0; padding: 0; overflow: visible; }
+  .cal-shell .cal-kpi { flex: initial; min-width: 0; gap: 2px; padding: 9px 11px; }
   .cal-shell .cal-kpi-sub { font-size: 0.75rem; }
 
   .cal-shell .cal-workspace.card { padding: 12px; gap: 10px; }

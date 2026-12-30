@@ -82,7 +82,33 @@ export function TodayBoard({ menus, signedIn = false, batch = null }: { menus: M
   const [picked, setPicked] = useState<number | null>(null);
   const day = picked ?? today;
 
-  if (!now || !clock) return <div className="tb tb-skeleton" aria-hidden="true" />;
+  if (!now || !clock) {
+    return (
+      <section className="tb" aria-hidden="true">
+        <div className="tb-head">
+          <div className="tb-head-copy stack stack-sm" style={{ flex: 1 }}>
+            <div className="skeleton" style={{ width: 170, height: 28, borderRadius: 999 }} />
+            <div className="skeleton" style={{ width: '58%', height: 32, borderRadius: 10 }} />
+          </div>
+          <div className="skeleton" style={{ width: 260, height: 40, borderRadius: 14 }} />
+        </div>
+        <div className="tb-card stack" style={{ padding: 20 }}>
+          <div className="skeleton" style={{ width: 210, height: 22 }} />
+          <div className="skeleton" style={{ width: '100%', height: 150, borderRadius: 18 }} />
+        </div>
+        <div className="tb-split tb-split-balanced">
+          <div className="tb-card stack" style={{ padding: 18 }}>
+            <div className="skeleton" style={{ width: 140, height: 20 }} />
+            <div className="skeleton" style={{ width: '100%', height: 110, borderRadius: 14 }} />
+          </div>
+          <div className="tb-card stack" style={{ padding: 18 }}>
+            <div className="skeleton" style={{ width: 160, height: 20 }} />
+            <div className="skeleton" style={{ width: '100%', height: 110, borderRadius: 14 }} />
+          </div>
+        </div>
+      </section>
+    );
+  }
   const dateLabel = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
   const title = `${DAY_FULL[day - 1]}’s schedule`;
 

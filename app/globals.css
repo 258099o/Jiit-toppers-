@@ -972,10 +972,17 @@ mark,
 .textarea { min-height: 110px; resize: vertical; line-height: 1.55; }
 .select {
   padding-right: 38px;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235b6483' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
 }
+.select::-ms-expand { display: none; }
 .input[type='file'] { padding: 8px; }
 .input[type='file']::file-selector-button {
   margin-right: 10px;
@@ -3755,6 +3762,10 @@ h4, .h5 { font-size: 1.02rem; font-weight: 650; }
   -webkit-backdrop-filter: blur(10px) saturate(1.1);
   box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.55);
 }
+.page-head:not(.page-head-region) .page-head-inner > .page-head-text {
+  width: 100%;
+  margin-inline-start: 0;
+}
 .page-head .eyebrow { color: var(--accent-text); }
 @media (max-width: 720px) {
   .page-head-text { margin-inline-start: 0; }
@@ -4299,7 +4310,7 @@ html:not([data-theme='dark'])[data-sky='night'] .page-head .eyebrow { text-shado
 
 /* Mobile footer and route loading: compact without removing navigation. */
 @media (max-width: 720px) {
-  .shell-main { padding-bottom: 24px; }
+  .shell-main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .site-footer { margin-top: 24px; padding: 22px 0 calc(76px + env(safe-area-inset-bottom)); }
   .site-footer .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
   .footer-about { gap: 6px; }

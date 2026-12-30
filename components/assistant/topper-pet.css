@@ -3,8 +3,8 @@
   --look-x: 0px;
   --look-y: 0px;
   position: fixed;
-  right: 18px;
-  bottom: 14px;
+  right: 16px;
+  bottom: 84px;
   z-index: 48;
   display: flex;
   flex-direction: column;
@@ -293,10 +293,10 @@
 @media (prefers-reduced-motion: reduce) { .topper-voice-orb { animation: none !important; } }
 
 @media (max-width: 720px) {
-  .topper-anchor { right: 10px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px); }
-  .topper-svg { width: 58px; height: 62px; }
+  .topper-anchor { right: 10px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 84px); }
+  .topper-svg { width: 54px; height: 58px; }
   .topper-bubble { bottom: 58px; right: 44px; }
-  .topper-chat { height: min(520px, calc(100vh - 210px)); }
+  .topper-chat { height: min(500px, calc(100vh - 220px)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

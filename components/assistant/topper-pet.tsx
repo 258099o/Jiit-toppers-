@@ -580,7 +580,7 @@ export function TopperPet({
         prompt,
         history: past,
         section: currentSection,
-        customEndpoint: "/api/assistant/rag",
+        customEndpoint: endpoint ?? "/api/assistant",
         voice,
         myData: myDataFor(prompt),
       });

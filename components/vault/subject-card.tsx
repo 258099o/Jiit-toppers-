@@ -66,7 +66,7 @@ export function SubjectCard({
       <div className="sandook-chest-overlay">
         {/* Top lid bay strictly inside the two yellow straps */}
         <div className="sandook-chest-lid-meta">
-          {subject.code && <span className="sandook-code-pill">{subject.code}</span>}
+          <span className="sandook-code-pill">{subject.code ?? 'JIIT CORE'}</span>
           <span className="sandook-count-pill">{fileCountLabel}</span>
           {semLabel && <span className="sandook-kind-pill">{semLabel}</span>}
         </div>

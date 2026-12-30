@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Bell, LayoutDashboard, LifeBuoy, LogIn, LogOut, Menu as MenuIcon, Search, Settings, Shield, ShieldCheck, UserRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ShellViewer } from '@/lib/auth/viewer';
 import { dashboardNav, navGroups, type NavItem } from '@/lib/site/nav';
 import { Menu } from '@/components/ui/interactive';
@@ -19,6 +19,44 @@ import { HeaderGetApp } from './app-install';
 // (hovering or focusing Search) instead of with every page.
 const loadPalette = () => import('./command-palette').then(mod => mod.CommandPalette);
 const CommandPalette = dynamic(loadPalette);
+
+function BrandCrest() {
+  const uid = useId().replace(/:/g, '');
+  return (
+    <svg viewBox="0 0 100 112" width={34} height={38} fill="none">
+      <defs>
+        <linearGradient id={`${uid}-field`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#b33244" />
+          <stop offset="100%" stopColor="#5a111b" />
+        </linearGradient>
+        <linearGradient id={`${uid}-rim`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#f7d76a" />
+          <stop offset="100%" stopColor="#c99512" />
+        </linearGradient>
+        <linearGradient id={`${uid}-beam`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fef08a" stopOpacity="0" />
+          <stop offset="45%" stopColor="#fff7c2" stopOpacity="1" />
+          <stop offset="55%" stopColor="#fde047" stopOpacity="1" />
+          <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d="M4 3 H96 V50 C96 78 74 96 50 109 C26 96 4 78 4 50 Z" fill={`url(#${uid}-rim)`} />
+      <path d="M12 11 H88 V50 C88 72 71 87 50 98 C29 87 12 72 12 50 Z" fill={`url(#${uid}-field)`} />
+      <path d="M17 16 H83 V50 C83 69 68 82 50 92 C32 82 17 69 17 50 Z" stroke="#f4c84a" strokeOpacity="0.45" strokeWidth="1.5" />
+      <path d="M24 32 H46 V60 C46 69 40 72 34 72 C28 72 23 68 22 62 L30 60 C31 63 32 64 34 64 C36 64 37 63 37 60 V40 H24 Z" fill="#f7d76a" />
+      <path d="M52 32 H78 V40 H69.5 V72 H60.5 V40 H52 Z" fill="#f7d76a" />
+      <path
+        className="jt-rim-trace"
+        pathLength="100"
+        d="M4.5 3.5 H95.5 V50 C95.5 77.5 74 95.5 50 108.5 C26 95.5 4.5 77.5 4.5 50 Z"
+        stroke={`url(#${uid}-beam)`}
+        strokeWidth="4.2"
+        strokeLinecap="round"
+        strokeDasharray="24 76"
+      />
+    </svg>
+  );
+}
 
 function isActive(pathname: string, href: string) {
   if (href === '/') return pathname === '/';
@@ -157,38 +195,7 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
         <div className="container site-header-inner">
           <Link href="/" className="brand" aria-label="JIIT Toppers home">
             <span className="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 100 112" width={34} height={38} fill="none">
-                <defs>
-                  <linearGradient id="jtNavField" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#b33244" />
-                    <stop offset="100%" stopColor="#5a111b" />
-                  </linearGradient>
-                  <linearGradient id="jtNavRim" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#f7d76a" />
-                    <stop offset="100%" stopColor="#c99512" />
-                  </linearGradient>
-                  <linearGradient id="jtLiveBeam" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#fef08a" stopOpacity="0" />
-                    <stop offset="45%" stopColor="#fff7c2" stopOpacity="1" />
-                    <stop offset="55%" stopColor="#fde047" stopOpacity="1" />
-                    <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <path d="M4 3 H96 V50 C96 78 74 96 50 109 C26 96 4 78 4 50 Z" fill="url(#jtNavRim)" />
-                <path d="M12 11 H88 V50 C88 72 71 87 50 98 C29 87 12 72 12 50 Z" fill="url(#jtNavField)" />
-                <path d="M17 16 H83 V50 C83 69 68 82 50 92 C32 82 17 69 17 50 Z" stroke="#f4c84a" strokeOpacity="0.45" strokeWidth="1.5" />
-                <path d="M24 32 H46 V60 C46 69 40 72 34 72 C28 72 23 68 22 62 L30 60 C31 63 32 64 34 64 C36 64 37 63 37 60 V40 H24 Z" fill="#f7d76a" />
-                <path d="M52 32 H78 V40 H69.5 V72 H60.5 V40 H52 Z" fill="#f7d76a" />
-                <path
-                  className="jt-rim-trace"
-                  pathLength="100"
-                  d="M4.5 3.5 H95.5 V50 C95.5 77.5 74 95.5 50 108.5 C26 95.5 4.5 77.5 4.5 50 Z"
-                  stroke="url(#jtLiveBeam)"
-                  strokeWidth="4.2"
-                  strokeLinecap="round"
-                  strokeDasharray="24 76"
-                />
-              </svg>
+              <BrandCrest />
             </span>
             <span className="brand-name">JIIT Toppers<small>Student workspace</small></span>
           </Link>
@@ -263,7 +270,7 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
               transition={{ type: 'spring', stiffness: 360, damping: 38 }}
             >
               <div className="drawer-head">
-                <span className="brand"><span className="brand-mark" aria-hidden="true">JT</span> JIIT Toppers</span>
+                <span className="brand"><span className="brand-mark" aria-hidden="true"><BrandCrest /></span> JIIT Toppers</span>
                 <button type="button" className="icon-btn" onClick={() => setDrawerOpen(false)} aria-label="Close navigation menu" autoFocus>
                   <X size={18} />
                 </button>

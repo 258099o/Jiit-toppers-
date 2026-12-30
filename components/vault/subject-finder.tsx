@@ -167,7 +167,7 @@ export function SubjectFinder({ subjects, popular, initialSemester, mySemester =
             {ready && shown.length > 1 && (
               <label className="field field-inline">
                 <span className="tiny muted">Sort</span>
-                <select className="input input-sm" aria-label="Sort subjects" value={sortBy} onChange={e => setSortBy(e.target.value as SortMode)}>
+                <select className="select select-sm" aria-label="Sort subjects" value={sortBy} onChange={e => setSortBy(e.target.value as SortMode)}>
                   <option value="default">Arranged (Theory + Lab)</option>
                   <option value="files">Most Files</option>
                 </select>
