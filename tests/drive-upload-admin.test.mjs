@@ -184,3 +184,25 @@ test('live Google Drive upload, verification and admin decision', {
     assert.equal(await drive.verifyDriveUpload(storageKey, BigInt(bytes.length), mime), false);
   }
 });
+
+test('a lost PUT response never deletes a verified or uncertain Drive upload', async () => {
+  for (const [result, cleanup, accepted] of [
+    [{ ok: true, data: { verified: true } }, false, true],
+    [{ ok: false, status: 503 }, false, false],
+    [{ ok: false, status: 409, error: 'UPLOAD_NOT_VERIFIED' }, true, false],
+  ]) {
+    const calls = [];
+    const { transferToDrive } = load('lib/client/drive-transfer.ts', {
+      globals: { fetch: async () => { throw new TypeError('Failed to fetch'); } },
+      './request': { request: async (url, options) => {
+        calls.push([options.method, url]);
+        return options.method === 'DELETE' ? { ok: true } : result;
+      } },
+    });
+    const problem = await transferToDrive(new Blob(['%PDF-']), { id: 'r1', url: 'https://www.googleapis.com/upload/test', mime });
+    assert.equal(problem === null, accepted);
+    const expected = [['POST', '/api/resources/upload/r1']];
+    if (cleanup) expected.push(['DELETE', '/api/resources/r1']);
+    assert.deepEqual(calls, expected);
+  }
+});
