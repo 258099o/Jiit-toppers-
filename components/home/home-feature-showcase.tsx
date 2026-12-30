@@ -61,7 +61,7 @@ const HOLD_MS = 6000;
 const wrapIndex = (index: number) => ((index % COUNT) + COUNT) % COUNT;
 const shortestDeltaRad = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-const STILL = '(prefers-reduced-motion: reduce)';
+const STILL = '(prefers-reduced-motion: reduce), (max-width: 720px)';
 const watchStill = (changed: () => void) => {
   const query = window.matchMedia(STILL);
   query.addEventListener('change', changed);

@@ -1,3 +1,4 @@
+import { ContributorBadges } from '@/components/vault/contributor-badges';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, GraduationCap, Settings, UserRound } from 'lucide-react';
@@ -28,6 +29,7 @@ export default async function AccountPage() {
             <Avatar name={user.name ?? viewer.email} size="lg" />
             <div className="stack stack-sm" style={{ minWidth: 0 }}>
               <strong className="row" style={{ gap: 8, minWidth: 0 }}><span className="truncate">{user.name ?? 'Add your name'}</span>{isCollegeEmail(viewer.email, parseDomains(process.env.NEXT_PUBLIC_COLLEGE_EMAIL_DOMAINS)) && <VerifiedBadge />}</strong>
+            <ContributorBadges id={user.id} />
               <span className="small muted truncate">{viewer.email} · private</span>
               <span className="tiny muted">{ROLE_INFO[user.role].label} · member since {formatDate(user.createdAt, { month: 'long', year: 'numeric' })}</span>
             </div>

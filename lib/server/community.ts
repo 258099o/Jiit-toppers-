@@ -6,7 +6,7 @@ import { DISCUSSION_CATEGORIES } from '@/lib/validation/platform.mjs';
 import { isCollegeEmail, parseDomains } from '@/lib/auth/college-email.mjs';
 
 export const PAGE_SIZE = 15;
-export type CommunitySort = 'active' | 'new' | 'unanswered';
+export type CommunitySort = 'active' | 'new' | 'unanswered' | 'unreplied';
 
 // The email is read only to work out the "JIIT verified" flag and is never returned.
 const authorSelect = { id: true, name: true, role: true, email: true } as const;
@@ -29,6 +29,7 @@ export async function listDiscussions(options: { category?: DiscussionCategory; 
     ...(options.includeHidden ? {} : { isHidden: false }),
     ...(options.category ? { category: options.category } : {}),
     ...(options.tag ? { tags: { has: options.tag } } : {}),
+    ...(options.sort === 'unreplied' ? { replies: { none: { isHidden: false } } } : {}),
     ...(options.sort === 'unanswered' ? { acceptedReplyId: null, category: options.category ?? 'QUESTION' } : {}),
     ...(options.q ? { OR: [{ title: { contains: options.q, mode: 'insensitive' } }, { body: { contains: options.q, mode: 'insensitive' } }] } : {}),
   };

@@ -82,7 +82,7 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
         ]}
         panels={merge({
           library: signedIn ? <LibraryExplorer initialQuery={query} mySemester={profileSem} /> : gate('/vault'),
-          semesters: <div className="stack stack-lg"><SubjectFinder subjects={subjects} popular={popular.filter(entry => subjects.some(subject => subject.slug === entry.slug))} initialSemester={semester} mySemester={profileSem} myBranch={branch?.code ?? null} />{signedIn && <TopSharers />}</div>,
+          semesters: <div className="stack stack-lg"><SubjectFinder subjects={subjects} popular={popular.filter(entry => subjects.some(subject => subject.slug === entry.slug))} initialSemester={semester} mySemester={profileSem} myBranch={branch?.code ?? null} />{viewer.user && <TopSharers userId={viewer.user.id} />}</div>,
           browse: <div className="legacy-ui"><ResourceLibrary initialQuery={query} /></div>,
           submit: signedIn ? <ShareForm subjects={SUBJECT_OPTIONS} initialSubject={typeof subject === 'string' ? subject.slice(0, 120) : ''} initialCategory={type === 'PYQ' ? 'PYQ' : 'NOTE'} initialSemester={semester ?? 1} /> : gate('/vault?tab=submit'),
           pyqs: signedIn ? <LibraryExplorer kind="PYQ" mySemester={profileSem} initialView={view === 'saved' || view === 'recent' ? view : 'all'} /> : <EmptyState icon={FileSearch} title="Past papers have their own page" description="Find previous-year papers by subject, semester, year and exam. No sign-in needed."><Link className="btn btn-brand" href="/papers">See past papers</Link></EmptyState>,

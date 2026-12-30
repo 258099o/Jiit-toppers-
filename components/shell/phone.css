@@ -41,3 +41,37 @@
 @keyframes tabs-more { from { --more: 26px; } 90%, to { --more: 0px; } }
 @keyframes note-up { from { opacity: 0; transform: translateY(16px); } }
 @media (max-width: 720px) and (prefers-reduced-motion: reduce) { .shell section.festival-greeting { animation: none; } }
+
+/* Keep the assistant available as a stationary button on narrow screens. */
+@media (max-width: 720px) {
+  .shell .topper-stage .topper-button > *,
+  .shell .topper-stage .topper-bubble,
+  .shell .festival-greeting,
+  .shell .home-launch .stage-owl,
+  .shell .home-launch .stage-get-app { display: none; }
+  .shell .topper-stage .topper-button {
+    width: 46px; height: 46px; border-radius: 50%; background: var(--surface);
+    color: inherit; border: 1px solid var(--border-strong); animation: none;
+  }
+  .shell .topper-stage .topper-button::after { content: 'Ask'; font: 600 14px/1 system-ui; }
+  .shell .topper-stage .topper-button[aria-expanded=true]::after { content: '×'; font-size: 22px; }
+  .shell .home-launch { min-height: 0; width: 100%; padding-block: 12px 20px; }
+  .shell .home-launch .launch-stage { padding: 16px; gap: 12px; }
+  .shell .home-launch .stage-title { font-size: clamp(1.35rem, 6vw, 1.8rem); }
+  .shell .home-launch .stage-lead { font-size: .9rem; }
+  .shell .home-launch .dock-label { display: block; font-size: .8rem; text-align: center; }
+  .shell .home-launch .dock-app { min-width: 0; align-content: start; }
+  .shell .home-launch .dock { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .shell .home-launch .stage-copy, .shell .home-launch .ask-bar,
+  .shell .home-launch .slide-open, .shell .home-launch .slide-open-label,
+  .shell .home-launch .slide-open-knob, .shell .home-launch .dock-app,
+  .shell .site-header .jt-rim-trace, .shell .page-head { animation: none; }
+  .shell .community-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .shell .community-search .search { min-width: 0 !important; }
+  .shell .community-sorts { max-width: 100%; overflow-x: auto; white-space: nowrap; }
+}
+.portal-phone { display: none; }
+@media (max-width: 720px) {
+  .portal-desktop { display: none; }
+  .portal-phone { display: inline; white-space: normal; overflow-wrap: anywhere; }
+}
