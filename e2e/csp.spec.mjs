@@ -37,6 +37,10 @@ test('every page runs under the enforced policy', async ({ page }) => {
     const scripts = policy.match(/script-src ([^;]*)/)?.[1] ?? '';
     expect(response.headers()['content-security-policy-report-only'], path).toBeUndefined();
     expect(response.headers()['x-powered-by'], path).toBeUndefined();
+    // The streamed placements redirect can otherwise cancel the next page.goto.
+    if (path === '/placements') {
+      await page.waitForURL(url => url.pathname === '/campus' && url.searchParams.get('tab') === 'placements');
+    }
     const landed = new URL(page.url()).pathname;
     if (rendersPerRequest(landed)) {
       expect(scripts, landed).not.toContain('unsafe-inline');
