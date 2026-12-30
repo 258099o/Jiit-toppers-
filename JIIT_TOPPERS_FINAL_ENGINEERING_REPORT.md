@@ -1,6 +1,6 @@
 # JIIT Toppers — Final Engineering Report
 
-_Last updated 2026-12-29 • live since 10:34 IST: `main` with PR #115_
+_Last updated 2026-12-31 • live: `main` at `690bfae`, with PRs up to #122_
 
 Status keys: **[Completed]** code written · **[Tested]** ran and passed here ·
 **[Deployed]** live in production · **[Awaiting]** needs an owner authorization ·
@@ -16,7 +16,7 @@ production runs on the in-memory cache (confirmed live: `/api/health` →
 `"cache":"memory"`, and `POST /api/hackathons` → 503). It is now backed by
 Postgres, so these features work without Redis.
 
-Everything up to PR [#115](https://github.com/Jiit-toppers/web/pull/115) is merged
+Everything up to PR [#122](https://github.com/Jiit-toppers/web/pull/122) is merged
 and live. What is left needs the owner's own accounts (section 8).
 
 ### Added on 2026-12-28 and 2026-12-29
@@ -33,15 +33,27 @@ and live. What is left needs the owner's own accounts (section 8).
 | Study Vault: subjects as leather books, compact picker and file rows, a place in the phone's bottom bar | #113 | [Completed] [Tested] [Deployed] |
 | Class batch on the profile, and a timetable classmates in the same campus, semester and batch can share and reuse (`BatchTimetable`, migration `20261229000200_class_batch`) | #113 | [Completed] [Tested] [Deployed] |
 | Attendance shield in gold and navy; its refresh button now fetches from JIIT instead of replaying an animation | #113 | [Completed] [Deployed]; the refresh needs a real JIIT session to test |
-| File reader in the vault: next and previous, done, save and download without closing | branch `feat/vault-reader` | [Completed] [Tested]; not deployed |
-| Past papers narrowed to T1, T2, T3, mid-term or end semester | same branch | [Completed] [Tested]; not deployed |
-| Damaged addresses such as `/vault/subject/%E0%A4` answer 404 instead of crashing (seen in the live log) | same branch | [Completed] [Tested]; not deployed |
-| Dashboard shows the day and subjects at once and no longer jumps while loading | same branch | [Completed] [Tested]; not deployed |
-| Row-level security that holds for private records (`jt_student`, migration `20261229000300_student_rows`) | same branch | [Completed] [Tested], also rehearsed on a Neon test branch; not deployed |
-| Notices about one subject, shown on its page and sent only to students who take it (migration `20261229000400_subject_notices`) | same branch | [Completed] [Tested]; not deployed |
-| Breadcrumb trail on subject pages, also given to search engines | same branch | [Completed] [Tested]; not deployed |
-| Admin "Site health" screen: services, P50/P95/P99, failures, slow queries, cache hits, and a log of what the team did | same branch | [Completed] [Tested]; not deployed |
-| Every guarded API route is timed (5 of 85 routes were before); queries over 500 ms are logged without their values | same branch | [Completed] [Tested]; not deployed |
+| File reader in the vault: next and previous, done, save and download without closing | [#117](https://github.com/Jiit-toppers/web/pull/117) | [Completed] [Tested] [Deployed] |
+| Past papers narrowed to T1, T2, T3, mid-term or end semester | #117 | [Completed] [Tested] [Deployed] |
+| Damaged addresses such as `/vault/subject/%E0%A4` answer 404 instead of crashing (seen in the live log) | #117 | [Completed] [Tested] [Deployed] |
+| Dashboard shows the day and subjects at once and no longer jumps while loading | #117 | [Completed] [Tested] [Deployed] |
+| Row-level security that holds for private records (`jt_student`, migration `20261229000300_student_rows`) | #117 | [Completed] [Tested], also rehearsed on a Neon test branch [Deployed] |
+| Notices about one subject, shown on its page and sent only to students who take it (migration `20261229000400_subject_notices`) | #117 | [Completed] [Tested] [Deployed] |
+| Breadcrumb trail on subject pages, also given to search engines | #117 | [Completed] [Tested] [Deployed] |
+| Admin "Site health" screen: services, P50/P95/P99, failures, slow queries, cache hits, and a log of what the team did | #117 | [Completed] [Tested] [Deployed] |
+| Every guarded API route is timed (5 of 85 routes were before); queries over 500 ms are logged without their values | #117 | [Completed] [Tested] [Deployed] |
+
+### Released on 2026-12-31
+
+| Work | PR | Status |
+|------|----|--------|
+| My JIIT connects with no bookmark at all: one recommended way per device, and import of a copied portal page or its PDF, read in the browser | [#117](https://github.com/Jiit-toppers/web/pull/117) | [Completed] [Tested] [Deployed]; the add-on with a real JIIT sign-in, and import of a real portal page, are [Awaiting] |
+| Private records also check what they link to, and a limited role is ready for the site's own login (`20261229000500` to `20261229000700`) | #117 | [Completed] [Tested] [Deployed]; the site still signs in as the owner |
+| The content security policy is enforced, and public `/api/health` gives status only | #117 | [Completed] [Tested] [Deployed] |
+| `app/globals.css` went from 290 KB to 145 KB, and nine routes have their own loading outline | #117 | [Completed] [Deployed] |
+| Fort: normal maps, wall shade, finer ground, moving water, a grade that varies | #117 | [Completed] [Deployed]; not measured again on a phone after release |
+| Past papers page, attendance view, subject overview | #117 | [Completed] [Tested] [Deployed] |
+| Simpler phone navigation, contributor ranks, community replies | [#122](https://github.com/Jiit-toppers/web/pull/122) | [Completed] [Tested] [Deployed] |
 
 ## 2. Bugs fixed  [Completed] [Tested]
 
@@ -90,7 +102,7 @@ Built on base `81aebf0`:
   connected; later portal sign-ins reconnect by themselves. **[Completed]
   [Tested]** against a stand-in for JIIT's portal; **[Awaiting]** a try with a real
   JIIT account and a store listing, which needs the owner's developer account.
-  The bookmark stays for browsers without the add-on.
+  Browsers without the add-on import a copied portal page or its PDF instead (PR #117).
 - **Signing out now forgets the JIIT portal session too.** Before, the next person
   on a shared computer could open the last student's live My JIIT. **[Completed]
   [Tested]**
@@ -103,8 +115,8 @@ Built on base `81aebf0`:
 - Rate limits count each account, not everyone on the same Wi-Fi (PR #111). **[Deployed]**
 - **One student's private records are closed to every other student by the database itself**, in
   13 tables. An earlier version of this report said this needed a new login from the owner. It does
-  not: the site switches to a restricted role inside each transaction. **[Completed] [Tested]**; live
-  after the next release. Accounts, community, vault and admin tables still rely on the checks in the
+  not: the site switches to a restricted role inside each transaction. **[Completed] [Tested] [Deployed]**
+  Accounts, community, vault and admin tables still rely on the checks in the
   code (`docs/security-posture.md`).
 - The public health address no longer lists speed for each route, only totals.
 
@@ -112,7 +124,7 @@ Built on base `81aebf0`:
 
 Results are recorded per pull request by the CI workflow (types, lint, unit tests,
 build, then browser journeys on desktop and phone against a throwaway database).
-CI passed on `main` at `0e90637`.
+CI passed on `main` at `690bfae`.
 
 E2E journeys: admin Drive connect/classify/correct/re-sync/delete+restore,
 forged-callback refusal, encrypted-token check, unselected-folder isolation;
@@ -125,6 +137,21 @@ send; attendance planner; 31-route no-side-scroll / no-console-error sweep.
 
 Merging does not deploy: the Vercel project is not connected to Git. The steps are
 under "Releasing" in `docs/operations.md`.
+
+Release of 2026-12-31 (PRs #116 to #122): deployment `jiit-toppers-jthxtbx7f` of
+`main` at `690bfae`, whose CI (checks and browser journeys) passed.
+
+- Backup: Neon branch `backup-before-student-rows-2026-12-31`; its row counts in five
+  tables matched production.
+- The five migrations ran on a copy of production first. There, a student saw only their
+  own rows, could not change another student's, and saw none with no student set.
+- Checked live in Microsoft Edge at desktop and phone size: 12 pages answer 200, none
+  scrolls sideways, and import reads a made-up attendance page without sending it anywhere.
+- The only browser error was on `/sign-in`: the network used for the check refuses
+  `*.neon.tech`. The page says so and offers the email code (`docs/google-sign-in.md`).
+- Not checked live: pages after signing in, and a real JIIT account.
+- To go back: `vercel rollback` returns to `jiit-toppers-mca0x7i4z`, which worked with
+  these migrations applied (`/api/health` checked before the release).
 
 Release of 2026-12-29, 10:34 IST (PR #115, faster fort and fest pages): deployment
 `jiit-toppers-nirev8ji1`, made in a separate session. No database change.
