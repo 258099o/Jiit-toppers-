@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
+import { createContext, useContext, useRef, useState, type ReactNode, type FormEvent } from 'react';
 import { CheckCircle2, EyeOff, Eye, Flag, Pencil, Trash2 } from 'lucide-react';
 import { DiscussionForm } from '@/components/community/discussion-form';
 import type { CATEGORY_LABEL } from '@/lib/site/community';
@@ -156,23 +156,50 @@ export function ReplyActions({ reply, discussionId, isAuthor, isModerator, canAc
   );
 }
 
+const ReplyDraft = createContext<{
+  body: string;
+  change: (value: string) => void;
+  field: React.RefObject<HTMLTextAreaElement | null>;
+} | null>(null);
+
+export function ReplyDraftProvider({ children }: { children: ReactNode }) {
+  const [body, change] = useState('');
+  const field = useRef<HTMLTextAreaElement>(null);
+  return <ReplyDraft.Provider value={{ body, change, field }}>{children}</ReplyDraft.Provider>;
+}
+
+export function QuoteReply({ author, excerpt }: { author: string; excerpt: string }) {
+  const draft = useContext(ReplyDraft);
+  if (!draft) return null;
+  const quote = '> ' + author + ' — ' + excerpt.replace(/\s+/g, ' ').trim() + '\n\n';
+  const full = draft.body.length + quote.length > 6000;
+  return <button type="button" className="btn btn-ghost" disabled={full}
+    title={full ? 'Shorten your draft to add a quote' : 'Quote this reply'}
+    onClick={() => {
+      if (draft.field.current?.disabled) return;
+      draft.change(quote + draft.body);
+      draft.field.current?.focus();
+    }}>Quote reply</button>;
+}
+
 export function ReplyComposer({ discussionId }: { discussionId: string }) {
   const router = useRouter();
   const toast = useToast();
-  const [body, setBody] = useState('');
+  const { body, change: setBody, field } = useContext(ReplyDraft)!;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const sending = useRef(false);
   // The same key for the same text, so a retry after a lost answer never posts twice.
-  const key = useRef<string | null>(null);
+  const key = useRef<{ text: string; id: string } | null>(null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (sending.current) return;
+    if (key.current?.text !== body) key.current = { text: body, id: crypto.randomUUID() };
     sending.current = true;
     setSaving(true);
     setError('');
-    const result = await request(`/api/community/discussions/${discussionId}/replies`, { method: 'POST', body: { body }, idempotencyKey: key.current ?? (key.current = crypto.randomUUID()) });
+    const result = await request(`/api/community/discussions/${discussionId}/replies`, { method: 'POST', body: { body }, idempotencyKey: key.current.id });
     sending.current = false;
     setSaving(false);
     if (!result.ok) { setError(messageFor(result)); return; }
@@ -186,7 +213,7 @@ export function ReplyComposer({ discussionId }: { discussionId: string }) {
     <form className="card stack" onSubmit={submit} noValidate>
       <label className="field">
         <span>Your reply</span>
-        <textarea className="input" rows={5} maxLength={6000} value={body} aria-invalid={Boolean(error) || undefined} onChange={e => { key.current = null; setError(''); setBody(e.target.value); }} placeholder="Be specific and kind. Share sources where you can." />
+        <textarea ref={field} disabled={saving} className="input" rows={5} maxLength={6000} value={body} aria-invalid={Boolean(error) || undefined} onChange={e => { key.current = null; setError(''); setBody(e.target.value); }} placeholder="Be specific and kind. Share sources where you can." />
         {error && <span className="field-error" role="alert">{error}</span>}
       </label>
       <Button variant="brand" type="submit" loading={saving} disabled={body.trim().length < 2} style={{ justifySelf: 'start' }}>Post reply</Button>

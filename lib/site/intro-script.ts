@@ -16,7 +16,7 @@ export const introInitScript =
   `(function(){var d=document.documentElement;try{` +
   `var p=localStorage.getItem('${PERFORMANCE_KEY}');var n=navigator,c=n.connection||{};` +
   `var weak=(n.deviceMemory&&n.deviceMemory<=4)||(n.hardwareConcurrency&&n.hardwareConcurrency<=4)||c.saveData||(/^(slow-2g|2g)$/.test(c.effectiveType||''));` +
-  `if(p==='"lite"'||(p!=='"full"'&&weak))d.classList.add('lite');` +
+  `if(p==='"lite"'||(p!=='"full"'&&(weak||matchMedia('(max-width: 720px)').matches)))d.classList.add('lite');` +
   `if(localStorage.getItem('jt-calm'))d.classList.add('calm');if(localStorage.getItem('jt-reading'))d.classList.add('reading');` +
   `var s=sessionStorage;if(s.getItem('jt-intro')||d.classList.contains('lite')||matchMedia('(prefers-reduced-motion: reduce)').matches)d.classList.add('intro-done');` +
   // Hold the starting screen on black until its pictures are ready; on a slow line, go straight to the page.
