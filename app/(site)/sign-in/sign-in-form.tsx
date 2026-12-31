@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { GraduationCap, KeyRound, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/interactive';
 import { useEarlyTyping } from '@/components/ui/use-early-typing';
+import { answered } from '@/lib/auth/answered.mjs';
 import { isCollegeEmail } from '@/lib/auth/college-email.mjs';
 import { neonAuthClient } from '@/lib/auth/neon-client';
 import { wrongHostMessage } from '@/components/shell/canonical-host-guard';
@@ -69,7 +70,7 @@ export function SignInForm({ next, domains, collegeOnly }: { next: string; domai
     try {
       // Neon Auth emails a 6-digit code; the account is created on first sign-in.
       // The request goes through our own /api/auth relay, so it works on every network.
-      const { error } = await neonAuthClient().emailOtp.sendVerificationOtp({ email: cleanEmail, type: 'sign-in' });
+      const { error } = await answered(neonAuthClient().emailOtp.sendVerificationOtp({ email: cleanEmail, type: 'sign-in' }));
       if (error?.status === 403 && wrongHostMessage()) setMessage(wrongHostMessage()!);
       else if (error) setMessage(error.status === 429 ? 'Sign-in emails are busy right now. Use Continue with Google above, which needs no email, or try again in a few minutes.' : 'We could not send a sign-in email. Use Continue with Google above, or try again later.');
       else {
@@ -91,8 +92,8 @@ export function SignInForm({ next, domains, collegeOnly }: { next: string; domai
     setBusy(true);
     setMessage('');
     try {
-      const { error } = await neonAuthClient().signIn.emailOtp({ email: cleanEmail, otp: token });
-      if (error) { setMessage('That code is wrong or has expired. Request a new email if needed.'); return; }
+      const { error } = await answered(neonAuthClient().signIn.emailOtp({ email: cleanEmail, otp: token }));
+      if (error) { setMessage(error.status === 429 ? 'Too many tries with a code. Wait 15 minutes, or use Continue with Google above.' : 'That code is wrong or has expired. Request a new email if needed.'); return; }
       try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* storage blocked */ }
       router.replace(next);
       router.refresh();

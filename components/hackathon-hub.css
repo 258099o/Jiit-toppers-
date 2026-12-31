@@ -388,7 +388,7 @@
   padding: 1px 7px;
   border-radius: 999px;
   font-family: var(--font-sans);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   background: var(--surface-3);
   color: var(--ink);
@@ -569,7 +569,7 @@
 .jt-hack-badge {
   border-radius: 6px;
   padding: 3px 9px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   border: 1px solid transparent;
 }
@@ -687,7 +687,7 @@
   background: var(--warm-soft);
   border: 1px solid var(--brass-2);
   color: var(--ink);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
@@ -756,7 +756,7 @@
   background: var(--surface-2);
   border: 1px solid var(--stone-line);
   color: var(--ink);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 

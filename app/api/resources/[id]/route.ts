@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma';
 import { verifyDriveUpload, deleteDriveUpload } from '@/lib/drive-upload';
 import { guard } from '@/lib/http/api';
 
+import { audit } from '@/lib/server/notify';
 import { clearVaultIndex } from '@/lib/server/vault-index';
 
 export const runtime = 'nodejs';
@@ -48,6 +49,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         data: { resolvedAt: new Date(), reviewedById: appUser.user.id },
       });
       if (report.count === 0) return json({ error: 'REPORT_NOT_FOUND' }, 404);
+      await audit(appUser.user.id, 'RESOURCE_REPORT_RESOLVED', 'Resource', id, { reportId: parsed.data.reportId });
       return json({ resolved: true });
     }
 
@@ -55,6 +57,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       if (!parsed.data.title) return json({ error: 'TITLE_REQUIRED' }, 400);
       const updated = await prisma.resource.update({ where: { id }, data: { title: parsed.data.title } });
       clearVaultIndex();
+      await audit(appUser.user.id, 'RESOURCE_RENAMED', 'Resource', id);
       return json({ resource: { id: updated.id, title: updated.title } });
     }
 
@@ -87,6 +90,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       select: { id: true, status: true, title: true, rejectionNote: true },
     });
     clearVaultIndex();
+    await audit(appUser.user.id, `RESOURCE_${status}`, 'Resource', id);
     return json({ resource });
   } catch {
     return json({ error: 'RESOURCE_UPDATE_FAILED' }, 503);
@@ -108,6 +112,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
     if (resource.storageKey && resource.status === ResourceStatus.PENDING) await deleteDriveUpload(resource.storageKey);
     await prisma.resource.delete({ where: { id } });
     clearVaultIndex();
+    if (resource.uploaderId !== appUser.user.id) await audit(appUser.user.id, 'RESOURCE_DELETED', 'Resource', id);
     return json({ deleted: true });
   } catch {
     return json({ error: 'RESOURCE_DELETE_FAILED' }, 503);

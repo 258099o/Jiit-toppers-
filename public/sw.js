@@ -24,10 +24,45 @@ self.addEventListener('message', event => {
 
 const isStatic = url => (url.pathname.startsWith('/_next/static/') && !url.pathname.includes('turbopack-worker')) || url.pathname.startsWith('/pwa/') || /^\/(icon|apple-icon)/.test(url.pathname);
 
+/* Text or a PDF shared to the installed app is kept on this device only, until
+ * My JIIT opens and takes it (lib/client/shared-import.ts). It is not sent to the server.
+ */
+const SHARE = '/portal/share';
+const SHARE_CACHE = 'jt-share';
+const SHARE_MAX_PDF = 5 * 1024 * 1024;
+const SHARE_MAX_TEXT = 200000;
+
+async function takeShare(request) {
+  const open = result => Response.redirect(`/portal?shared=${result}`, 303);
+  try {
+    const form = await request.formData();
+    const file = form.get('file');
+    const text = form.get('text');
+    let kept;
+    if (file && typeof file !== 'string' && file.size) {
+      if (file.size > SHARE_MAX_PDF) return open('large');
+      const start = await file.slice(0, 1024).text();
+      if (file.type !== 'application/pdf' || !start.includes('%PDF-')) return open('type');
+      kept = new Response(file, { headers: { 'Content-Type': 'application/pdf' } });
+    } else if (typeof text === 'string' && text.trim()) {
+      if (text.length > SHARE_MAX_TEXT) return open('large');
+      kept = new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    } else return open('empty');
+    await (await caches.open(SHARE_CACHE)).put(SHARE, kept);
+    return open('ready');
+  } catch {
+    return open('failed');
+  }
+}
+
 self.addEventListener('fetch', event => {
   const { request } = event;
-  if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  if (request.method === 'POST' && url.origin === self.location.origin && url.pathname === SHARE) {
+    event.respondWith(takeShare(request));
+    return;
+  }
+  if (request.method !== 'GET') return;
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/downloads/') || url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') || url.searchParams.has('_rsc') || request.headers.get('RSC')) return;
 

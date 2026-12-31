@@ -2,11 +2,12 @@
 
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { activeFestival, istYmd } from '@/lib/calendar/festivals.mjs';
 import { lowPowerDevice, rememberSlow } from '@/lib/world/device';
 import { JIIT_NOIDA, moonPosition, phaseFor, solarAzimuth, solarElevation, type Weather } from '@/lib/world/sky.mjs';
 import { stationFor } from '@/lib/world/stations';
+import { usePhoneViewport } from '@/lib/world/use-phone-viewport';
 import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs, useActiveFestival } from '@/lib/world/world-prefs';
 import { startFort, type Fort } from './fort-host';
 import type { SkyState } from './fort-world';
@@ -45,12 +46,6 @@ function markSky(sky: SkyState) {
   if ((document.documentElement.dataset.festival ?? '') !== festival) document.documentElement.dataset.festival = festival;
 }
 
-const subscribePhone = (callback: () => void) => {
-  const mq = window.matchMedia('(max-width: 720px)');
-  mq.addEventListener('change', callback);
-  return () => mq.removeEventListener('change', callback);
-};
-
 /**
  * The 3D fort behind every page. three.js and the scene code are fetched
  * only after the page is interactive and idle, so they never delay the first
@@ -60,13 +55,13 @@ const subscribePhone = (callback: () => void) => {
  */
 export function WorldBackground() {
   const pathname = usePathname() ?? '/';
+  const isPhone = usePhoneViewport();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const worldRef = useRef<Fort | null>(null);
   const stationRef = useRef(stationFor(pathname));
   const [ready, setReady] = useState(false);
   /** The 3D fort is moving, so it shows the festival itself. */
   const [moving, setMoving] = useState(false);
-  const isPhone = useSyncExternalStore(subscribePhone, () => window.matchMedia('(max-width: 720px)').matches, () => false);
   const festival = useActiveFestival();
   const station = stationFor(pathname);
   const worldReady = ready && !isPhone;

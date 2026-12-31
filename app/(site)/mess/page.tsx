@@ -1,3 +1,4 @@
+import './mess.css';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { pageMetadata } from '@/lib/site/seo';

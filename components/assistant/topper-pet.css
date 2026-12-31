@@ -29,6 +29,9 @@
   border-radius: 50%;
   -webkit-tap-highlight-color: transparent;
 }
+/* On the page-not-found card Topper is a picture, not a button. */
+.gate-owl { --look-x: 0px; --look-y: 0px; cursor: default; }
+.gate-owl .topper-svg { width: 116px; height: 124px; }
 .topper-button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .topper-svg { display: block; overflow: visible; filter: drop-shadow(0 6px 10px rgba(84, 62, 24, 0.18)); }
 .topper-button[data-facing='right'] .topper-svg { transform: scaleX(-1); }
@@ -171,7 +174,7 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto auto;
   width: min(440px, calc(100vw - 28px));
-  height: min(640px, calc(100vh - 130px));
+  height: min(640px, calc(100svh - 130px));
   border-radius: 22px;
   border: 1px solid var(--border-strong);
   background: var(--surface);
@@ -192,7 +195,7 @@
 }
 [data-theme='dark'] .topper-chat-head { background: var(--surface-2); }
 .topper-chat-head strong { display: block; font-family: var(--font-head); font-size: 1.05rem; color: var(--ink); }
-.topper-status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.74rem; color: var(--muted); }
+.topper-status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--muted); }
 .topper-status i { width: 7px; height: 7px; border-radius: 50%; background: var(--honey-500); }
 .topper-status i[data-on] { background: var(--success); }
 .topper-head-actions { display: flex; gap: 2px; }
@@ -296,7 +299,7 @@
   .topper-anchor { right: 10px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 84px); }
   .topper-svg { width: 54px; height: 58px; }
   .topper-bubble { bottom: 58px; right: 44px; }
-  .topper-chat { height: min(500px, calc(100vh - 220px)); }
+  .topper-chat { height: min(520px, calc(100svh - 210px)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -315,5 +318,5 @@
 
 .topper-rate { display: flex; align-items: center; gap: 4px; margin-top: 4px; opacity: 0.75; }
 .topper-rate:hover, .topper-rate:focus-within { opacity: 1; }
-.topper-rate small { font-size: 0.72rem; }
+.topper-rate small { font-size: 0.75rem; }
 .topper-stage.is-home { display: none; }

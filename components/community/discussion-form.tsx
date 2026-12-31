@@ -21,6 +21,7 @@ export function DiscussionForm({ initial, startTags = [], onDone }: { initial?: 
   const [category, setCategory] = useState<Category>(initial?.category ?? 'QUESTION');
   const [tags, setTags] = useState((initial?.tags ?? startTags).join(', '));
   const [saving, setSaving] = useState(false);
+  const sending = useRef(false);
   const createIdempotencyKey = useRef<string | null>(null);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -29,6 +30,8 @@ export function DiscussionForm({ initial, startTags = [], onDone }: { initial?: 
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (sending.current) return;
+    sending.current = true;
     setSaving(true);
     setError('');
     setFieldErrors({});
@@ -40,10 +43,13 @@ export function DiscussionForm({ initial, startTags = [], onDone }: { initial?: 
           body: payload,
           idempotencyKey: createIdempotencyKey.current ?? (createIdempotencyKey.current = crypto.randomUUID()),
         });
+    sending.current = false;
     setSaving(false);
     if (!result.ok) {
-      setError(messageFor(result));
-      setFieldErrors(fieldErrorsFor(result));
+      const fields = fieldErrorsFor(result);
+      setFieldErrors(fields);
+      // Said once: beside the field when it is about one, below the form when it is not.
+      if (!Object.keys(fields).some(name => name === 'title' || name === 'body' || name === 'tags')) setError(messageFor(result));
       return;
     }
     if (initial) {

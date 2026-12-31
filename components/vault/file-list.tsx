@@ -1,16 +1,18 @@
 'use client';
 
+import '@/app/(site)/vault/vault.css';
 import Link from 'next/link';
-import { Bookmark, BookmarkCheck, CircleCheck, Circle, Download, ExternalLink, FileText, ThumbsUp } from 'lucide-react';
+import { Bookmark, BookmarkCheck, CircleCheck, Circle, Download, FileText, ThumbsUp } from 'lucide-react';
 import { useState } from 'react';
-import { Dialog } from '@/components/ui/dialog';
+import { useConfirm } from '@/components/ui/confirm';
 import { useToast } from '@/components/ui/toast';
 import { messageFor, request } from '@/lib/client/request';
-import { toDrivePreviewUrl } from '@/lib/drive-preview.mjs';
 import { branchByCode } from '@/lib/study/branches.mjs';
+import { shareMessage } from '@/lib/resources/share-form.mjs';
 import { EXAM_LABEL, VAULT_KIND_LABEL } from '@/lib/vault/classify.mjs';
 import type { VaultItem } from '@/lib/vault/query.mjs';
-import { countOpen, fileSize, previewSource, useDoneFiles, useRecentFiles, useSavedFiles } from './use-vault';
+import { FileReader } from './file-reader';
+import { countOpen, fileSize, nameAndType, readable, sharedResourceId, useDoneFiles, useRecentFiles, useSavedFiles } from './use-vault';
 
 /** One line describing a file. Only says what is known. */
 function describe(item: VaultItem, hideSubject: boolean) {
@@ -26,29 +28,23 @@ function describe(item: VaultItem, hideSubject: boolean) {
   ].filter(Boolean).join(', ');
 }
 
-/** "Module 1.pdf" reads better as "Module 1", with PDF among its details. */
-function nameAndType(title: string): [name: string, type: string | null] {
-  const match = /^(.+?)\.(pdf|docx?|pptx?|xlsx?|zip|txt|jpe?g|png)$/i.exec(title.trim());
-  return match ? [match[1], match[2].toUpperCase()] : [title, null];
-}
-
 /** Files with open, save, download and helpful actions. Used by the library and the subject pages. */
-export function VaultFileList({ items, voted, canVote = true, hideSubject = false, label }: { items: VaultItem[]; voted: string[]; /** Off for visitors, whose vote could not be counted once. */ canVote?: boolean; hideSubject?: boolean; label: string }) {
+export function VaultFileList({ items, voted, canVote = true, hideSubject = false, label, queue = items }: { /** Files the reader steps through; this list unless the page shows several. */ queue?: VaultItem[]; items: VaultItem[]; voted: string[]; /** Off for visitors, whose vote could not be counted once. */ canVote?: boolean; hideSubject?: boolean; label: string }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const { isSaved, toggle } = useSavedFiles();
   const { remember } = useRecentFiles();
   const { doneIn, toggle: toggleDone } = useDoneFiles();
-  const [preview, setPreview] = useState<{ item: VaultItem; src: string } | null>(null);
+  const [reading, setReading] = useState<VaultItem | null>(null);
   const [votes, setVotes] = useState<Record<string, { helpful: number; voted: boolean }>>({});
 
   const used = (item: VaultItem) => { remember(item.id); countOpen(item.subjectSlug); };
   const open = (event: React.MouseEvent, item: VaultItem) => {
     used(item);
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
-    const src = previewSource(item, toDrivePreviewUrl(item.href));
-    if (!src) return;
+    if (!readable(item)) return;
     event.preventDefault();
-    setPreview({ item, src });
+    setReading(item);
   };
 
   const vote = async (item: VaultItem) => {
@@ -58,6 +54,21 @@ export function VaultFileList({ items, voted, canVote = true, hideSubject = fals
     const result = await request<{ helpful: number; voted: boolean }>('/api/vault/votes', { method: 'PUT', body: { id: item.id, helpful: next } });
     setVotes(prev => ({ ...prev, [item.id]: result.ok ? { helpful: result.data.helpful, voted: result.data.voted } : now }));
     if (!result.ok) toast.error('Your vote was not saved', messageFor(result));
+  };
+
+  const report = async (item: VaultItem) => {
+    // The reader closes first: two dialogs at once would fight over the keyboard.
+    setReading(null);
+    const answer = await confirm({
+      title: 'Report this file?',
+      description: `${item.title}. A moderator will check it. The person who shared it is not told who reported it.`,
+      confirmLabel: 'Send report',
+      requireReason: { label: 'What is wrong with it?', placeholder: 'Wrong subject, unreadable, not allowed to be shared…', maxLength: 300 },
+    });
+    if (!answer.confirmed) return;
+    const result = await request(`/api/resources/${encodeURIComponent(sharedResourceId(item))}/report`, { method: 'POST', body: { reason: answer.reason } });
+    if (result.ok) toast.success('Thanks, a moderator will check this file.');
+    else toast.error('Your report was not sent', shareMessage(result.error) ?? messageFor(result));
   };
 
   return (
@@ -99,20 +110,13 @@ export function VaultFileList({ items, voted, canVote = true, hideSubject = fals
           );
         })}
       </ul>
-      <Dialog
-        open={preview !== null}
-        onClose={() => setPreview(null)}
-        title={preview?.item.title ?? 'Preview'}
-        size="xl"
-        footer={preview && (
-          <>
-            {preview.item.download && <a className="btn btn-secondary" href={preview.item.download} target="_blank" rel="noopener noreferrer"><Download size={16} aria-hidden="true" /> Download</a>}
-            <a className="btn btn-brand" href={preview.item.href} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" /> Open in new tab</a>
-          </>
-        )}
-      >
-        {preview && <iframe className="vault-preview" src={preview.src} title={preview.item.title} loading="lazy" allow="fullscreen" />}
-      </Dialog>
+      <FileReader
+        reading={reading}
+        queue={queue}
+        onMove={item => { used(item); setReading(item); }}
+        onClose={() => setReading(null)}
+        onReport={canVote ? item => void report(item) : undefined}
+      />
     </>
   );
 }

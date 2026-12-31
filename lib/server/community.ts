@@ -1,12 +1,12 @@
 import 'server-only';
 
-import type { DiscussionCategory, Prisma } from '@prisma/client';
+import { Prisma, type DiscussionCategory } from '@prisma/client';
 import { isDatabaseConfigured, prisma } from '@/lib/prisma';
 import { DISCUSSION_CATEGORIES } from '@/lib/validation/platform.mjs';
 import { isCollegeEmail, parseDomains } from '@/lib/auth/college-email.mjs';
 
 export const PAGE_SIZE = 15;
-export type CommunitySort = 'active' | 'new' | 'unanswered';
+export type CommunitySort = 'active' | 'new' | 'unanswered' | 'unreplied' | 'trending';
 
 // The email is read only to work out the "JIIT verified" flag and is never returned.
 const authorSelect = { id: true, name: true, role: true, email: true } as const;
@@ -25,20 +25,42 @@ export function parseCategory(value: string | undefined): DiscussionCategory | u
 
 export async function listDiscussions(options: { category?: DiscussionCategory; q?: string; tag?: string; sort: CommunitySort; page: number; includeHidden: boolean }) {
   if (!isDatabaseConfigured()) return null;
+  const since = new Date(Date.now() - 7 * 86_400_000);
   const where: Prisma.DiscussionWhereInput = {
+    ...(options.sort === 'trending' ? { createdAt: { gte: since } } : {}),
     ...(options.includeHidden ? {} : { isHidden: false }),
     ...(options.category ? { category: options.category } : {}),
     ...(options.tag ? { tags: { has: options.tag } } : {}),
+    ...(options.sort === 'unreplied' ? { replies: { none: { isHidden: false } } } : {}),
     ...(options.sort === 'unanswered' ? { acceptedReplyId: null, category: options.category ?? 'QUESTION' } : {}),
     ...(options.q ? { OR: [{ title: { contains: options.q, mode: 'insensitive' } }, { body: { contains: options.q, mode: 'insensitive' } }] } : {}),
   };
   try {
+    // Rank the complete matching seven-day feed in SQL before paginating.
+    // Visible replies and net votes both contribute; hidden replies never do.
+    let ranked: string[] | undefined;
+    if (options.sort === 'trending') {
+      const filters = [
+        Prisma.sql`d."createdAt" >= ${since}`,
+        ...(options.includeHidden ? [] : [Prisma.sql`NOT d."isHidden"`]),
+        ...(options.category ? [Prisma.sql`d.category::text = ${options.category}`] : []),
+        ...(options.tag ? [Prisma.sql`${options.tag} = ANY(d.tags)`] : []),
+        ...(options.q ? [Prisma.sql`(d.title ILIKE ${'%' + options.q + '%'} OR d.body ILIKE ${'%' + options.q + '%'})`] : []),
+      ];
+      const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+        SELECT d.id FROM "Discussion" d WHERE ${Prisma.join(filters, ' AND ')}
+        ORDER BY (COALESCE((SELECT SUM(v.value) FROM "DiscussionVote" v WHERE v."discussionId" = d.id), 0)
+          + (SELECT COUNT(*) FROM "DiscussionReply" r WHERE r."discussionId" = d.id AND NOT r."isHidden")) DESC,
+          d."createdAt" DESC, d.id
+        LIMIT ${PAGE_SIZE} OFFSET ${(options.page - 1) * PAGE_SIZE}`);
+      ranked = rows.map(row => row.id);
+    }
     const [total, items] = await Promise.all([
       prisma.discussion.count({ where }),
       prisma.discussion.findMany({
-        where,
+        where: ranked ? { ...where, id: { in: ranked } } : where,
         orderBy: options.sort === 'new' ? { createdAt: 'desc' } : { lastActivityAt: 'desc' },
-        skip: (options.page - 1) * PAGE_SIZE,
+        skip: ranked ? 0 : (options.page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         select: {
           id: true, title: true, body: true, category: true, tags: true, isHidden: true, acceptedReplyId: true, createdAt: true, lastActivityAt: true,
@@ -47,6 +69,7 @@ export async function listDiscussions(options: { category?: DiscussionCategory; 
         },
       }),
     ]);
+    if (ranked) items.sort((a, b) => ranked.indexOf(a.id) - ranked.indexOf(b.id));
     return { total, items: items.map(item => ({ ...item, author: publicAuthor(item.author) })), pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
   } catch {
     return null;
@@ -77,7 +100,7 @@ export async function getDiscussion(id: string, viewer: { id: string; moderator:
         replies: {
           orderBy: { createdAt: 'asc' },
           take: 300,
-          select: { id: true, body: true, isHidden: true, hiddenReason: true, createdAt: true, updatedAt: true, author: { select: authorSelect } },
+          select: { id: true, parentId: true, body: true, isHidden: true, hiddenReason: true, createdAt: true, updatedAt: true, author: { select: authorSelect } },
         },
       },
     });

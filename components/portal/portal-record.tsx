@@ -3,12 +3,12 @@
 import { CalendarCheck, ClipboardList, GraduationCap } from 'lucide-react';
 import { formatDate } from '@/components/ui/display';
 import { useJiitRecord } from '@/lib/client/jiit-record';
+import { SavedFrom } from './portal-attendance';
 
-const when = (iso: string) => formatDate(iso, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const todayIso = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
 /**
- * The datesheet, marks and results from the last portal sync. Shown whether or
+ * The datesheet, marks and results from the last portal sync or import. Shown whether or
  * not JIIT's session is still open, so the page is never empty once synced.
  */
 export function PortalRecord() {
@@ -34,7 +34,7 @@ export function PortalRecord() {
         <section className="card stack" aria-labelledby="record-exams">
           <div className="row record-head">
             <h2 id="record-exams" className="h4"><CalendarCheck size={18} aria-hidden="true" /> Datesheet</h2>
-            <span className="tiny muted">Synced {when(exams.savedAt)}</span>
+            <SavedFrom {...exams} />
           </div>
           {upcoming.length ? (
             <ol className="portal-datesheet">
@@ -50,7 +50,7 @@ export function PortalRecord() {
                 </li>
               ))}
             </ol>
-          ) : <p className="small muted">No upcoming exams on the portal for {exams.semesterCode}.</p>}
+          ) : <p className="small muted">No upcoming exams in this datesheet for {exams.semesterCode}.</p>}
         </section>
       )}
 
@@ -58,7 +58,7 @@ export function PortalRecord() {
         <section className="card stack" aria-labelledby="record-marks">
           <div className="row record-head">
             <h2 id="record-marks" className="h4"><ClipboardList size={18} aria-hidden="true" /> Marks · {marks.semesterCode}</h2>
-            <span className="tiny muted">Synced {when(marks.savedAt)}</span>
+            <SavedFrom {...marks} />
           </div>
           {subjects.size ? (
             <div className="table-wrap">
@@ -85,7 +85,7 @@ export function PortalRecord() {
         <section className="card stack" aria-labelledby="record-results">
           <div className="row record-head">
             <h2 id="record-results" className="h4"><GraduationCap size={18} aria-hidden="true" /> Results</h2>
-            <span className="tiny muted">Synced {when(results.savedAt)}</span>
+            <SavedFrom {...results} />
           </div>
           {latest ? (
             <>

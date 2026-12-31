@@ -1,6 +1,6 @@
 'use client';
 
-import { useNow, useTimetable } from '@/components/timetable/use-timetable';
+import { useComingClasses, useNow } from '@/components/timetable/use-timetable';
 import { nowAndNext } from '@/lib/timetable/timetable.mjs';
 import { entriesOn, upcomingEntries } from '@/lib/calendar/jiit-calendar.mjs';
 import { clock12, dayTimeline, istClock } from '@/lib/home/agenda.mjs';
@@ -15,8 +15,8 @@ const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slic
  * from the timetable and the JIIT calendar. Null until the clock is known.
  */
 export function useTodayLine(): { headline: string; sub: string | null } | null {
-  const [slots] = useTimetable();
   const now = useNow();
+  const slots = useComingClasses(now);
   if (!now) return null;
   const { ymd, iso, minute } = istClock(now.getTime());
   const off = entriesOn(ymd).find(e => e.kind === 'holiday' || e.kind === 'break');

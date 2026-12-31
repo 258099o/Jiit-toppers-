@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { prisma } from '@/lib/prisma';
+import { asStudent, studentDb } from '@/lib/db/as-student';
 import { createWithinUserQuota } from '@/lib/academic/create-within-user-quota.mjs';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { guard } from '@/lib/http/api';
@@ -19,9 +19,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { termId } = await params;
 
   try {
-    const term = await prisma.academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
+    const term = await studentDb(auth.user.id).academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
-    const snapshots = await prisma.attendanceSnapshot.findMany({
+    const snapshots = await studentDb(auth.user.id).attendanceSnapshot.findMany({
       where: { userId: auth.user.id, termId },
       orderBy: { observedAt: 'desc' },
       include: { subject: { select: { id: true, code: true, name: true, credits: true } } },
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!parsed.success) return jsonNoStore({ error: 'INVALID_ATTENDANCE' }, 400);
 
   try {
-    const result = await prisma.$transaction(async tx => {
+    const result = await asStudent(auth.user.id, async tx => {
       const term = await tx.academicTerm.findFirst({
         where: { id: termId, userId: auth.user.id },
         select: { id: true },
@@ -123,13 +123,13 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (!parsed.success) return jsonNoStore({ error: 'INVALID_ATTENDANCE' }, 400);
 
   try {
-    const term = await prisma.academicTerm.findFirst({
+    const term = await studentDb(auth.user.id).academicTerm.findFirst({
       where: { id: termId, userId: auth.user.id },
       select: { id: true },
     });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
 
-    const result = await prisma.attendanceSnapshot.deleteMany({
+    const result = await studentDb(auth.user.id).attendanceSnapshot.deleteMany({
       where: { id: parsed.data.snapshotId, userId: auth.user.id, termId },
     });
     if (!result.count) return jsonNoStore({ error: 'SNAPSHOT_NOT_FOUND' }, 404);

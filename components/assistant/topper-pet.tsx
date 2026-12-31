@@ -72,8 +72,7 @@ type Prefs = { hidden: boolean; still: boolean };
 
 const PREFS_KEY = "jiit-toppers:pet:v1";
 const ROAM_PX = 220;
-const WALK_SPEED = 46; // px per second
-const SLEEP_AFTER_MS = 60_000;
+const WALK_SPEED = 46;
 
 const PROMPTS: Record<string, string[]> = {
   portal: [

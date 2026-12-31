@@ -1,3 +1,44 @@
+/* Batch switch and headline figures. */
+/* Tactile 3D Porcelain Controls in Light Theme (Screenshot 3 depth & prism rim) */
+.place-batch-wrap { display: inline-flex; }
+.place-batch-select {
+  min-height: 38px; padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 0.84rem;
+  border: 1px solid rgba(166, 122, 38, 0.45);
+  background-color: #fffdf7;
+  background-image: none;
+  color: var(--ink);
+  backdrop-filter: blur(16px) saturate(1.45);
+  -webkit-backdrop-filter: blur(16px) saturate(1.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 4px 10px -4px rgba(62, 42, 8, 0.16);
+  cursor: pointer;
+}
+[data-theme='dark'] .place-batch-select {
+  background-color: rgba(15, 25, 48, 0.72);
+  background-image: none;
+  border-color: rgba(214, 173, 82, 0.36);
+  color: var(--ink);
+}
+
+/* Brass corner mounts. They sit in the corners only, so they never run through text. */
+.place-chart-card { position: relative; }
+
+/* Figures stay solid, so numbers read clearly over the scene. */
+.place-kpi { --tint: var(--brass-1); }
+.place-kpi.place-kpi-blue, .place-kpi.cal-kpi-blue { --tint: #3f62b0; }
+.place-kpi.place-kpi-crimson, .place-kpi.cal-kpi-crimson { --tint: #b0303f; }
+.place-kpi.place-kpi-green, .place-kpi.cal-kpi-green { --tint: #2f8a63; }
+html body .place-kpi { background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 12%, var(--surface)), color-mix(in srgb, var(--tint) 5%, var(--surface))); border: 1px solid var(--glass3d-border); border-top: 3px solid var(--tint); border-radius: 14px; }
+.place-kpi-label { font-size: 0.8rem; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--ink-2); }
+.place-kpi-val { font-size: 1.4rem; }
+
+/* Pages outside the fort (not found, error, offline): one leaf in the middle. */
+@media (max-width: 720px) {
+  .place-chart-card::before { inset: 2px; border-width: 12px; }
+}
+
+/* The last lines of the page stay clear of the bottom bar. */
+body .place-kpi-label { font-size: 0.8rem; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--ink-2); }
+
 .place-shell { display: grid; gap: 16px; }
 
 .place-toolbar {
@@ -52,7 +93,7 @@
 [data-theme='dark'] .place-kpi-blue { background: color-mix(in srgb, #38bdf8 16%, rgba(16, 25, 48, 0.56)); }
 [data-theme='dark'] .place-kpi-crimson { background: color-mix(in srgb, #f87171 16%, rgba(16, 25, 48, 0.56)); }
 [data-theme='dark'] .place-kpi-green { background: color-mix(in srgb, #4ade80 16%, rgba(16, 25, 48, 0.56)); }
-.place-kpi-label { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.place-kpi-label { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .place-kpi-val { font-family: var(--font-head); font-size: 1.24rem; line-height: 1.2; color: var(--ink); font-variant-numeric: tabular-nums; }
 .place-kpi-sep { color: var(--muted); font-weight: 500; }
 
@@ -83,7 +124,7 @@
   text-align: center; pointer-events: none; padding: 26px;
 }
 .place-donut-num { font-family: var(--font-head); font-size: 1.4rem; line-height: 1.05; color: var(--ink); }
-.place-donut-val { font-size: 0.74rem; font-weight: 700; color: var(--muted); }
+.place-donut-val { font-size: 0.75rem; font-weight: 700; color: var(--muted); }
 
 .place-donut-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .place-legend-btn {
@@ -103,6 +144,7 @@
 }
 .place-legend-swatch { width: 12px; height: 12px; border-radius: 4px; flex-shrink: 0; }
 .place-legend-text { display: grid; gap: 1px; font-size: 0.82rem; min-width: 0; }
+.place-legend-text small { font-size: 0.75rem; }
 .place-legend-text strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .place-legend-pct { font-family: var(--font-head); font-weight: 800; font-size: 0.86rem; color: var(--ink); }
 
@@ -186,6 +228,6 @@
 @media (max-width: 600px) {
   .place-donut-wrap { grid-template-columns: 1fr; }
   .place-vbars { gap: 4px; }
-  .place-vbar-val { font-size: 0.7rem; letter-spacing: -0.02em; }
+  .place-vbar-val { font-size: 0.75rem; letter-spacing: -0.02em; }
   .place-slider { height: 36px; }
 }

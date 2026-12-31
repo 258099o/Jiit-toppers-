@@ -1,3 +1,4 @@
+import './sign-in.css';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertTriangle, RotateCw, Settings2, ShieldCheck } from 'lucide-react';
@@ -7,6 +8,7 @@ import { parseDomains } from '@/lib/auth/college-email.mjs';
 import { safeRelativePath } from '@/lib/security/safe-redirect.mjs';
 import { activeAuthProvider, getIdentity } from '@/lib/auth/identity';
 import { directGoogleSignIn } from '@/lib/server/google-sign-in';
+import { pageMetadata } from '@/lib/site/seo';
 import { GoogleSignInButton } from './google-button';
 import { SignInForm } from './sign-in-form';
 
@@ -33,7 +35,10 @@ const PROBLEMS: Record<string, [title: string, detail: string]> = {
   google_unavailable: ['Google sign-in is unavailable right now.', 'Get a code by email instead. It opens the same account.'],
 };
 
-export const metadata: Metadata = { title: 'Sign in', robots: { index: false } };
+export const metadata: Metadata = {
+  ...pageMetadata({ path: '/sign-in', title: 'Sign in', description: 'Sign in with your college Google account or an email code to keep your timetable, attendance plans and saved files on every device.' }),
+  robots: { index: false },
+};
 export const dynamic = 'force-dynamic';
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
@@ -77,6 +82,14 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             <GoogleSignInButton next={next} authOrigins={authOrigins} googleClientId={googleClientId} direct={direct} />
             <div className="auth-divider" role="separator"><span>or</span></div>
             <SignInForm next={next} domains={domains} collegeOnly={collegeOnly} />
+            <details>
+              <summary className="small strong">Can’t get into your account?</summary>
+              <ul className="small stack stack-sm" style={{ paddingLeft: 18, marginBlock: 10 }}>
+                <li>There is no password to reset. Google and the email code open the same account when the address is the same, so if one does not work, use the other.</li>
+                <li>No email? Check spam, then ask for a new code. Only the newest code works.</li>
+                <li>Lost the mailbox, or left college? <Link href="/contact">Write to us</Link> from another address and say which email the account uses. We never ask for a password or a code.</li>
+              </ul>
+            </details>
           </div>
         )}
         <p className="tiny muted row" style={{ gap: 6, flexWrap: 'nowrap', alignItems: 'flex-start' }}>

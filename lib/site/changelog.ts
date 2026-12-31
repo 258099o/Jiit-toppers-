@@ -6,6 +6,41 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-31',
+    title: 'Your saved things follow you to every device',
+    items: [
+      'Your Vault branch and the subjects you opened recently now follow you when you sign in on another phone or computer. A setup card you hid stays hidden.',
+      'When you sign out on a shared computer, those are cleared from it too. They stay in your account.',
+      'With two windows open, a change in one shows in the other when you switch to it.',
+      'Settings tells you if something you saved is too large to sync.',
+    ],
+  },
+  {
+    date: '2026-12-29',
+    title: 'Read file after file in the Study Vault, and a faster dashboard',
+    items: [
+      'Open a file and go to the next one with a tap or the arrow keys. Mark it done, save it or download it without closing it.',
+      'Past papers can be narrowed to T1, T2, T3, mid-term or end semester, on each subject and in the Past papers tab.',
+      'Your dashboard shows your day straight away on slow phones, and no longer jumps while it loads.',
+      'Notices about one subject, such as a moved class, now show on that subject’s page and on the dashboards of students who take it.',
+      'Your marks, attendance, planners, applications and other private records are now locked to your account inside the database too, not only by the site.',
+    ],
+  },
+  {
+    date: '2026-12-29',
+    title: 'A new calendar, early festivals and our Discord',
+    items: [
+      'The site opens like a film: you walk up to a lantern-lit castle gate, the doors swing back and you go in. Tap to skip it.',
+      'Christmas, New Year, Diwali, Holi, Eid and Guru Nanak Jayanti now dress up the site a few days before.',
+      'Guru Nanak Jayanti has a look of its own: marigold garlands, lamps and the full moon.',
+      'The calendar is redrawn: each event is one bar across its days with its full name, and holidays are in red. Pick a month, weekday, date or type to go straight to it.',
+      'The Type filter shows only exams, holidays, breaks, events, festivals, deadlines, results or classes.',
+      'Pages use the full width of your phone. The calendar opens on the month, with its pickers behind one Filters button.',
+      'We are on Discord. The link is on the Community and Contact pages.',
+      'On other days a small note tells you about the next event, once for each. Turn it off with festival effects in Settings.',
+    ],
+  },
+  {
     date: '2026-12-29',
     title: 'A new calendar, early festivals and our Discord',
     items: [
@@ -33,9 +68,9 @@ export const CHANGELOG: ChangelogEntry[] = [
   },
   {
     date: '2026-12-29',
-    title: 'My JIIT without the bookmark, and a dashboard that knows your semester',
+    title: 'My JIIT connects from the JIIT portal, and a dashboard that knows your semester',
     items: [
-      'On a computer, the Connect add-on brings you back to My JIIT connected after you sign in on the JIIT portal. No bookmark needed.',
+      'On a computer, the Connect add-on brings you back to My JIIT connected after you sign in on the JIIT portal.',
       'Set your campus, branch and semester once on your dashboard. It then shows your own subjects and study files.',
       'Subject pages now show coming exams with their syllabus, and questions other students asked about that subject.',
       'Signing out of JIIT Toppers also forgets your JIIT portal session, so shared computers are safe.',

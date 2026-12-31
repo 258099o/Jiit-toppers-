@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { writeAddon } from '../scripts/build-connect.mjs';
 
 /**
- * My JIIT without the bookmark: the real Connect add-on in a real browser,
+ * The real Connect add-on in a real browser,
  * with a stand-in for JIIT's portal at its own address. Chrome and Edge no
  * longer load add-ons from the command line, so this uses Playwright's
  * Chromium, or the one named in E2E_ADDON_BROWSER.
@@ -48,7 +48,7 @@ test.beforeEach(async ({ baseURL }, info) => {
   const executablePath = process.env.E2E_ADDON_BROWSER || undefined;
   context = await chromium.launchPersistentContext(join(folder, 'profile'), {
     executablePath, channel: executablePath ? undefined : 'chromium', serviceWorkers: 'block', viewport: { width: 1280, height: 800 },
-    args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1', `--disable-extensions-except=${join(folder, 'addon')}`, `--load-extension=${join(folder, 'addon')}`],
+    args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1', `--disable-extensions-except=${join(folder, 'addon')}`, `--load-extension=${join(folder, 'addon')}`],
   });
   // The weekly invitation to sign in would cover the page part-way through.
   await context.addInitScript(() => localStorage.setItem('jt-signin-nudge', String(Date.now())));
@@ -90,7 +90,6 @@ test('Connect, sign in at JIIT, and My JIIT fills itself in', async () => {
   const page = await context.newPage();
   await page.goto(`${base}/portal`);
   await expect(page.getByRole('button', { name: 'Connect with JIIT' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Send to JIIT Toppers' })).toHaveCount(0);
 
   await connect(page, student('01', 'AARAV SHARMA'));
   await expect(page.getByText('Connected as Aarav')).toBeVisible();

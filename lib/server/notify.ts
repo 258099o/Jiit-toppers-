@@ -29,14 +29,15 @@ export async function notify(input: NotifyInput, tx: Prisma.TransactionClient | 
       const pref = await tx.userPreference.findUnique({ where: { userId: input.userId }, select: { [key]: true } as Record<string, true> });
       if (pref && (pref as Record<string, boolean>)[key] === false) return;
     }
-    await tx.notification.create({
-      data: {
+    // createMany does not read the row back: the site may send a notice, not read someone else's.
+    await tx.notification.createMany({
+      data: [{
         userId: input.userId,
         type: input.type,
         title: input.title.slice(0, 160),
         body: input.body?.slice(0, 280) ?? null,
         href: input.href ?? null,
-      },
+      }],
     });
   } catch {
     // Notifications are best-effort.

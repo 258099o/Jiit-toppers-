@@ -5,12 +5,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSlidingTrain } from '@/components/ui/tabs';
 import { useClassroomData } from '@/components/classroom/classroom-provider';
 import { ArrowRight, Award, CalendarDays, ChevronRight, Clock, MapPin, Sparkles, User, UtensilsCrossed, X } from 'lucide-react';
+import { Skeleton } from '@/components/ui/display';
 import { BatchOffer } from '@/components/timetable/batch-timetable';
 import { ArcReactorAttendance } from '@/components/today/arc-reactor-attendance';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { useJiitRecord, type JiitRecord } from '@/lib/client/jiit-record';
-import { useNow, useTimetable } from '@/components/timetable/use-timetable';
-import { slotsForDay, type TimetableSlot } from '@/lib/timetable/timetable.mjs';
+import { useClassChanges, useNow, useTimetable } from '@/components/timetable/use-timetable';
+import { classesOn } from '@/lib/calendar/class-changes.mjs';
+import { type TimetableSlot } from '@/lib/timetable/timetable.mjs';
 import { mealNow, mealsFor, MEALS, MEAL_LABEL, type Meal, type MessMenuBody } from '@/lib/mess/mess.mjs';
 import { entriesOn } from '@/lib/calendar/jiit-calendar.mjs';
 import { istClock } from '@/lib/home/agenda.mjs';
@@ -73,13 +75,13 @@ function resultLines(record: JiitRecord | null) {
  * student already has (timetable, synced JIIT record, Classroom, mess menu),
  * and a part with nothing to say stays out of the way.
  */
-export function TodayBoard({ menus, signedIn = false, batch = null }: { menus: Menus; signedIn?: boolean; batch?: string | null }) {
-  const now = useNow();
+export function TodayBoard({ menus, serverTime, signedIn = false, batch = null }: { menus: Menus; /** When the page was made, so the day is on screen before anything loads. */ serverTime: number; signedIn?: boolean; batch?: string | null }) {
+  const clientNow = useNow();
+  const now = clientNow ?? new Date(serverTime);
   const record = useJiitRecord();
   const [slots] = useTimetable();
   const [campus, setCampus] = useLocalStorageState<'62' | '128'>(CAMPUS_STORAGE_KEY, '62', isCampus);
-  const clock = now ? istClock(now.getTime()) : null;
-  const today = clock?.iso ?? 1;
+  const today = istClock(now.getTime()).iso;
   const [picked, setPicked] = useState<number | null>(null);
   const day = picked ?? today;
   const campusRef = useRef<HTMLSpanElement | null>(null);
@@ -89,34 +91,6 @@ export function TodayBoard({ menus, signedIn = false, batch = null }: { menus: M
 
   useSlidingTrain(campusRef, campusTrainRef, '[aria-pressed="true"]', campus);
   useSlidingTrain(daysRef, daysTrainRef, '.is-active', day);
-
-  if (!now || !clock) {
-    return (
-      <section className="tb" aria-hidden="true">
-        <div className="tb-head">
-          <div className="tb-head-copy stack stack-sm" style={{ flex: 1 }}>
-            <div className="skeleton" style={{ width: 170, height: 28, borderRadius: 999 }} />
-            <div className="skeleton" style={{ width: '58%', height: 32, borderRadius: 10 }} />
-          </div>
-          <div className="skeleton" style={{ width: 260, height: 40, borderRadius: 14 }} />
-        </div>
-        <div className="tb-card stack" style={{ padding: 20 }}>
-          <div className="skeleton" style={{ width: 210, height: 22 }} />
-          <div className="skeleton" style={{ width: '100%', height: 150, borderRadius: 18 }} />
-        </div>
-        <div className="tb-split tb-split-balanced">
-          <div className="tb-card stack" style={{ padding: 18 }}>
-            <div className="skeleton" style={{ width: 140, height: 20 }} />
-            <div className="skeleton" style={{ width: '100%', height: 110, borderRadius: 14 }} />
-          </div>
-          <div className="tb-card stack" style={{ padding: 18 }}>
-            <div className="skeleton" style={{ width: 160, height: 20 }} />
-            <div className="skeleton" style={{ width: '100%', height: 110, borderRadius: 14 }} />
-          </div>
-        </div>
-      </section>
-    );
-  }
   const dateLabel = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
   const title = `${DAY_FULL[day - 1]}’s schedule`;
 
@@ -137,6 +111,8 @@ export function TodayBoard({ menus, signedIn = false, batch = null }: { menus: M
         </div>
       </header>
 
+      {/* What is saved on this device is not known yet; empty cards would flash past before the real ones. */}
+      {!clientNow ? <div className="tb-waiting" aria-hidden="true"><Skeleton radius={18} /><Skeleton radius={18} /></div> : <>
       <NewResults record={record} />
       <DueSoon now={now} />
 
@@ -146,6 +122,7 @@ export function TodayBoard({ menus, signedIn = false, batch = null }: { menus: M
         <MessCard menus={menus} day={day} today={today} now={now} />
         <DayTimeline slots={slots} record={record} day={day} today={today} now={now} offer={!slots.length && signedIn ? <BatchOffer key={batch ?? ''} batch={batch} /> : null} />
       </div>
+      </>}
     </section>
   );
 }
@@ -348,12 +325,13 @@ function MessCard({ menus, day, today, now }: { menus: Menus; day: number; today
 }
 
 function DayTimeline({ slots, record, day, today, now, offer }: { /** Shown above the empty state: a classmate's timetable to use. */ offer: ReactNode; slots: TimetableSlot[]; record: JiitRecord | null; day: number; today: number; now: Date }) {
-  const list = slotsForDay(slots, day);
   const minute = istClock(now.getTime()).minute;
   // The date of the picked day this week, to check the JIIT calendar for a holiday.
   const offset = day === today ? 0 : today === 7 ? day : day - today;
   const ymd = istClock(now.getTime() + offset * 86_400_000).ymd;
   const off = entriesOn(ymd).find(e => e.kind === 'holiday' || e.kind === 'break');
+  const [changes] = useClassChanges();
+  const list = classesOn(slots, changes, ymd);
   return (
     <div className="tb-card tb-line">
       <div className="tb-card-row">
@@ -382,18 +360,20 @@ function DayTimeline({ slots, record, day, today, now, offer }: { /** Shown abov
       ) : (
         <ol className={`tb-slots${off ? ' is-off' : ''}`}>
           {list.map(slot => {
-            const live = !off && day === today && minute >= toMin(slot.start) && minute < toMin(slot.end);
+            const cancelled = slot.change === 'cancelled';
+            const live = !cancelled && !off && day === today && minute >= toMin(slot.start) && minute < toMin(slot.end);
             const past = !off && day === today && minute >= toMin(slot.end);
-            const att = attendanceFor(record, slot);
+            const att = cancelled ? null : attendanceFor(record, slot);
             return (
               <li key={slot.id} className={`tb-slot kind-${slot.kind}${live ? ' is-live' : ''}${past ? ' is-past' : ''}`}>
                 <div className="tb-slot-top">
                   <span className="tb-slot-time"><Clock size={14} aria-hidden="true" /> {t12(slot.start)} – {t12(slot.end)}</span>
                   <span className="tb-kind">{KIND[slot.kind]}</span>
                   {live && <span className="tb-now">Now</span>}
+                  {slot.change && <span className={`badge ${cancelled ? 'badge-danger' : 'badge-warm'}`}>{cancelled ? 'Cancelled' : slot.change === 'extra' ? 'Extra class' : 'Changed'}</span>}
                   {att && <span className={`tb-att-pill tone-${tone(att.now)}`} title={att.skipDrop !== null ? `Skipping this class takes ${slot.subject} to ${(att.now - att.skipDrop).toFixed(1)}%` : undefined}>{att.now.toFixed(1)}%{att.skipDrop !== null && !past && <span className="tb-skip"> skip: −{att.skipDrop.toFixed(1)}%</span>}</span>}
                 </div>
-                <strong className="tb-slot-subject">{slot.subject}</strong>
+                <strong className="tb-slot-subject" style={cancelled ? { textDecoration: 'line-through' } : undefined}>{slot.subject}</strong>
                 {slot.code && <span className="tb-slot-code">{slot.code}</span>}
                 <div className="tb-slot-meta">
                   {slot.room && <span><MapPin size={13} aria-hidden="true" /> {slot.room}</span>}

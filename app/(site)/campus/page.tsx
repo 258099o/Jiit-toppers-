@@ -105,6 +105,7 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
                 <article key={item.id} id={`announcement-${item.id}`} className="card stack stack-sm" style={{ scrollMarginTop: 96 }}>
                   <div className="row" style={{ gap: 8 }}>
                     {item.campus && <span className="badge">{item.campus.name}</span>}
+                    {item.subjectLabel && <span className="badge">{item.subjectLabel}</span>}
                     {item.publishedAt && <span className="tiny muted">{formatDate(item.publishedAt)}</span>}
                   </div>
                   <h3>{item.title}</h3>

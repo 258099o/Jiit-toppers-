@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
-import { prisma } from '@/lib/prisma';
+import { studentDb } from '@/lib/db/as-student';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { guard } from '@/lib/http/api';
 import { forgetUserAcademics } from '@/lib/server/academic-cache';
@@ -18,9 +18,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { termId } = await params;
 
   try {
-    const term = await prisma.academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
+    const term = await studentDb(auth.user.id).academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
-    const grades = await prisma.gradeRecord.findMany({
+    const grades = await studentDb(auth.user.id).gradeRecord.findMany({
       where: { userId: auth.user.id, termId },
       orderBy: { observedAt: 'desc' },
       include: { subject: { select: { id: true, code: true, name: true, credits: true } } },
@@ -60,9 +60,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!parsed.success) return jsonNoStore({ error: 'INVALID_GRADE' }, 400);
 
   try {
-    const term = await prisma.academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
+    const term = await studentDb(auth.user.id).academicTerm.findFirst({ where: { id: termId, userId: auth.user.id }, select: { id: true } });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
-    const subject = await prisma.studentSubject.findFirst({
+    const subject = await studentDb(auth.user.id).studentSubject.findFirst({
       where: { id: parsed.data.studentSubjectId, userId: auth.user.id, termId },
       select: { id: true },
     });
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       // Manual edits must no longer be deleted as part of the earlier import's lifecycle.
       importId: null,
     };
-    const grade = await prisma.gradeRecord.upsert({
+    const grade = await studentDb(auth.user.id).gradeRecord.upsert({
       where: { userId_termId_studentSubjectId: { userId: auth.user.id, termId, studentSubjectId: subject.id } },
       create: { ...values, userId: auth.user.id, termId, studentSubjectId: subject.id },
       update: values,
@@ -113,19 +113,19 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (!parsed.success) return jsonNoStore({ error: 'INVALID_SUBJECT' }, 400);
 
   try {
-    const term = await prisma.academicTerm.findFirst({
+    const term = await studentDb(auth.user.id).academicTerm.findFirst({
       where: { id: termId, userId: auth.user.id },
       select: { id: true },
     });
     if (!term) return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
 
-    const subject = await prisma.studentSubject.findFirst({
+    const subject = await studentDb(auth.user.id).studentSubject.findFirst({
       where: { id: parsed.data.studentSubjectId, userId: auth.user.id, termId },
       select: { id: true },
     });
     if (!subject) return jsonNoStore({ error: 'SUBJECT_NOT_FOUND' }, 404);
 
-    const result = await prisma.gradeRecord.deleteMany({
+    const result = await studentDb(auth.user.id).gradeRecord.deleteMany({
       where: { userId: auth.user.id, termId, studentSubjectId: subject.id },
     });
     await forgetUserAcademics(auth.user.id);

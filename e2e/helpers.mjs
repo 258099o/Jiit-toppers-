@@ -21,6 +21,20 @@ export async function signIn(page, email, next = '/dashboard') {
   await page.waitForURL(url => url.pathname === next.split('?')[0]);
 }
 
+export const ADMIN = 'e2e-admin@mail.jiit.ac.in';
+let adminCookies;
+
+/** Signs the admin in once and reuses that session: one email gets only eight codes in 15 minutes. */
+export async function signInAsAdmin(page, next = '/dashboard') {
+  if (adminCookies) {
+    await page.context().addCookies(adminCookies);
+    await page.goto(next);
+    return;
+  }
+  await signIn(page, ADMIN, next);
+  adminCookies = await page.context().cookies();
+}
+
 /** Collects anything that would show up as broken in the browser console. */
 export function watchForErrors(page) {
   const problems = [];

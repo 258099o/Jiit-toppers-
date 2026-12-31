@@ -1,3 +1,4 @@
+import './home.css';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { HomeStage } from '@/components/home/home-stage';
@@ -73,7 +74,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
           {daily.map(item => (
             <Link key={item.href} href={item.href} className="dock-app">
               <span className="dock-icon"><NavIcon name={item.icon} size={22} /></span>
-              <span className="dock-label">{item.label}</span>
+              <span className="dock-label">{item.href === '/portal' ? <><span className="portal-desktop">{item.label}</span><span className="portal-phone">Results & attendance</span></> : item.label}</span>
             </Link>
           ))}
         </nav>

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { failureText, rateLimitText } from '@/lib/client/api-errors.mjs';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, DoorOpen, MapPin, Share2, UserRound } from 'lucide-react';
-import { EmptyState, SkeletonCard } from '@/components/ui/display';
+import { EmptyState } from '@/components/ui/display';
 import { useDebouncedValue } from '@/components/ui/use-debounced-value';
 import { useEarlyTyping } from '@/components/ui/use-early-typing';
 import { useTimetable, useNow, format12 } from '@/components/timetable/use-timetable';

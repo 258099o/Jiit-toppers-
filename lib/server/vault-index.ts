@@ -4,7 +4,7 @@ import { isDatabaseConfigured, prisma } from '@/lib/prisma';
 import { loadCatalogue } from '@/lib/resources/catalogue.mjs';
 import { cacheDelete, cacheGetJson, cacheSetJson } from '@/lib/server/cache';
 import { STUDY_CATALOG, publicCode } from '@/lib/study/catalog.mjs';
-import { VAULT_KINDS, type VaultExam, type VaultKind } from '@/lib/vault/classify.mjs';
+import { VAULT_KINDS, examIn, type VaultExam, type VaultKind } from '@/lib/vault/classify.mjs';
 import { subjectSlug, type VaultItem } from '@/lib/vault/query.mjs';
 
 const TTL_MS = 60_000;
@@ -28,6 +28,8 @@ export function driveIdIn(link: string | null) {
 const base = { year: null, exam: null, campus: null, size: null, mime: null, credit: null, download: null, helpful: 0 } as const;
 /** Link-shared Drive files can be saved directly; Google Docs and folders cannot. */
 const downloadOf = (link: string) => { const id = link.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,})/)?.[1]; return id ? `https://drive.google.com/uc?export=download&id=${id}` : null; };
+/** Only a past paper has an exam: "Tutorial for T1" is still a tutorial. */
+const examFor = (kind: VaultKind, title: string) => (kind === 'PYQ' ? examIn(title) : null);
 const yearIn = (title: string) => { const match = title.match(/(?<!\d)(20[0-3]\d)(?!\d)/); return match ? Number(match[1]) : null; };
 
 async function driveItems(): Promise<{ item: VaultItem; driveId: string }[]> {
@@ -54,21 +56,21 @@ async function studentItems(): Promise<VaultItem[]> {
   });
   return rows.map(row => {
     const subject = row.submission?.subjectName ?? row.subject?.name ?? null;
-    return { ...base, id: `s_${row.id}`, source: 'student', title: row.title, kind: kindOf(row.type), subject, subjectSlug: subjectSlug(subject), code: row.subject?.code ?? null, semester: row.submission?.semester ?? null, branches: [], year: row.academicYear ?? yearIn(row.title), addedAt: row.createdAt.getTime(), mime: row.mimeType, credit: row.uploader?.name ?? null, href: row.sourceUrl! };
+    return { ...base, id: `s_${row.id}`, source: 'student', title: row.title, kind: kindOf(row.type), subject, subjectSlug: subjectSlug(subject), code: row.subject?.code ?? null, semester: row.submission?.semester ?? null, branches: [], year: row.academicYear ?? yearIn(row.title), exam: examFor(kindOf(row.type), row.title), addedAt: row.createdAt.getTime(), mime: row.mimeType, credit: row.uploader?.name ?? null, href: row.sourceUrl! };
   });
 }
 
 function curatedItems(): VaultItem[] {
   return STUDY_CATALOG.flatMap(entry => (entry.links ?? []).map((link, index): VaultItem => ({
     ...base, id: `c_${driveIdIn(link.url) ?? `${entry.code}-${index}`}`, source: 'catalogue', title: link.title, kind: kindOf(link.kind), subject: entry.name, subjectSlug: subjectSlug(entry.name), code: publicCode(entry.code),
-    semester: entry.semester, branches: entry.branches ?? [], year: yearIn(link.title), addedAt: 0, credit: link.credit ?? null, href: link.url, download: downloadOf(link.url),
+    semester: entry.semester, branches: entry.branches ?? [], year: yearIn(link.title), exam: examFor(kindOf(link.kind), link.title), addedAt: 0, credit: link.credit ?? null, href: link.url, download: downloadOf(link.url),
   })));
 }
 
 async function publishedItems(): Promise<VaultItem[]> {
   return (await loadCatalogue()).map(entry => ({
     ...base, id: `p_${entry.id}`, source: 'catalogue', title: entry.title, kind: kindOf(entry.category), subject: entry.subject, subjectSlug: subjectSlug(entry.subject), code: null,
-    semester: entry.semester, branches: [], year: yearIn(entry.title), addedAt: 0, credit: entry.uploaderName, href: entry.driveUrl, download: downloadOf(entry.driveUrl),
+    semester: entry.semester, branches: [], year: yearIn(entry.title), exam: examFor(kindOf(entry.category), entry.title), addedAt: 0, credit: entry.uploaderName, href: entry.driveUrl, download: downloadOf(entry.driveUrl),
   }));
 }
 

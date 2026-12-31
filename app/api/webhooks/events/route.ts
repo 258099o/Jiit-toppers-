@@ -63,12 +63,12 @@ export async function POST(request: NextRequest) {
       return jsonNoStore({ error: 'INVALID_WEBHOOK_EVENT' }, 400);
     }
 
-    const idempotencyKey = request.headers.get('idempotency-key')?.trim() || parsed.data.eventId;
     const result = await withTimeout(
       enqueueJob({
         type: parsed.data.type,
         payload: parsed.data.payload ?? {},
-        idempotencyKey: `webhook:${idempotencyKey}`,
+        // Only the signed event ID counts: a header can be changed by whoever copied the request.
+        idempotencyKey: `webhook:${parsed.data.eventId}`,
       }),
       4000,
       'webhook.enqueue',

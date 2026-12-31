@@ -10,6 +10,8 @@ import { listDiscussions, parseCategory, popularTags, type CommunitySort } from 
 import { CATEGORY_LABEL } from '@/lib/site/community';
 import { DISCORD_INVITE } from '@/lib/site/owner';
 import { OwnerIcon } from '@/components/shell/owner-icon';
+import { DiscussionVote } from '@/components/community/discussion-vote';
+import { loadDiscussionVotes } from '@/lib/community/discussion-votes';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 
 export const metadata: Metadata = {
@@ -34,7 +36,7 @@ function href(current: Search, patch: Partial<Search>) {
 export default async function CommunityPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
   const category = parseCategory(params.category);
-  const sort: CommunitySort = params.sort === 'new' || params.sort === 'unanswered' ? params.sort : 'active';
+  const sort: CommunitySort = params.sort === 'trending' || params.sort === 'unreplied' || params.sort === 'new' || params.sort === 'unanswered' ? params.sort : 'active';
   const q = params.q?.trim().slice(0, 80) || undefined;
   const tag = params.tag?.trim().toLowerCase().slice(0, 30) || undefined;
   const page = clampPage(params.page);
@@ -44,18 +46,20 @@ export default async function CommunityPage({ searchParams }: { searchParams: Pr
     listDiscussions({ category, q, tag, sort, page, includeHidden: moderator }),
     popularTags(),
   ]);
+  const votes = await loadDiscussionVotes(result?.items.map(item => item.id) ?? [], viewer.user?.id).catch(() => null);
   const current: Search = { category: category?.toLowerCase(), q, tag, sort: sort === 'active' ? undefined : sort };
 
   return (
     <div className="container stack stack-lg">
       <PageHeader
         title="Community"
-        lead="Ask questions, answer others and find teammates."
+        lead="Talk about campus life, ask questions, share ideas and find teammates."
         actions={<Link href={viewer.user ? '/community/new' : '/sign-in?next=/community/new'} className="btn btn-brand"><PenSquare size={16} aria-hidden="true" /> Start a thread</Link>}
       />
 
       <div className="stack">
-        <form className="row" role="search" action="/community">
+        <form className="row community-search" role="search" action="/community">
+          {current.sort && <input type="hidden" name="sort" value={current.sort} />}
           {category && <input type="hidden" name="category" value={category.toLowerCase()} />}
           {tag && <input type="hidden" name="tag" value={tag} />}
           <label className="sr-only" htmlFor="community-search">Search discussions</label>
@@ -69,14 +73,14 @@ export default async function CommunityPage({ searchParams }: { searchParams: Pr
           <nav className="chip-group" aria-label="Filter by type">
             <Link className={`chip ${!category ? 'is-active' : ''}`} href={href(current, { category: undefined, page: undefined })} aria-current={!category ? 'page' : undefined}>All</Link>
             {(Object.keys(CATEGORY_LABEL) as (keyof typeof CATEGORY_LABEL)[]).map(value => (
-              <Link key={value} className={`chip ${category === value ? 'is-active' : ''}`} href={href(current, { category: value.toLowerCase(), page: undefined })} aria-current={category === value ? 'page' : undefined}>{CATEGORY_LABEL[value]}s</Link>
+              <Link key={value} className={`chip ${category === value ? 'is-active' : ''}`} href={href(current, { category: value.toLowerCase(), page: undefined })} aria-current={category === value ? 'page' : undefined}>{value === 'CAMPUS' ? CATEGORY_LABEL[value] : CATEGORY_LABEL[value] + 's'}</Link>
             ))}
           </nav>
-          <nav className="tabs" aria-label="Sort">
-            {(['active', 'new', 'unanswered'] as const).map(value => (
+          <nav className="tabs community-sorts" aria-label="Sort">
+            {(['active', 'trending', 'new', 'unanswered', 'unreplied'] as const).map(value => (
               <Link key={value} className="tab" href={href(current, { sort: value === 'active' ? undefined : value, page: undefined })} aria-current={sort === value ? 'page' : undefined}>
                 {sort === value && <span className="tab-indicator" aria-hidden="true" />}
-                <span>{value === 'active' ? 'Active' : value === 'new' ? 'Newest' : 'Unanswered'}</span>
+                <span>{value === 'active' ? 'Active' : value === 'trending' ? 'Trending' : value === 'new' ? 'Newest' : value === 'unreplied' ? 'No replies' : 'Unanswered'}</span>
               </Link>
             ))}
           </nav>
@@ -90,10 +94,12 @@ export default async function CommunityPage({ searchParams }: { searchParams: Pr
 
       <div className="community-layout">
         <section aria-label="Discussions" className="stack">
+          {sort === 'trending' && <p className="small muted">Posts from the last seven days, ranked by votes and visible replies.</p>}
+          {sort === 'unreplied' && <p className="small muted">Be the first to help. These threads have no visible replies.</p>}
           {!result ? (
             <EmptyState icon={MessagesSquare} title="Discussions are unavailable" description="The community database is not reachable on this deployment." />
           ) : result.items.length === 0 ? (
-            <EmptyState icon={MessagesSquare} title={q || tag || category ? 'Nothing matches those filters' : 'No discussions yet'} description={q || tag || category ? 'Try a different search or clear the filters.' : 'Start the first thread and help set the tone.'}>
+            <EmptyState icon={MessagesSquare} title={sort === 'unreplied' ? 'No threads waiting for a first reply' : q || tag || category ? 'Nothing matches those filters' : 'No discussions yet'} description={q || tag || category ? 'Try a different search or clear the filters.' : 'Start the first thread and help set the tone.'}>
               <Link className="btn btn-brand" href={viewer.user ? '/community/new' : '/sign-in?next=/community/new'}>Start a thread</Link>
             </EmptyState>
           ) : (
@@ -118,6 +124,7 @@ export default async function CommunityPage({ searchParams }: { searchParams: Pr
                       <span aria-hidden="true">·</span>
                       <span className="row" style={{ gap: 4 }}><MessageCircle size={12} aria-hidden="true" /> {item._count.replies}</span>
                     </div>
+                    {votes && <DiscussionVote key={`${item.id}-${votes.scores.get(item.id)}-${votes.mine.get(item.id)}`} id={item.id} score={votes.scores.get(item.id) ?? 0} value={votes.mine.get(item.id) ?? 0} canVote={Boolean(viewer.user && item.author?.id !== viewer.user.id && !item.isHidden)} />}
                   </article>
                 </li>
               ))}

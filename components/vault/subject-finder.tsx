@@ -1,5 +1,6 @@
 'use client';
 
+import './subject-card.css';
 import Link from 'next/link';
 import { FolderOpen, Layers, Pin, SearchX, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
