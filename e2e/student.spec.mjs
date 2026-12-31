@@ -115,6 +115,15 @@ test('a shared link is checked by a moderator, then listed with credit', async (
   const title = `E2E Unit 1 notes ${info.project.name}`;
   await db.resource.deleteMany({ where: { title } });
   await signIn(page, student(info), '/vault?tab=submit');
+  // The contribution form must come before the potentially lengthy catalogue.
+  const shareForm = page.getByRole('form', { name: 'Share a resource' });
+  await expect(shareForm).toBeVisible();
+  const libraryHeading = page.getByRole('heading', { name: 'Academic resources' });
+  await expect(libraryHeading).toBeVisible();
+  const formBox = await shareForm.boundingBox();
+  const libraryBox = await libraryHeading.boundingBox();
+  expect(formBox.y + formBox.height).toBeLessThanOrEqual(libraryBox.y);
+  await expectNoSideScroll(page);
   // Typing before the page has taken over is lost, so type until it stays.
   const subject = page.getByLabel('Subject', { exact: true });
   await expect(async () => { await subject.fill('Operating Systems'); await page.waitForTimeout(150); await expect(subject).toHaveValue('Operating Systems', { timeout: 200 }); }).toPass();
