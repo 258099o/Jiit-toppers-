@@ -67,22 +67,20 @@ type DockEntry = {
   href: string;
   label: string;
   icon: NavItem['icon'] | 'home';
-  desktopOnly?: boolean;
 };
 
 const BOTTOM_DOCK: DockEntry[] = [
-  { href: '/', label: 'Home', icon: 'home', desktopOnly: true },
+  { href: '/', label: 'Home', icon: 'home' },
   { href: '/dashboard', label: 'Today', icon: 'dashboard' },
   { href: '/timetable', label: 'Timetable', icon: 'timetable' },
   { href: '/vault', label: 'Vault', icon: 'vault' },
   { href: '/portal', label: 'Portal', icon: 'portal' },
   { href: '/hackathons', label: 'Hackathons', icon: 'hackathons' },
-  // On a phone the mess menu is on the Today page and under More.
-  { href: '/mess', label: 'Mess', icon: 'mess', desktopOnly: true },
-  { href: '/rooms', label: 'Rooms', icon: 'rooms', desktopOnly: true },
-  { href: '/calendar', label: 'Calendar', icon: 'calendar', desktopOnly: true },
-  { href: '/campus', label: 'Campus', icon: 'campus', desktopOnly: true },
-  { href: '/community', label: 'Community', icon: 'community', desktopOnly: true },
+  { href: '/mess', label: 'Mess', icon: 'mess' },
+  { href: '/rooms', label: 'Rooms', icon: 'rooms' },
+  { href: '/calendar', label: 'Calendar', icon: 'calendar' },
+  { href: '/campus', label: 'Campus', icon: 'campus' },
+  { href: '/community', label: 'Community', icon: 'community' },
 ];
 
 function useUnreadCount(enabled: boolean) {
@@ -124,6 +122,12 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
   if (paletteOpen && !paletteUsed) setPaletteUsed(true);
   const signedIn = viewer.state === 'signed-in';
   const unread = useUnreadCount(signedIn && Boolean(viewer.userId));
+  const tabbarRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const active = tabbarRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    active?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [pathname]);
 
   // Close the drawer whenever the route changes.
   const [lastPath, setLastPath] = useState(pathname);
@@ -330,14 +334,13 @@ export function SiteHeader({ viewer }: { viewer: ShellViewer }) {
         )}
       </AnimatePresence>
 
-      <nav className="tabbar" aria-label="Main dock navigation">
+      <nav ref={tabbarRef} className="tabbar" aria-label="Main dock navigation">
         {BOTTOM_DOCK.map(item => {
           const active = isActive(pathname, item.href);
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={item.desktopOnly ? 'dock-desktop-only' : undefined}
               aria-current={active ? 'page' : undefined}
             >
               {active && <motion.span layoutId="tabbar-indicator" className="tabbar-indicator" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}

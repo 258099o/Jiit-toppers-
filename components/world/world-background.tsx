@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { activeFestival, istYmd } from '@/lib/calendar/festivals.mjs';
 import { lowPowerDevice, rememberSlow } from '@/lib/world/device';
 import { JIIT_NOIDA, moonPosition, phaseFor, solarAzimuth, solarElevation, type Weather } from '@/lib/world/sky.mjs';
@@ -45,6 +45,12 @@ function markSky(sky: SkyState) {
   if ((document.documentElement.dataset.festival ?? '') !== festival) document.documentElement.dataset.festival = festival;
 }
 
+const subscribePhone = (callback: () => void) => {
+  const mq = window.matchMedia('(max-width: 720px)');
+  mq.addEventListener('change', callback);
+  return () => mq.removeEventListener('change', callback);
+};
+
 /**
  * The 3D fort behind every page. three.js and the scene code are fetched
  * only after the page is interactive and idle, so they never delay the first
@@ -60,8 +66,11 @@ export function WorldBackground() {
   const [ready, setReady] = useState(false);
   /** The 3D fort is moving, so it shows the festival itself. */
   const [moving, setMoving] = useState(false);
+  const isPhone = useSyncExternalStore(subscribePhone, () => window.matchMedia('(max-width: 720px)').matches, () => false);
   const festival = useActiveFestival();
   const station = stationFor(pathname);
+  const worldReady = ready && !isPhone;
+  const worldMoving = moving && !isPhone;
 
   useEffect(() => {
     stationRef.current = station;
@@ -72,8 +81,8 @@ export function WorldBackground() {
     const stage = stageRef.current;
     if (!stage) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (connection?.saveData || document.documentElement.classList.contains('lite')) {
-      // No fort here, but the painted sky and the 2D festival layer still follow the time of day.
+    if (isPhone || connection?.saveData || document.documentElement.classList.contains('lite')) {
+      // Mobile phones, Save-Data, and Lite mode keep a crisp painted sky without heavy 3D overhead.
       const mark = () => { if (!document.hidden) markSky(skyNow(null)); };
       mark();
       const timer = window.setInterval(mark, 60000);
@@ -144,23 +153,30 @@ export function WorldBackground() {
       worldRef.current?.dispose();
       worldRef.current = null;
     };
-  }, []);
+  }, [isPhone]);
 
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    if (moving || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (isPhone || motionQuery.matches || document.documentElement.classList.contains('calm')) {
       stage.style.transform = '';
       return;
     }
+    const BASE_SCALE = 1.055;
     let raf = 0;
     let tx = 0;
     let ty = 0;
     let cx = 0;
     let cy = 0;
+    const applyTransform = (x: number, y: number) => {
+      stage.style.transform = `scale(${BASE_SCALE}) translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+    };
+    // Pre-apply the zoom margin so the first pointer move never causes a sudden scale pop.
+    applyTransform(0, 0);
     const step = () => {
-      cx += (tx - cx) * 0.16;
-      cy += (ty - cy) * 0.16;
+      cx += (tx - cx) * 0.18;
+      cy += (ty - cy) * 0.18;
       if (Math.abs(tx - cx) < 0.04 && Math.abs(ty - cy) < 0.04) {
         cx = tx;
         cy = ty;
@@ -168,17 +184,22 @@ export function WorldBackground() {
       } else {
         raf = window.requestAnimationFrame(step);
       }
-      stage.style.transform = `scale(1.045) translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0)`;
+      applyTransform(cx, cy);
     };
     const startLoop = () => {
       if (!raf) raf = window.requestAnimationFrame(step);
     };
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
-      const nx = Math.max(-1, Math.min(1, (e.clientX / (window.innerWidth || 1)) * 2 - 1));
-      const ny = Math.max(-1, Math.min(1, (e.clientY / (window.innerHeight || 1)) * 2 - 1));
-      tx = -nx * 18;
-      ty = -ny * 10;
+      const w = window.innerWidth || 1;
+      const h = window.innerHeight || 1;
+      const nx = Math.max(-1, Math.min(1, (e.clientX / w) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, (e.clientY / h) * 2 - 1));
+      // Keep translate bounds strictly within the scale(1.055) bleed margin across all aspect ratios.
+      const maxX = worldMoving ? Math.min(20, w * 0.017) : Math.min(26, w * 0.022);
+      const maxY = worldMoving ? Math.min(13, h * 0.017) : Math.min(16, h * 0.022);
+      tx = -nx * maxX;
+      ty = -ny * maxY;
       startLoop();
     };
     const onLeave = () => {
@@ -194,14 +215,14 @@ export function WorldBackground() {
       document.documentElement.removeEventListener('pointerleave', onLeave);
       stage.style.transform = '';
     };
-  }, [moving]);
+  }, [worldMoving, isPhone]);
 
   return (
-    <div className="world" data-ready={ready || undefined} data-station={station} aria-hidden="true">
+    <div className="world" data-ready={worldReady || undefined} data-station={station} aria-hidden="true">
       {/* The canvas is put in here by fort-host.ts: a canvas handed to a worker cannot be reused. */}
       <div ref={stageRef} className="world-stage" />
       <div className="world-veil" />
-      {festival && !(ready && moving) && <FestivalLayer look={festival.look} />}
+      {!isPhone && festival && !(worldReady && worldMoving) && <FestivalLayer look={festival.look} />}
     </div>
   );
 }

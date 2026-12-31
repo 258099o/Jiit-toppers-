@@ -102,8 +102,8 @@ export function HomeFeatureShowcase() {
     const layoutCards = (orbitAngle: number, pointerX: number, hovering: boolean) => {
       const stageWidth = stageRef.current?.clientWidth || 1040;
       const isCompact = stageWidth < 680;
-      const radiusX = isCompact ? Math.max(stageWidth * 0.78, 285) : Math.min(stageWidth * 0.44, 465);
-      const radiusZ = isCompact ? 180 : 270;
+      const radiusX = isCompact ? Math.max(stageWidth * 0.74, 276) : Math.min(stageWidth * 0.44, 465);
+      const radiusZ = isCompact ? 175 : 270;
 
       let bestIdx = 0;
       let bestCos = -2;
@@ -148,8 +148,6 @@ export function HomeFeatureShowcase() {
       return;
     }
 
-    let lastStepAt = performance.now();
-
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
@@ -162,26 +160,12 @@ export function HomeFeatureShowcase() {
         if (Math.abs(diff) < 0.004) {
           angleRef.current = manualTargetAngleRef.current;
           manualTargetAngleRef.current = null;
-          lastStepAt = now;
         }
       } else if (pointerActiveRef.current && !isCompact) {
         // Cursor steers smoothly across the circular orbit without harsh snapping.
         const steerTarget = -pointerNormXRef.current * Math.PI * 0.9;
         const diff = shortestDeltaRad(angleRef.current, steerTarget);
         angleRef.current += diff * Math.min(1, dt * 5.2);
-      } else if (isCompact) {
-        // Hold active card centered on mobile and glide briskly between cards every 4.5s.
-        const restAngle = -activeRef.current * STEP_RAD;
-        const restDiff = shortestDeltaRad(angleRef.current, restAngle);
-        if (Math.abs(restDiff) > 0.004) {
-          angleRef.current += restDiff * Math.min(1, dt * 8.5);
-        } else if (now - lastStepAt > 4500) {
-          const next = wrapIndex(activeRef.current + 1);
-          activeRef.current = next;
-          setActive(next);
-          manualTargetAngleRef.current = -next * STEP_RAD;
-          lastStepAt = now;
-        }
       } else {
         angleRef.current -= ORBIT_SPEED_RAD_PER_SEC * dt;
       }
