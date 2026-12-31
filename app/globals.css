@@ -3202,3 +3202,7 @@ html[data-theme] body:not(.lite) .reading-page .page-head-text { background: non
   /* Filters are one row to swipe, not a tall stack above the calendar. */
   .link-arrow, .gate-code { display: inline-flex; align-items: center; min-height: 40px; }
 }
+
+/* The feed card's link covers its background, not its independent vote controls. */
+.discussion-vote { position: relative; z-index: 1; width: fit-content; gap: 4px; }
+.discussion-vote .btn { min-width: 40px; }

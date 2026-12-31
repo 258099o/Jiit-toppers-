@@ -158,14 +158,17 @@ export function ReplyActions({ reply, discussionId, isAuthor, isModerator, canAc
 
 const ReplyDraft = createContext<{
   body: string;
+  parent: { id: string; author: string } | null;
+  setParent: (value: { id: string; author: string } | null) => void;
   change: (value: string) => void;
   field: React.RefObject<HTMLTextAreaElement | null>;
 } | null>(null);
 
 export function ReplyDraftProvider({ children }: { children: ReactNode }) {
   const [body, change] = useState('');
+  const [parent, setParent] = useState<{ id: string; author: string } | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  return <ReplyDraft.Provider value={{ body, change, field }}>{children}</ReplyDraft.Provider>;
+  return <ReplyDraft.Provider value={{ body, parent, setParent, change, field }}>{children}</ReplyDraft.Provider>;
 }
 
 export function QuoteReply({ author, excerpt }: { author: string; excerpt: string }) {
@@ -182,10 +185,20 @@ export function QuoteReply({ author, excerpt }: { author: string; excerpt: strin
     }}>Quote reply</button>;
 }
 
+export function ReplyTo({ id, author }: { id: string; author: string }) {
+  const draft = useContext(ReplyDraft);
+  if (!draft) return null;
+  return <button type="button" className="btn btn-ghost" onClick={() => {
+    if (draft.field.current?.disabled) return;
+    draft.setParent({ id, author });
+    draft.field.current?.focus();
+  }}>Reply</button>;
+}
+
 export function ReplyComposer({ discussionId }: { discussionId: string }) {
   const router = useRouter();
   const toast = useToast();
-  const { body, change: setBody, field } = useContext(ReplyDraft)!;
+  const { body, parent, setParent, change: setBody, field } = useContext(ReplyDraft)!;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const sending = useRef(false);
@@ -195,22 +208,25 @@ export function ReplyComposer({ discussionId }: { discussionId: string }) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (sending.current) return;
-    if (key.current?.text !== body) key.current = { text: body, id: crypto.randomUUID() };
+    const fingerprint = JSON.stringify([body, parent?.id]);
+    if (key.current?.text !== fingerprint) key.current = { text: fingerprint, id: crypto.randomUUID() };
     sending.current = true;
     setSaving(true);
     setError('');
-    const result = await request(`/api/community/discussions/${discussionId}/replies`, { method: 'POST', body: { body }, idempotencyKey: key.current.id });
+    const result = await request(`/api/community/discussions/${discussionId}/replies`, { method: 'POST', body: { body, ...(parent ? { parentId: parent.id } : {}) }, idempotencyKey: key.current.id });
     sending.current = false;
     setSaving(false);
     if (!result.ok) { setError(messageFor(result)); return; }
     key.current = null;
     setBody('');
+    setParent(null);
     toast.success('Reply posted');
     router.refresh();
   };
 
   return (
     <form className="card stack" onSubmit={submit} noValidate>
+      {parent && <div className="row-between small"><span>Replying to {parent.author}</span><Button variant="ghost" size="sm" disabled={saving} onClick={() => setParent(null)}>Cancel reply target</Button></div>}
       <label className="field">
         <span>Your reply</span>
         <textarea ref={field} disabled={saving} className="input" rows={5} maxLength={6000} value={body} aria-invalid={Boolean(error) || undefined} onChange={e => { key.current = null; setError(''); setBody(e.target.value); }} placeholder="Be specific and kind. Share sources where you can." />

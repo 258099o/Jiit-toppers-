@@ -9,7 +9,7 @@ const ALL = 'DELETE INSERT SELECT UPDATE';
 const STUDENT_TABLES = {
   AcademicTerm: '', StudentSubject: '', AcademicImport: '', GradeRecord: '', AttendanceSnapshot: '',
   UserSyncItem: '', JobApplication: '', ResumeVersion: '',
-  UserPreference: 'SELECT', RoomShare: 'SELECT', BatchTimetable: 'SELECT', VaultVote: 'SELECT', Notification: 'INSERT',
+  UserPreference: 'SELECT', RoomShare: 'SELECT', BatchTimetable: 'SELECT', VaultVote: 'SELECT', DiscussionVote: 'SELECT', Notification: 'INSERT',
 };
 const SITE_TABLES = {
   ...STUDENT_TABLES,
@@ -42,7 +42,9 @@ async function fill(owner, userId, tag) {
   await owner.roomShare.create({ data: { userId, campus: '62', slots: [] } });
   await owner.batchTimetable.create({ data: { userId, campus: '62', semester: 3, batch: 'B7', slots: [] } });
   await owner.vaultVote.create({ data: { userId, itemId: `item-${tag}` } });
-  return { term, subject, source, grade, attendance };
+  const post = await owner.discussion.create({ data: { title: `Privacy test ${tag}`, body: 'Temporary test discussion' } });
+  await owner.discussionVote.create({ data: { userId, discussionId: post.id, value: 1 } });
+  return { term, subject, source, grade, attendance, post };
 }
 
 /**
@@ -85,6 +87,7 @@ export function studentRowsSuite({ limited }) {
   after(async () => {
     await db?.$disconnect();
     await owner.auditEvent.deleteMany({ where: { actorId: { in: people } } });
+    await owner.discussion.deleteMany({ where: { id: { in: [his?.post.id, hers?.post.id].filter(Boolean) } } });
     await owner.user.deleteMany({ where: { id: { in: people } } });
     if (limited) await owner.$executeRawUnsafe(`DROP ROLE IF EXISTS ${login}`);
     await owner.$disconnect();
@@ -138,6 +141,7 @@ export function studentRowsSuite({ limited }) {
       const { id: _id, ...copy } = await owner[name].findFirst({ where: { userId: bela.id } });
       if (table === 'UserSyncItem') copy.key = 'jt-world';
       if (table === 'VaultVote') copy.itemId = 'planted';
+      if (table === 'DiscussionVote') copy.discussionId = his.post.id;
       if (table === 'AcademicTerm') copy.semesterNumber = 8;
       if (table === 'StudentSubject') copy.code = 'EC999';
       await assert.rejects(studentDb(asha.id)[name].createMany({ data: [copy] }), refused, `${table} insert`);

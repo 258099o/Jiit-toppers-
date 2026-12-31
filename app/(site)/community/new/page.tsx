@@ -21,7 +21,7 @@ export default async function NewThreadPage({ searchParams }: { searchParams: Pr
   return (
     <div className="container container-narrow stack stack-lg">
       <Link href="/community" className="link-arrow small on-sky"><ArrowLeft size={14} aria-hidden="true" /> Back to community</Link>
-      <PageHeader title="Ask a question" lead="A clear title gets faster answers. Your name is shown with your post." />
+      <PageHeader title="Start a thread" lead="Ask a question or start a campus conversation. Your name is shown with your post." />
       {viewer.user ? <div className="card"><DiscussionForm startTags={startTags} /></div> : <ViewerGate viewer={viewer} next={startTags.length ? `/community/new?tag=${encodeURIComponent(startTags[0])}` : '/community/new'} feature="posts" action="write a post" />}
     </div>
   );
