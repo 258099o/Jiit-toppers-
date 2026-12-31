@@ -38,7 +38,7 @@ function pages(directory = fileURLToPath(new URL('../app', import.meta.url)), pa
 }
 
 test('only the pages built ahead of time go without a nonce', () => {
-  assert.deepEqual(pages().filter(path => !rendersPerRequest(path)).sort(), ['/account/academics', '/changelog', '/contact', '/offline', '/privacy']);
+  assert.deepEqual(pages().filter(path => !rendersPerRequest(path)).sort(), ['/account/academics', '/changelog', '/contact', '/offline', '/privacy', '/today']);
   assert.equal(rendersPerRequest('/vault/'), true);
   assert.equal(rendersPerRequest('/community/u/x/y'), false);
 });

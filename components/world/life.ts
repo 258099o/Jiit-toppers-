@@ -495,9 +495,15 @@ export type FestivalKit = {
   wallPoints: (step: number) => THREE.Vector3[];
   /** Points around the edges of a share of the flat roofs. */
   roofLamps: (perSide: number) => THREE.Vector3[];
+  /** Festive light bulbs along roof eaves across all village houses (pitched & flat). */
+  villageLights: (perSide: number) => THREE.Vector3[];
+  /** Sample points along a gently drooping catenary string between two 3D points. */
+  stringPoints: (a: THREE.Vector3, b: THREE.Vector3, step: number, droop?: number) => THREE.Vector3[];
   /** A lamp-like material that dims by day. */
   glow: (color: string) => THREE.MeshBasicMaterial;
   beads: (points: THREE.Vector3[], colors: string[], size: number) => THREE.InstancedMesh;
+  /** Festive halo points visible after dark across wide & close views. */
+  halos: (points: THREE.Vector3[], colors: string[], haloSize: number) => THREE.Points;
   bunting: (a: THREE.Vector3, b: THREE.Vector3, colors: string[]) => void;
   /** A flickering lamp or fire light, bright after dark. */
   light: (color: string, x: number, y: number, z: number) => void;
@@ -551,31 +557,111 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
     const wallY = T + ctx.wallHeight + 0.62;
     const g = new THREE.Group();
     const roofHouses = ctx.houses.filter(h => !h.roofed && !h.upper && rand() < (ctx.lowPower ? 0.48 : 0.85));
-    const roofEdges = (h: HouseSpot, perSide: number) => {
+    const roofEdges = (h: HouseSpot, perSide: number, outset = -0.1, lift = 0.24) => {
       const out: THREE.Vector3[] = [];
       for (const face of [0, 1, 2, 3]) {
         const along = face % 2 === 0 ? h.w : h.d;
         const depth = face % 2 === 0 ? h.d : h.w;
         for (let k = 0; k < perSide; k += 1) {
-          const local = new THREE.Vector3(((k + 0.5) / perSide - 0.5) * along, h.h + 0.12, depth / 2 - 0.1);
+          const local = new THREE.Vector3(((k + 0.5) / perSide - 0.5) * along, h.h + lift, depth / 2 + outset);
           local.applyAxisAngle(new THREE.Vector3(0, 1, 0), (face * Math.PI) / 2 + h.rot);
           out.push(new THREE.Vector3(h.x + local.x, local.y, h.z + local.z));
         }
       }
       return out;
     };
+    const houseFestivalLights = (h: HouseSpot, perSide: number) => {
+      const out = roofEdges(h, perSide, h.roofed ? 0.42 : 0.32, h.roofed ? 0.28 : 0.32);
+      // Add pitched roof ridge crest bulbs high enough to clear the steepest roof gable.
+      if (h.roofed) {
+        const along = h.w > h.d ? h.w : h.d;
+        const pitch = Math.min(h.w, h.d) * 0.59;
+        const ridgeY = h.h + pitch + 0.32;
+        const c = Math.cos(h.rot);
+        const s = Math.sin(h.rot);
+        for (let k = 0; k < Math.max(2, perSide); k += 1) {
+          const offset = ((k + 0.5) / Math.max(2, perSide) - 0.5) * along * 0.84;
+          const dx = h.w > h.d ? offset : 0;
+          const dz = h.w > h.d ? 0 : offset;
+          out.push(new THREE.Vector3(h.x + dx * c + dz * s, ridgeY, h.z - dx * s + dz * c));
+        }
+      }
+      return out;
+    };
+    const haloBeads = (points: THREE.Vector3[], colors: string[], haloSize: number) => {
+      const palette = colors.map(c => new THREE.Color(c));
+      const pos = new Float32Array(points.length * 3);
+      const col = new Float32Array(points.length * 3);
+      const seed = new Float32Array(points.length);
+      points.forEach((p, i) => {
+        pos[i * 3] = p.x;
+        pos[i * 3 + 1] = p.y;
+        pos[i * 3 + 2] = p.z;
+        palette[Math.floor(rand() * palette.length)].toArray(col, i * 3);
+        seed[i] = rand();
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+      const sprite = softParticleTexture();
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uMap: { value: sprite }, uSize: { value: haloSize * 4.5 } },
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: [
+          'attribute vec3 aColor; attribute float aSeed;',
+          'uniform float uTime; uniform float uSize; varying vec3 vColor; varying float vTwinkle;',
+          'void main() {',
+          '  vColor = aColor;',
+          '  vTwinkle = 0.84 + 0.16 * sin(uTime * 2.6 + aSeed * 31.4);',
+          '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+          '  gl_PointSize = clamp(uSize * (160.0 / max(16.0, -mv.z)), 7.0, 32.0);',
+          '  gl_Position = projectionMatrix * mv;',
+          '}',
+        ].join('\n'),
+        fragmentShader: [
+          'uniform sampler2D uMap; varying vec3 vColor; varying float vTwinkle;',
+          'void main() {',
+          '  vec2 uv = gl_PointCoord * 2.0 - 1.0;',
+          '  float d2 = dot(uv, uv);',
+          '  if (d2 > 1.0) discard;',
+          '  float d = sqrt(d2);',
+          '  vec4 tex = texture2D(uMap, gl_PointCoord);',
+          '  float core = exp(-d2 * 8.5) * 1.45;',
+          '  float glow = max(tex.a, 1.0 - smoothstep(0.05, 1.0, d));',
+          '  float alpha = clamp(core + glow * 0.9, 0.0, 1.0) * vTwinkle;',
+          '  vec3 tint = mix(vColor * 1.35, vec3(1.0, 0.98, 0.9), clamp(core, 0.0, 0.85));',
+          '  gl_FragColor = vec4(tint, alpha);',
+          '  #include <colorspace_fragment>',
+          '}',
+        ].join('\n'),
+      });
+      const pts = new THREE.Points(geo, mat);
+      pts.frustumCulled = false;
+      pts.renderOrder = 3;
+      nightGroups.push(pts);
+      updaters.push(t => { mat.uniforms.uTime.value = t; });
+      return pts;
+    };
 
-    /** Bursts over the fort after dark, for Diwali and New Year. */
+    /** Bursts across left, center, and right sky above the fort after dark, for Diwali and New Year. */
     const fireworks = () => {
       // Animated blooming & shimmering firework bursts in 1 batched ShaderMaterial per burst group.
       const sprite = softParticleTexture();
       const bursts = [
-        { c: new THREE.Vector3(-34, 48, -32), r: 14, col: '#ffd54f', delay: 0.0, period: 3.4 },
+        // Left-side sky bursts (clearly visible on the left side of the Home viewport)
+        { c: new THREE.Vector3(-96, 52, -16), r: 16, col: '#ffd54f', delay: 0.2, period: 3.1 },
+        { c: new THREE.Vector3(-82, 60, -48), r: 17, col: '#ff5c93', delay: 1.4, period: 3.5 },
+        { c: new THREE.Vector3(-112, 46, 16), r: 14, col: '#5ef5a8', delay: 2.2, period: 3.3 },
+        // Center & right-side sky bursts above castle and village
+        { c: new THREE.Vector3(-34, 54, -36), r: 15, col: '#4cc9ff', delay: 0.0, period: 3.4 },
         { c: new THREE.Vector3(24, 56, -54), r: 16, col: '#ff4f8b', delay: 0.85, period: 3.8 },
-        { c: new THREE.Vector3(48, 44, -14), r: 12, col: '#5ef5a8', delay: 1.7, period: 3.2 },
-        { c: new THREE.Vector3(-58, 52, 2), r: 14, col: '#ff9e42', delay: 2.3, period: 3.6 },
-        { c: new THREE.Vector3(4, 64, -76), r: 18, col: '#d76bff', delay: 1.2, period: 4.1 },
-        { c: new THREE.Vector3(-18, 42, 46), r: 11, col: '#4cc9ff', delay: 2.8, period: 3.5 },
+        { c: new THREE.Vector3(48, 46, -14), r: 14, col: '#ff9e42', delay: 1.7, period: 3.2 },
+        { c: new THREE.Vector3(4, 64, -76), r: 18, col: '#d76bff', delay: 1.1, period: 4.0 },
+        { c: new THREE.Vector3(-58, 52, 2), r: 14, col: '#ffd54f', delay: 2.6, period: 3.6 },
       ];
       const ptsPerBurst = ctx.lowPower ? 90 : 180;
       const totalPts = bursts.length * ptsPerBurst;
@@ -908,17 +994,23 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
       still,
       rand,
       flatRoofs: ctx.houses.filter(h => !h.roofed && !h.upper),
-      wallPoints: step => wallTopPoints(ctx, step, wallY + 0.05),
+      wallPoints: step => wallTopPoints(ctx, step, wallY + 0.96),
       roofLamps: perSide => roofHouses.flatMap(h => roofEdges(h, perSide)),
+      villageLights: perSide =>
+        ctx.houses
+          .filter((_, idx) => (ctx.lowPower ? idx % 3 === 0 : idx % 2 === 0))
+          .flatMap(h => houseFestivalLights(h, perSide)),
+      stringPoints: (a, b, step, droop = a.distanceTo(b) * 0.06) => sag(a, b, step, droop),
       glow: glowMat,
       beads: (points, colors, size) => beads(points, colors, size, rand),
+      halos: (points, colors, haloSize) => haloBeads(points, colors, haloSize),
       bunting: (a, b, colors) => bunting(g, a, b, colors),
       light: (color, x, y, z) => {
-        const l = new THREE.PointLight(color, 0, 48, 1.5);
+        const l = new THREE.PointLight(color, 0, 88, 1.15);
         l.position.set(x, y, z);
         g.add(l);
         lights.push(l);
-        updaters.push((t, day) => { l.intensity = 68 * Math.max(0.18, 1 - day) * (0.88 + 0.08 * Math.sin(t * 7 + x) + 0.05 * Math.sin(t * 17 + z)); });
+        updaters.push((t, day) => { l.intensity = 120 * Math.max(0.22, 1 - day) * (0.9 + 0.06 * Math.sin(t * 7 + x) + 0.04 * Math.sin(t * 17 + z)); });
       },
       fireworks,
       onFrame: update => { updaters.push(update); },
@@ -940,10 +1032,10 @@ export function buildFestivals(ctx: Ctx): FestivalDecor {
       if (look) buildLook(look, scene);
     },
     applyDaylight(day, dusk) {
-      for (const group of nightGroups) group.visible = day < 0.52;
+      for (const group of nightGroups) group.visible = day < 0.68;
       for (const light of lights) light.intensity = 68 * Math.max(0.18, dusk);
       for (const m of glowList) {
-        m.color.copy(m.userData.base as THREE.Color).multiplyScalar(THREE.MathUtils.lerp(1.15, 0.68, day));
+        m.color.copy(m.userData.base as THREE.Color).multiplyScalar(THREE.MathUtils.lerp(1.35, 0.68, day));
       }
     },
     update(timeSec, day) {

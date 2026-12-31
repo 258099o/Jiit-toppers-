@@ -3,21 +3,20 @@
 import Link from 'next/link';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowRight, ExternalLink, RefreshCw, ShieldCheck, Wifi } from 'lucide-react';
-import { Gear } from '@/components/ui/gear';
 import { attendanceRisk } from '@/lib/attendance/history.mjs';
 import type { JiitRecord } from '@/lib/client/jiit-record';
 import { usePortalSession } from '@/lib/client/portal-store';
 import { syncEverything } from '@/lib/client/portal-sync';
 import { useToast } from '@/components/ui/toast';
 
-/** Jewel tones, clear of the red, amber and green that mean attendance status. */
+/** Distinct energetic UI palette per subject (distinct from core danger/warn/safe hues). */
 const PALETTE = [
-  { stroke: '#5b82d6', soft: 'rgba(91, 130, 214, 0.16)' }, // Sapphire
-  { stroke: '#c9a04a', soft: 'rgba(201, 160, 74, 0.18)' }, // Old gold
-  { stroke: '#9b74c9', soft: 'rgba(155, 116, 201, 0.16)' }, // Amethyst
-  { stroke: '#3a9fb0', soft: 'rgba(58, 159, 176, 0.16)' }, // Turquoise
-  { stroke: '#c56b8a', soft: 'rgba(197, 107, 138, 0.16)' }, // Rose quartz
-  { stroke: '#8f9bb8', soft: 'rgba(143, 155, 184, 0.18)' }, // Moonstone
+  { stroke: '#7c8cf8', glow: 'rgba(124, 140, 248, 0.55)', soft: 'rgba(124, 140, 248, 0.16)' }, // Periwinkle Blue
+  { stroke: '#34d399', glow: 'rgba(52, 211, 153, 0.55)', soft: 'rgba(52, 211, 153, 0.16)' },  // Emerald Mint
+  { stroke: '#facc15', glow: 'rgba(250, 204, 21, 0.52)', soft: 'rgba(250, 204, 21, 0.16)' },  // Solar Gold
+  { stroke: '#fb7185', glow: 'rgba(251, 113, 133, 0.55)', soft: 'rgba(251, 113, 133, 0.16)' }, // Coral Rose
+  { stroke: '#38bdf8', glow: 'rgba(56, 189, 248, 0.55)', soft: 'rgba(56, 189, 248, 0.16)' },  // Arc Cyan
+  { stroke: '#c084fc', glow: 'rgba(192, 132, 252, 0.52)', soft: 'rgba(192, 132, 252, 0.16)' }, // Electric Violet
 ] as const;
 
 type EnrichedSubject = {
@@ -92,28 +91,32 @@ function sampleClosedPolygon(pts: readonly Pt[], startFrac: number, endFrac: num
   return out.join(' ');
 }
 
-/** A heater shield, drawn `inset` units inside the rim: flat top, straight shoulders, two curves meeting at the point. */
-function shield(inset: number, drop = 0): Pt[] {
-  const half = 142 - inset, top = 14 + inset, shoulder = 128, tip = 296 - inset * 1.25;
-  const right: Pt[] = Array.from({ length: 11 }, (_, i) => {
-    const t = i / 10;
-    return [180 + half * (1 - t * t), shoulder + (tip - shoulder) * (2 * t * (1 - t) * 0.55 + t * t) + drop];
-  });
-  const left = right.slice(0, -1).reverse().map(([x, y]): Pt => [360 - x, y]);
-  return [[180 - half, top + drop], [180 + half, top + drop], ...right, ...left];
-}
-
-const SHIELD_OUTER_BEVEL = shield(0);
-const SHIELD_OUTER_DEPTH = shield(0, 9);
-const SHIELD_INNER_SHELL = shield(9);
-const SHIELD_CHANNEL = shield(24);
-const SHIELD_WELL = shield(38);
-const CORE_CHAMFER_TRI = shield(45);
-const CORE_INNER_GLASS = shield(51);
+// 3D Chamfered Triangle Arc Reactor geometry (Mark-85 inverted triangle: wide top -> beveled corners -> flat tip)
+const SHIELD_OUTER_BEVEL: readonly Pt[] = [
+  [44, 18], [316, 18], [350, 54], [216, 286], [144, 286], [10, 54],
+];
+const SHIELD_OUTER_DEPTH: readonly Pt[] = SHIELD_OUTER_BEVEL.map(([x, y]) => [x, y + 12]);
+const SHIELD_INNER_SHELL: readonly Pt[] = [
+  [54, 30], [306, 30], [334, 60], [208, 274], [152, 274], [26, 60],
+];
+const SHIELD_CHANNEL: readonly Pt[] = [
+  [68, 48], [292, 48], [314, 70], [200, 256], [160, 256], [46, 70],
+];
+const SHIELD_WELL: readonly Pt[] = [
+  [84, 70], [276, 70], [292, 86], [192, 238], [168, 238], [68, 86],
+];
+const CORE_CHAMFER_TRI: readonly Pt[] = [
+  [96, 86], [264, 86], [276, 98], [190, 224], [170, 224], [84, 98],
+];
+const CORE_INNER_GLASS: readonly Pt[] = [
+  [104, 94], [256, 94], [264, 102], [187, 214], [173, 214], [96, 102],
+];
 
 /**
- * Attendance as a royal shield: a gold rim, one jewel-coloured bar per subject
- * around the edge, and the overall percentage on the navy field in the middle.
+ * 3D Chamfered Triangle Arc Reactor (Mark-85 Titanium + Apple Liquid Glass):
+ * - Extruded inverted triangle chassis with beveled metallic/glass depth
+ * - Multi-color 3D subject energy segments embedded along the perimeter channel
+ * - Dynamic attendance-status glowing triangular core window
  */
 function ArcReactor3D({
   subjects,
@@ -177,12 +180,12 @@ function ArcReactor3D({
 
   const corePalette =
     pillTone === 'idle'
-      ? { color: '#d9ab3f', glow: 'rgba(217, 171, 63, 0.4)' }
+      ? { color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.5)' }
       : pillTone === 'good'
-        ? { color: '#35a872', glow: 'rgba(53, 168, 114, 0.5)' }
+        ? { color: '#22c55e', glow: 'rgba(34, 197, 94, 0.65)' }
         : pillTone === 'warn'
-          ? { color: '#e08e1b', glow: 'rgba(224, 142, 27, 0.5)' }
-          : { color: '#d04a48', glow: 'rgba(208, 74, 72, 0.5)' };
+          ? { color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.65)' }
+          : { color: '#ef4444', glow: 'rgba(239, 68, 68, 0.65)' };
 
   const coreColor = corePalette.color;
   const coreGlow = corePalette.glow;
@@ -191,12 +194,11 @@ function ArcReactor3D({
     <div className="reactor3d-stage">
       <div className="reactor3d-ambient-floor" style={{ '--core-glow': coreGlow } as CSSProperties} aria-hidden="true" />
       <div className="reactor3d-3d-body">
-        <span className={`reactor3d-wheel${charging ? ' is-turning' : ''}`}><Gear teeth={36} depth={4} hub={28} /></span>
         <svg
           viewBox="0 0 360 310"
           className={`reactor3d-svg${charging ? ' is-charging' : ''}`}
           role="img"
-          aria-label={isLive ? `Attendance shield. ${displayTop}: ${displayPct?.toFixed(1)}%` : 'Attendance shield, empty until you connect My JIIT'}
+          aria-label={isLive ? `3D Chamfered Arc Reactor: ${displayTop} ${displayPct?.toFixed(1)}%` : '3D Chamfered Arc Reactor standby: connect My JIIT portal'}
         >
         <defs>
           <radialGradient id={`chamber-${uid}`} cx="50%" cy="38%" r="65%">
@@ -276,8 +278,35 @@ function ArcReactor3D({
           strokeLinejoin="round"
         />
 
-        {/* 5. 3D Multi-Color Subject Energy Bars inside the Shield Bevel Channel */}
-        {segments.map(({ sub, start, end }) => {
+        {/* 5. 3D Multi-Color Subject Energy Bars (or sleek Mark-85 standby bars before sync) */}
+        {segments.length === 0
+          ? [0, 1, 2, 3, 4, 5].map(idx => {
+              const start = idx / 6 + 0.015;
+              const end = (idx + 1) / 6 - 0.015;
+              const standbyPath = sampleClosedPolygon(SHIELD_CHANNEL, start, end);
+              return (
+                <g key={`idle-${idx}`}>
+                  <path
+                    d={standbyPath}
+                    fill="none"
+                    stroke="#38bdf8"
+                    strokeOpacity="0.34"
+                    strokeWidth="14"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d={standbyPath}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.45)"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </g>
+              );
+            })
+          : segments.map(({ sub, start, end }) => {
           const isSelected = selectedKey === sub.key;
           const isDimmed = selectedKey !== null && !isSelected;
           const filledEnd = charging
@@ -357,8 +386,18 @@ function ArcReactor3D({
           strokeLinejoin="round"
         />
 
-          {/* A crown over the number */}
-          <path className="reactor3d-crown" d="M158 92 L154 74 L167 83 L180 68 L193 83 L206 74 L202 92 Z M158 95 H202 V99 H158 Z" />
+          {/* 4 sculpted corner capacitor pins along the beveled shield */}
+          {[
+            [60, 42],
+            [300, 42],
+            [156, 246],
+            [204, 246],
+          ].map(([cx, cy], i) => (
+            <g key={i}>
+              <circle cx={cx} cy={cy} r="5.2" className="reactor3d-node-bg" stroke={coreColor} strokeWidth="2" />
+              <circle cx={cx} cy={cy} r="2.1" fill={coreColor} />
+            </g>
+          ))}
         </svg>
 
         {/* Crisp HTML overlay floating in front inside the chamfered shield glass */}
@@ -449,9 +488,9 @@ export function ArcReactorAttendance({ record }: { record: JiitRecord | null }) 
       const el = cardRef.current;
       if (!el) return;
       const progress = Math.min(1, Math.max(0, window.scrollY / 240));
-      el.style.setProperty('--scroll-y', `${(-progress * 18).toFixed(1)}px`);
-      el.style.setProperty('--scroll-scale', (1 + progress * 0.085).toFixed(4));
-      el.style.setProperty('--scroll-tilt', `${(progress * 4.5).toFixed(2)}deg`);
+      el.style.setProperty('--scroll-y', `${(-progress * 8).toFixed(1)}px`);
+      el.style.setProperty('--scroll-scale', (1 + progress * 0.035).toFixed(4));
+      el.style.setProperty('--scroll-tilt', `${(progress * 3.5).toFixed(2)}deg`);
     };
     const onScroll = () => {
       if (!rafId) rafId = window.requestAnimationFrame(updateScrollLift);
@@ -579,7 +618,7 @@ export function ArcReactorAttendance({ record }: { record: JiitRecord | null }) 
           <p className="reactor3d-sub">
             {isLive ? (
               <>
-                <Wifi size={13} aria-hidden="true" /> {enriched.length} subjects from JIIT. Tap one to see it on the shield
+                <Wifi size={13} aria-hidden="true" /> {enriched.length} subjects from JIIT · hover or tap to highlight on the Arc Reactor
               </>
             ) : (
               <>

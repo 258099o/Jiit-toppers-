@@ -31,7 +31,11 @@
   transition: border-color 280ms ease, box-shadow 280ms ease, background 280ms ease;
 }
 [data-theme='dark'] .launch-stage {
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  background: var(--glass3d-bg);
+  border-color: var(--glass3d-border);
+  box-shadow: var(--glass3d-shadow);
+  backdrop-filter: blur(24px) saturate(1.75) brightness(1.06);
+  -webkit-backdrop-filter: blur(24px) saturate(1.75) brightness(1.06);
 }
 .launch-stage[data-festival='diwali'] {
   border-color: color-mix(in srgb, #f5b642 62%, var(--border-strong));
@@ -145,17 +149,12 @@ body:has(.home-launch) .site-footer, body:has(.home-launch) .next-stop { display
 .home-carousel-arrow:hover { transform: translateY(-2px); }
 .home-coverflow { position: relative; display: grid; place-items: center; perspective: 1350px; overflow: hidden; touch-action: pan-y; }
 .home-feature-card {
-  position: absolute; width: min(370px, 72vw); min-height: 390px; padding: 30px 30px 28px;
-  display: flex; flex-direction: column; align-items: center; text-align: center;
-  border: 1px solid var(--border); backface-visibility: hidden; will-change: transform, opacity;
+  position: absolute; width: min(390px, 72vw); min-height: 390px; padding: 26px;
+  display: flex; flex-direction: column;
+  border: 1px solid var(--border); border-radius: 26px; backface-visibility: hidden; will-change: transform, opacity;
 }
-.home-feature-card[data-front='false'] { cursor: pointer; }
-.home-feature-card::after { content: ''; position: absolute; inset: 8px; border: 1px solid color-mix(in srgb, var(--brass-2) 55%, transparent); border-radius: 12px; pointer-events: none; }
-.home-feature-medal {
-  display: grid; place-items: center; width: 104px; height: 104px; margin-bottom: 18px; border-radius: 50%; color: #fbf1da;
-  background: radial-gradient(circle at 36% 26%, color-mix(in srgb, var(--jewel) 72%, #fff), var(--jewel) 62%);
-}
-.home-feature-eyebrow { color: var(--accent-text); font-size: 0.86rem; font-weight: 650; }
+.home-feature-card-orbit:not([data-front='true']) { cursor: pointer; }
+.home-feature-eyebrow { color: var(--feature-color, var(--accent-text)); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
 .home-feature-link { margin-top: auto; }
 .home-carousel-pagination { display: flex; align-items: center; justify-content: center; width: fit-content; margin: 18px auto 0; padding: 2px 8px; border-radius: 999px; background: var(--glass3d-bg); border: 1px solid var(--glass3d-border); }
 .home-carousel-dot, .home-carousel-pause { display: grid; place-items: center; width: 32px; height: 36px; padding: 0; border: 0; background: none; color: var(--ink-2); cursor: pointer; }
@@ -170,26 +169,37 @@ body:has(.home-launch) .site-footer, body:has(.home-launch) .next-stop { display
 /* ---------- Royal finish ----------
    Navy, burgundy and gold leaf by night; ivory, brass and burgundy by day.
    The fine inner frame marks one thing per page: its title, or the home stage. */
-body:not(.lite) .launch-stage { outline: 1px solid color-mix(in srgb, var(--brass-2) 48%, transparent); outline-offset: -7px; }
-body:not(.lite) .launch-stage { border-radius: 18px; border-color: var(--glass3d-border); background: var(--glass3d-bg); box-shadow: var(--glass3d-shadow); }
-
-/* Brass corner mounts. They sit in the corners only, so they never run through text. */
-.launch-stage { position: relative; }
-
-/* Room kept for what fills in a moment later, so the page does not jump. */
+/* 840px compact hero box + 4-corner ornate filigree frame over Liquid Glass */
+.home-launch { width: min(840px, 100% - 32px); min-height: calc(100svh - var(--header-h) - 12px); grid-template-rows: auto auto; align-content: start; padding-top: clamp(14px, 3.6vh, 38px); padding-bottom: 104px; }
+.launch-stage {
+  position: relative;
+  min-height: min(490px, calc(100svh - var(--header-h) - 140px));
+  padding-block: clamp(18px, 2.5vh, 28px);
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, #e6c15a 58%, var(--glass3d-border));
+  box-shadow: 0 24px 52px -18px rgba(10, 14, 30, 0.42), var(--glass3d-shadow);
+}
+.launch-stage::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  z-index: 2;
+  pointer-events: none;
+  border: 20px solid transparent;
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' fill='none' stroke='%23e0b857' stroke-width='1.5'%3E%3Cg id='a'%3E%3Ccircle cx='11.5' cy='11.5' r='1.8' fill='%23e0b857' stroke='none'/%3E%3Cpath d='M1 19V9a8 8 0 0 0 8-8h10'/%3E%3Cpath d='M6 16v-4a7 7 0 0 0 6-6h4' stroke-opacity='.68'/%3E%3C/g%3E%3Cuse href='%23a' transform='matrix(-1 0 0 1 60 0)'/%3E%3Cuse href='%23a' transform='matrix(1 0 0 -1 0 60)'/%3E%3Cuse href='%23a' transform='rotate(180 30 30)'/%3E%3C/svg%3E") 20;
+}
+.launch-stage > :not(.festival-canvas) { position: relative; z-index: 1; }
 .stage-bubble { min-height: 5.4em; }
 @media (max-width: 400px) { .stage-get-app { min-height: 44px; } }
 @media (max-width: 720px) { .stage-bubble { min-height: 7.4em; } }
-
-/* Home: a narrower stage, so the fort shows on both sides and the shortcuts clear the bottom bar. */
-.home-launch { width: min(900px, 100% - 32px); min-height: calc(100svh - var(--header-h) - 12px); grid-template-rows: auto auto; align-content: start; padding-top: clamp(16px, 5vh, 56px); padding-bottom: 100px; }
-.launch-stage { min-height: 0; overflow: visible; }
 .dock-app { background: var(--glass3d-bg); border-color: var(--glass3d-border); }
 .dock-icon { border-radius: 50%; background: linear-gradient(180deg, #932a39, #6a1621); color: #f6d98a; box-shadow: 0 0 0 2px var(--brass-1), 0 0 0 3px #8f6716; }
 .dock-label { font-size: 0.88rem; }
 .slide-open, [data-theme='dark'] .slide-open { background: linear-gradient(180deg, #7d1d2a, #4a0d16); color: #fbf1da; border: 1px solid #c9982f; }
 @media (max-width: 720px) {
   .home-launch { width: calc(100% - 20px); min-height: calc(100svh - var(--header-h) - 12px); padding-bottom: 96px; }
+  .launch-stage { min-height: 0; border-radius: 16px; }
   .stage-bubble { width: min(40ch, 100%); }
 }
 @media (max-width: 720px) and (min-height: 560px) { .launch-stage { gap: 16px; padding-block: 26px; } }

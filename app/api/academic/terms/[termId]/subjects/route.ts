@@ -5,6 +5,7 @@ import { asStudent, studentDb } from '@/lib/db/as-student';
 import { createWithinUserQuota } from '@/lib/academic/create-within-user-quota.mjs';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { guard } from '@/lib/http/api';
+import { forgetUserAcademics } from '@/lib/server/academic-cache';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -82,6 +83,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
     if (subject.kind === 'missing') return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
     if (subject.kind === 'limited') return jsonNoStore({ error: 'SUBJECT_LIMIT_REACHED' }, 429);
+    await forgetUserAcademics(auth.user.id);
     return jsonNoStore({ subject: subject.subject }, 201);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -124,6 +126,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       where: { id: existing.id, userId: auth.user.id, termId },
       data: { name: parsed.data.name, credits: parsed.data.credits },
     });
+    await forgetUserAcademics(auth.user.id);
     return jsonNoStore({ subject });
   } catch {
     return jsonNoStore({ error: 'DATABASE_UNAVAILABLE' }, 503);
@@ -150,6 +153,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     await studentDb(auth.user.id).studentSubject.delete({
       where: { id: subject.id, userId: auth.user.id, termId },
     });
+    await forgetUserAcademics(auth.user.id);
     return jsonNoStore({ deleted: true, subjectCode: subject.code });
   } catch {
     return jsonNoStore({ error: 'DATABASE_UNAVAILABLE' }, 503);

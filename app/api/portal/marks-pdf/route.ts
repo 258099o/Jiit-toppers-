@@ -7,6 +7,7 @@ import { marksPdf } from '@/lib/server/portal';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 const schema = z.object({
   ctx: portalContextSchema,

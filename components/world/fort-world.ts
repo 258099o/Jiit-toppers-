@@ -4,7 +4,8 @@ import { HOME_PATH, STATIONS, TOP, type Station, type Vec3 } from '@/lib/world/s
 import type { FestivalLook } from '@/lib/calendar/festivals.mjs';
 import { daylightFor, type Weather } from '@/lib/world/sky.mjs';
 import { istHour, lampShare, townActivity } from '@/lib/world/town-clock.mjs';
-import { buildCityDetails, buildFestivals, buildRain, buildVillagers, inHouse, type FestivalScene, type HouseSpot } from './life';
+import { buildCityDetails, buildFestivals, buildRain, buildVillagers, inHouse, type HouseSpot } from './life';
+import { buildFestivalScene } from './festival-scenes';
 import { buildMobs } from './mobs';
 import { createPace } from '@/lib/world/pace.mjs';
 import { mergeShapes } from '@/lib/world/merge.mjs';
@@ -53,6 +54,7 @@ export type FortWorld = {
   /** Fly to another part of the fort; scroll is how far down the new page is (0 to 1). */
   setStation: (key: string, scroll: number) => void;
   setScroll: (scroll: number) => void;
+  setPointer: (x: number, y: number) => void;
   setView: (view: FortView) => void;
   /** False in a background tab: nothing is drawn. */
   setVisible: (visible: boolean) => void;
@@ -1252,17 +1254,6 @@ export async function createFortWorld(
   if (await stop()) return null;
   const decor = own(buildFestivals(lifeCtx));
   let isStill = still;
-  /** The builders for the festival looks: fetched only once there is a festival to show. */
-  let festivalBuild: FestivalScene['build'] | null = null;
-  let festivalLoad: Promise<void> | null = null;
-  const loadFestival = () => (festivalLoad ??= import('./festival-scenes').then(
-    m => { festivalBuild = m.buildFestivalScene; },
-    () => { festivalLoad = null; /* Offline: the fort stays plain, and the next sky update tries again. */ },
-  ));
-  if (initialSky.festival) {
-    await loadFestival();
-    if (await stop()) return null;
-  }
   let rain: THREE.LineSegments | null = null;
   let snowfall: ReturnType<typeof buildSnowfall> | null = null;
   /** Pixels one metre covers a metre away: sizes the flakes and puffs. */
@@ -1418,8 +1409,10 @@ export async function createFortWorld(
     for (const light of brazierLights) light.intensity = N.brazier * dusk;
     for (const ember of embers) ember.visible = day < 0.6;
 
-    // Rain (allocated lazily on first rain) and wet stone.
-    air.uSnow.value = wx.snow;
+    // Rain (allocated lazily on first rain), accumulated snow on roofs & castle, and wet stone.
+    const festivalSnow = state.festival === 'snow' ? 0.96 : state.festival === 'newyear' ? 0.88 : 0;
+    const snowAmount = Math.max(wx.snow, festivalSnow);
+    air.uSnow.value = snowAmount;
     air.uWet.value = wx.wet;
     air.uGust.value = wx.wind;
     if (wx.rain && !rain) {
@@ -1432,7 +1425,7 @@ export async function createFortWorld(
       world.add(snowfall);
     }
     if (snowfall) {
-      snowfall.visible = wx.snow > 0.4;
+      snowfall.visible = wx.snow > 0.4 && !state.festival;
       snowfall.material.uniforms.uLight.value = 0.3 + 0.7 * day;
     }
     smoke.material.uniforms.uDay.value = day;
@@ -1450,17 +1443,7 @@ export async function createFortWorld(
       m.color.copy(color).multiplyScalar(1 - 0.26 * wx.wet);
     }
 
-    // Lazy festival decorations (zero unused GPU memory) + twilight/night lighting.
-    if (!state.festival || festivalBuild) decor.setFestival(state.festival, festivalBuild ? { build: festivalBuild, still: isStill } : undefined);
-    else {
-      void loadFestival().then(() => {
-        if (released || !festivalBuild) return;
-        applySky(targetSky, renderedEl, renderedAz, renderedLook);
-        renderer.shadowMap.needsUpdate = true;
-        draw();
-        wake();
-      });
-    }
+    decor.setFestival(state.festival, state.festival ? { build: buildFestivalScene, still: isStill } : undefined);
     decor.applyDaylight(day, dusk);
   }
   applySky(initialSky, renderedEl, renderedAz, renderedLook);
@@ -1479,16 +1462,32 @@ export async function createFortWorld(
   // A still fort is one picture per page: scrolling does not redraw it.
   let scroll = still ? 0 : initialScroll;
   let visible = initiallyVisible;
+  let wantPtrX = 0;
+  let wantPtrY = 0;
+  let curPtrX = 0;
+  let curPtrY = 0;
+  const camRight = new THREE.Vector3();
   const camPos = new THREE.Vector3();
   const camLook = new THREE.Vector3();
   const wantPos = new THREE.Vector3();
   const wantLook = new THREE.Vector3();
   let flight: { from: THREE.Vector3; fromLook: THREE.Vector3; start: number; duration: number } | null = null;
 
+  function applyPointerParallax(out: THREE.Vector3, outLook: THREE.Vector3) {
+    if (isStill || (Math.abs(curPtrX) <= 0.0005 && Math.abs(curPtrY) <= 0.0005)) return;
+    const dist = Math.max(24, Math.min(180, out.distanceTo(outLook)));
+    camRight.subVectors(outLook, out).cross(camera.up).normalize();
+    out.addScaledVector(camRight, curPtrX * dist * 0.135);
+    out.y += -curPtrY * dist * 0.068;
+    outLook.addScaledVector(camRight, curPtrX * dist * 0.02);
+    outLook.y += -curPtrY * dist * 0.012;
+  }
+
   function target(out: THREE.Vector3, outLook: THREE.Vector3) {
     if (currentStation === 'home') {
       homePos.getPoint(scroll, out);
       homeLook.getPoint(scroll, outLook);
+      applyPointerParallax(out, outLook);
       return;
     }
     const s: Station = STATIONS[currentStation] ?? STATIONS.elsewhere;
@@ -1504,6 +1503,7 @@ export async function createFortWorld(
     const side = new THREE.Vector3().subVectors(outLook, out).cross(camera.up).normalize();
     outLook.addScaledVector(side, -offset.length() * 0.28);
     outLook.y += 4;
+    applyPointerParallax(out, outLook);
   }
 
   target(camPos, camLook);
@@ -1572,6 +1572,14 @@ export async function createFortWorld(
         skyAnim = null;
       } else applySky(targetSky, curEl, curAz, mixLooks(skyAnim.fromLook, skyAnim.toLook, e), false);
     }
+    if (isStill) {
+      curPtrX = 0;
+      curPtrY = 0;
+    } else {
+      const pk = 1 - Math.exp(-dt * 15);
+      curPtrX += (wantPtrX - curPtrX) * pk;
+      curPtrY += (wantPtrY - curPtrY) * pk;
+    }
     target(wantPos, wantLook);
     if (isStill || snap) {
       snap = false;
@@ -1589,12 +1597,14 @@ export async function createFortWorld(
       camLook.copy(flight.fromLook).lerp(wantLook, e);
       if (k >= 1) flight = null;
     } else {
-      const k = 1 - Math.exp(-dt * 3.2);
+      const pointerMoving = !isStill && (Math.abs(wantPtrX - curPtrX) > 0.001 || Math.abs(wantPtrY - curPtrY) > 0.001);
+      const k = 1 - Math.exp(-dt * (pointerMoving ? 10 : 6.5));
       camPos.lerp(wantPos, k);
       camLook.lerp(wantLook, k);
     }
     const festivalAnimated = Boolean(targetSky.festival) && !isStill;
-    const cameraRests = !flight && camPos.distanceToSquared(wantPos) < 1e-4 && camLook.distanceToSquared(wantLook) < 1e-4;
+    const pointerSettled = isStill || (Math.abs(curPtrX - wantPtrX) < 0.001 && Math.abs(curPtrY - wantPtrY) < 0.001);
+    const cameraRests = !flight && pointerSettled && camPos.distanceToSquared(wantPos) < 1e-4 && camLook.distanceToSquared(wantLook) < 1e-4;
     const settled = cameraRests && !skyAnim;
     if (alive() || festivalAnimated) {
       // Gentle animation rate once the camera has settled.
@@ -1646,6 +1656,12 @@ export async function createFortWorld(
       scroll = at;
       wake();
     },
+    setPointer(x, y) {
+      if (isStill) return;
+      wantPtrX = Math.max(-1, Math.min(1, x));
+      wantPtrY = Math.max(-1, Math.min(1, y));
+      wake();
+    },
     setView(next) {
       resize(next);
       draw();
@@ -1660,11 +1676,13 @@ export async function createFortWorld(
       }
     },
     setSky(state) {
+      const prevFestival = targetSky.festival;
       targetSky = state;
       const nextAngles = resolveSolarAngles(state);
       const nextLook = lookFor(state.weather);
+      const festivalChanged = prevFestival !== state.festival;
       // Already on its way there: the minute's tick must not start the change again.
-      if (skyAnim?.toLook === nextLook && Math.abs(nextAngles.elevation - skyAnim.toEl) < 0.5) return;
+      if (!festivalChanged && skyAnim?.toLook === nextLook && Math.abs(nextAngles.elevation - skyAnim.toEl) < 0.5) return;
       const newWeather = nextLook !== renderedLook;
       if (isStill || (!newWeather && Math.abs(nextAngles.elevation - renderedEl) < 0.5)) {
         skyAnim = null;

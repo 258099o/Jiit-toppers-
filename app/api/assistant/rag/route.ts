@@ -30,8 +30,8 @@ export async function POST(request: NextRequest) {
 
   if (!RAG_API_URL) {
     return NextResponse.json(
-      { error: 'RAG_API_URL is not configured on the server.' },
-      { status: 500 }
+      { error: 'RAG_NOT_CONFIGURED' },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } }
     );
   }
 

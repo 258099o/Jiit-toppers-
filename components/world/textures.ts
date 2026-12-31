@@ -476,10 +476,10 @@ export function createTriplanar(air: AirUniforms, rich = false) {
           'diffuseColor.rgb *= 1.0 - 0.5 * beside * triW.y;',
         ] : []),
       ].join('\n'));
-      // After the instance colours, or a red house would have pink snow.
+      // After the instance colours, or a red house would have pink snow. Covers roofs, battlements & spires cleanly.
       fragment = after(fragment, 'color_fragment', [
-        'float snowed = uSnow * smoothstep(0.42, 0.68, triN.y + (broad - 0.5) * 0.35 + (tri.a - 0.5) * 0.2);',
-        `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.84, 0.9)${ground ? ' * (1.0 - 0.3 * beside)' : ''}, snowed * 0.93);`,
+        'float snowed = uSnow * smoothstep(0.28, 0.58, triN.y + (broad - 0.5) * 0.3 + (tri.a - 0.5) * 0.16);',
+        `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0)${ground ? ' * (1.0 - 0.3 * beside)' : ''}, snowed * 0.95);`,
       ]);
       fragment = after(fragment, 'roughnessmap_fragment', [
         // The worn faces of the stones shine a little; joints and dust do not. Rain gathers in the hollows.

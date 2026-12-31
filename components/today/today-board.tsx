@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useSlidingTrain } from '@/components/ui/tabs';
 import { useClassroomData } from '@/components/classroom/classroom-provider';
 import { ArrowRight, Award, CalendarDays, ChevronRight, Clock, MapPin, Sparkles, User, UtensilsCrossed, X } from 'lucide-react';
 import { Skeleton } from '@/components/ui/display';
@@ -83,7 +84,13 @@ export function TodayBoard({ menus, serverTime, signedIn = false, batch = null }
   const today = istClock(now.getTime()).iso;
   const [picked, setPicked] = useState<number | null>(null);
   const day = picked ?? today;
+  const campusRef = useRef<HTMLSpanElement | null>(null);
+  const campusTrainRef = useRef<HTMLSpanElement | null>(null);
+  const daysRef = useRef<HTMLDivElement | null>(null);
+  const daysTrainRef = useRef<HTMLSpanElement | null>(null);
 
+  useSlidingTrain(campusRef, campusTrainRef, '[aria-pressed="true"]', campus);
+  useSlidingTrain(daysRef, daysTrainRef, '.is-active', day);
   const dateLabel = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
   const title = `${DAY_FULL[day - 1]}’s schedule`;
 
@@ -91,10 +98,11 @@ export function TodayBoard({ menus, serverTime, signedIn = false, batch = null }
     <section className="tb" aria-labelledby="tb-title">
       <header className="tb-head">
         <div className="tb-head-copy">
-          <p className="tb-date"><span className="tb-date-chip">{dateLabel}</span><span className="tb-campus" role="group" aria-label="Campus">{(['62', '128'] as const).map(c => <button key={c} type="button" aria-pressed={campus === c} onClick={() => setCampus(c)}>Sector {c}</button>)}</span></p>
+          <p className="tb-date"><span className="tb-date-chip">{dateLabel}</span><span ref={campusRef} className="tb-campus" role="group" aria-label="Campus"><span ref={campusTrainRef} className="tb-train tb-campus-train" aria-hidden="true" />{(['62', '128'] as const).map(c => <button key={c} type="button" aria-pressed={campus === c} onClick={() => setCampus(c)}>Sector {c}</button>)}</span></p>
           <h1 id="tb-title" className="tb-title">{title}</h1>
         </div>
-        <div className="tb-days" role="group" aria-label="Show the schedule for">
+        <div ref={daysRef} className="tb-days" role="group" aria-label="Show the schedule for">
+          <span ref={daysTrainRef} className="tb-train tb-days-train" aria-hidden="true" />
           {DAYS.map((name, i) => (
             <button key={name} type="button" className={`tb-day${day === i + 1 ? ' is-active' : ''}${today === i + 1 ? ' is-today' : ''}`} aria-pressed={day === i + 1} onClick={() => setPicked(i + 1)}>
               {name}

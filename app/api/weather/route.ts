@@ -10,6 +10,11 @@ export async function GET(request: NextRequest) {
   const limited = await limitAddress('weather:get', request, 600, 60_000);
   if (limited) return limited;
   const weather = await loadCampusWeather();
-  if (!weather) return NextResponse.json({ error: 'WEATHER_UNAVAILABLE' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
-  return NextResponse.json(weather, { headers: { 'Cache-Control': 'public, max-age=300, s-maxage=900, stale-while-revalidate=1800' } });
+  if (!weather) {
+    return NextResponse.json(
+      { available: false, error: 'WEATHER_UNAVAILABLE' },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
+  return NextResponse.json({ available: true, ...weather }, { headers: { 'Cache-Control': 'public, max-age=300, s-maxage=900, stale-while-revalidate=1800' } });
 }

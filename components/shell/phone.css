@@ -1,15 +1,124 @@
-/* Phones: more width for the page, and its content higher up the screen. */
+/* Phones (<= 720px): keep our 3D transparent glass cards, revolving cards, Arc Reactor, and Study Vault Sandooks;
+   replace ONLY the heavy 3D castle backdrop with a clean atmospheric Light / Dark background. */
 @media (max-width: 720px) {
-  /* One side margin, not the shell's and the container's added together. */
+  /* Replace ONLY the 3D castle sky/terrain background on phones with clean light & dark tonal backdrops
+     so our 3D transparent glass cards stay crisp and refractive without castle clutter or GPU load. */
+  .world-stage,
+  .world-veil,
+  .festival-canvas { display: none !important; }
+
+  .world {
+    background:
+      radial-gradient(120% 70% at 18% 10%, rgba(186, 214, 248, 0.72) 0%, transparent 58%),
+      radial-gradient(100% 65% at 88% 78%, rgba(236, 212, 168, 0.56) 0%, transparent 60%),
+      linear-gradient(180deg, #dde7f5 0%, #ebe5d8 100%) !important;
+  }
+  [data-theme='dark'] .world {
+    background:
+      radial-gradient(95% 58% at 14% 12%, rgba(220, 38, 38, 0.30) 0%, transparent 56%),
+      radial-gradient(85% 54% at 88% 22%, rgba(217, 119, 6, 0.22) 0%, transparent 54%),
+      radial-gradient(92% 62% at 52% 84%, rgba(190, 18, 60, 0.26) 0%, transparent 60%),
+      radial-gradient(62% 42% at 22% 62%, rgba(245, 158, 11, 0.14) 0%, transparent 55%),
+      linear-gradient(165deg, #070709 0%, #110b0e 48%, #08070a 100%) !important;
+  }
+
+  /* Minimize mobile Sandooks so they fit neatly without dominating the screen. */
+  .sandook-grid {
+    gap: 14px !important;
+  }
+  .subject-card.sandook-card.sandook-chest-tile {
+    width: min(100%, 268px);
+    margin-inline: auto;
+    height: 158px !important;
+    min-height: 158px !important;
+  }
+  .sandook-chest-overlay { padding: 11px 20% 10px !important; }
+  .sandook-chest-lid-meta { height: 30px !important; gap: 4px !important; }
+  .sandook-chest-lid-meta .sandook-code-pill,
+  .sandook-chest-lid-meta .sandook-count-pill { font-size: 0.62rem !important; padding: 2px 6px !important; }
+  .sandook-chest-face { padding-top: 18px !important; gap: 4px !important; }
+  .subject-card.sandook-card .subject-card-link { font-size: 0.84rem !important; line-height: 1.18 !important; }
+  .subject-card.sandook-card .subject-card-files { font-size: 0.68rem !important; }
+  .sandook-row-open { padding: 4px 8px !important; font-size: 0.68rem !important; }
+  .sandook-loot-chest-wrap { width: min(100%, 215px) !important; }
+
+  /* One side margin, and content higher up the screen. */
   .shell .shell-main { padding-inline: 12px; }
   .shell .shell-main .container { padding-inline: 0; }
-
   .shell .page-head { padding-block: 10px 0; }
   .shell .page-head h1 { min-height: 0; }
   .shell .page-head h1::after { display: none; }
   .shell .page-head-text { width: 100%; }
   .shell .page-head-text p { font-size: 0.92rem; line-height: 1.45; }
   .shell .shell-main .stack-lg { gap: 16px; }
+
+  /* Preserve full 3D transparent liquid glass across mobile cards, hero, reactor, and bars
+     while keeping blur radius and compositing fast at 60 FPS on mobile GPUs. */
+  body:not(.lite) :is(.launch-stage, .reactor3d-card, .site-header-inner, .card:not(.card-ink), .tb-head, .tb-card, .home-feature-card) {
+    background: var(--glass3d-bg);
+    border-color: var(--glass3d-border);
+    box-shadow: var(--glass3d-shadow);
+    backdrop-filter: blur(10px) saturate(1.25) !important;
+    -webkit-backdrop-filter: blur(10px) saturate(1.25) !important;
+  }
+  body:not(.lite) .tabbar {
+    backdrop-filter: blur(10px) saturate(1.25) !important;
+    -webkit-backdrop-filter: blur(10px) saturate(1.25) !important;
+  }
+  /* Stretched, spacious horizontally scrollable dock on phones: never cramped or squeezed. */
+  .tabbar {
+    left: 10px !important;
+    right: 10px !important;
+    bottom: max(10px, env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    max-width: none !important;
+    transform: translateZ(0) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
+    padding: 6px 10px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+  }
+  .tabbar a {
+    flex: 0 0 auto !important;
+    min-width: 68px !important;
+    min-height: 50px !important;
+    padding: 6px 12px !important;
+    gap: 3px !important;
+    font-size: 0.72rem !important;
+    letter-spacing: 0 !important;
+    border-radius: 16px !important;
+    scroll-snap-align: center;
+  }
+  .site-header {
+    transform: translateZ(0);
+  }
+  .subject-card.sandook-chest-tile,
+  .reactor3d-tile,
+  .home-feature-card {
+    contain: layout style;
+  }
+  .sandook-chest-svg,
+  .reactor3d-svg,
+  .brand-mark,
+  .jt-rim-trace {
+    filter: none !important;
+  }
+  .festival-greeting {
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+  }
+
+  /* Keep the Home revolving 3D cards & Sandooks inside horizontal bounds with zero page overflow. */
+  .home-showcase { overflow-x: clip; }
+  .home-feature-card { width: min(272px, 74vw) !important; min-height: 336px !important; padding: 18px !important; }
+  .reactor3d-stage { width: min(296px, 84vw); }
 
   /* Rows of tabs and filters swipe, and fade out where there is more. */
   @supports (animation-timeline: scroll(self inline)) {
@@ -41,8 +150,7 @@
 @keyframes tabs-more { from { --more: 26px; } 90%, to { --more: 0px; } }
 @keyframes note-up { from { opacity: 0; transform: translateY(16px); } }
 @media (max-width: 720px) and (prefers-reduced-motion: reduce) { .shell section.festival-greeting { animation: none; } }
-
-/* Keep the compact layout while retaining the original Topper mascot. */
+/* Keep compact mobile layout spacing + upstream community/portal helpers without killing 3D glass or revolving cards. */
 @media (max-width: 720px) {
   .shell .festival-greeting,
   .shell .home-launch .stage-get-app { display: none; }
@@ -52,11 +160,7 @@
   .shell .home-launch .stage-lead { font-size: .9rem; }
   .shell .home-launch .dock-label { display: block; font-size: .8rem; text-align: center; }
   .shell .home-launch .dock-app { min-width: 0; align-content: start; }
-  .shell .home-launch .dock { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .shell .home-launch .stage-copy, .shell .home-launch .ask-bar,
-  .shell .home-launch .slide-open, .shell .home-launch .slide-open-label,
-  .shell .home-launch .slide-open-knob, .shell .home-launch .dock-app,
-  .shell .site-header .jt-rim-trace, .shell .page-head { animation: none; }
+  .shell .home-launch .dock { display: none; }
   .shell .community-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .shell .community-search .search { min-width: 0 !important; }
   .shell .community-sorts { max-width: 100%; overflow-x: auto; white-space: nowrap; }

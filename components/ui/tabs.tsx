@@ -1,13 +1,84 @@
 'use client';
 
-import { motion } from 'motion/react';
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 export type TabOption<T extends string> = { value: T; label: ReactNode; count?: number; icon?: ReactNode };
 
 /**
- * Segmented tab list with an animated sliding indicator and roving
- * arrow-key navigation (WAI-ARIA tabs pattern).
+ * Tracks an active control inside a horizontal pill group and slides a single
+ * shared indicator element ("moving train") cleanly via GPU transform & width.
+ */
+export function useSlidingTrain(
+  containerRef: RefObject<HTMLElement | null>,
+  trainRef: RefObject<HTMLElement | null>,
+  activeSelector: string,
+  activeKey: string | number,
+) {
+  const placedNodeRef = useRef<HTMLElement | null>(null);
+  const placedKeyRef = useRef<string | number | null>(null);
+
+  const positionTrain = (animate: boolean) => {
+    const container = containerRef.current;
+    const train = trainRef.current;
+    const active = container?.querySelector<HTMLElement>(activeSelector);
+    if (!container || !train || !active) return;
+
+    if (!animate) train.style.transition = 'none';
+    train.style.width = `${active.offsetWidth}px`;
+    train.style.height = `${active.offsetHeight}px`;
+    train.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+    train.style.opacity = '1';
+
+    if (!animate) {
+      void train.offsetWidth;
+      train.style.transition = '';
+    }
+  };
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const active = container?.querySelector<HTMLElement>(activeSelector);
+    if (!container || !active) return;
+    const isSameNode = placedNodeRef.current === container;
+    if (isSameNode && placedKeyRef.current === activeKey) return;
+    placedNodeRef.current = container;
+    placedKeyRef.current = activeKey;
+    positionTrain(isSameNode);
+  });
+
+  const observedRef = useRef<HTMLElement | null>(null);
+  const observerRef = useRef<ResizeObserver | null>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || observedRef.current === container) return;
+    observerRef.current?.disconnect();
+    observedRef.current = container;
+    let prevWidth = container.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (container.clientWidth !== prevWidth) {
+        prevWidth = container.clientWidth;
+        positionTrain(false);
+      }
+    });
+    ro.observe(container);
+    observerRef.current = ro;
+  });
+
+  useEffect(() => () => {
+    observerRef.current?.disconnect();
+    observerRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    const active = containerRef.current?.querySelector<HTMLElement>(activeSelector);
+    active?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [containerRef, activeSelector, activeKey]);
+}
+
+/**
+ * Segmented tab list with a single persistent sliding orange train indicator
+ * and roving arrow-key navigation (WAI-ARIA tabs pattern).
  */
 export function Tabs<T extends string>({
   value,
@@ -25,11 +96,9 @@ export function Tabs<T extends string>({
   const generated = useId();
   const prefix = idPrefix ?? generated;
   const listRef = useRef<HTMLDivElement | null>(null);
+  const trainRef = useRef<HTMLSpanElement | null>(null);
 
-  useEffect(() => {
-    const selectedTab = listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-    selectedTab?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' });
-  }, [value]);
+  useSlidingTrain(listRef, trainRef, '[aria-selected="true"]', value);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const index = options.findIndex(option => option.value === value);
@@ -47,6 +116,7 @@ export function Tabs<T extends string>({
 
   return (
     <div ref={listRef} className="tabs" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
+      <span ref={trainRef} className="tab-indicator tab-train" aria-hidden="true" />
       {options.map(option => {
         const selected = option.value === value;
         return (
@@ -61,7 +131,6 @@ export function Tabs<T extends string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.value)}
           >
-            {selected && <motion.span layoutId={`${prefix}-indicator`} className="tab-indicator" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
             {option.icon && <span aria-hidden="true" style={{ display: 'inline-flex' }}>{option.icon}</span>}
             <span>{option.label}</span>
             {typeof option.count === 'number' && <span className="tab-count">{option.count}</span>}
@@ -74,8 +143,12 @@ export function Tabs<T extends string>({
 
 export function TabPanel({ idPrefix, value, children }: { idPrefix: string; value: string; children: ReactNode }) {
   return (
-    <div id={`${idPrefix}-panel-${value}`} role="tabpanel" aria-labelledby={`${idPrefix}-tab-${value}`} tabIndex={0}>
+    <div id={`${idPrefix}-panel-${value}`} role="tabpanel" aria-labelledby={`${idPrefix}-tab-${value}`} tabIndex={0} style={{ outline: 'none' }}>
       {children}
     </div>
   );
+}
+
+function prefixPanel(idPrefix: string) {
+  return idPrefix;
 }

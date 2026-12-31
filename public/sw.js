@@ -1,7 +1,7 @@
 /* Cache only public static assets and a generic offline response.
  * Never persist rendered pages: they may contain account-specific information.
  */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const STATIC = `jt-static-${VERSION}`;
 const PAGES = `jt-pages-${VERSION}`;
 const OFFLINE = '/offline';
@@ -22,7 +22,7 @@ self.addEventListener('message', event => {
   }
 });
 
-const isStatic = url => url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/pwa/') || /^\/(icon|apple-icon)/.test(url.pathname);
+const isStatic = url => (url.pathname.startsWith('/_next/static/') && !url.pathname.includes('turbopack-worker')) || url.pathname.startsWith('/pwa/') || /^\/(icon|apple-icon)/.test(url.pathname);
 
 /* Text or a PDF shared to the installed app is kept on this device only, until
  * My JIIT opens and takes it (lib/client/shared-import.ts). It is not sent to the server.

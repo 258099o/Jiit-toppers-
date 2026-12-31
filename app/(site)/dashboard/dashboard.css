@@ -40,9 +40,9 @@
 .tb-date-chip { padding: 3px 10px; border-radius: var(--r-full); background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
 .tb-title { margin: 0; font-family: var(--font-head); font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.05; color: var(--ink); }
 .tb-days { display: flex; gap: 4px; padding: 4px; border-radius: var(--r-full); background: var(--bg-tint); border: 1px solid var(--border); }
-.tb-day { min-width: 44px; min-height: 36px; padding: 0 10px; border: 0; border-radius: var(--r-full); background: transparent; color: var(--ink); font-weight: 600; cursor: pointer; }
+.tb-day { position: relative; z-index: 1; min-width: 44px; min-height: 36px; padding: 0 10px; border: 0; border-radius: var(--r-full); background: transparent; color: var(--ink); font-weight: 600; cursor: pointer; transition: color 180ms ease; }
 .tb-day.is-today { box-shadow: inset 0 0 0 1.5px var(--accent); }
-.tb-day.is-active { background: var(--accent); color: var(--on-accent); }
+.tb-day.is-active { background: transparent; color: var(--on-accent); }
 .tb-day:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .tb-card { display: grid; align-content: start; gap: 12px; padding: 18px 20px; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: var(--shadow-xs); }
 .tb-card-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -528,22 +528,22 @@ html:not([data-theme='dark']) body:not(.lite) .tb-campus {
   padding: 4px;
   gap: 4px;
   align-items: center;
-  border: 1px solid rgba(166, 122, 38, 0.45);
-  background: linear-gradient(180deg, #f3e8cd 0%, #fbf4e2 100%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(235, 242, 252, 0.56) 100%);
   backdrop-filter: blur(20px) saturate(1.65);
   -webkit-backdrop-filter: blur(20px) saturate(1.65);
   box-shadow:
-    inset 0 2px 4px rgba(62, 42, 8, 0.08),
-    0 10px 24px -10px rgba(62, 42, 8, 0.22);
+    inset 0 2px 4px rgba(15, 23, 42, 0.08),
+    0 10px 24px -10px rgba(15, 23, 42, 0.22);
 }
 html:not([data-theme='dark']) body:not(.lite) .tb-day.is-active {
-  background: linear-gradient(180deg, #26396f 0%, #16244d 100%);
+  background: transparent;
   color: #ffffff;
-  box-shadow: 0 4px 10px -3px rgba(62, 42, 8, 0.28);
+  box-shadow: none;
 }
 html:not([data-theme='dark']) body:not(.lite) .tb-date-chip {
-  background: rgba(125, 29, 42, 0.1);
-  color: #6e1824;
+  background: rgba(59, 130, 246, 0.14);
+  color: #1d4ed8;
 }
 
 body:not(.lite) .tb-slot.is-live {
@@ -593,14 +593,14 @@ body:not(.lite) .tb-slot.is-live {
 .tb-other-meal-time { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
 .tb-other-meal-items { font-size: 0.8rem; color: var(--muted); min-width: 0; }
 
-/* One row of books that slides sideways on a phone and wraps on anything wider. */
-.study-desk .book-row { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); }
-.study-desk .subject-card { min-height: 212px; }
+/* StudyDesk Sandook row sizing */
+.study-desk .book-row { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.study-desk .subject-card:not(.sandook-card) { min-height: 212px; }
 @media (max-width: 720px) {
-  .study-desk .subject-card-link { font-size: 0.8rem; }
-  .study-desk .subject-card-files { font-size: 0.78rem; }
+  .study-desk .subject-card:not(.sandook-card) .subject-card-link { font-size: 0.8rem; }
+  .study-desk .subject-card:not(.sandook-card) .subject-card-files { font-size: 0.78rem; }
   .study-desk .book-row {
-    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 142px;
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(268px, 84vw);
     margin-inline: -18px; padding: 6px 18px 14px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 18px; scrollbar-width: none;
   }
   .study-desk .book-row > * { scroll-snap-align: start; }
@@ -618,32 +618,8 @@ body:not(.lite) .tb-slot.is-live {
 .quick-setup .setup-question legend { margin-bottom: 8px; padding: 0; }
 .quick-setup .chip { min-height: 44px; min-width: 44px; justify-content: center; cursor: pointer; }
 
-/* ---------- Attendance shield, in the house colours ---------- */
-.reactor3d-card {
-  --r3d-ink: var(--ink); --r3d-muted: var(--muted);
-  --r3d-stop-0: #fffaf0; --r3d-stop-1: #f1e2bd; --r3d-stop-2: #dcc48c;
-  --r3d-rim-0: #fbe7a6; --r3d-rim-1: #d9a93f; --r3d-rim-2: #8f6420;
-  --r3d-tri-frame: #14264f; --r3d-tri-glass: #1b2f5b;
-  --r3d-track-arc: rgba(90, 60, 12, 0.16);
-}
-[data-theme='dark'] .reactor3d-card {
-  --r3d-ink: var(--ink); --r3d-muted: var(--muted);
-  --r3d-stop-0: #223766; --r3d-stop-1: #16264c; --r3d-stop-2: #0c1733;
-  --r3d-rim-0: #fbe7a6; --r3d-rim-1: #c8952f; --r3d-rim-2: #6d4b16;
-  --r3d-tri-frame: #0c1733; --r3d-tri-glass: #101d40;
-}
+/* ---------- Attendance shield helpers (Mark-85 3D Liquid Glass styles live in app/globals.css) ---------- */
 .reactor3d-standby-copy strong { font-family: var(--font-head); }
-.reactor3d-shield-depth, [data-theme='dark'] .reactor3d-shield-depth { fill: #6d4b16; stroke: #4c330d; }
-.reactor3d-bezel-stroke { stroke: #8a6420; }
-.reactor3d-action-btn.is-primary { background: var(--indigo); color: #f6d77a; border-color: #0c1733; }
-/* The middle of the shield is navy in both themes, so its writing is always light. */
-.reactor3d-kicker { color: #e9d9b4; }
-.reactor3d-pct { font-family: var(--font-head); color: #fff4d6; }
-.reactor3d-center-readout .reactor3d-pill { background: rgba(0, 0, 0, 0.35); }
-.reactor3d-center-readout .reactor3d-pill.is-good { color: #8fe3b8; }
-.reactor3d-center-readout .reactor3d-pill.is-warn { color: #ffd27a; }
-.reactor3d-center-readout .reactor3d-pill.is-bad { color: #ffb3ad; }
-.reactor3d-pill.is-idle, [data-theme='dark'] .reactor3d-pill.is-idle { color: #fbe7a6; border-color: rgba(233, 196, 106, 0.5); }
 @media (max-width: 820px) {
   .reactor3d-standby { gap: 10px; }
   .reactor3d-standby .reactor3d-stage { width: 216px; }
@@ -654,38 +630,14 @@ body:not(.lite) .tb-slot.is-live {
 .study-desk .widget-head h2 svg { color: var(--accent-text); }
 .setup-batch { width: min(100%, 240px); }
 
-/* ---------- Royal court ----------
-   One voice for every section title, solid panels over the moving fort, and brass corners on the main leaves. */
 .tb-card-title,
 .reactor3d-title { font-family: var(--font-head); letter-spacing: 0.01em; font-weight: 700; }
 .tb-card-title { font-size: 1.12rem; }
 .tb-card-title svg { color: var(--accent-text); flex: none; }
 
-/* Brass corner mounts. They sit in the corners only, so they never run through text. */
 .tb-card, .reactor3d-card { position: relative; }
-
-/* Attendance shield: its card; the shield's own colours are above. */
-.reactor3d-card, [data-theme='dark'] .reactor3d-card {
-  --r3d-tile-bg: var(--surface); --r3d-tile-border: var(--glass3d-border);
-  --r3d-divider: var(--border);
-  border: 1px solid var(--glass3d-border); border-radius: 18px; box-shadow: var(--glass3d-shadow);
-}
-.reactor3d-crown { fill: var(--brass-2); }
-[data-theme='dark'] .reactor3d-crown { fill: var(--brass-1); }
-.reactor3d-ambient-floor { opacity: 0.3; }
-.reactor3d-center-readout { padding-top: 33%; gap: 5px; }
-.reactor3d-kicker { max-width: 150px; font-size: 0.78rem; letter-spacing: 0.02em; text-transform: none; }
-.reactor3d-pct { font-size: clamp(1.7rem, 2.4vw, 2.1rem); }
-.reactor3d-pill { font-size: 0.75rem; padding: 3px 10px; }
-.reactor3d-badge, .reactor3d-type, .reactor3d-tile-hint { font-size: 0.76rem; }
-.reactor3d-action-btn { width: 44px; height: 44px; }
-
-/* Pages outside the fort (not found, error, offline): one leaf in the middle. */
 .tb-line-empty strong { font-family: var(--font-head); font-size: 1.16rem; }
 .reactor3d-sub svg { flex: none; }
-@media (max-width: 720px) {
-  .tb-card::before, .reactor3d-card::before { inset: 2px; border-width: 12px; }
-}
 
 /* Attendance shield: the wheel behind it turns while your record is read. */
 .reactor3d-wheel { position: absolute; left: 50%; top: 47%; width: 84%; aspect-ratio: 1; translate: -50% -50%; color: var(--brass-2); }
@@ -693,14 +645,10 @@ body:not(.lite) .tb-slot.is-live {
 .reactor3d-wheel.is-turning .gear { transform: rotate(120deg); }
 .reactor3d-svg { position: relative; }
 
-/* A working button shows a small ticking cog. */
 @media (prefers-reduced-motion: reduce) {
   .reactor3d-wheel .gear { transition: none !important; }
 }
 
-/* The switch keeps its size; the area that can be pressed is larger. */
-
 @media (max-width: 720px) {
-  /* Filters are one row to swipe, not a tall stack above the calendar. */
   .tb-full-menu-pill { min-height: 40px; }
 }

@@ -4,6 +4,7 @@ import { asStudent, studentDb } from '@/lib/db/as-student';
 import { createWithinUserQuota } from '@/lib/academic/create-within-user-quota.mjs';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { guard } from '@/lib/http/api';
+import { forgetUserAcademics } from '@/lib/server/academic-cache';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -94,6 +95,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (result.kind === 'missing-term') return jsonNoStore({ error: 'TERM_NOT_FOUND' }, 404);
     if (result.kind === 'missing-subject') return jsonNoStore({ error: 'SUBJECT_NOT_FOUND' }, 404);
     if (result.kind === 'limited') return jsonNoStore({ error: 'ATTENDANCE_HISTORY_LIMIT_REACHED' }, 429);
+    await forgetUserAcademics(auth.user.id);
     return jsonNoStore({ snapshot: result.snapshot }, 201);
   } catch {
     return jsonNoStore({ error: 'DATABASE_UNAVAILABLE' }, 503);
@@ -131,6 +133,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       where: { id: parsed.data.snapshotId, userId: auth.user.id, termId },
     });
     if (!result.count) return jsonNoStore({ error: 'SNAPSHOT_NOT_FOUND' }, 404);
+    await forgetUserAcademics(auth.user.id);
     return jsonNoStore({ deleted: true });
   } catch {
     return jsonNoStore({ error: 'DATABASE_UNAVAILABLE' }, 503);

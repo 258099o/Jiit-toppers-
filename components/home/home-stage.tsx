@@ -7,8 +7,6 @@ import { ArrowUp, ChevronsRight } from 'lucide-react';
 import { OwlFigure, type Mood } from '@/components/assistant/topper-pet';
 import { ASK_TOPPER_EVENT } from '@/lib/site/events';
 import { GetAndroidApp } from '@/components/shell/app-install';
-import { Gear } from '@/components/ui/gear';
-import { rollDegrees } from '@/lib/ui/gear.mjs';
 import { useTodayLine } from '@/components/home/today-hero';
 import { useNextCountdown } from '@/components/home/use-countdown';
 import { useNow } from '@/components/timetable/use-timetable';
@@ -17,9 +15,6 @@ import { usePhoneViewport } from '@/lib/world/use-phone-viewport';
 import '@/components/world/festival-stage.css';
 import { mealNow, mealsFor, MEAL_LABEL, type MessMenuBody } from '@/lib/mess/mess.mjs';
 
-/** Festival effects inside the panel, fetched only when there is a festival to show. */
-const FestivalLayer = dynamic(() => import('@/components/world/festival-layer').then(m => m.FestivalLayer), { ssr: false });
-
 type Menus = Array<{ mess: string; menu: MessMenuBody }> | null;
 type Line = { id: string; headline: string; sub: string | null };
 
@@ -27,6 +22,7 @@ const ask = (prompt: string) => window.dispatchEvent(new CustomEvent(ASK_TOPPER_
 const t12 = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`; };
 const REACTIONS: Mood[] = ['cheer', 'dance', 'wave', 'look'];
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FestivalLayer = dynamic(() => import('@/components/world/festival-layer').then(m => m.FestivalLayer), { ssr: false });
 
 /** The lines Topper takes turns saying, all worked out from the student's own data. */
 function useLines(menus: Menus): Line[] {
@@ -173,7 +169,7 @@ export function HomeStage({ title, lead, menus }: { title: string; lead: string;
 
       <form className="ask-bar" onSubmit={submit} role="search" aria-label="Ask Topper">
         <label htmlFor="home-ask" className="sr-only">Ask Topper anything</label>
-        <input id="home-ask" value={text} onChange={e => setText(e.target.value)} onFocus={() => react('look')} placeholder="Ask Topper anything…" autoComplete="off" maxLength={300} />
+        <input id="home-ask" value={text} onChange={e => setText(e.target.value)} onFocus={() => react('look')} placeholder="Ask Topper: attendance, exams, rooms, the mess…" autoComplete="off" maxLength={300} />
         <button type="submit" className="ask-send" aria-label="Ask" disabled={!text.trim()}><ArrowUp size={18} aria-hidden="true" /></button>
       </form>
 
@@ -182,7 +178,7 @@ export function HomeStage({ title, lead, menus }: { title: string; lead: string;
   );
 }
 
-/** A slide-to-open bar: a cogwheel rolling along a toothed rail. Drag the knob to the end, tap it, or press it (Enter, Space or the right arrow) to open. */
+/** A slide-to-open bar. Drag the knob to the end, tap it, or press it (Enter, Space or the right arrow) to open. */
 function SlideToOpen({ href, label, onOpen }: { href: string; label: string; onOpen: () => void }) {
   const router = useRouter();
   const track = useRef<HTMLDivElement | null>(null);
@@ -242,8 +238,7 @@ function SlideToOpen({ href, label, onOpen }: { href: string; label: string; onO
         onClick={e => { if (e.detail === 0) open(); }}
         aria-label={label.replace('Slide to', 'Open')}
       >
-        <span className="slide-open-gear" style={{ transform: `rotate(${rollDegrees(x, 24).toFixed(1)}deg)` }}><Gear teeth={16} depth={7} /></span>
-        <ChevronsRight size={22} aria-hidden="true" />
+        <ChevronsRight size={24} aria-hidden="true" />
       </button>
     </div>
   );

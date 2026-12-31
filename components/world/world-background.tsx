@@ -55,7 +55,7 @@ function markSky(sky: SkyState) {
  */
 export function WorldBackground() {
   const pathname = usePathname() ?? '/';
-  const phone = usePhoneViewport();
+  const isPhone = usePhoneViewport();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const worldRef = useRef<Fort | null>(null);
   const stationRef = useRef(stationFor(pathname));
@@ -64,6 +64,8 @@ export function WorldBackground() {
   const [moving, setMoving] = useState(false);
   const festival = useActiveFestival();
   const station = stationFor(pathname);
+  const worldReady = ready && !isPhone;
+  const worldMoving = moving && !isPhone;
 
   useEffect(() => {
     stationRef.current = station;
@@ -74,8 +76,8 @@ export function WorldBackground() {
     const stage = stageRef.current;
     if (!stage) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (phone || connection?.saveData || document.documentElement.classList.contains('lite')) {
-      // On phones, only the static painted sky remains; never start the 3D fort.
+    if (isPhone || connection?.saveData || document.documentElement.classList.contains('lite')) {
+      // Mobile phones, Save-Data, and Lite mode keep a crisp painted sky without heavy 3D overhead.
       const mark = () => { if (!document.hidden) markSky(skyNow(null)); };
       mark();
       const timer = window.setInterval(mark, 60000);
@@ -146,14 +148,76 @@ export function WorldBackground() {
       worldRef.current?.dispose();
       worldRef.current = null;
     };
-  }, [phone]);
+  }, [isPhone]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (isPhone || motionQuery.matches || document.documentElement.classList.contains('calm')) {
+      stage.style.transform = '';
+      return;
+    }
+    const BASE_SCALE = 1.055;
+    let raf = 0;
+    let tx = 0;
+    let ty = 0;
+    let cx = 0;
+    let cy = 0;
+    const applyTransform = (x: number, y: number) => {
+      stage.style.transform = `scale(${BASE_SCALE}) translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+    };
+    // Pre-apply the zoom margin so the first pointer move never causes a sudden scale pop.
+    applyTransform(0, 0);
+    const step = () => {
+      cx += (tx - cx) * 0.18;
+      cy += (ty - cy) * 0.18;
+      if (Math.abs(tx - cx) < 0.04 && Math.abs(ty - cy) < 0.04) {
+        cx = tx;
+        cy = ty;
+        raf = 0;
+      } else {
+        raf = window.requestAnimationFrame(step);
+      }
+      applyTransform(cx, cy);
+    };
+    const startLoop = () => {
+      if (!raf) raf = window.requestAnimationFrame(step);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      const w = window.innerWidth || 1;
+      const h = window.innerHeight || 1;
+      const nx = Math.max(-1, Math.min(1, (e.clientX / w) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, (e.clientY / h) * 2 - 1));
+      // Keep translate bounds strictly within the scale(1.055) bleed margin across all aspect ratios.
+      const maxX = worldMoving ? Math.min(20, w * 0.017) : Math.min(26, w * 0.022);
+      const maxY = worldMoving ? Math.min(13, h * 0.017) : Math.min(16, h * 0.022);
+      tx = -nx * maxX;
+      ty = -ny * maxY;
+      startLoop();
+    };
+    const onLeave = () => {
+      tx = 0;
+      ty = 0;
+      startLoop();
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onLeave);
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', onMove);
+      document.documentElement.removeEventListener('pointerleave', onLeave);
+      stage.style.transform = '';
+    };
+  }, [worldMoving, isPhone]);
 
   return (
-    <div className="world" data-ready={ready || undefined} data-station={station} aria-hidden="true">
+    <div className="world" data-ready={worldReady || undefined} data-station={station} aria-hidden="true">
       {/* The canvas is put in here by fort-host.ts: a canvas handed to a worker cannot be reused. */}
-      <div ref={stageRef} />
+      <div ref={stageRef} className="world-stage" />
       <div className="world-veil" />
-      {!phone && festival && !(ready && moving) && <FestivalLayer look={festival.look} />}
+      {!isPhone && festival && !(worldReady && worldMoving) && <FestivalLayer look={festival.look} />}
     </div>
   );
 }

@@ -81,7 +81,7 @@ export function countOpen(slug: string) {
 export const fileSize = (bytes: number | null) => (bytes === null ? null : bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB`);
 
 /** What the browser can show in a frame here, or null when the file should open in its own tab. */
-function previewSource(item: VaultItem, drivePreview: string | null) {
+export function previewSource(item: VaultItem, drivePreview: string | null) {
   if (drivePreview) return drivePreview;
   if (!item.href.startsWith('/api/vault/files/')) return null;
   const mime = item.mime ?? '';

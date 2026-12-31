@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { studentDb } from '@/lib/db/as-student';
 import { readJsonBounded } from '@/lib/http/read-json-bounded.mjs';
 import { guard } from '@/lib/http/api';
+import { forgetUserAcademics } from '@/lib/server/academic-cache';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -84,6 +85,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       update: values,
       include: { subject: { select: { id: true, code: true, name: true, credits: true } } },
     });
+    await forgetUserAcademics(auth.user.id);
     return jsonNoStore({ grade });
   } catch {
     return jsonNoStore({ error: 'DATABASE_UNAVAILABLE' }, 503);
@@ -126,6 +128,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     const result = await studentDb(auth.user.id).gradeRecord.deleteMany({
       where: { userId: auth.user.id, termId, studentSubjectId: subject.id },
     });
+    await forgetUserAcademics(auth.user.id);
     return jsonNoStore({ deleted: result.count > 0, count: result.count });
   } catch {
     return jsonNoStore({ error: 'DATABASE_UNAVAILABLE' }, 503);

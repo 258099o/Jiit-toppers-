@@ -16,9 +16,14 @@ test('Christmas and New Year snow, and the New Year window wraps the year', () =
   assert.equal(festivalOn('2026-12-30'), null);
   assert.deepEqual(on('2026-12-31'), ['New Year', 'newyear']);
   assert.deepEqual(on('2027-01-01'), ['New Year', 'newyear']);
-  assert.equal(festivalOn('2027-01-02'), null);
+  assert.deepEqual(on('2027-01-10'), ['New Year', 'newyear']);
+  assert.equal(festivalOn('2027-01-11'), null);
+  assert.equal(activeFestival(null, '2027-01-10')?.name, 'New Year');
+  assert.equal(activeFestival(null, '2027-01-11'), null);
   assert.deepEqual(on('2027-12-31'), ['New Year', 'newyear']);
   assert.deepEqual(on('2028-01-01'), ['New Year', 'newyear']);
+  assert.deepEqual(on('2028-01-10'), ['New Year', 'newyear']);
+  assert.equal(festivalOn('2028-01-11'), null);
 });
 
 test('Lohri, Makar Sankranti and Pongal are three days in a row, each with its own look', () => {

@@ -86,51 +86,30 @@ function stamp(ctx: CanvasRenderingContext2D, s: Sprite, x: number, y: number, s
 
 // ------------------------------------------------------------------ snow
 function snow(count: number): Draw {
-  // By day a white flake needs a cool edge to show against a pale sky.
+  // Multi-plane layered snowfall with soft radial bloom, gentle diagonal winter breeze & subtle glint.
   const flake = (rgb: string, edge: number) => sprite(32, 32, ctx => {
     const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-    g.addColorStop(0, '#fff');
-    g.addColorStop(0.5, 'rgba(255,255,255,0.95)');
-    g.addColorStop(0.72, `rgba(${rgb},${edge})`);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.45, 'rgba(255,255,255,0.92)');
+    g.addColorStop(0.74, `rgba(${rgb},${edge})`);
     g.addColorStop(1, `rgba(${rgb},0)`);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 32, 32);
   });
-  const crystal = (ink: string) => sprite(48, 48, ctx => {
-    ctx.translate(24, 24);
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 6; i += 1) {
-      ctx.rotate(TAU / 6);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(0, -20);
-      ctx.moveTo(-5, -17);
-      ctx.lineTo(0, -12);
-      ctx.lineTo(5, -17);
-      ctx.stroke();
-    }
-  });
-  const dayFlake = flake('120,146,184', 0.55);
-  const nightFlake = flake('214,228,255', 0.4);
-  const dayCrystal = crystal('#7f9cc4');
-  const nightCrystal = crystal('#eaf2ff');
+  const dayFlake = flake('130,158,196', 0.44);
+  const nightFlake = flake('214,228,255', 0.34);
   return (ctx, w, h, t, night) => {
+    const tex = night ? nightFlake : dayFlake;
     for (let i = 0; i < count; i += 1) {
-      const near = hash(i + 1);
-      const speed = 20 + near * 46;
-      const y = frac(hash(i + 200) + (t * speed) / (h + 40)) * (h + 40) - 20;
-      const x = toSides(hash(i + 400), w) * w + Math.sin(t * 0.3 + i) * 26 * near + Math.sin(t * 0.8 + i * 2) * 9;
-      ctx.globalAlpha = 0.45 + near * 0.55;
-      if (i % 7 === 0) {
-        const size = 13 + near * 12;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(t * 0.25 + i);
-        stamp(ctx, night ? nightCrystal : dayCrystal, 0, 0, size);
-        ctx.restore();
-      } else stamp(ctx, night ? nightFlake : dayFlake, x, y, 4 + near * 8);
+      const depth = hash(i + 1); // 0 = far, 1 = close foreground
+      const speed = 22 + depth * 44;
+      const y = frac(hash(i + 200) + (t * speed) / (h + 60)) * (h + 60) - 30;
+      const breeze = t * (8 + depth * 12) + Math.sin(t * 0.42 + i * 1.15) * (18 + depth * 16) + Math.cos(t * 0.95 + i * 2.3) * 6;
+      const x = frac(toSides(hash(i + 400), w) + breeze / Math.max(360, w)) * w;
+      const glint = 0.85 + 0.15 * Math.sin(t * 2.2 + i * 3.1);
+      ctx.globalAlpha = (depth > 0.88 ? 0.32 : 0.4 + depth * 0.52) * glint;
+      const size = depth > 0.88 ? 11 + depth * 5 : 2.8 + depth * 5.8;
+      stamp(ctx, tex, x, y, size);
     }
   };
 }
@@ -147,7 +126,10 @@ function fireworks(bursts: number, sparks: number): Draw {
       const turn = Math.floor(clock);
       const p = clock - turn;
       const seed = b * 91 + turn * 17;
-      const cx = w * (0.06 + hash(seed) * 0.88);
+      // Guarantee balanced bursts on both the left and right sides of the sky.
+      const cx = b % 2 === 0
+        ? w * (0.07 + hash(seed) * 0.31)
+        : w * (0.62 + hash(seed) * 0.31);
       const cy = h * (0.12 + hash(seed + 1) * 0.36);
       const glow = colours[Math.floor(hash(seed + 2) * colours.length)];
       if (p < 0.24) {
@@ -706,8 +688,8 @@ const FESTIVE = ['#ff5a5f', '#ffd24a', '#35c98a', '#4aa8ff'];
 function layersFor(look: FestivalLook, low: boolean, area: number, frame: Frame): Draw[] {
   const some = (most: number) => Math.round(Math.min(1, Math.max(0.4, area / 1_300_000)) * most * (low ? 0.55 : 1));
   switch (look) {
-    case 'snow': return [snow(some(150)), lightString(FESTIVE, frame)];
-    case 'newyear': return [fireworks(low ? 2 : 4, low ? 26 : 44), snow(some(90)), lightString(WARM, frame)];
+    case 'snow': return [snow(some(165)), lightString(FESTIVE, frame)];
+    case 'newyear': return [fireworks(low ? 4 : 6, low ? 26 : 44), snow(some(125))];
     case 'bonfire': return [bonfire(low, frame)];
     case 'kites': return [kites(low ? 5 : 10, KITE_COLOURS)];
     case 'tricolour': return [kites(low ? 4 : 7, KITE_TRICOLOUR), pennants(['#ff9933', '#ffffff', '#138808'], frame)];
