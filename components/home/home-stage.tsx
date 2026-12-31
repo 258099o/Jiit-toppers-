@@ -13,6 +13,7 @@ import { useTodayLine } from '@/components/home/today-hero';
 import { useNextCountdown } from '@/components/home/use-countdown';
 import { useNow } from '@/components/timetable/use-timetable';
 import { useActiveFestival } from '@/lib/world/world-prefs';
+import { usePhoneViewport } from '@/lib/world/use-phone-viewport';
 import '@/components/world/festival-stage.css';
 import { mealNow, mealsFor, MEAL_LABEL, type MessMenuBody } from '@/lib/mess/mess.mjs';
 
@@ -59,6 +60,7 @@ function useLines(menus: Menus): Line[] {
  */
 export function HomeStage({ title, lead, menus }: { title: string; lead: string; menus: Menus }) {
   const lines = useLines(menus);
+  const phone = usePhoneViewport();
   const activeFestivalLook = useActiveFestival()?.look;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -132,7 +134,7 @@ export function HomeStage({ title, lead, menus }: { title: string; lead: string;
 
   return (
     <section className="launch-stage" data-festival={activeFestivalLook} aria-labelledby="hero-title">
-      {activeFestivalLook && <FestivalLayer look={activeFestivalLook} panel />}
+      {!phone && activeFestivalLook && <FestivalLayer look={activeFestivalLook} panel />}
       <div className="stage-copy">
         <h1 id="hero-title" className="stage-title">{title}</h1>
         <p className="stage-lead">{lead}</p>

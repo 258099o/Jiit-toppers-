@@ -7,6 +7,7 @@ import { activeFestival, istYmd } from '@/lib/calendar/festivals.mjs';
 import { lowPowerDevice, rememberSlow } from '@/lib/world/device';
 import { JIIT_NOIDA, moonPosition, phaseFor, solarAzimuth, solarElevation, type Weather } from '@/lib/world/sky.mjs';
 import { stationFor } from '@/lib/world/stations';
+import { usePhoneViewport } from '@/lib/world/use-phone-viewport';
 import { fetchCampusWeather, readWorldPrefs, subscribeWorldPrefs, useActiveFestival } from '@/lib/world/world-prefs';
 import { startFort, type Fort } from './fort-host';
 import type { SkyState } from './fort-world';
@@ -54,6 +55,7 @@ function markSky(sky: SkyState) {
  */
 export function WorldBackground() {
   const pathname = usePathname() ?? '/';
+  const phone = usePhoneViewport();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const worldRef = useRef<Fort | null>(null);
   const stationRef = useRef(stationFor(pathname));
@@ -72,8 +74,8 @@ export function WorldBackground() {
     const stage = stageRef.current;
     if (!stage) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (connection?.saveData || document.documentElement.classList.contains('lite')) {
-      // No fort here, but the painted sky and the 2D festival layer still follow the time of day.
+    if (phone || connection?.saveData || document.documentElement.classList.contains('lite')) {
+      // On phones, only the static painted sky remains; never start the 3D fort.
       const mark = () => { if (!document.hidden) markSky(skyNow(null)); };
       mark();
       const timer = window.setInterval(mark, 60000);
@@ -144,14 +146,14 @@ export function WorldBackground() {
       worldRef.current?.dispose();
       worldRef.current = null;
     };
-  }, []);
+  }, [phone]);
 
   return (
     <div className="world" data-ready={ready || undefined} data-station={station} aria-hidden="true">
       {/* The canvas is put in here by fort-host.ts: a canvas handed to a worker cannot be reused. */}
       <div ref={stageRef} />
       <div className="world-veil" />
-      {festival && !(ready && moving) && <FestivalLayer look={festival.look} />}
+      {!phone && festival && !(ready && moving) && <FestivalLayer look={festival.look} />}
     </div>
   );
 }
