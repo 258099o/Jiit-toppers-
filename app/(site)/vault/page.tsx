@@ -37,7 +37,7 @@ const ALIAS: Record<string, Tab> = { submit: 'browse', tracker: 'pyqs' };
 const merge = (p: Record<Tab | 'submit' | 'tracker', ReactNode>, sharing: boolean): Record<Tab, ReactNode> => ({
   library: p.library,
   semesters: p.semesters,
-  browse: <div className="stack stack-lg">{p.browse}<details className="card" open={sharing}><summary className="strong">Share a resource</summary><div style={{ marginTop: 12 }}>{p.submit}</div></details></div>,
+  browse: <div className="stack stack-lg"><details className="card" open={sharing}><summary className="strong">Share a resource</summary><div style={{ marginTop: 12 }}>{p.submit}</div></details>{p.browse}</div>,
   pyqs: <div className="stack stack-lg">{p.pyqs}<section className="stack" aria-label="My PYQ tracker"><h2 className="h4">My PYQ tracker</h2>{p.tracker}</section></div>,
 });
 
