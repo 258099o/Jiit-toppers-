@@ -4,6 +4,7 @@ export function createReplyWithinLimit(
     discussionId: string;
     authorId: string;
     body: string;
+    parentId?: string;
     max?: number;
     windowMinutes?: number;
     now?: Date;

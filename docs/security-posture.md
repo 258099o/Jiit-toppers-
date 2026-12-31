@@ -53,6 +53,7 @@ There are two roles. Neither can sign in.
 | `RoomShare` | `userId` | The student | The student | Read: free rooms, shown as counts |
 | `BatchTimetable` | `userId` | The student | The student | Read: shown to the batch, no name |
 | `VaultVote` | `userId` | The student | The student | Read: totals |
+| `DiscussionVote` | `userId` | The student | The student | Read: totals |
 
 ### Everything else
 

@@ -42,19 +42,10 @@
 @keyframes note-up { from { opacity: 0; transform: translateY(16px); } }
 @media (max-width: 720px) and (prefers-reduced-motion: reduce) { .shell section.festival-greeting { animation: none; } }
 
-/* Keep the assistant available as a stationary button on narrow screens. */
+/* Keep the compact layout while retaining the original Topper mascot. */
 @media (max-width: 720px) {
-  .shell .topper-stage .topper-button > *,
-  .shell .topper-stage .topper-bubble,
   .shell .festival-greeting,
-  .shell .home-launch .stage-owl,
   .shell .home-launch .stage-get-app { display: none; }
-  .shell .topper-stage .topper-button {
-    width: 46px; height: 46px; border-radius: 50%; background: var(--surface);
-    color: inherit; border: 1px solid var(--border-strong); animation: none;
-  }
-  .shell .topper-stage .topper-button::after { content: 'Ask'; font: 600 14px/1 system-ui; }
-  .shell .topper-stage .topper-button[aria-expanded=true]::after { content: '×'; font-size: 22px; }
   .shell .home-launch { min-height: 0; width: 100%; padding-block: 12px 20px; }
   .shell .home-launch .launch-stage { padding: 16px; gap: 12px; }
   .shell .home-launch .stage-title { font-size: clamp(1.35rem, 6vw, 1.8rem); }

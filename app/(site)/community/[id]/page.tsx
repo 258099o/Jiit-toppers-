@@ -2,8 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, EyeOff, MessagesSquare } from 'lucide-react';
+import { DiscussionVote } from '@/components/community/discussion-vote';
+import { loadDiscussionVotes } from '@/lib/community/discussion-votes';
+import { flattenReplies } from '@/lib/community/reply-tree.mjs';
 import { HelpfulButton } from '@/components/community/helpful-button';
-import { QuoteReply, ReplyDraftProvider, ReplyActions, ReplyComposer, ThreadActions } from '@/components/community/thread-actions';
+import { QuoteReply, ReplyTo, ReplyDraftProvider, ReplyActions, ReplyComposer, ThreadActions } from '@/components/community/thread-actions';
 import { ViewerGate } from '@/components/shell/viewer-gate';
 import { Avatar, EmptyState, formatDate, timeAgo } from '@/components/ui/display';
 import { isModerator } from '@/lib/auth/current-user';
@@ -62,6 +65,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   const accepted = discussion.replies.find(reply => reply.id === discussion.acceptedReplyId);
   const votes = await loadVotes(discussion.replies.map(reply => reply.id), user?.id ?? null);
   const replies = orderReplies(discussion.replies.map(reply => ({ ...reply, helpful: votes.counts.get(reply.id) ?? 0 })), { acceptedId: accepted?.id, byHelpful: discussion.category === 'QUESTION' });
+  const postVote = await loadDiscussionVotes([id], user?.id).catch(() => null);
   const visibleCount = discussion.replies.filter(reply => !reply.isHidden).length;
 
   return (
@@ -88,6 +92,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
           {discussion.updatedAt.getTime() - discussion.createdAt.getTime() > 60_000 && <span>(edited)</span>}
         </div>
         <div className="thread-body">{discussion.body}</div>
+        {postVote && <DiscussionVote key={`${id}-${postVote.scores.get(id)}-${postVote.mine.get(id)}`} id={id} score={postVote.scores.get(id) ?? 0} value={postVote.mine.get(id) ?? 0} canVote={Boolean(user && !isAuthor && !discussion.isHidden)} />}
         <ThreadActions discussion={discussion} isAuthor={isAuthor} isModerator={moderator} signedIn={Boolean(user)} />
       </article>
 
@@ -96,14 +101,14 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
         <h2 id="replies-title" className="h4">{visibleCount} {visibleCount === 1 ? 'reply' : 'replies'}</h2>
         {replies.length > 0 && (
           <div className="card" style={{ paddingBlock: 4 }}>
-            {replies.map(reply => {
+            {flattenReplies(replies).map(({ reply, depth }) => {
               const isAccepted = reply.id === discussion.acceptedReplyId;
               const mine = Boolean(user && reply.author?.id === user.id);
               if (reply.isHidden && !moderator && !mine) {
-                return <div key={reply.id} className="reply is-hidden small muted"><EyeOff size={13} aria-hidden="true" /> This reply was hidden by a moderator.</div>;
+                return <div key={reply.id} className="reply is-hidden small muted" style={{ marginInlineStart: depth * 12 }}><EyeOff size={13} aria-hidden="true" /> This reply was hidden by a moderator.</div>;
               }
               return (
-                <div key={reply.id} id={`reply-${reply.id}`} className={`reply stack stack-sm ${isAccepted ? 'is-accepted' : ''} ${reply.isHidden ? 'is-hidden' : ''}`}>
+                <div key={reply.id} id={`reply-${reply.id}`} style={{ marginInlineStart: depth * 12 }} className={`reply stack stack-sm ${isAccepted ? 'is-accepted' : ''} ${reply.isHidden ? 'is-hidden' : ''}`}>
                   <div className="row small muted" style={{ gap: 8 }}>
                     <Avatar name={reply.author?.name} size="sm" />
                     {reply.author ? <Link href={`/community/u/${reply.author.id}`}>{reply.author.name ?? 'JIIT student'}</Link> : <span>Former member</span>}
@@ -120,7 +125,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
                     ? <HelpfulButton key={`${reply.helpful}-${votes.mine.has(reply.id)}`} replyId={reply.id} helpful={reply.helpful} voted={votes.mine.has(reply.id)} />
                     : reply.helpful > 0 && <span className="tiny muted">{reply.helpful} found this helpful</span>}
                   {user && !reply.isHidden && !discussion.isHidden && (
-                    <QuoteReply author={reply.author?.name?.slice(0, 60) || 'JIIT student'} excerpt={reply.body.slice(0, 160) + (reply.body.length > 160 ? '…' : '')} />
+                    <> <ReplyTo id={reply.id} author={reply.author?.name?.slice(0, 60) || 'JIIT student'} /> <QuoteReply author={reply.author?.name?.slice(0, 60) || 'JIIT student'} excerpt={reply.body.slice(0, 160) + (reply.body.length > 160 ? '…' : '')} /></>
                   )}
                   <ReplyActions
                     reply={reply}
