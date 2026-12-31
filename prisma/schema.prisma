@@ -96,6 +96,7 @@ enum DiscussionCategory {
   DISCUSSION
   PROJECT
   RESOURCE
+  CAMPUS
 }
 
 enum NotificationType {
@@ -157,6 +158,7 @@ model User {
   placementExperiences PlacementExperience[]
   discussions          Discussion[]
   discussionReplies    DiscussionReply[]
+  discussionVotes      DiscussionVote[]
   auditEvents          AuditEvent[]          @relation("AuditActor")
   academicTerms        AcademicTerm[]
   studentSubjects      StudentSubject[]
@@ -621,6 +623,7 @@ model Discussion {
   replies       DiscussionReply[]  @relation("DiscussionReplies")
   acceptedReply DiscussionReply?   @relation("AcceptedReply", fields: [acceptedReplyId], references: [id], onDelete: SetNull)
   reports       DiscussionReport[]
+  votes         DiscussionVote[]
 
   @@index([isHidden, createdAt])
   @@index([isHidden, category, lastActivityAt])
@@ -630,6 +633,7 @@ model Discussion {
 model DiscussionReply {
   id           String   @id @default(cuid())
   discussionId String
+  parentId     String?
   authorId     String?
   body         String
   isHidden     Boolean  @default(false)
@@ -639,11 +643,26 @@ model DiscussionReply {
 
   discussion  Discussion         @relation("DiscussionReplies", fields: [discussionId], references: [id], onDelete: Cascade)
   author      User?              @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  parent      DiscussionReply?  @relation("NestedReplies", fields: [parentId], references: [id], onDelete: SetNull)
+  children    DiscussionReply[] @relation("NestedReplies")
   acceptedFor Discussion?        @relation("AcceptedReply")
   reports     DiscussionReport[]
 
   @@index([discussionId, isHidden, createdAt])
+  @@index([parentId])
   @@index([authorId])
+}
+
+/// One signed vote per student per visible discussion.
+model DiscussionVote {
+  userId       String
+  discussionId String
+  value        Int
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  discussion   Discussion @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, discussionId])
+  @@index([discussionId])
 }
 
 model DiscussionReport {

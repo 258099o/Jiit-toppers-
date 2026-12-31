@@ -26,20 +26,27 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const discussion = await prisma.discussion.findUnique({ where: { id }, select: { id: true, title: true, authorId: true, isHidden: true } });
       if (!discussion || (discussion.isHidden && !isModerator(auth.user))) return jsonNoStore({ error: 'NOT_FOUND' }, 404);
 
+      const parent = parsed.data.parentId
+        ? await prisma.discussionReply.findFirst({ where: { id: parsed.data.parentId, discussionId: id, isHidden: false }, select: { id: true, authorId: true } })
+        : null;
+      if (parsed.data.parentId && !parent) return jsonNoStore({ error: 'NOT_FOUND', message: 'This reply is no longer available in this thread.' }, 404);
+
       const reply = await prisma.$transaction(tx => createReplyWithinLimit(tx, {
         discussionId: id,
         authorId: auth.user.id,
         body: parsed.data.body,
+        parentId: parent?.id,
         max: 20,
         windowMinutes: 10,
       }));
       if (!reply) return tooManyRequests(10 * 60, { message: 'You have posted many replies just now. Please wait up to 10 minutes before posting another.' });
 
-      if (discussion.authorId && discussion.authorId !== auth.user.id) {
+      const recipients = new Set([discussion.authorId, parent?.authorId].filter((userId): userId is string => Boolean(userId && userId !== auth.user.id)));
+      for (const userId of recipients) {
         await notify({
-          userId: discussion.authorId,
+          userId,
           type: 'REPLY',
-          title: `${auth.user.name ?? 'A student'} replied to your thread`,
+          title: `${auth.user.name ?? 'A student'} replied to your ${userId === discussion.authorId ? 'thread' : 'comment'}`,
           body: discussion.title,
           href: `/community/${id}#reply-${reply.id}`,
         });

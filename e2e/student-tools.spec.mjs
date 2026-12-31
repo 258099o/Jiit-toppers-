@@ -4,10 +4,19 @@ import { randomUUID } from 'node:crypto';
 
 test.afterAll(() => db.$disconnect());
 
-test('compact home has direct academic shortcuts without the animated owl', async ({ page }) => {
+test('compact home retains the original interactive mascot and academic shortcuts', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/');
-  await expect(page.locator('.stage-owl')).toBeHidden();
+  const mascot = page.getByRole('button', { name: /Topper. Tap for the next tip/ });
+  await expect(mascot.locator('svg')).toBeVisible();
+  await expect(page.locator('.stage-bubble')).toBeVisible();
+  await expect(page.locator('.world-canvas, .world .festival-canvas, .launch-stage .festival-canvas')).toHaveCount(0);
+  await expect(mascot).toHaveAttribute('data-mood', 'idle');
+  await mascot.click();
+  await expect(mascot).not.toHaveAttribute('data-mood', 'idle');
+  await mascot.dblclick();
+  await expect(page.getByRole('button', { name: 'Close Topper, the assistant' }).locator('svg')).toBeVisible();
+  await page.getByRole('button', { name: 'Close Topper, the assistant' }).click();
   await expect(page.locator('.home-launch a[href="/portal"]')).toBeVisible();
   await expect(page.locator('.home-launch a[href="/timetable"]')).toBeVisible();
   await expectNoSideScroll(page);

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { db, signIn, test } from './helpers.mjs';
 
-const PRIVATE = ['AcademicTerm', 'StudentSubject', 'AcademicImport', 'GradeRecord', 'AttendanceSnapshot', 'UserPreference', 'UserSyncItem', 'Notification', 'JobApplication', 'ResumeVersion', 'RoomShare', 'BatchTimetable', 'VaultVote'];
+const PRIVATE = ['AcademicTerm', 'StudentSubject', 'AcademicImport', 'GradeRecord', 'AttendanceSnapshot', 'UserPreference', 'UserSyncItem', 'Notification', 'JobApplication', 'ResumeVersion', 'RoomShare', 'BatchTimetable', 'VaultVote', 'DiscussionVote'];
 const as = (userId, work) => db.$transaction(async tx => {
   await tx.$executeRaw`SELECT set_config('app.current_user_id', ${userId}, true), set_config('role', 'jt_student', true)`;
   return work(tx);
