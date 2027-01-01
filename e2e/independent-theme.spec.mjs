@@ -2,16 +2,17 @@ import { expect } from '@playwright/test';
 import { test } from './helpers.mjs';
 
 test('manual interface and real-time sky stay independent', async ({ page }) => {
-  // Advancing the clock also triggers the visitor's delayed sign-in reminder.
-  await page.addLocatorHandler(
-    page.getByRole('dialog', { name: 'Sign in for the full experience' }),
-    dialog => dialog.getByRole('button', { name: 'Not now' }).click(),
-  );
   // Keep the lightweight sky so this covers the fallback as well as the phone CSS.
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   await page.addInitScript(() => {
     localStorage.setItem('jt-performance', '"lite"');
     sessionStorage.setItem('jt-intro', '1');
+    // Model a returning visitor who previously dismissed the weekly sign-in
+    // reminder. Accelerating a virtual clock through a modal exit animation
+    // can leave Playwright waiting on an inert dialog, unrelated to sky/theme.
+    if (!localStorage.getItem('jt-signin-nudge')) {
+      localStorage.setItem('jt-signin-nudge', String(Date.parse('2027-01-01T08:30:00Z')));
+    }
   });
   await page.clock.install({ time: new Date('2027-01-01T08:30:00Z') }); // 2 pm IST
   await page.goto('/');
