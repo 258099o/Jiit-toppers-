@@ -1,7 +1,7 @@
 /* Leather-bound subject books, on the dashboard and in the vault. Shared rules live in app/globals.css. */
 
 /* Titles between cards sit on the sky, so they carry their own background. */
-.subject-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px 16px; }
+.subject-grid:not(.sandook-grid) { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px 16px; }
 
 /* ---------- Leather-bound subjects ----------
    Each subject is a book in the vault: a dyed leather cover, a spine on the left,
@@ -29,31 +29,31 @@
 /* Gold tooling just inside the cover's edge. */
 .subject-card:not(.sandook-card)::before { content: ''; position: absolute; inset: 8px 8px 8px 24px; border: 1px solid rgba(233, 196, 106, 0.55); border-radius: 3px 7px 7px 3px; pointer-events: none; }
 .subject-card:not(.sandook-card):hover { transform: translateY(-4px); box-shadow: 2px 1px 0 #efe2c1, 4px 2px 0 #cdb98a, 0 24px 32px -14px rgba(30, 18, 4, 0.7); }
-.subject-card-seal {
+.subject-card:not(.sandook-card) .subject-card-seal {
   display: grid; place-items: center; flex: none; width: 42px; height: 42px; margin: 2px 0 6px 4px; border-radius: 50%;
   color: #1b2f5b; border: 1px solid #8a6420;
   background: radial-gradient(circle at 35% 30%, #fbe7a6, #d9a93f 70%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 2px 5px rgba(0, 0, 0, 0.4);
 }
-.subject-card-link { margin-left: 4px; font-family: var(--font-head); font-size: 1.04rem; font-weight: 700; line-height: 1.28; color: #fbe9b8; text-decoration: none; overflow-wrap: break-word; }
+.subject-card:not(.sandook-card) .subject-card-link { margin-left: 4px; font-family: var(--font-head); font-size: 1.04rem; font-weight: 700; line-height: 1.28; color: #fbe9b8; text-decoration: none; overflow-wrap: break-word; }
 /* The whole cover opens the subject; the ribbon stays above it. */
-.subject-card-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
-.subject-card-link:focus-visible { outline: none; }
-.subject-card:has(.subject-card-link:focus-visible) { outline: 3px solid var(--blue-500); outline-offset: 5px; }
-.subject-card-code { margin-left: 4px; font-size: 0.78rem; letter-spacing: 0.03em; color: #e9d9b4; }
-.subject-card-files { margin: auto 0 0 4px; padding-top: 8px; font-size: 0.82rem; line-height: 1.4; color: #f8ecd0; }
-.subject-card-done { display: grid; gap: 4px; width: calc(100% - 4px); margin-left: 4px; font-size: 0.78rem; color: #f8ecd0; }
-.subject-card-done .progress { background: rgba(0, 0, 0, 0.35); }
-.subject-card-done .progress-fill { background: linear-gradient(90deg, #d9a93f, #fbe7a6); }
+.subject-card:not(.sandook-card) .subject-card-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.subject-card:not(.sandook-card) .subject-card-link:focus-visible { outline: none; }
+.subject-card:not(.sandook-card):has(.subject-card-link:focus-visible) { outline: 3px solid var(--blue-500); outline-offset: 5px; }
+.subject-card:not(.sandook-card) .subject-card-code { margin-left: 4px; font-size: 0.78rem; letter-spacing: 0.03em; color: #e9d9b4; }
+.subject-card:not(.sandook-card) .subject-card-files { margin: auto 0 0 4px; padding-top: 8px; font-size: 0.82rem; line-height: 1.4; color: #f8ecd0; }
+.subject-card:not(.sandook-card) .subject-card-done { display: grid; gap: 4px; width: calc(100% - 4px); margin-left: 4px; font-size: 0.78rem; color: #f8ecd0; }
+.subject-card:not(.sandook-card) .subject-card-done .progress { background: rgba(0, 0, 0, 0.35); }
+.subject-card:not(.sandook-card) .subject-card-done .progress-fill { background: linear-gradient(90deg, #d9a93f, #fbe7a6); }
 /* The pin is a ribbon marker over the top edge: brass once the book is on your shelf. */
-.subject-card-pin {
+.subject-card:not(.sandook-card) .subject-card-pin {
   position: absolute; z-index: 1; top: -4px; right: 14px; display: grid; place-items: center;
   width: 44px; height: 50px; padding: 0 0 8px; border: 0; background: none; color: #fbe9b8; cursor: pointer;
 }
-.subject-card-pin::before { content: ''; position: absolute; z-index: -1; inset: 0 7px 2px; background: rgba(0, 0, 0, 0.34); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%); transition: background 160ms ease; }
-.subject-card-pin:hover::before { background: rgba(0, 0, 0, 0.55); }
-.subject-card-pin[aria-pressed='true'] { color: #1b2f5b; }
-.subject-card-pin[aria-pressed='true']::before { background: linear-gradient(180deg, #fbe7a6, #d9a93f); }
+.subject-card:not(.sandook-card) .subject-card-pin::before { content: ''; position: absolute; z-index: -1; inset: 0 7px 2px; background: rgba(0, 0, 0, 0.34); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%); transition: background 160ms ease; }
+.subject-card:not(.sandook-card) .subject-card-pin:hover::before { background: rgba(0, 0, 0, 0.55); }
+.subject-card:not(.sandook-card) .subject-card-pin[aria-pressed='true'] { color: #1b2f5b; }
+.subject-card:not(.sandook-card) .subject-card-pin[aria-pressed='true']::before { background: linear-gradient(180deg, #fbe7a6, #d9a93f); }
 @media (prefers-reduced-motion: reduce) { .subject-card, .subject-card:hover { transition: none; transform: none; } }
 @media (forced-colors: active) { .subject-card { border-color: CanvasText; } }
 
