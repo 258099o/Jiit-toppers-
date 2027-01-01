@@ -1,7 +1,7 @@
 /* Phones (<= 720px): keep our 3D transparent glass cards, revolving cards, Arc Reactor, and Study Vault Sandooks;
-   replace ONLY the heavy 3D castle backdrop with a clean atmospheric Light / Dark background. */
+   replace ONLY the heavy 3D castle backdrop with a clean atmospheric sky that follows JIIT time. */
 @media (max-width: 720px) {
-  /* Replace ONLY the 3D castle sky/terrain background on phones with clean light & dark tonal backdrops
+  /* Replace ONLY the 3D castle sky/terrain background on phones with clean day, twilight and night tonal backdrops
      so our 3D transparent glass cards stay crisp and refractive without castle clutter or GPU load. */
   .world-stage,
   .world-veil,
@@ -13,7 +13,13 @@
       radial-gradient(100% 65% at 88% 78%, rgba(236, 212, 168, 0.56) 0%, transparent 60%),
       linear-gradient(180deg, #dde7f5 0%, #ebe5d8 100%) !important;
   }
-  [data-theme='dark'] .world {
+  html[data-sky='twilight'] .world {
+    background:
+      radial-gradient(120% 70% at 18% 10%, rgba(108, 121, 180, 0.46) 0%, transparent 58%),
+      radial-gradient(100% 65% at 88% 78%, rgba(236, 160, 114, 0.42) 0%, transparent 60%),
+      linear-gradient(180deg, #27375e 0%, #86636e 56%, #d29b76 100%) !important;
+  }
+  html[data-sky='night'] .world {
     background:
       radial-gradient(95% 58% at 14% 12%, rgba(220, 38, 38, 0.30) 0%, transparent 56%),
       radial-gradient(85% 54% at 88% 22%, rgba(217, 119, 6, 0.22) 0%, transparent 54%),

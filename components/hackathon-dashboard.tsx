@@ -30,7 +30,8 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { buildHackathonsIcs } from '@/lib/hackathon-ics';
-import { dedupeHackathons, type StoredHackathonRecord } from '@/lib/hackathon-moderation';
+import { dedupeHackathons } from '@/lib/hackathon-dedupe.mjs';
+import type { StoredHackathonRecord } from '@/lib/hackathon-moderation';
 import type { ValidatedHackathonPayload } from '@/lib/hackathon-validation';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import {

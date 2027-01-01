@@ -55,7 +55,7 @@ export default async function SettingsPage() {
         {user && <Link className="chip" href="/account">Profile</Link>}
       </nav>
 
-      <Section id="appearance" icon={<Palette size={18} aria-hidden="true" />} title="Appearance" description="Follows your account when you are signed in. Sunrise and sunset turns dark after sunset at JIIT Noida; Device follows your phone or computer.">
+      <Section id="appearance" icon={<Palette size={18} aria-hidden="true" />} title="Appearance" description="Choose Light or Dark for the interface. Your setting follows your account when signed in; the background always follows real time at JIIT Noida.">
         <ThemeSelector />
         <PerformanceSetting />
           <DisplayModesSetting />

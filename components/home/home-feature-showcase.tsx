@@ -125,9 +125,12 @@ export function HomeFeatureShowcase() {
         const z = (cosT - 1) * radiusZ;
         const scale = (isCompact ? 0.74 : 0.78) + (isCompact ? 0.26 : 0.24) * depthNorm;
         const rotateY = -sinT * (isCompact ? 22 : 26) + (hovering && cosT > 0.6 ? pointerX * 4 : 0);
+        // Keep readable surfaces throughout the orbit; on phones retain the
+        // entry/exit fade but reach an opaque face before it becomes central.
+        // Position, scale, steering, timing and hit targets remain unchanged.
         const opacity = isCompact
-          ? (cosT <= 0.2 ? 0 : Math.pow(Math.max(0, (cosT - 0.2) / 0.8), 1.8))
-          : (cosT < -0.35 ? 0.16 : 0.24 + 0.76 * Math.pow(depthNorm, 1.35));
+          ? (cosT <= 0.2 ? 0 : Math.pow(Math.min(1, (cosT - 0.2) / 0.45), 1.8))
+          : 0.96 + 0.04 * Math.pow(depthNorm, 1.35);
 
         el.style.transform = `translate3d(${x.toFixed(2)}px, 0, ${z.toFixed(2)}px) scale(${scale.toFixed(4)}) rotateY(${rotateY.toFixed(2)}deg)`;
         el.style.opacity = opacity.toFixed(3);
