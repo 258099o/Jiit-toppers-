@@ -153,6 +153,48 @@ body:has(.home-launch) .site-footer, body:has(.home-launch) .next-stop { display
   display: flex; flex-direction: column;
   border: 1px solid var(--border); border-radius: 26px; backface-visibility: hidden; will-change: transform, opacity;
 }
+/* A self-contained frosted enamel surface: the castle stays visible BETWEEN
+   cards, not through their copy. Local glass tokens also win in the shared
+   mobile glass rules; no other workspace surfaces are affected. */
+.home-coverflow .home-feature-card {
+  --feature-card-start: #fffdf8;
+  --feature-card-end: #e9edf2;
+  --feature-card-ink: #18243a;
+  --feature-card-muted: #3e4b60;
+  --feature-card-index: #52627a;
+  --glass3d-bg: linear-gradient(148deg, var(--feature-card-start), var(--feature-card-end));
+  --glass3d-border: #c4cbd5;
+  --glass3d-shadow: inset 0 2px 1px #fff, inset 0 -2px 5px rgb(38 51 74 / .08), 0 18px 36px -12px rgb(11 20 38 / .42);
+  background: var(--glass3d-bg);
+  border-color: var(--glass3d-border);
+  box-shadow: var(--glass3d-shadow);
+  color: var(--feature-card-ink);
+}
+html[data-theme='dark'] .home-coverflow .home-feature-card {
+  --feature-card-start: #263247;
+  --feature-card-end: #111a2b;
+  --feature-card-ink: #fff8e9;
+  --feature-card-muted: #d0dbea;
+  --feature-card-index: #b4c2d6;
+  --glass3d-border: #53647c;
+  --glass3d-shadow: inset 0 1px 1px rgb(255 255 255 / .18), inset 0 -3px 8px rgb(0 0 0 / .23), 0 20px 40px -12px rgb(0 0 0 / .65);
+}
+.home-coverflow .home-feature-card.tone-blue { --feature-color: #294f92; --feature-soft: #e1e9fa; }
+.home-coverflow .home-feature-card.tone-amber { --feature-color: #80510c; --feature-soft: #faebc9; }
+.home-coverflow .home-feature-card.tone-violet { --feature-color: #654495; --feature-soft: #ece5fb; }
+.home-coverflow .home-feature-card.tone-rose { --feature-color: #943c58; --feature-soft: #f9e3eb; }
+.home-coverflow .home-feature-card.tone-green { --feature-color: #23664f; --feature-soft: #dff0e7; }
+html[data-theme='dark'] .home-coverflow .home-feature-card.tone-blue { --feature-color: #aac4ff; --feature-soft: #304364; }
+html[data-theme='dark'] .home-coverflow .home-feature-card.tone-amber { --feature-color: #f5d48b; --feature-soft: #4b3e29; }
+html[data-theme='dark'] .home-coverflow .home-feature-card.tone-violet { --feature-color: #d7c3ff; --feature-soft: #423759; }
+html[data-theme='dark'] .home-coverflow .home-feature-card.tone-rose { --feature-color: #f7b5cd; --feature-soft: #4d3044; }
+html[data-theme='dark'] .home-coverflow .home-feature-card.tone-green { --feature-color: #9ae0c4; --feature-soft: #26493f; }
+.home-feature-card .home-feature-index { color: var(--feature-card-index); }
+.home-feature-card .home-feature-copy h3 { color: var(--feature-card-ink); }
+.home-feature-card .home-feature-copy p { color: var(--feature-card-muted); }
+.home-feature-card .home-feature-link { color: var(--feature-color); }
+.home-feature-card .home-feature-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.home-feature-card .home-feature-link:focus-visible { outline: 2px solid var(--feature-color); outline-offset: 4px; border-radius: 4px; }
 .home-feature-card-orbit:not([data-front='true']) { cursor: pointer; }
 .home-feature-eyebrow { color: var(--feature-color, var(--accent-text)); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
 .home-feature-link { margin-top: auto; }
