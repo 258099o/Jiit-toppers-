@@ -540,10 +540,10 @@ mark {
 .tabbar::-webkit-scrollbar { display: none; }
 [data-theme='dark'] .tabbar {
   border-color: rgba(255, 255, 255, 0.22);
-  background-color: rgba(18, 16, 20, 0.62);
+  background-color: rgba(10, 16, 34, 0.92);
   background-image:
     var(--dock-jaali-dark),
-    linear-gradient(145deg, rgba(28, 25, 30, 0.56) 0%, rgba(14, 12, 16, 0.44) 100%);
+    linear-gradient(145deg, rgba(19, 29, 59, 0.92) 0%, rgba(10, 16, 34, 0.86) 100%);
   background-size: 36px 36px, 100% 100%;
   backdrop-filter: blur(24px) saturate(1.7);
   -webkit-backdrop-filter: blur(24px) saturate(1.7);
@@ -2996,11 +2996,12 @@ html[data-theme='dark'] .tone-green { --feature-color: #7cd5b8; --feature-soft: 
 
 /* ============================================================================
    Site-Wide Apple 3D Liquid Glass Theme (Light & Dark over 3D Castle)
-   Refractive 3D specular bevels, clear vibrancy, and depth shadow over 3D castle.
+   Keep glass edges and depth, but use high-opacity surfaces so the selected
+   foreground theme remains legible over either a bright or a dark sky.
    ============================================================================ */
 :root {
-  --glass3d-bg: linear-gradient(148deg, rgba(255, 255, 255, 0.58) 0%, rgba(244, 249, 255, 0.42) 52%, rgba(236, 245, 255, 0.5) 100%);
-  --glass3d-bg-soft: linear-gradient(148deg, rgba(255, 255, 255, 0.24) 0%, rgba(246, 250, 255, 0.12) 52%, rgba(238, 245, 255, 0.18) 100%);
+  --glass3d-bg: linear-gradient(148deg, rgba(255, 253, 246, 0.94) 0%, rgba(248, 241, 223, 0.90) 52%, rgba(244, 237, 219, 0.92) 100%);
+  --glass3d-bg-soft: linear-gradient(148deg, rgba(255, 253, 246, 0.86) 0%, rgba(248, 241, 223, 0.80) 52%, rgba(244, 237, 219, 0.84) 100%);
   --glass3d-border: rgba(255, 255, 255, 0.84);
   --glass3d-border-soft: rgba(255, 255, 255, 0.54);
   --glass3d-shadow:
@@ -3020,8 +3021,8 @@ html[data-theme='dark'] .tone-green { --feature-color: #7cd5b8; --feature-soft: 
 }
 
 [data-theme='dark'] {
-  --glass3d-bg: linear-gradient(142deg, rgba(32, 30, 36, 0.38) 0%, rgba(15, 14, 18, 0.24) 52%, rgba(26, 22, 28, 0.34) 100%);
-  --glass3d-bg-soft: linear-gradient(142deg, rgba(38, 34, 42, 0.26) 0%, rgba(18, 16, 21, 0.16) 56%, rgba(28, 24, 30, 0.22) 100%);
+  --glass3d-bg: linear-gradient(142deg, rgba(19, 29, 59, 0.94) 0%, rgba(10, 16, 34, 0.89) 52%, rgba(19, 29, 59, 0.93) 100%);
+  --glass3d-bg-soft: linear-gradient(142deg, rgba(28, 42, 77, 0.86) 0%, rgba(15, 24, 49, 0.82) 56%, rgba(26, 37, 69, 0.85) 100%);
   --glass3d-border: rgba(255, 255, 255, 0.22);
   --glass3d-border-soft: rgba(255, 255, 255, 0.14);
   --glass3d-shadow:
@@ -3498,7 +3499,7 @@ body:not(.lite) .site-header[data-scrolled='true'] .site-header-inner {
   border-radius: 999px;
   color: var(--ink);
   border: 1px solid rgba(255, 255, 255, 0.94);
-  background: linear-gradient(148deg, rgba(255, 255, 255, 0.78) 0%, rgba(242, 247, 255, 0.58) 54%, rgba(232, 241, 254, 0.7) 100%);
+  background: linear-gradient(148deg, rgba(255, 253, 246, 0.95) 0%, rgba(248, 241, 223, 0.90) 54%, rgba(244, 237, 219, 0.94) 100%);
   backdrop-filter: blur(28px) saturate(1.9) brightness(1.07);
   -webkit-backdrop-filter: blur(28px) saturate(1.9) brightness(1.07);
   box-shadow:
@@ -3521,7 +3522,7 @@ body:not(.lite) .site-header[data-scrolled='true'] .site-header-inner {
   --border-strong: rgba(255, 255, 255, 0.34);
   color: var(--ink);
   border-color: rgba(255, 255, 255, 0.24);
-  background: linear-gradient(148deg, rgba(28, 25, 31, 0.42) 0%, rgba(14, 13, 17, 0.28) 54%, rgba(22, 19, 24, 0.38) 100%);
+  background: linear-gradient(148deg, rgba(19, 29, 59, 0.96) 0%, rgba(10, 16, 34, 0.91) 54%, rgba(19, 29, 59, 0.95) 100%);
   backdrop-filter: blur(24px) saturate(1.65);
   -webkit-backdrop-filter: blur(24px) saturate(1.65);
   box-shadow:
