@@ -48,6 +48,12 @@ test('every page runs under the enforced policy', async ({ page }) => {
     } else expect(scripts, landed).toContain("'unsafe-inline'");
     // The page came to life: React attached itself to it.
     await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('body *')].some(node => Object.keys(node).some(key => key.startsWith('__reactFiber')))), { message: `${path} runs its scripts` }).toBe(true);
+    // Wait for this lazy panel to load, not just the parent shell to hydrate.
+    // Its browser bundle must run with the same strict policy.
+    if (path === '/hackathons') {
+      await expect(page.getByRole('searchbox', { name: 'Search hackathons' })).toBeVisible();
+      await expect(page.getByRole('status', { name: 'Loading verified hackathons' })).toBeHidden();
+    }
   }
   expect(nonces.has(undefined)).toBe(false);
   expect(nonces.size).toBeGreaterThan(20);

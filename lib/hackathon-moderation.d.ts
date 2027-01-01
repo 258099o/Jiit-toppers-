@@ -16,22 +16,7 @@ export interface StoredHackathonRecord extends HackathonItem {
   updatedAt: string;
 }
 
-export function normalizeHackathonKeyPart(value: string): string;
-export function normalizeEventUrlIdentity(rawUrl: string): string | null;
-export function hackathonRequestLockKeys(payload: Pick<ValidatedHackathonPayload, 'title' | 'url'>): string[];
-export function isDuplicateHackathon(
-  existing: Pick<HackathonItem, 'id' | 'title' | 'organizer' | 'eventStartDate' | 'url'>,
-  candidate: Pick<HackathonItem, 'title' | 'organizer' | 'eventStartDate' | 'url'>,
-  ignoreId?: string,
-): boolean;
-export function findDuplicateHackathon<
-  T extends Pick<HackathonItem, 'id' | 'title' | 'organizer' | 'eventStartDate' | 'url'> & {
-    moderationStatus?: ModerationStatus;
-  },
->(records: T[], candidate: Pick<HackathonItem, 'title' | 'organizer' | 'eventStartDate' | 'url'>, ignoreId?: string): T | null;
-export function dedupeHackathons<
-  T extends Pick<HackathonItem, 'id' | 'title' | 'organizer' | 'eventStartDate' | 'url'>,
->(items: T[]): T[];
+export { normalizeHackathonKeyPart, normalizeEventUrlIdentity, hackathonRequestLockKeys, isDuplicateHackathon, findDuplicateHackathon, dedupeHackathons } from './hackathon-dedupe.mjs';
 export function buildSeedStoreRecords(now?: Date, items?: import('./hackathons').HackathonItem[]): StoredHackathonRecord[];
 export function purgeCompletedRecords(
   records: StoredHackathonRecord[],
