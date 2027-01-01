@@ -2,6 +2,11 @@ import { expect } from '@playwright/test';
 import { test } from './helpers.mjs';
 
 test('manual interface and real-time sky stay independent', async ({ page }) => {
+  // Advancing the clock also triggers the visitor's delayed sign-in reminder.
+  await page.addLocatorHandler(
+    page.getByRole('dialog', { name: 'Sign in for the full experience' }),
+    dialog => dialog.getByRole('button', { name: 'Not now' }).click(),
+  );
   // Keep the lightweight sky so this covers the fallback as well as the phone CSS.
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   await page.addInitScript(() => {
