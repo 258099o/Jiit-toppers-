@@ -17,6 +17,25 @@ const leaders = cache(async (monthly: boolean) => {
   return rows.map(row => ({ id: row.uploaderId!, count: row._count._all }));
 });
 
+export type ContributorTier = { total: number; badge: string };
+
+/** One grouped query for a whole feed or thread, rather than one query per author. */
+export async function contributorTiers(ids: (string | null | undefined)[]) {
+  const users = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  const tiers = new Map<string, ContributorTier>();
+  if (!users.length) return tiers;
+  const rows = await prisma.resource.groupBy({
+    by: ['uploaderId'],
+    where: { ...approved, uploaderId: { in: users } },
+    _count: { _all: true },
+  });
+  for (const row of rows) {
+    const badge = milestone(row._count._all);
+    if (row.uploaderId && badge) tiers.set(row.uploaderId, { total: row._count._all, badge });
+  }
+  return tiers;
+}
+
 export async function achievements(id: string) {
   const where = { ...approved, uploaderId: id };
   const [total, recent, top] = await Promise.all([
