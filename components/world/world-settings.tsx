@@ -124,7 +124,7 @@ export function WorldSettings() {
         </div>
       )}
       <p className="small muted">
-        The sky follows real time at JIIT Noida and the Light or Dark theme above, while festival effects appear by themselves on dates from the{' '}
+        The sky follows real time at JIIT Noida, independently of your Light or Dark interface, while festival effects appear by themselves on dates from the{' '}
         <Link href="/calendar">JIIT academic calendar</Link> and the Government of India holiday list. Snow and petals are decoration, not weather. Eid follows the moon, so its day can shift. Weather data by{' '}
         <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
           Open-Meteo
