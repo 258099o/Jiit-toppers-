@@ -5,6 +5,12 @@ test.afterAll(() => db.$disconnect());
 
 test('a visitor finds a subject, keeps it, ticks a file and never sees private files', async ({ page, request }) => {
   const problems = watchForErrors(page);
+  // Visitors may get a delayed sign-in reminder while working in the Vault.
+  // Dismiss it through its real button and keep every Vault assertion intact.
+  await page.addLocatorHandler(
+    page.getByRole('dialog', { name: 'Sign in for the full experience' }),
+    dialog => dialog.getByRole('button', { name: 'Not now' }).click(),
+  );
   await db.vaultSubjectOpen.deleteMany();
   await page.goto('/vault');
   // Nothing is listed until a branch and a semester are chosen, in that order.
@@ -78,7 +84,10 @@ test('a visitor finds a subject, keeps it, ticks a file and never sees private f
 
   await page.goto('/vault?sem=4');
   await expect(shelf.getByRole('link', { name: /Design and Analysis of Algorithms/ })).toBeVisible();
-  await expect(page.getByText(/^1 of \d+ done$/)).toBeVisible();
+  // The current chest shows compact progress, scoped to the exact subject.
+  await page.getByLabel('Find a subject').fill('daa');
+  await expect(card.getByText(/^1\/\d+ done$/)).toBeVisible();
+  await expect(card.getByRole('button', { name: /Take off my shelf/ })).toHaveAttribute('aria-pressed', 'true');
 
   // Files from the private Drive library stay out of what a visitor is sent.
   expect(await (await request.get('/vault')).text()).not.toContain('E2E');
