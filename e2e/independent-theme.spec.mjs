@@ -33,10 +33,18 @@ test('manual interface and real-time sky stay independent', async ({ page }) => 
   await expect(root).toHaveAttribute('data-theme', 'dark');
   await expect(root).toHaveAttribute('data-sky', 'day');
 
+  // The initial HTML already has the stored theme, but the clock interval is
+  // registered by React after hydration. Observe the hydrated toggle first.
+  await expect(page.getByRole('button', { name: 'Theme: Dark. Switch to Light.' })).toBeVisible();
+
   // Move the clock forward without reloading or touching the theme toggle.
   await page.clock.setSystemTime(new Date('2027-01-01T16:30:00Z')); // 10 pm IST
-  await page.clock.fastForward(61_000);
-  await expect(root).toHaveAttribute('data-sky', 'night');
+  await expect(async () => {
+    // If hydration completed during the first clock jump, its new interval
+    // still needs a full minute of simulated time.
+    await page.clock.fastForward(61_000);
+    await expect(root).toHaveAttribute('data-sky', 'night', { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(root).toHaveAttribute('data-theme', 'dark');
   const night = await background();
   expect(night.sky).not.toEqual(day.sky);
