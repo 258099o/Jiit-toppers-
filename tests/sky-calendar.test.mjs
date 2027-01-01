@@ -4,7 +4,7 @@ import { daylightFor, JIIT_NOIDA, moonPosition, phaseFor, solarElevation, WEATHE
 import { calendarEntries, daysBetween, entriesOn, upcomingEntries } from '../lib/calendar/jiit-calendar.mjs';
 import { festivalOn, festivalWish, istYmd, nextFestival } from '../lib/calendar/festivals.mjs';
 import vm from 'node:vm';
-import { themeInitScript } from '../lib/site/theme-init.mjs';
+import { normalizeTheme, themeInitScript } from '../lib/site/theme-init.mjs';
 
 const el = iso => solarElevation(Date.parse(iso), JIIT_NOIDA.lat, JIIT_NOIDA.lon);
 
@@ -71,24 +71,33 @@ test('India date and the next festival', () => {
   assert.equal(nextFestival('2026-12-24')?.festival.name, 'New Year');
 });
 
-test('theme script follows the JIIT sun when no theme is saved', () => {
+test('prepaint sky follows JIIT time independently of manual theme', () => {
   const run = (pref, iso) => {
     const doc = { documentElement: { dataset: {} } };
     const RealDate = Date;
     const FakeDate = class extends RealDate { static now() { return RealDate.parse(iso); } };
     vm.runInNewContext(themeInitScript, {
-      localStorage: { getItem: () => pref },
+      localStorage: { getItem: () => { if (pref === undefined) throw new Error("blocked"); return pref; } },
       document: doc,
       window: { matchMedia: () => ({ matches: true }) },
       Date: FakeDate,
       Math,
     });
-    return doc.documentElement.dataset.theme;
+    return doc.documentElement.dataset;
   };
-  assert.equal(run(null, '2026-12-22T06:30:00Z'), 'light'); // noon IST
-  assert.equal(run(null, '2026-12-22T16:30:00Z'), 'dark'); // 10 pm IST
-  assert.equal(run('light', '2026-12-22T16:30:00Z'), 'light');
-  assert.equal(run('system', '2026-12-22T06:30:00Z'), 'dark');
+  for (const [iso, sky] of [
+    ['2026-12-22T06:30:00Z', 'day'],
+    ['2026-12-22T12:00:00Z', 'twilight'],
+    ['2026-12-22T16:30:00Z', 'night'],
+    ['2027-06-22T12:00:00Z', 'day'],
+  ]) {
+    for (const pref of [null, undefined, 'auto', 'system', 'light', 'dark']) {
+      const result = run(pref, iso);
+      assert.equal(result.sky, sky);
+      assert.equal(result.theme, pref === 'dark' ? 'dark' : 'light');
+      assert.equal(result.theme, normalizeTheme(pref));
+    }
+  }
 });
 
 test('time of day at JIIT', async () => {

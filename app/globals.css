@@ -2426,10 +2426,13 @@ h4, .h5 { font-size: 1.02rem; font-weight: 650; }
   .stage-owl-btn { transition: none; }
 }
 
-/* Keep the 3D canvas equally clear on every route and sky phase without milky light or dark washouts. */
+/* Fade towards the actual sky colour, never the foreground theme. */
 .world-veil {
-  background: linear-gradient(180deg, transparent 56%, color-mix(in srgb, var(--bg) 4%, transparent) 66%, color-mix(in srgb, var(--bg) 13%, transparent) 78%, color-mix(in srgb, var(--bg) 23%, transparent) 90%, color-mix(in srgb, var(--bg) 28%, transparent) 100%);
+  --world-veil-color: #d8cfb9;
+  background: linear-gradient(180deg, transparent 56%, color-mix(in srgb, var(--world-veil-color) 4%, transparent) 66%, color-mix(in srgb, var(--world-veil-color) 13%, transparent) 78%, color-mix(in srgb, var(--world-veil-color) 23%, transparent) 90%, color-mix(in srgb, var(--world-veil-color) 28%, transparent) 100%);
 }
+html[data-sky='twilight'] .world-veil { --world-veil-color: #d29b76; }
+html[data-sky='night'] .world-veil { --world-veil-color: #0c0d10; }
 html:not([data-theme='dark'])[data-sky='night'] .page-head h1,
 html:not([data-theme='dark'])[data-sky='night'] .page-head .lead,
 html:not([data-theme='dark'])[data-sky='night'] .page-head .eyebrow { text-shadow: 0 0 2px var(--bg), 0 0 12px var(--bg); }
