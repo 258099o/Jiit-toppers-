@@ -4031,6 +4031,10 @@ body:not(.lite) .sandook-loot-modal {
 
 /* Subject Sandook Chest Grid: wide 3D SVG Castle Sandooks, uniform size, text strictly inside straps */
 .sandook-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
   gap: 22px 20px;
   align-items: stretch;
@@ -4213,6 +4217,7 @@ body:not(.lite) .sandook-loot-modal {
 .subject-card-done .progress-fill { background: linear-gradient(90deg, #ff922b, #ffd180); }
 
 .subject-card-pin.sandook-tile-pin {
+  position: static;
   display: grid;
   place-items: center;
   width: 26px;
