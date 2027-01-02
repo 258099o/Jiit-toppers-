@@ -38,8 +38,8 @@ const DEVICE_ONLY = [
   'jiit-toppers:reminders:v1', 'jiit-toppers:reminders-sent:v1',
   // What this device last sent to the server.
   'jiit-toppers:rooms-shared-hash:v1', 'jiit-toppers:autofill-sent:v1',
-  // Official timetable preset batch filter picked in this browser.
-  'jiit-toppers:official-batch:v1',
+  // Official timetable preset batch & semester picked in this browser.
+  'jiit-toppers:official-batch:v1', 'jiit-toppers:official-semester:v1',
   // Timetable Customize view toggles (show code, show teacher, compact mode).
   'jiit-toppers:timetable-prefs:v1',
 ];

@@ -14,6 +14,14 @@ import { DAYS, isoDay } from '@/lib/timetable/timetable.mjs';
 import { CAMPUS_STORAGE_KEY } from '@/lib/study/campuses.mjs';
 import { blockOf, buildRoomIndex, DAY_END, DAY_START, freeFor, freePeriods, roomsAt, roomsForPeriod, roomsFromTimetable, searchTeachers, serialiseIndex, teacherAt, teacherKey, type Campus, type RoomUse, type Teacher } from '@/lib/rooms/free-rooms.mjs';
 import { officialCampusRooms } from '@/lib/timetable/even-2027.mjs';
+import {
+  findOfficialFaculty,
+  normaliseFacultyName,
+  searchOfficialFaculty,
+  shortDesignation,
+  type OfficialFaculty,
+} from '@/lib/rooms/jiit-faculty.mjs';
+import { FacultyProfileModal } from './faculty-profile-modal';
 
 /** The campus a student shares their rooms for, or '' when not sharing. */
 export const SHARE_KEY = 'jiit-toppers:rooms-share:v1';
@@ -358,12 +366,13 @@ export function FreeRoomsView() {
   );
 }
 
-/** Where a teacher is teaching now and next, from the same shared timetables. */
+/** Where a teacher is teaching now and next, backed by 405 official JIIT faculty profiles. */
 export function TeacherFinder() {
   const [campus, setCampus] = useCampus();
   const load = useCampusRooms(campus);
   const now = useNow();
   const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<{ name: string; profile: OfficialFaculty | null; teacher: Teacher | null } | null>(null);
   const queryField = useEarlyTyping(query, setQuery);
   const debouncedQuery = useDebouncedValue(query, 200);
   const day = now ? isoDay(now) : 1;
@@ -373,9 +382,38 @@ export function TeacherFinder() {
     if (load.state === 'ready' && load.data.teachers.length > 0) return load.data.teachers;
     return officialTeachers;
   }, [load, officialTeachers]);
-  const usingOfficialTeachers = (load.state === 'error' || (load.state === 'ready' && load.data.teachers.length === 0)) && officialTeachers.length > 0;
-  const matches = (load.state === 'ready' || usingOfficialTeachers) ? searchTeachers(effectiveTeachers, debouncedQuery).slice(0, 8) : [];
   const cabins = useCabins(campus);
+
+  const combinedResults = useMemo(() => {
+    const q = debouncedQuery.trim();
+    const seen = new Set<string>();
+    const out: { name: string; profile: OfficialFaculty | null; teacher: Teacher | null }[] = [];
+    if (q.length < 2) {
+      // Show a preview of official JIIT faculty with photos & emails right away
+      for (const profile of searchOfficialFaculty('dr', 12)) {
+        const key = normaliseFacultyName(profile.name);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const teacher = effectiveTeachers.find(t => normaliseFacultyName(t.name) === key) ?? null;
+        out.push({ name: profile.name, profile, teacher });
+      }
+      return out;
+    }
+    for (const t of searchTeachers(effectiveTeachers, q).slice(0, 10)) {
+      const key = normaliseFacultyName(t.name);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ name: t.name, profile: findOfficialFaculty(t.name), teacher: t });
+    }
+    for (const profile of searchOfficialFaculty(q, 12)) {
+      const key = normaliseFacultyName(profile.name);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const teacher = effectiveTeachers.find(t => normaliseFacultyName(t.name) === key) ?? null;
+      out.push({ name: profile.name, profile, teacher });
+    }
+    return out.slice(0, 18);
+  }, [debouncedQuery, effectiveTeachers]);
 
   return (
     <div className="stack">
@@ -383,42 +421,77 @@ export function TeacherFinder() {
         <h2 id="teacher-title" className="h5">Find a teacher</h2>
         <CampusPicker campus={campus} setCampus={setCampus} />
         <label className="field"><span className="sr-only">Teacher&apos;s name</span>
-          <input ref={queryField} className="input" type="search" placeholder="Type a teacher's name" value={query} onChange={e => setQuery(e.target.value)} autoComplete="off" />
+          <input ref={queryField} className="input" type="search" placeholder="Search any JIIT teacher (e.g. Aakriti, Sandeep, Shweta)…" value={query} onChange={e => setQuery(e.target.value)} autoComplete="off" />
         </label>
-        {(load.state === 'ready' || usingOfficialTeachers) && <p className="small text-muted" style={{ margin: 0 }}>{effectiveTeachers.length} teacher{effectiveTeachers.length === 1 ? '' : 's'} known from Sector {campus} timetables. Cabins are added by students and checked by a moderator. Office hours and leave are not shown.</p>}
+        <p className="small text-muted" style={{ margin: 0 }}>
+          405 official JIIT faculty profiles + {effectiveTeachers.length} timetable schedules for Sector {campus}. Click any faculty card to view their photo, email, bio, cabin, and full weekly schedule.
+        </p>
       </section>
 
-      {load.state === 'loading' && <div className="skeleton" style={{ height: 160 }} aria-hidden="true" />}
-      {load.state === 'error' && !usingOfficialTeachers && <p className="card text-muted" role="alert">{load.message}</p>}
-      {(load.state === 'ready' || usingOfficialTeachers) && effectiveTeachers.length === 0 && (
-        <EmptyState icon={UserRound} title="No teachers known for this campus yet" description="Teachers appear once students share their timetables with teacher names. Share yours below." />
-      )}
-      {(load.state === 'ready' || usingOfficialTeachers) && effectiveTeachers.length > 0 && query.trim().length >= 2 && (matches.length === 0
-        ? <p className="card text-muted">No teacher matches “{query.trim()}” in the shared timetables.</p>
-        : (
-          <ul className="list card">
-            {matches.map(t => {
-              const { now: current, next, today } = teacherAt(t, day, minute);
-              const status = day === 7 ? 'No classes on Sunday'
-                : current ? `Teaching in ${current.room} until ${clock(current.end)}`
-                  : next ? `No class now · next at ${clock(next.start)} in ${next.room}`
-                    : today.length ? 'No more classes today' : 'No classes today';
-              const cabin = cabins.get(teacherKey(t.name) ?? '') ?? null;
-              return (
-                <li key={t.name} className="list-item">
-                  <div className="list-item-body">
-                    <span className="list-item-title">{t.name}</span>
-                    <span className="list-item-meta">{status}</span>
-                    {today.length > 0 && <span className="list-item-meta">Today: {today.map(s => `${clock(s.start)} ${s.room}`).join(' · ')}</span>}
-                    {cabin && <span className="list-item-meta cabin-line"><MapPin size={13} aria-hidden="true" /> Cabin: {cabin.cabin}{cabin.addedBy && <span className="muted"> · added by {cabin.addedBy}</span>}</span>}
-                    <CabinSuggest campus={campus} teacher={t.name} current={cabin?.cabin ?? null} />
+      {combinedResults.length === 0 ? (
+        <p className="card text-muted">No teacher matches “{query.trim()}”.</p>
+      ) : (
+        <ul className="fp-dir-grid">
+          {combinedResults.map(item => {
+            const statusNow = item.teacher ? teacherAt(item.teacher, day, minute) : { now: null, next: null, today: [] };
+            const current = statusNow.now;
+            const next = statusNow.next;
+            const statusText = current
+              ? `In ${current.room} until ${clock(current.end)}`
+              : next
+                ? `Free now · next ${clock(next.start)} (${next.room})`
+                : item.teacher
+                  ? 'Free now · likely in cabin'
+                  : 'Official JIIT profile';
+            const cabin = cabins.get(teacherKey(item.name) ?? '') ?? null;
+            return (
+              <li key={item.name}>
+                <button
+                  type="button"
+                  className="fp-dir-card"
+                  onClick={() => setSelected(item)}
+                >
+                  <div className="fp-dir-top">
+                    <div className="fp-dir-avatar">
+                      {item.profile?.photo ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={item.profile.photo} alt="" loading="lazy" />
+                      ) : (
+                        <span>{item.name.replace(/^(?:dr|prof)\.?\s+/i, '').slice(0, 2).toUpperCase()}</span>
+                      )}
+                    </div>
+                    <div className="fp-dir-meta">
+                      <span className="fp-dir-name">{item.name}</span>
+                      <span className="fp-dir-desig">{item.profile?.designation ? shortDesignation(item.profile.designation) : 'Faculty'}</span>
+                    </div>
+                    <span className={`fp-dir-badge${current ? ' is-busy' : ''}`}>
+                      {current ? current.room : item.teacher ? 'Free' : 'Profile'}
+                    </span>
                   </div>
-                  {current ? <span className="badge badge-accent">{current.room}</span> : null}
-                </li>
-              );
-            })}
-          </ul>
-        ))}
+                  <span className="fp-dir-status">{statusText}</span>
+                  {item.profile?.email && <span className="fp-dir-email">{item.profile.email}</span>}
+                  {cabin && <span className="fp-dir-cabin"><MapPin size={12} aria-hidden="true" /> Cabin: {cabin.cabin}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {selected && (
+        <FacultyProfileModal
+          open
+          onClose={() => setSelected(null)}
+          campus={campus}
+          name={selected.name}
+          profile={selected.profile}
+          teacher={selected.teacher}
+          cabin={cabins.get(teacherKey(selected.name) ?? '')?.cabin ?? null}
+          cabinBy={cabins.get(teacherKey(selected.name) ?? '')?.addedBy ?? null}
+          day={day}
+          minute={minute}
+        />
+      )}
     </div>
   );
 }

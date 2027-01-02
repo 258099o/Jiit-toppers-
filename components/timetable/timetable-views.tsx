@@ -205,7 +205,7 @@ export function TodayView() {
         <NoClassesYet />
       ) : (
         <>
-          {activeDay === todayIso && <NextClassCard />}
+          {activeDay === todayIso && list.length > 0 && <NextClassCard />}
           {list.length === 0 ? (
             <div className="card text-muted">No classes on {DAYS[activeDay - 1]}.</div>
           ) : (

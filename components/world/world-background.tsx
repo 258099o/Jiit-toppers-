@@ -154,25 +154,25 @@ export function WorldBackground() {
     const stage = stageRef.current;
     if (!stage) return;
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (isPhone || motionQuery.matches || document.documentElement.classList.contains('calm')) {
+    if (isPhone || motionQuery.matches) {
       stage.style.transform = '';
       return;
     }
-    const BASE_SCALE = 1.055;
+    const BASE_SCALE = 1.075;
     let raf = 0;
     let tx = 0;
     let ty = 0;
     let cx = 0;
     let cy = 0;
     const applyTransform = (x: number, y: number) => {
-      stage.style.transform = `scale(${BASE_SCALE}) translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+      stage.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${BASE_SCALE})`;
     };
     // Pre-apply the zoom margin so the first pointer move never causes a sudden scale pop.
     applyTransform(0, 0);
     const step = () => {
-      cx += (tx - cx) * 0.18;
-      cy += (ty - cy) * 0.18;
-      if (Math.abs(tx - cx) < 0.04 && Math.abs(ty - cy) < 0.04) {
+      cx += (tx - cx) * 0.14;
+      cy += (ty - cy) * 0.14;
+      if (Math.abs(tx - cx) < 0.05 && Math.abs(ty - cy) < 0.05) {
         cx = tx;
         cy = ty;
         raf = 0;
@@ -184,29 +184,37 @@ export function WorldBackground() {
     const startLoop = () => {
       if (!raf) raf = window.requestAnimationFrame(step);
     };
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return;
+    const updateFromClient = (clientX: number, clientY: number) => {
       const w = window.innerWidth || 1;
       const h = window.innerHeight || 1;
-      const nx = Math.max(-1, Math.min(1, (e.clientX / w) * 2 - 1));
-      const ny = Math.max(-1, Math.min(1, (e.clientY / h) * 2 - 1));
-      // Keep translate bounds strictly within the scale(1.055) bleed margin across all aspect ratios.
-      const maxX = worldMoving ? Math.min(20, w * 0.017) : Math.min(26, w * 0.022);
-      const maxY = worldMoving ? Math.min(13, h * 0.017) : Math.min(16, h * 0.022);
+      const nx = Math.max(-1, Math.min(1, (clientX / w) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, (clientY / h) * 2 - 1));
+      // Keep translate bounds strictly within the scale(1.075) bleed margin across all aspect ratios.
+      const maxX = worldMoving ? Math.min(28, w * 0.022) : Math.min(44, w * 0.034);
+      const maxY = worldMoving ? Math.min(18, h * 0.022) : Math.min(28, h * 0.034);
       tx = -nx * maxX;
       ty = -ny * maxY;
       startLoop();
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      updateFromClient(e.clientX, e.clientY);
+    };
+    const onMouseMove = (e: MouseEvent) => {
+      updateFromClient(e.clientX, e.clientY);
     };
     const onLeave = () => {
       tx = 0;
       ty = 0;
       startLoop();
     };
-    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('mousemove', onMouseMove, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave);
     return () => {
       if (raf) window.cancelAnimationFrame(raf);
-      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('mousemove', onMouseMove);
       document.documentElement.removeEventListener('pointerleave', onLeave);
       stage.style.transform = '';
     };

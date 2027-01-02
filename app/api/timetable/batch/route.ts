@@ -41,7 +41,9 @@ export async function GET(request: NextRequest) {
       select: { userId: true, slots: true, updatedAt: true },
     });
     const peerPick = pickBatchTimetable(rows.filter(row => row.userId !== auth.user.id));
-    const officialSlots = (mine.campus === '62' || mine.campus === '128') && mine.semester === 2 ? officialBatchTimetable(mine.batch, mine.campus) : null;
+    const officialSlots = (mine.campus === '62' || mine.campus === '128') && [2, 4, 6, 8].includes(mine.semester)
+      ? officialBatchTimetable(mine.batch, mine.campus, mine.semester)
+      : null;
     const fallbackPick = !peerPick && officialSlots ? { slots: officialSlots, students: 1, updatedAt: new Date().toISOString() } : null;
     return jsonNoStore({
       batch: mine.batch,

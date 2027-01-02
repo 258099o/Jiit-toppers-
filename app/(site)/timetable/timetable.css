@@ -371,71 +371,87 @@
   flex-wrap: wrap;
 }
 
-/* 7-day interactive weekday strip */
+/* 7-day interactive weekday strip — compact rounded-squircle tiles spread across full width */
 .tt-week-strip {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-  padding: 6px;
-  border-radius: 18px;
-  background: rgba(15, 23, 42, 0.05);
-  border: 1px solid rgba(15, 23, 42, 0.07);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+  background: transparent;
+  border: 0;
 }
 
 :root[data-theme='dark'] .tt-week-strip,
 .dark .tt-week-strip {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: transparent;
+  border: 0;
 }
 
 .tt-day-btn {
   display: grid;
   justify-items: center;
+  align-content: center;
   gap: 2px;
-  padding: 9px 6px;
-  border-radius: 13px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ink-2);
+  width: 68px;
+  height: 74px;
+  padding: 8px 6px;
+  border-radius: 22px;
+  border: 1.5px solid rgba(255, 255, 255, 0.8);
+  background: rgba(235, 233, 226, 0.94);
+  color: #1e293b;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
   cursor: pointer;
-  transition: background 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease;
+  flex-shrink: 0;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
 
 .tt-day-btn:hover {
-  background: rgba(255, 255, 255, 0.65);
-  color: var(--ink);
+  background: #ffffff;
+  color: #0f172a;
+  transform: translateY(-2px);
+}
+
+:root[data-theme='dark'] .tt-day-btn,
+.dark .tt-day-btn {
+  background: rgba(25, 32, 48, 0.92);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
 }
 
 :root[data-theme='dark'] .tt-day-btn:hover,
 .dark .tt-day-btn:hover {
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(38, 49, 71, 0.96);
   color: #f8fafc;
 }
 
 .tt-day-btn.is-active {
-  background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
-  border-color: transparent;
-  color: #fff;
-  box-shadow: 0 6px 16px rgba(234, 88, 12, 0.3);
+  background: linear-gradient(180deg, #fb923c 0%, #f97316 100%);
+  border-color: rgba(255, 237, 213, 0.65);
+  color: #0f172a;
+  box-shadow: 0 8px 20px rgba(249, 115, 22, 0.38);
 }
 
 :root[data-theme='dark'] .tt-day-btn.is-active,
 .dark .tt-day-btn.is-active {
-  background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
-  border-color: transparent;
-  color: #fff;
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  border-color: rgba(255, 237, 213, 0.45);
+  color: #0f172a;
 }
 
 .tt-day-btn-name {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  opacity: 0.78;
 }
 
 .tt-day-btn-num {
-  font-size: 1.05rem;
+  font-size: 1.18rem;
   font-weight: 800;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -448,7 +464,7 @@
 }
 
 .tt-day-btn.has-classes .tt-day-dot {
-  background: #60a5fa;
+  background: #3b82f6;
 }
 
 .tt-day-btn.is-today .tt-day-dot {
@@ -456,7 +472,26 @@
 }
 
 .tt-day-btn.is-active .tt-day-dot {
-  background: #fff;
+  background: #0f172a;
+}
+
+@media (max-width: 640px) {
+  .tt-week-strip {
+    gap: 6px;
+  }
+  .tt-day-btn {
+    width: calc((100% - 36px) / 7);
+    min-width: 42px;
+    height: 60px;
+    border-radius: 16px;
+    padding: 6px 2px;
+  }
+  .tt-day-btn-name {
+    font-size: 0.68rem;
+  }
+  .tt-day-btn-num {
+    font-size: 0.98rem;
+  }
 }
 
 /* Subtle tentative banner */
