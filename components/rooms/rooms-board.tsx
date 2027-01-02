@@ -13,6 +13,7 @@ import { messageFor, request } from '@/lib/client/request';
 import { DAYS, isoDay } from '@/lib/timetable/timetable.mjs';
 import { CAMPUS_STORAGE_KEY } from '@/lib/study/campuses.mjs';
 import { blockOf, buildRoomIndex, DAY_END, DAY_START, freeFor, freePeriods, roomsAt, roomsForPeriod, roomsFromTimetable, searchTeachers, serialiseIndex, teacherAt, teacherKey, type Campus, type RoomUse, type Teacher } from '@/lib/rooms/free-rooms.mjs';
+import { officialCampusRooms } from '@/lib/timetable/even-2027.mjs';
 
 /** The campus a student shares their rooms for, or '' when not sharing. */
 export const SHARE_KEY = 'jiit-toppers:rooms-share:v1';
@@ -178,15 +179,18 @@ export function FreeRoomsView() {
   const minute = when === 'now' ? (now ? now.getHours() * 60 + now.getMinutes() : DAY_START) : (Number(pickTime.slice(0, 2)) * 60 + Number(pickTime.slice(3, 5)));
   const closed = day === 7 || minute < DAY_START || minute >= DAY_END;
 
+  const officialRooms = useMemo(() => officialCampusRooms(campus).rooms, [campus]);
   const localFallbackRooms = useMemo(() => {
     const shared = roomsFromTimetable(localSlots);
     return shared.length > 0 ? serialiseIndex(buildRoomIndex([shared])) : [];
   }, [localSlots]);
-  const usingLocalTimetable = (load.state === 'error' || (load.state === 'ready' && load.data.rooms.length === 0)) && localFallbackRooms.length > 0;
+  const usingOfficialPreset = (load.state === 'error' || (load.state === 'ready' && load.data.rooms.length === 0)) && officialRooms.length > 0;
+  const usingLocalTimetable = (load.state === 'error' || (load.state === 'ready' && load.data.rooms.length === 0)) && !usingOfficialPreset && localFallbackRooms.length > 0;
   const effectiveRooms = useMemo(() => {
     if (load.state === 'ready' && load.data.rooms.length > 0) return load.data.rooms;
+    if (usingOfficialPreset) return officialRooms;
     return usingLocalTimetable ? localFallbackRooms : [];
-  }, [load, usingLocalTimetable, localFallbackRooms]);
+  }, [load, usingOfficialPreset, officialRooms, usingLocalTimetable, localFallbackRooms]);
 
   const list = useMemo(() => {
     if (effectiveRooms.length === 0) return null;
@@ -194,8 +198,8 @@ export function FreeRoomsView() {
     const matchesBlock = (room: string) => {
       if (blockFilter === 'ALL') return true;
       const b = blockOf(room).toUpperCase();
-      if (blockFilter === 'CR_LT') return room.startsWith('CR') || room.startsWith('LT') || room.startsWith('G') || b.includes('LECTURE');
-      if (blockFilter === 'CL') return room.startsWith('CL') || b.includes('LAB');
+      if (blockFilter === 'CR_LT') return room.startsWith('CR') || room.startsWith('LT') || room.startsWith('G') || room.startsWith('CS') || room.startsWith('TS') || /^F+\d/.test(room) || b.includes('LECTURE');
+      if (blockFilter === 'CL') return room.startsWith('CL') || room.startsWith('PL') || room.startsWith('BT') || room.startsWith('CAD') || room.startsWith('EWS') || b.includes('LAB');
       return b.includes(blockFilter) || room.startsWith(blockFilter);
     };
     const matchesQuery = (room: string) => {
@@ -278,8 +282,8 @@ export function FreeRoomsView() {
 
       {effectiveRooms.length > 0 && <MyFreePeriods rooms={effectiveRooms} />}
       {load.state === 'loading' && <div className="skeleton" style={{ height: 220 }} aria-hidden="true" />}
-      {load.state === 'error' && !usingLocalTimetable && <p className="card text-muted" role="alert">{load.message}</p>}
-      {(load.state === 'ready' || usingLocalTimetable) && (effectiveRooms.length === 0 ? <NoData /> : list && (
+      {load.state === 'error' && !usingLocalTimetable && !usingOfficialPreset && <p className="card text-muted" role="alert">{load.message}</p>}
+      {(load.state === 'ready' || usingLocalTimetable || usingOfficialPreset) && (effectiveRooms.length === 0 ? <NoData /> : list && (
         <section className="card stack stack-sm" aria-labelledby="rooms-free-title">
           <div className="row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
             <h2 id="rooms-free-title" className="h5">
@@ -364,7 +368,13 @@ export function TeacherFinder() {
   const debouncedQuery = useDebouncedValue(query, 200);
   const day = now ? isoDay(now) : 1;
   const minute = now ? now.getHours() * 60 + now.getMinutes() : DAY_START;
-  const matches = load.state === 'ready' ? searchTeachers(load.data.teachers, debouncedQuery).slice(0, 8) : [];
+  const officialTeachers = useMemo(() => officialCampusRooms(campus).teachers, [campus]);
+  const effectiveTeachers = useMemo(() => {
+    if (load.state === 'ready' && load.data.teachers.length > 0) return load.data.teachers;
+    return officialTeachers;
+  }, [load, officialTeachers]);
+  const usingOfficialTeachers = (load.state === 'error' || (load.state === 'ready' && load.data.teachers.length === 0)) && officialTeachers.length > 0;
+  const matches = (load.state === 'ready' || usingOfficialTeachers) ? searchTeachers(effectiveTeachers, debouncedQuery).slice(0, 8) : [];
   const cabins = useCabins(campus);
 
   return (
@@ -375,15 +385,15 @@ export function TeacherFinder() {
         <label className="field"><span className="sr-only">Teacher&apos;s name</span>
           <input ref={queryField} className="input" type="search" placeholder="Type a teacher's name" value={query} onChange={e => setQuery(e.target.value)} autoComplete="off" />
         </label>
-        {load.state === 'ready' && <p className="small text-muted" style={{ margin: 0 }}>{load.data.teachers.length} teacher{load.data.teachers.length === 1 ? '' : 's'} known from shared timetables. Cabins are added by students and checked by a moderator. Office hours and leave are not shown.</p>}
+        {(load.state === 'ready' || usingOfficialTeachers) && <p className="small text-muted" style={{ margin: 0 }}>{effectiveTeachers.length} teacher{effectiveTeachers.length === 1 ? '' : 's'} known from Sector {campus} timetables. Cabins are added by students and checked by a moderator. Office hours and leave are not shown.</p>}
       </section>
 
       {load.state === 'loading' && <div className="skeleton" style={{ height: 160 }} aria-hidden="true" />}
-      {load.state === 'error' && <p className="card text-muted" role="alert">{load.message}</p>}
-      {load.state === 'ready' && load.data.teachers.length === 0 && (
+      {load.state === 'error' && !usingOfficialTeachers && <p className="card text-muted" role="alert">{load.message}</p>}
+      {(load.state === 'ready' || usingOfficialTeachers) && effectiveTeachers.length === 0 && (
         <EmptyState icon={UserRound} title="No teachers known for this campus yet" description="Teachers appear once students share their timetables with teacher names. Share yours below." />
       )}
-      {load.state === 'ready' && load.data.teachers.length > 0 && query.trim().length >= 2 && (matches.length === 0
+      {(load.state === 'ready' || usingOfficialTeachers) && effectiveTeachers.length > 0 && query.trim().length >= 2 && (matches.length === 0
         ? <p className="card text-muted">No teacher matches “{query.trim()}” in the shared timetables.</p>
         : (
           <ul className="list card">

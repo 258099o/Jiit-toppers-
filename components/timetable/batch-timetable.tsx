@@ -12,7 +12,10 @@ import { sharedSlots } from '@/lib/timetable/batch.mjs';
 import { useNow, useTimetable } from './use-timetable';
 
 type Shared = { batch: string | null; sharing: boolean; timetable: BatchPick | null };
-const newId = () => window.crypto.randomUUID().slice(0, 18);
+const newId = () =>
+  typeof window !== 'undefined' && typeof window.crypto?.randomUUID === 'function'
+    ? window.crypto.randomUUID().slice(0, 18)
+    : `slot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 function useBatch(enabled: boolean) {
   const [shared, setShared] = useState<Shared | null>(null);
