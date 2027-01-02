@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/toast';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { CAMPUS_STORAGE_KEY } from '@/lib/study/campuses.mjs';
 import { detectClashes, MAX_SLOTS, normaliseSlot, toCsv, type TimetableSlot } from '@/lib/timetable/timetable.mjs';
+import { masterPdfFilename as filename } from '@/lib/timetable/master-filename';
 import { useTimetable } from './use-timetable';
 
 const ROOT = '/timetables/even-2027';
@@ -16,7 +17,6 @@ type SourceSlot = TimetableSlot & { optional: boolean; raw: string };
 type Schedule = Entry & { slots: SourceSlot[]; blocks: { day: number; start: string; end: string; text: string }[] };
 const isCampus = (v: unknown): v is Campus => v === '62' || v === '128';
 const DAYS = ['','Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-const filename = (e: Entry) => `JIIT-Even-2027-Sector-${e.campus}-${e.programme}-Sem-${e.semester ?? 'unspecified'}-${e.batch}.pdf`.replace(/[^\w.-]+/g,'-');
 const download = (url: string, name: string) => {
   const a = document.createElement('a'); a.href = url; a.download = name; a.click();
 };

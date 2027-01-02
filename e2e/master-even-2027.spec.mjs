@@ -13,7 +13,7 @@ test('master timetable picker filters both campuses, downloads original page and
   await expect(dialog.getByText(/regular sessions/)).toBeVisible();
   const download=page.waitForEvent('download');
   await dialog.getByRole('button',{name:'Download PDF'}).click();
-  expect((await download).suggestedFilename()).toContain('F31');
+  expect((await download).suggestedFilename()).toBe('JIIT-Even-2027-Sector-128-B.Tech-Sem-2-F31.pdf');
   await dialog.getByRole('checkbox',{name:/I checked source warnings/}).check();
   await dialog.getByRole('button',{name:/Load \d+ classes/}).click();
   await expect(dialog).toHaveCount(0);
