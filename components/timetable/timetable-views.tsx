@@ -2,20 +2,29 @@
 
 import Link from 'next/link';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { CalendarPlus, Download, FileUp, MapPin, Pencil, Plus, Trash2, TriangleAlert, Upload, UserRound } from 'lucide-react';
+import { CalendarPlus, Clock, Download, FileUp, GripVertical, MapPin, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert, Upload, UserRound } from 'lucide-react';
 import { EmptyState } from '@/components/ui/display';
 import { Button } from '@/components/ui/interactive';
 import { useConfirm } from '@/components/ui/confirm';
+import { useToast } from '@/components/ui/toast';
 import { useAttendanceSnapshot } from '@/lib/client/portal-store';
+import { searchEven2027Batches } from '@/lib/timetable/even-2027.mjs';
 import {
   DAYS, MAX_SLOTS, detectClashes, isoDay, minutesOf, normaliseSlot, parseTimetableCsv, slotsForDay, sortSlots, toCsv, toIcs,
   type SlotKind, type TimetableSlot,
 } from '@/lib/timetable/timetable.mjs';
 import { addDays, classesOn, type DatedSlot } from '@/lib/calendar/class-changes.mjs';
 import { ClassChanges } from './class-changes';
+import { ClassEditorModal } from './class-editor-modal';
 import { NextClassCard } from './next-class-card';
+import { OfficialBatchModalButton } from './official-batch-preset';
 import { ShareTimetableButton } from './share-timetable';
 import { KIND_LABEL, format12, localYmd, useClassChanges, useNow, useTimetable } from './use-timetable';
+
+const newId = () =>
+  typeof window !== 'undefined' && typeof window.crypto?.randomUUID === 'function'
+    ? window.crypto.randomUUID().slice(0, 18)
+    : `slot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 const PROBLEM: Record<string, string> = {
   INVALID: 'That row could not be read.',
@@ -37,6 +46,7 @@ function download(name: string, body: string, type: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const CHANGE_LABEL = { cancelled: 'Cancelled', changed: 'Changed', extra: 'Extra class' } as const;
 
 function SlotLine({ slot, state, clash }: { slot: DatedSlot; state?: 'done' | 'now' | 'later'; clash?: boolean }) {
@@ -58,74 +68,427 @@ function SlotLine({ slot, state, clash }: { slot: DatedSlot; state?: 'done' | 'n
   );
 }
 
+function slotDurationHours(start: string, end: string) {
+  const s = minutesOf(start);
+  const e = minutesOf(end);
+  if (s === null || e === null || e <= s) return 1;
+  return Math.max(1, Math.round((e - s) / 60));
+}
+
 function NoClassesYet() {
   return (
-    <EmptyState icon={CalendarPlus} title="No classes added yet" description="Add your classes once, from the timetable JIIT gave your batch, or import a CSV. Signed in, they follow you to every device.">
+    <EmptyState icon={CalendarPlus} title="No classes added yet" description="Pick your official B.Tech II Sem (Even 2027) batch below, add classes manually, or import a CSV.">
       <Link href="/timetable?tab=edit" className="btn btn-primary"><Plus size={16} aria-hidden="true" /> Add classes</Link>
     </EmptyState>
   );
 }
 
-/** Today's classes, marked done / now / later. */
+/** Clean Today timeline: next class, 7-day strip, search across all batches, click any class to edit/delete. */
 export function TodayView() {
-  const [slots] = useTimetable();
+  const toast = useToast();
+  const [slots, setSlots] = useTimetable();
   const [changes] = useClassChanges();
   const now = useNow();
+  const [pickedDay, setPickedDay] = useState<number | null>(null);
+  const [query, setQuery] = useState('');
+  const [editing, setEditing] = useState<TimetableSlot | null | 'new'>(null);
   const clashIds = useMemo(() => new Set(detectClashes(slots).flat()), [slots]);
-  if (!now) return <div className="skeleton" style={{ height: 180 }} aria-hidden="true" />;
-  if (slots.length === 0) return <NoClassesYet />;
+  const searchHits = useMemo(() => searchEven2027Batches(query, 16), [query]);
 
-  const today = isoDay(now);
+  if (!now) return <div className="skeleton" style={{ height: 220 }} aria-hidden="true" />;
+
+  const todayIso = isoDay(now);
+  const activeDay = pickedDay ?? todayIso;
+  const mondayOffset = todayIso === 7 ? -6 : 1 - todayIso;
+  const mondayYmd = addDays(localYmd(now), mondayOffset);
+  const activeYmd = addDays(mondayYmd, activeDay - 1);
   const minute = now.getHours() * 60 + now.getMinutes();
-  const ymd = localYmd(now);
-  const list = classesOn(slots, changes, ymd);
-  const tomorrow = classesOn(slots, changes, addDays(ymd, 1)).filter(slot => slot.change !== 'cancelled');
+  const list = classesOn(slots, changes, activeYmd);
+  const activeDate = new Date(`${activeYmd}T12:00:00`);
+  const dateLabel = activeDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+  const saveSlot = (saved: TimetableSlot, isNew: boolean) => {
+    setSlots(prev => sortSlots(isNew ? [...prev, saved] : prev.map(s => (s.id === saved.id ? saved : s))));
+    setEditing(null);
+    toast.success(isNew ? 'Class added' : 'Class updated', saved.subject);
+  };
+
+  const deleteSlot = (target: TimetableSlot) => {
+    setSlots(prev => prev.filter(s => s.id !== target.id));
+    setEditing(null);
+    toast.success('Class deleted', target.subject);
+  };
 
   return (
-    <div className="stack">
-      <NextClassCard />
-      <section className="card stack stack-sm" aria-labelledby="tt-today-title">
-        <h2 id="tt-today-title" className="h5">{DAYS[today - 1]}</h2>
-        {list.length === 0 ? (
-          <p className="text-muted">No classes today.{tomorrow.length > 0 ? ` Tomorrow starts at ${format12(tomorrow[0].start)} with ${tomorrow[0].subject}.` : ''}</p>
-        ) : (
-          <ol className="tt-list">
-            {list.map(slot => {
-              const start = minutesOf(slot.start) ?? 0;
-              const end = minutesOf(slot.end) ?? 0;
-              const state = minute >= end ? 'done' : minute >= start ? 'now' : 'later';
-              return <SlotLine key={slot.id} slot={slot} state={state} clash={clashIds.has(slot.id)} />;
-            })}
-          </ol>
-        )}
-      </section>
-      <ClassChanges />
-    </div>
+    <section className="tt-board tt-shell" aria-label="Today's timetable">
+      <div className="tt-hero-head">
+        <div>
+          <div className="tt-hero-date-row">
+            <span className="tt-hero-date">{dateLabel}</span>
+            <OfficialBatchModalButton />
+          </div>
+          <h2 className="tt-hero-title">{DAYS[activeDay - 1]}</h2>
+        </div>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {activeDay !== todayIso && (
+            <button type="button" className="btn btn-soft btn-sm" onClick={() => setPickedDay(null)}>
+              Today
+            </button>
+          )}
+          <button type="button" className="btn btn-soft btn-sm" onClick={() => setEditing('new')}>
+            <Plus size={14} aria-hidden="true" /> Add class
+          </button>
+        </div>
+      </div>
+
+      <label className="tt-search-wrap">
+        <Search size={16} aria-hidden="true" />
+        <input
+          className="tt-search-input"
+          type="search"
+          placeholder="Search subject, code, room or faculty…"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+        />
+        <span className="tt-search-tag">All batches</span>
+      </label>
+
+      {query.trim().length >= 2 && (
+        <section className="stack stack-sm" aria-label="Cross-batch search results">
+          {searchHits.length === 0 ? (
+            <p className="card small text-muted" style={{ margin: 0 }}>No classes match “{query.trim()}”.</p>
+          ) : (
+            <ul className="tt-search-results">
+              {searchHits.map(hit => (
+                <li key={`${hit.day}-${hit.start}-${hit.code}-${hit.room}-${hit.batches.join(',')}`} className="tt-search-hit">
+                  <div className="tt-search-hit-top">
+                    <strong>{hit.subject} {hit.code && <span className="small text-muted">({hit.code})</span>}</strong>
+                    <span className="badge">{SHORT_DAYS[hit.day - 1]} · {format12(hit.start)}–{format12(hit.end)}</span>
+                  </div>
+                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                    {hit.room && <span className="badge badge-accent"><MapPin size={11} aria-hidden="true" /> {hit.room}</span>}
+                    {hit.teacher && <span className="small text-muted">{hit.teacher}</span>}
+                    <span className="small text-muted">{hit.batches.slice(0, 8).join(', ')}{hit.batches.length > 8 ? ` +${hit.batches.length - 8}` : ''}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      <div className="tt-week-strip" role="group" aria-label="Select day of week">
+        {SHORT_DAYS.map((label, i) => {
+          const d = i + 1;
+          const ymd = addDays(mondayYmd, i);
+          const dayNum = Number(ymd.slice(8, 10));
+          const hasClasses = slotsForDay(slots, d).length > 0;
+          const isActive = d === activeDay;
+          const isToday = d === todayIso;
+          return (
+            <button
+              key={label}
+              type="button"
+              className={`tt-day-btn${isActive ? ' is-active' : ''}${isToday ? ' is-today' : ''}${hasClasses ? ' has-classes' : ''}`}
+              aria-pressed={isActive}
+              onClick={() => setPickedDay(d)}
+            >
+              <span className="tt-day-btn-name">{label}</span>
+              <span className="tt-day-btn-num">{dayNum}</span>
+              <span className="tt-day-dot" aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div>
+
+      {slots.length === 0 ? (
+        <NoClassesYet />
+      ) : (
+        <>
+          {activeDay === todayIso && <NextClassCard />}
+          {list.length === 0 ? (
+            <div className="card text-muted">No classes on {DAYS[activeDay - 1]}.</div>
+          ) : (
+            <ol className="tt-timeline">
+              {list.map(slot => {
+                const start = minutesOf(slot.start) ?? 0;
+                const end = minutesOf(slot.end) ?? 0;
+                const state = activeDay === todayIso ? (minute >= end ? 'done' : minute >= start ? 'now' : 'later') : 'later';
+                const cancelled = slot.change === 'cancelled';
+                const hours = slotDurationHours(slot.start, slot.end);
+                const teachers = slot.teacher ? slot.teacher.split(',').map(t => t.trim()).filter(Boolean) : [];
+                const editableSlot = slots.find(s => s.id === slot.id) ?? null;
+                return (
+                  <li key={slot.id} className={`tt-rail-item${state === 'now' && !cancelled ? ' is-now' : ''}`}>
+                    <div className="tt-rail-time">
+                      <strong>{format12(slot.start)}</strong>
+                      <span>{format12(slot.end)}</span>
+                    </div>
+                    <div className="tt-rail-axis" aria-hidden="true">
+                      <span className="tt-rail-dot" />
+                    </div>
+                    <button
+                      type="button"
+                      className={`tt-pulse-card is-clickable is-${slot.kind}${state === 'done' ? ' is-done' : ''}${cancelled ? ' is-cancelled' : ''}`}
+                      onClick={() => { if (editableSlot) setEditing(editableSlot); }}
+                      aria-label={`Edit or delete ${slot.subject}`}
+                    >
+                      <div className="tt-pulse-top">
+                        <h3 className="tt-pulse-title" style={cancelled ? { textDecoration: 'line-through' } : undefined}>
+                          {slot.subject}
+                        </h3>
+                        <div className="row" style={{ gap: 6 }}>
+                          {slot.change && <span className={`badge ${cancelled ? 'badge-danger' : 'badge-warm'}`}>{CHANGE_LABEL[slot.change]}</span>}
+                          {state === 'now' && !cancelled && <span className="badge badge-danger">Live</span>}
+                          {editableSlot && <Pencil size={13} className="tt-card-edit-hint" aria-hidden="true" />}
+                        </div>
+                      </div>
+                      <div className="tt-pulse-sub">
+                        <span>{hours > 1 ? `${hours}h ${KIND_LABEL[slot.kind]}` : KIND_LABEL[slot.kind]}</span>
+                        {slot.code && <span className="tt-meta-pill">{slot.code}</span>}
+                        {slot.room && <span className="tt-meta-pill"><MapPin size={11} aria-hidden="true" /> {slot.room}</span>}
+                        {clashIds.has(slot.id) && <span className="tt-clash"><TriangleAlert size={12} aria-hidden="true" /> Overlap</span>}
+                      </div>
+                      {teachers.length > 0 && (
+                        <div className="tt-faculty-chips">
+                          {teachers.map(name => (
+                            <span key={name} className="tt-faculty-chip"><UserRound size={11} aria-hidden="true" /> {name}</span>
+                          ))}
+                        </div>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          <ClassChanges />
+        </>
+      )}
+
+      {editing !== null && (
+        <ClassEditorModal
+          slot={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSave={saveSlot}
+          onDelete={deleteSlot}
+        />
+      )}
+    </section>
   );
 }
 
-/** Monday to Saturday (and Sunday when used) side by side. */
+/** Interactive weekly matrix grid with Customize mode (drag & drop rescheduling + click to edit/delete). */
 export function WeekView() {
-  const [slots] = useTimetable();
+  const toast = useToast();
+  const [slots, setSlots] = useTimetable();
   const now = useNow();
-  const clashIds = useMemo(() => new Set(detectClashes(slots).flat()), [slots]);
-  if (slots.length === 0) return <NoClassesYet />;
+  const [customize, setCustomize] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropKey, setDropKey] = useState<string | null>(null);
+  const [editing, setEditing] = useState<TimetableSlot | null | 'new'>(null);
+
+  if (slots.length === 0) {
+    return (
+      <section className="tt-board tt-shell">
+        <div className="tt-hero-head">
+          <OfficialBatchModalButton />
+          <Button variant="brand" size="sm" onClick={() => setEditing('new')}>
+            <Plus size={14} aria-hidden="true" /> Add class
+          </Button>
+        </div>
+        <NoClassesYet />
+        {editing !== null && (
+          <ClassEditorModal
+            slot={null}
+            onClose={() => setEditing(null)}
+            onSave={(saved) => {
+              setSlots([saved]);
+              setEditing(null);
+              toast.success('Class added', saved.subject);
+            }}
+          />
+        )}
+      </section>
+    );
+  }
+
   const days = slots.some(slot => slot.day === 7) ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6];
   const today = now ? isoDay(now) : 0;
+
+  const hours = slots.map(s => Math.floor((minutesOf(s.start) ?? 540) / 60));
+  const endHours = slots.map(s => Math.ceil((minutesOf(s.end) ?? 1020) / 60));
+  const minHour = Math.min(9, ...hours);
+  const maxHour = Math.max(16, ...endHours.map(h => h - 1));
+  const rows: number[] = [];
+  for (let h = minHour; h <= maxHour; h += 1) rows.push(h);
+
+  const hourLabel = (h: number) => `${((h + 11) % 12) + 1}:00 ${h < 12 ? 'AM' : 'PM'}`;
+  const covered = new Set<string>();
+  const byStart = new Map<string, TimetableSlot[]>();
+  for (const slot of sortSlots(slots)) {
+    const startH = Math.floor((minutesOf(slot.start) ?? 540) / 60);
+    const span = slotDurationHours(slot.start, slot.end);
+    const key = `${slot.day}|${startH}`;
+    byStart.set(key, [...(byStart.get(key) ?? []), slot]);
+    for (let i = 1; i < span; i += 1) {
+      covered.add(`${slot.day}|${startH + i}`);
+    }
+  }
+
+  const moveSlot = (id: string, targetDay: number, targetHour: number) => {
+    const moving = slots.find(s => s.id === id);
+    if (!moving) return;
+    const oldStart = minutesOf(moving.start) ?? 540;
+    const oldEnd = minutesOf(moving.end) ?? oldStart + 50;
+    const duration = Math.max(15, oldEnd - oldStart);
+    const nextStart = targetHour * 60;
+    const nextEnd = Math.min(23 * 60 + 59, nextStart + duration);
+    const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    if (moving.day === targetDay && moving.start === fmt(nextStart)) return;
+    const updated: TimetableSlot = { ...moving, day: targetDay, start: fmt(nextStart), end: fmt(nextEnd) };
+    setSlots(prev => sortSlots(prev.map(s => (s.id === id ? updated : s))));
+    toast.success('Class moved', `${moving.subject} → ${SHORT_DAYS[targetDay - 1]} ${format12(updated.start)}`);
+  };
+
+  const saveSlot = (saved: TimetableSlot, isNew: boolean) => {
+    setSlots(prev => sortSlots(isNew ? [...prev, saved] : prev.map(s => (s.id === saved.id ? saved : s))));
+    setEditing(null);
+    toast.success(isNew ? 'Class added' : 'Class updated', saved.subject);
+  };
+
+  const deleteSlot = (target: TimetableSlot) => {
+    setSlots(prev => prev.filter(s => s.id !== target.id));
+    setEditing(null);
+    toast.success('Class deleted', target.subject);
+  };
+
   return (
-    <div className="tt-week" role="list" aria-label="Classes by day">
-      {days.map(day => {
-        const list = slotsForDay(slots, day);
-        return (
-          <section key={day} role="listitem" className={`card tt-day${day === today ? ' is-today' : ''}`} aria-label={DAYS[day - 1]}>
-            <h3 className="tt-day-name">{DAYS[day - 1]}{day === today && <span className="badge badge-accent">Today</span>}</h3>
-            {list.length === 0 ? <p className="tiny text-muted">No classes</p> : (
-              <ol className="tt-list">{list.map(slot => <SlotLine key={slot.id} slot={slot} clash={clashIds.has(slot.id)} />)}</ol>
-            )}
-          </section>
-        );
-      })}
-    </div>
+    <section className="tt-board tt-shell" aria-label="Weekly timetable grid">
+      <div className="tt-hero-head">
+        <div className="tt-hero-date-row">
+          <h2 className="h5" style={{ margin: 0 }}>Week</h2>
+          <OfficialBatchModalButton />
+          <span className="tt-tentative-badge">Even 2027 · Tentative</span>
+        </div>
+        <button
+          type="button"
+          className={customize ? 'btn btn-brand btn-sm' : 'btn btn-soft btn-sm'}
+          aria-pressed={customize}
+          onClick={() => setCustomize(v => !v)}
+        >
+          <SlidersHorizontal size={14} aria-hidden="true" />
+          {customize ? 'Done' : 'Customize'}
+        </button>
+      </div>
+
+      {customize && (
+        <div className="tt-customize-bar" role="region" aria-label="Drag and drop customize mode">
+          <span className="small strong">Drag cards to move · click any card to edit or delete</span>
+          <button type="button" className="btn btn-brand btn-sm" onClick={() => setEditing('new')}>
+            <Plus size={14} aria-hidden="true" /> Add class
+          </button>
+        </div>
+      )}
+
+      <div className="tt-matrix-scroll">
+        <div
+          className="tt-matrix"
+          style={{ gridTemplateColumns: `72px repeat(${days.length}, minmax(132px, 1fr))` }}
+          role="grid"
+          aria-label="Weekly class timetable grid"
+        >
+          <div className="tt-matrix-head" role="columnheader">Time</div>
+          {days.map(day => (
+            <div key={day} className={`tt-matrix-head${day === today ? ' is-today' : ''}`} role="columnheader">
+              {SHORT_DAYS[day - 1]}{day === today ? ' · Today' : ''}
+            </div>
+          ))}
+
+          {rows.map((h, rowIdx) => (
+            <div key={`row-${h}`} style={{ display: 'contents' }} role="row">
+              <div className="tt-matrix-time" style={{ gridColumn: 1, gridRow: rowIdx + 2 }}>
+                {hourLabel(h)}
+              </div>
+              {days.map((day, dayIdx) => {
+                const key = `${day}|${h}`;
+                const starting = byStart.get(key) ?? [];
+                if (covered.has(key) && starting.length === 0) return null;
+                const maxSpan = starting.length
+                  ? Math.max(...starting.map(s => Math.min(rows.length - rowIdx, slotDurationHours(s.start, s.end))))
+                  : 1;
+                const isDropTarget = customize && dropKey === key;
+                return (
+                  <div
+                    key={key}
+                    className={`tt-matrix-cell${day === today ? ' is-today-col' : ''}${isDropTarget ? ' is-drop-target' : ''}`}
+                    style={{
+                      gridColumn: dayIdx + 2,
+                      gridRow: `${rowIdx + 2} / span ${maxSpan}`,
+                    }}
+                    role="gridcell"
+                    onDragOver={customize ? (e) => { e.preventDefault(); setDropKey(key); } : undefined}
+                    onDragLeave={customize ? () => { if (dropKey === key) setDropKey(null); } : undefined}
+                    onDrop={customize ? (e) => {
+                      e.preventDefault();
+                      const id = e.dataTransfer.getData('text/plain') || dragId;
+                      setDropKey(null);
+                      setDragId(null);
+                      if (id) moveSlot(id, day, h);
+                    } : undefined}
+                  >
+                    {starting.map(slot => {
+                      const hrs = slotDurationHours(slot.start, slot.end);
+                      return (
+                        <article
+                          key={slot.id}
+                          className={`tt-matrix-block is-${slot.kind}${customize ? ' is-draggable' : ''}${dragId === slot.id ? ' is-dragging' : ''}`}
+                          draggable={customize}
+                          onDragStart={customize ? (e) => {
+                            e.dataTransfer.setData('text/plain', slot.id);
+                            e.dataTransfer.effectAllowed = 'move';
+                            setDragId(slot.id);
+                          } : undefined}
+                          onDragEnd={customize ? () => { setDragId(null); setDropKey(null); } : undefined}
+                          onClick={() => setEditing(slot)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setEditing(slot); } }}
+                          aria-label={`${slot.subject} ${format12(slot.start)}, click to edit or delete`}
+                        >
+                          <div className="tt-matrix-block-top">
+                            <span className="tt-matrix-code">
+                              {customize && <GripVertical size={11} aria-hidden="true" style={{ marginRight: 2, verticalAlign: '-1px' }} />}
+                              {slot.code || KIND_LABEL[slot.kind]}
+                              {hrs > 1 ? ` · ${hrs}h` : ''}
+                            </span>
+                            {slot.room && <span className="tt-matrix-room">{slot.room}</span>}
+                          </div>
+                          <div className="tt-matrix-subj">{slot.subject}</div>
+                          <div className="tt-matrix-foot">
+                            <span>{format12(slot.start)}–{format12(slot.end)}</span>
+                            {slot.teacher && <span className="truncate">{slot.teacher.split(',')[0]}</span>}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {editing !== null && (
+        <ClassEditorModal
+          slot={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSave={saveSlot}
+          onDelete={deleteSlot}
+        />
+      )}
+    </section>
   );
 }
 
@@ -174,7 +537,7 @@ export function EditView() {
     const result = normaliseSlot({ ...draft, id: editing ?? undefined });
     if (!result.ok) { setError(PROBLEM[result.reason]); return; }
     if (!editing && slots.length >= MAX_SLOTS) { setError(`A timetable can hold up to ${MAX_SLOTS} classes.`); return; }
-    const slot = editing ? result.slot : { ...result.slot, id: window.crypto.randomUUID().slice(0, 18) };
+    const slot = editing ? result.slot : { ...result.slot, id: newId() };
     setSlots(prev => (editing ? prev.map(item => (item.id === editing ? slot : item)) : [...prev, slot]));
     setEditing(null);
     setDraft(prev => ({ ...BLANK, day: prev.day, kind: prev.kind }));
@@ -211,7 +574,7 @@ export function EditView() {
       confirmLabel: 'Replace current',
       cancelLabel: 'Add to current',
     })).confirmed : true;
-    setSlots(prev => (replace ? read : [...prev, ...read.map(slot => ({ ...slot, id: window.crypto.randomUUID().slice(0, 18) }))].slice(0, MAX_SLOTS)));
+    setSlots(prev => (replace ? read : [...prev, ...read.map(slot => ({ ...slot, id: newId() }))].slice(0, MAX_SLOTS)));
     setImportNote(`Imported ${read.length} class${read.length === 1 ? '' : 'es'}.${errors.length ? ` Skipped ${errors.length} line${errors.length === 1 ? '' : 's'}: ${errors.slice(0, 3).map(e => `line ${e.line} (${PROBLEM[e.reason]})`).join(', ')}.` : ''}`);
   }
 

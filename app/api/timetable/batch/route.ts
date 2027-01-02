@@ -4,6 +4,7 @@ import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/a
 import { studentDb } from '@/lib/db/as-student';
 import { prisma } from '@/lib/prisma';
 import { pickBatchTimetable, sharedSlots, termStart } from '@/lib/timetable/batch.mjs';
+import { officialBatchTimetable } from '@/lib/timetable/even-2027.mjs';
 import { MAX_SLOTS } from '@/lib/timetable/timetable.mjs';
 
 export const runtime = 'nodejs';
@@ -39,10 +40,13 @@ export async function GET(request: NextRequest) {
       take: 60,
       select: { userId: true, slots: true, updatedAt: true },
     });
+    const peerPick = pickBatchTimetable(rows.filter(row => row.userId !== auth.user.id));
+    const officialSlots = (mine.campus === '62' || mine.campus === '128') && mine.semester === 2 ? officialBatchTimetable(mine.batch, mine.campus) : null;
+    const fallbackPick = !peerPick && officialSlots ? { slots: officialSlots, students: 1, updatedAt: new Date().toISOString() } : null;
     return jsonNoStore({
       batch: mine.batch,
       sharing: rows.some(row => row.userId === auth.user.id),
-      timetable: pickBatchTimetable(rows.filter(row => row.userId !== auth.user.id)),
+      timetable: peerPick ?? fallbackPick,
     });
   } catch {
     return databaseUnavailable();

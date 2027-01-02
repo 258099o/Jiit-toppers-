@@ -11,6 +11,10 @@ import { DAYS, slotsForDay, type TimetableSlot } from '@/lib/timetable/timetable
 import { format12, localYmd, useClassChanges, useNow, useTimetable } from './use-timetable';
 
 const day = (ymd: string) => formatDate(`${ymd}T12:00:00+05:30`, { weekday: 'short', day: 'numeric', month: 'short' });
+const newChangeId = () =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `chg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 function lineFor(change: ClassChange, slots: TimetableSlot[]) {
   const slot = slots.find(entry => entry.id === change.slotId);
@@ -72,7 +76,7 @@ function ChangeForm({ slots, today, onSave }: { slots: TimetableSlot[]; today: s
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (date && date < today) { setError({ field: 'date', reason: 'Choose today or a later date.' }); return; }
-    const result = normaliseChange({ ...value, id: crypto.randomUUID(), kind, date, slotId: slot?.id }, slots);
+    const result = normaliseChange({ ...value, id: newChangeId(), kind, date, slotId: slot?.id }, slots);
     if (!result.ok) { setError(result); return; }
     onSave(result.change);
     toast.success('Change saved', 'Your next class and today’s list already use it.');

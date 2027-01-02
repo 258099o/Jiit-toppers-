@@ -3,6 +3,7 @@ import 'server-only';
 import { prisma } from '@/lib/prisma';
 import { buildRoomIndex, buildTeachers, serialiseIndex, type RoomUse, type Teacher } from '@/lib/rooms/free-rooms.mjs';
 import { cacheDelete, cacheGetJson, cacheSetJson } from '@/lib/server/cache';
+import { officialRoomShares } from '@/lib/timetable/even-2027.mjs';
 
 export type CampusRooms = { rooms: RoomUse[]; teachers: Teacher[]; contributors: number };
 
@@ -23,11 +24,12 @@ export async function loadCampusRooms(campus: string): Promise<CampusRooms> {
     orderBy: { updatedAt: 'desc' },
     take: 1000,
   });
-  const lists = shares.map(share => (Array.isArray(share.slots) ? (share.slots as unknown[]) : []));
+  const officialShares = officialRoomShares(campus);
+  const lists = [...officialShares, ...shares.map(share => (Array.isArray(share.slots) ? (share.slots as unknown[]) : []))];
   const body: CampusRooms = {
     rooms: serialiseIndex(buildRoomIndex(lists)),
     teachers: buildTeachers(lists),
-    contributors: shares.length,
+    contributors: shares.length + (officialShares.length ? 1 : 0),
   };
   await cacheSetJson(keyFor(campus), body, FRESH_SECONDS);
   return body;

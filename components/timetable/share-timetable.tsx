@@ -9,7 +9,10 @@ import { MAX_SLOTS } from '@/lib/timetable/timetable.mjs';
 import { decodeTimetable, encodeTimetable } from '@/lib/timetable/share.mjs';
 import { useTimetable } from './use-timetable';
 
-const newId = () => window.crypto.randomUUID().slice(0, 18);
+const newId = () =>
+  typeof window !== 'undefined' && typeof window.crypto?.randomUUID === 'function'
+    ? window.crypto.randomUUID().slice(0, 18)
+    : `slot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 /** Copies (or shares) a link that carries the whole timetable. */
 export function ShareTimetableButton() {

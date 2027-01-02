@@ -4,6 +4,7 @@ import { isDatabaseConfigured } from '@/lib/prisma';
 import { limitAddress } from '@/lib/server/ip-throttle';
 import { loadCampusRooms } from '@/lib/server/rooms';
 import { CAMPUSES } from '@/lib/rooms/free-rooms.mjs';
+import { officialCampusRooms } from '@/lib/timetable/even-2027.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
   const campus = request.nextUrl.searchParams.get('campus') ?? '62';
   if (!(CAMPUSES as readonly string[]).includes(campus)) return jsonNoStore({ error: 'INVALID_CAMPUS' }, 400);
   if (!isDatabaseConfigured()) {
-    return jsonNoStore({ rooms: [], teachers: [], contributors: 0, configured: false });
+    return jsonNoStore({ ...officialCampusRooms(campus), configured: false });
   }
   try {
     return jsonNoStore({ ...(await loadCampusRooms(campus)), configured: true });

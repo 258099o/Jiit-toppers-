@@ -7,6 +7,7 @@ import { useClassroomData } from '@/components/classroom/classroom-provider';
 import { ArrowRight, Award, CalendarDays, ChevronRight, Clock, MapPin, Sparkles, User, UtensilsCrossed, X } from 'lucide-react';
 import { Skeleton } from '@/components/ui/display';
 import { BatchOffer } from '@/components/timetable/batch-timetable';
+import { OfficialBatchPreset } from '@/components/timetable/official-batch-preset';
 import { ArcReactorAttendance } from '@/components/today/arc-reactor-attendance';
 import { useLocalStorageState } from '@/lib/use-local-storage';
 import { useJiitRecord, type JiitRecord } from '@/lib/client/jiit-record';
@@ -120,7 +121,7 @@ export function TodayBoard({ menus, serverTime, signedIn = false, batch = null }
 
       <div className="tb-split tb-split-balanced">
         <MessCard menus={menus} day={day} today={today} now={now} />
-        <DayTimeline slots={slots} record={record} day={day} today={today} now={now} offer={!slots.length && signedIn ? <BatchOffer key={batch ?? ''} batch={batch} /> : null} />
+        <DayTimeline slots={slots} record={record} day={day} today={today} now={now} offer={!slots.length ? <>{signedIn && <BatchOffer key={batch ?? ''} batch={batch} />}<OfficialBatchPreset compact initialBatch={batch} /></> : null} />
       </div>
       </>}
     </section>
