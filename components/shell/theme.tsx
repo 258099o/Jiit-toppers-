@@ -1,57 +1,56 @@
 'use client';
 
-import { Monitor, Moon, Sun, SunMoon } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { useCallback, useSyncExternalStore } from 'react';
 
-import { isNightAtJiit, THEME_PREFERENCES, THEME_STORAGE_KEY as STORAGE_KEY, type ThemePreference } from '@/lib/site/theme-init.mjs';
+import { normalizeTheme, THEME_PREFERENCES, THEME_STORAGE_KEY as STORAGE_KEY, type ThemePreference } from '@/lib/site/theme-init.mjs';
 
 export type { ThemePreference };
 const EVENT = 'jt-theme-change';
 
-/** The saved theme; "auto" (follow the sun at JIIT) when nothing is saved. */
+/** The foreground preference is manual; the sky has its own clock. */
+let temporaryPreference: ThemePreference | undefined;
+
 export function readPreference(): ThemePreference {
+  if (temporaryPreference) return temporaryPreference;
   try {
-    const value = window.localStorage.getItem(STORAGE_KEY) as ThemePreference | null;
-    return value && THEME_PREFERENCES.includes(value) ? value : 'auto';
+    return normalizeTheme(window.localStorage.getItem(STORAGE_KEY));
   } catch {
-    return 'auto';
+    return 'light';
   }
 }
 
 export function applyTheme(preference: ThemePreference) {
-  const dark =
-    preference === 'dark' ||
-    (preference === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches) ||
-    (preference === 'auto' && isNightAtJiit());
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.theme = preference;
 }
 
 function subscribe(callback: () => void) {
-  const media = window.matchMedia('(prefers-color-scheme: dark)');
-  const onMedia = () => {
-    if (readPreference() === 'system') applyTheme('system');
+  const onChange = () => {
+    applyTheme(readPreference());
     callback();
   };
-  // Auto: check the sun every minute so the theme turns at sunrise and sunset.
-  const timer = window.setInterval(() => {
-    if (readPreference() === 'auto') applyTheme('auto');
-  }, 60000);
-  window.addEventListener(EVENT, callback);
-  window.addEventListener('storage', callback);
-  media.addEventListener('change', onMedia);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== STORAGE_KEY && event.key !== null) return;
+    temporaryPreference = undefined;
+    onChange();
+  };
+  window.addEventListener(EVENT, onChange);
+  window.addEventListener('storage', onStorage);
+  // An account sync can arrive before this control hydrates.
+  applyTheme(readPreference());
   return () => {
-    window.clearInterval(timer);
-    window.removeEventListener(EVENT, callback);
-    window.removeEventListener('storage', callback);
-    media.removeEventListener('change', onMedia);
+    window.removeEventListener(EVENT, onChange);
+    window.removeEventListener('storage', onStorage);
   };
 }
 
 export function useThemePreference(): [ThemePreference, (next: ThemePreference) => void] {
-  const preference = useSyncExternalStore(subscribe, readPreference, () => 'auto' as ThemePreference);
+  const preference = useSyncExternalStore(subscribe, readPreference, () => 'light' as ThemePreference);
   const setPreference = useCallback((next: ThemePreference) => {
+    temporaryPreference = next;
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
+      temporaryPreference = undefined;
     } catch {
       // Private mode: still apply for this page view.
     }
@@ -61,21 +60,12 @@ export function useThemePreference(): [ThemePreference, (next: ThemePreference) 
   return [preference, setPreference];
 }
 
-const THEME_LABEL: Record<ThemePreference, string> = { auto: 'Sunrise and sunset', light: 'Light', dark: 'Dark', system: 'Device' };
-const THEME_ICON: Record<ThemePreference, typeof Sun> = { auto: SunMoon, light: Sun, dark: Moon, system: Monitor };
-
-function isResolvedDark(preference: ThemePreference): boolean {
-  if (preference === 'dark') return true;
-  if (preference === 'light') return false;
-  if (preference === 'system') {
-    return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  }
-  return isNightAtJiit();
-}
+const THEME_LABEL: Record<ThemePreference, string> = { light: 'Light', dark: 'Dark' };
+const THEME_ICON: Record<ThemePreference, typeof Sun> = { light: Sun, dark: Moon };
 
 export function ThemeToggle() {
   const [preference, setPreference] = useThemePreference();
-  const isDark = isResolvedDark(preference);
+  const isDark = preference === 'dark';
   const next: ThemePreference = isDark ? 'light' : 'dark';
   const label = `Theme: ${isDark ? 'Dark' : 'Light'}. Switch to ${isDark ? 'Light' : 'Dark'}.`;
   const Icon = isDark ? Moon : Sun;

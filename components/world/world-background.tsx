@@ -37,7 +37,7 @@ function skyNow(liveWeather: Weather | null): SkyState {
 
 /**
  * Tells the page how dark the sky behind it is (day, twilight or night) and
- * stamps any active festival look so UI surfaces match the atmosphere cleanly.
+ * stamps any active festival look independently of the foreground theme.
  */
 function markSky(sky: SkyState) {
   const phase = sky.mode === 'day' ? 'day' : sky.mode === 'night' ? 'night' : phaseFor(sky.elevation);
@@ -82,7 +82,12 @@ export function WorldBackground() {
       mark();
       const timer = window.setInterval(mark, 60000);
       const stop = subscribeWorldPrefs(mark);
-      return () => { window.clearInterval(timer); stop(); };
+      document.addEventListener('visibilitychange', mark);
+      return () => {
+        window.clearInterval(timer);
+        document.removeEventListener('visibilitychange', mark);
+        stop();
+      };
     }
 
     let cancelled = false;

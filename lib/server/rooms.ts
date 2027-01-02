@@ -3,12 +3,13 @@ import 'server-only';
 import { prisma } from '@/lib/prisma';
 import { buildRoomIndex, buildTeachers, serialiseIndex, type RoomUse, type Teacher } from '@/lib/rooms/free-rooms.mjs';
 import { cacheDelete, cacheGetJson, cacheSetJson } from '@/lib/server/cache';
-import { officialRoomShares } from '@/lib/timetable/even-2027.mjs';
+import { masterRoomShares } from '@/lib/timetable/master-query.mjs';
+import { masterAllSchedules } from '@/lib/timetable/master-data';
 
 export type CampusRooms = { rooms: RoomUse[]; teachers: Teacher[]; contributors: number };
 
 const FRESH_SECONDS = 60;
-const keyFor = (campus: string) => `rooms:v1:${campus}`;
+const keyFor = (campus: string) => `rooms:even-2027-master:v1:${campus}`;
 
 /**
  * Room use and teachers on a campus, from the timetables students chose to
@@ -24,7 +25,7 @@ export async function loadCampusRooms(campus: string): Promise<CampusRooms> {
     orderBy: { updatedAt: 'desc' },
     take: 1000,
   });
-  const officialShares = officialRoomShares(campus);
+  const officialShares = masterRoomShares(masterAllSchedules,campus);
   const lists = [...officialShares, ...shares.map(share => (Array.isArray(share.slots) ? (share.slots as unknown[]) : []))];
   const body: CampusRooms = {
     rooms: serialiseIndex(buildRoomIndex(lists)),

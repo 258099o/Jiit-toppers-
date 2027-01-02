@@ -12,6 +12,8 @@ import { DISCORD_INVITE } from '@/lib/site/owner';
 import { OwnerIcon } from '@/components/shell/owner-icon';
 import { DiscussionVote } from '@/components/community/discussion-vote';
 import { loadDiscussionVotes } from '@/lib/community/discussion-votes';
+import { ContributorTierBadge } from '@/components/vault/contributor-badges';
+import { contributorTiers } from '@/lib/server/contributors';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 
 export const metadata: Metadata = {
@@ -46,7 +48,10 @@ export default async function CommunityPage({ searchParams }: { searchParams: Pr
     listDiscussions({ category, q, tag, sort, page, includeHidden: moderator }),
     popularTags(),
   ]);
-  const votes = await loadDiscussionVotes(result?.items.map(item => item.id) ?? [], viewer.user?.id).catch(() => null);
+  const [votes, tiers] = await Promise.all([
+    loadDiscussionVotes(result?.items.map(item => item.id) ?? [], viewer.user?.id).catch(() => null),
+    contributorTiers(result?.items.map(item => item.author?.id) ?? []).catch(() => null),
+  ]);
   const current: Search = { category: category?.toLowerCase(), q, tag, sort: sort === 'active' ? undefined : sort };
 
   return (
@@ -118,6 +123,7 @@ export default async function CommunityPage({ searchParams }: { searchParams: Pr
                     <div className="row tiny muted" style={{ gap: 8 }}>
                       <Avatar name={item.author?.name} size="sm" />
                       <span>{item.author?.name ?? 'Former member'}</span>
+                      {item.author && <ContributorTierBadge tier={tiers?.get(item.author.id)} inline />}
                       {item.author?.college && <VerifiedBadge compact />}
                       <span aria-hidden="true">·</span>
                       <span>active {timeAgo(item.lastActivityAt)}</span>

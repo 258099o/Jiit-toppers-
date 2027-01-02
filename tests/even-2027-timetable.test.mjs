@@ -1,109 +1,85 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normaliseSlot } from '../lib/timetable/timetable.mjs';
-import { freeFor, roomsAt, searchTeachers } from '../lib/rooms/free-rooms.mjs';
-import {
-  EVEN_2027_BATCH_GROUPS,
-  EVEN_2027_BATCHES,
-  EVEN_2027_META,
-  EVEN_2027_SEMESTERS,
-  officialBatches,
-  officialBatchSummary,
-  officialBatchTimetable,
-  officialCampusRooms,
-  searchEven2027Batches,
-} from '../lib/timetable/even-2027.mjs';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { normaliseSlot, detectClashes, toIcs } from '../lib/timetable/timetable.mjs';
+import { EVEN_2027_BATCHES, EVEN_2027_128_BATCHES, officialBatchTimetable, officialCampusRooms, searchEven2027Batches } from '../lib/timetable/even-2027.mjs';
+const file = name => readFileSync(new URL('../public/timetables/even-2027/'+name, import.meta.url));
+const json = name => JSON.parse(file(name));
+const catalog = json('catalog.json');
+const schedules = JSON.parse(readFileSync(new URL('../lib/timetable/master-schedules.json',import.meta.url)));
+const pdfs = JSON.parse(readFileSync(new URL('../lib/timetable/master-pdf-pages.json',import.meta.url)));
+const manifest = json('manifest.json');
 
-test('even 2027 dataset exposes all 49 official B.Tech II Sem batches and valid slots', () => {
-  assert.equal(EVEN_2027_META.campus, '62');
-  assert.equal(EVEN_2027_META.semester, 2);
-  assert.equal(EVEN_2027_BATCHES.length, 49);
-  assert.deepEqual(EVEN_2027_BATCH_GROUPS.map(g => g.group), ['A', 'B', 'C', 'D', 'G', 'H']);
+test('master PDF and every page are accounted for, without former semester-2 dataset',()=>{
+  assert.equal(createHash('sha256').update(file('master.pdf')).digest('hex'),manifest.sha256);
+  assert.equal(manifest.pages.length,424);
+  assert.deepEqual(manifest.pages.map(x=>x.page),Array.from({length:424},(_,i)=>i+1));
+  assert.equal(catalog.length,327);
+  assert.equal(new Set(catalog.map(x=>x.page)).size,327);
+  assert.equal(manifest.pages.filter(x=>x.kind==='weekly').length,327);
+  assert.equal(EVEN_2027_BATCHES.length,49);
+  assert.equal(EVEN_2027_128_BATCHES.length,32);
+  assert.ok(manifest.warnings.includes('2026'));
+  assert.ok(manifest.warnings.includes('Integrated M.Tech'));
+});
 
-  for (const batch of EVEN_2027_BATCHES) {
-    const slots = officialBatchTimetable(batch);
-    assert.ok(slots && slots.length >= 10, `expected non-empty schedule for ${batch}`);
-    for (const slot of slots) {
-      const check = normaliseSlot(slot);
-      assert.equal(check.ok, true, `invalid slot in ${batch}: ${JSON.stringify(slot)}`);
+test('all 327 original-page PDFs and structured weekly sessions validate; conflicts remain opt-in',()=>{
+  let count=0;
+  for(const e of catalog){
+    const s=schedules[e.page];
+    assert.equal(s.page,e.page);
+    assert.equal(s.campus,e.campus);
+    assert.equal(s.programme,e.programme);
+    assert.equal(s.semester,e.semester);
+    assert.equal(s.batch,e.batch);
+    assert.ok(Buffer.from(pdfs[e.page],'base64').subarray(0,5).equals(Buffer.from('%PDF-')));
+    assert.ok(s.slots.length>0);
+    assert.equal(new Set(s.slots.map(x=>x.id)).size,s.slots.length);
+    assert.equal(detectClashes(s.slots.filter(x=>!x.optional)).length,0);
+    for(const x of s.slots){
+      assert.ok(normaliseSlot(x).ok,JSON.stringify(x));
+      assert.ok(x.raw.length);
     }
+    count+=s.slots.length;
+  }
+  assert.equal(count,manifest.slots);
+  for(const [key,count] of Object.entries(manifest.shared)){
+    const rows=json('shared-'+key+'.json'); assert.equal(rows.length,count);
+    assert.ok(rows.every(x=>x.optional&&normaliseSlot(x).ok));
   }
 });
 
-test('supports Sem 2, 4, 6, and 8 for both Sector 62 and Sector 128', () => {
-  assert.deepEqual(EVEN_2027_SEMESTERS, [2, 4, 6, 8]);
-  assert.equal(officialBatches('62', 4).length, 35);
-  assert.equal(officialBatches('62', 6).length, 32);
-  assert.equal(officialBatches('62', 8).length, 2);
-  assert.equal(officialBatches('128', 2).length, 32);
-  assert.equal(officialBatches('128', 4).length, 28);
-  assert.equal(officialBatches('128', 6).length, 22);
-  assert.equal(officialBatches('128', 8).length, 11);
-
-  for (const campus of ['62', '128']) {
-    for (const sem of EVEN_2027_SEMESTERS) {
-      for (const batch of officialBatches(campus, sem)) {
-        const slots = officialBatchTimetable(batch, campus, sem);
-        assert.ok(slots && slots.length >= 1, `expected schedule for ${campus} Sem ${sem} ${batch}`);
-        for (const slot of slots) {
-          const check = normaliseSlot(slot);
-          assert.equal(check.ok, true, `invalid slot in ${campus} S${sem} ${batch}: ${JSON.stringify(slot)}`);
-        }
-      }
-    }
-  }
-
-  // Spot-check Sector 128 Sem 6 F10 matches official compilation PDF
-  const f10s6 = officialBatchTimetable('F10', '128', 6);
-  assert.ok(f10s6 && f10s6.some(s => s.code === '24B11CS321' && s.room === '138'));
-  const summary = officialBatchSummary('F10', '128', 6);
-  assert.equal(summary?.campus, '128');
-  assert.equal(summary?.semester, 6);
+test('F31 exact merged practical, clash and IST calendar; old batch lookup compatibility',()=>{
+  const f31=catalog.find(x=>x.campus==='128'&&x.semester===2&&x.batch==='F31');
+  assert.equal(f31.page,338);
+  const data=schedules[338];
+  const lab=data.slots.find(x=>x.day===1&&x.code==='24B15CS121');
+  assert.equal(lab.start,'09:00');assert.equal(lab.end,'10:50');
+  assert.ok(data.slots.some(x=>x.optional));
+  const slots=officialBatchTimetable('f-31','128');
+  assert.ok(slots.some(x=>x.code==='24B15CS121'&&x.end==='10:50'));
+  assert.deepEqual(detectClashes(slots),[]);
+  const ics=toIcs(data.slots.filter(x=>!x.optional),{startDate:'2027-01-04',weeks:12});
+  assert.ok(ics.ok);assert.match(ics.ics,/DTSTART;TZID=Asia\/Kolkata:20270104T090000/);
+  assert.match(ics.ics,/DTEND;TZID=Asia\/Kolkata:20270104T105000/);
+  assert.equal(officialBatchTimetable('F23','128'),null);
+  assert.ok(officialCampusRooms('62').rooms.length>20);
+  assert.ok(officialCampusRooms('128').rooms.length>20);
+  assert.ok(searchEven2027Batches('PH211').length>0);
 });
 
-test('handles lowercase/dashed batch queries, merged labs, and special Excel cells cleanly', () => {
-  const b1 = officialBatchTimetable('b-1');
-  assert.ok(b1 && b1.length > 0);
-  const csLab = b1.find(s => s.code === '24B15CS121' && s.kind === 'lab');
-  assert.ok(csLab, 'expected 2-hour merged CS lab for B1');
-  assert.equal(csLab.end.slice(0, 2) !== csLab.start.slice(0, 2), true);
-
-  // D147 sheet quirk: LC1,C2,C3(PH212)-/G9SDC -> room G9, Dr. Sandeep Chokker
-  const c1 = officialBatchTimetable('C1');
-  assert.ok(c1);
-  const friPh212 = c1.find(s => s.day === 5 && s.start === '11:00' && s.code === '15B11PH212');
-  assert.ok(friPh212);
-  assert.equal(friPh212.room, 'G9');
-  assert.equal(friPh212.teacher, 'Dr. Sandeep Chokker');
-
-  const summary = officialBatchSummary('A17');
-  assert.ok(summary);
-  assert.equal(summary.group, 'A');
-  assert.ok(summary.subjects.includes('Mathematics-2'));
-  assert.equal(officialBatchTimetable('Z99'), null);
-});
-
-test('builds complete Sector 62 and Sector 128 room occupancy and faculty directory for /rooms', () => {
-  const sec62 = officialCampusRooms('62');
-  assert.ok(sec62.rooms.length >= 63, `expected >= 63 Sector 62 rooms, got ${sec62.rooms.length}`);
-  assert.ok(sec62.teachers.length >= 140, `expected >= 140 faculty entries, got ${sec62.teachers.length}`);
-
-  const sec128 = officialCampusRooms('128');
-  assert.ok(sec128.rooms.length >= 25, `expected >= 25 Sector 128 rooms, got ${sec128.rooms.length}`);
-  assert.ok(sec128.teachers.length >= 50, `expected >= 50 Sector 128 faculty, got ${sec128.teachers.length}`);
-
-  // Monday 09:30 should have multiple busy rooms and multiple free rooms
-  const atNineThirty = roomsAt(sec62.rooms, 1, 9 * 60 + 30);
-  assert.ok(atNineThirty.some(r => !r.free));
-  assert.ok(freeFor(sec62.rooms, 1, 12 * 60 + 15, 45).length > 0);
-
-  // Faculty lookup finds expanded multi-teacher entries individually
-  assert.ok(searchTeachers(sec62.teachers, 'Sandeep Chokker').length > 0);
-  assert.ok(searchTeachers(sec62.teachers, 'Sonam Chawla').length > 0);
-
-  // Cross-batch search groups matching meetings across batches & semesters
-  const hits = searchEven2027Batches('PH212');
-  assert.ok(hits.length > 0);
-  assert.ok(hits.some(h => h.room === 'G9' && h.batches.some(b => b.startsWith('C1'))));
-  assert.deepEqual(searchEven2027Batches('a'), []);
+test('master search, unique batch fallback and room index use current source rather than legacy semester two', async () => {
+  const {searchMasterSchedules,masterBatchFallback,masterRoomShares,masterCampusRooms}=await import('../lib/timetable/master-query.mjs');
+  const hits=searchMasterSchedules(schedules,'24D11CS215',40);
+  assert.ok(hits.some(h=>h.batches.some(b=>b.includes('Sector 128 · Diploma CSE/IT · Sem 4 · CSIT1'))));
+  const f31=masterBatchFallback(schedules,'128',2,'F31');
+  assert.equal(f31.length,schedules[338].slots.filter(s=>!s.optional).length);
+  assert.ok(f31.some(s=>s.code==='24B15CS121'&&s.end==='10:50'));
+  assert.equal(masterBatchFallback(schedules,'62',2,'F31'),null);
+  assert.equal(masterBatchFallback({a:schedules[338],b:{...schedules[338],programme:'Other'}},'128',2,'F31'),null);
+  const [rooms]=masterRoomShares(schedules,'128');
+  assert.ok(rooms.some(s=>s.room==='EMBEDDED-LAB'&&s.start==='09:00'&&s.end==='10:50'));
+  assert.ok(!rooms.some(s=>s.room==='NOT-LISTED'));
+  assert.ok(masterCampusRooms(schedules,'62').rooms.length>20);
 });

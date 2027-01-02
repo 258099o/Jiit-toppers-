@@ -1,14 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { CalendarPlus, Clock, Download, FileUp, GripVertical, MapPin, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert, Upload, UserRound } from 'lucide-react';
 import { EmptyState } from '@/components/ui/display';
 import { Button } from '@/components/ui/interactive';
 import { useConfirm } from '@/components/ui/confirm';
 import { useToast } from '@/components/ui/toast';
+import { useEarlyTyping } from '@/components/ui/use-early-typing';
 import { useAttendanceSnapshot } from '@/lib/client/portal-store';
-import { searchEven2027Batches } from '@/lib/timetable/even-2027.mjs';
+import type { MasterSearchHit } from '@/lib/timetable/master-query.mjs';
 import {
   DAYS, MAX_SLOTS, detectClashes, isoDay, minutesOf, normaliseSlot, parseTimetableCsv, slotsForDay, sortSlots, toCsv, toIcs,
   type SlotKind, type TimetableSlot,
@@ -72,12 +73,18 @@ function slotDurationHours(start: string, end: string) {
   const s = minutesOf(start);
   const e = minutesOf(end);
   if (s === null || e === null || e <= s) return 1;
-  return Math.max(1, Math.round((e - s) / 60));
+  return Math.max(1, Math.ceil(e / 60) - Math.floor(s / 60));
+}
+
+function exactDuration(start: string, end: string) {
+  const minutes = (minutesOf(end) ?? 0) - (minutesOf(start) ?? 0);
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return h ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`;
 }
 
 function NoClassesYet() {
   return (
-    <EmptyState icon={CalendarPlus} title="No classes added yet" description="Pick your official B.Tech II Sem (Even 2027) batch below, add classes manually, or import a CSV.">
+    <EmptyState icon={CalendarPlus} title="No classes added yet" description="Pick your official Even 2027 programme and batch, add classes manually, or import a CSV.">
       <Link href="/timetable?tab=edit" className="btn btn-primary"><Plus size={16} aria-hidden="true" /> Add classes</Link>
     </EmptyState>
   );
@@ -93,7 +100,19 @@ export function TodayView() {
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<TimetableSlot | null | 'new'>(null);
   const clashIds = useMemo(() => new Set(detectClashes(slots).flat()), [slots]);
-  const searchHits = useMemo(() => searchEven2027Batches(query, 16), [query]);
+  const [search, setSearch] = useState<{query:string; hits:MasterSearchHit[]; error?:boolean} | null>(null);
+  const searchHits = search?.query === query ? search.hits : [];
+  useEffect(() => {
+    if (query.trim().length < 2) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetch(`/timetables/even-2027/search.json?q=${encodeURIComponent(query.trim().slice(0,120))}`, {signal:controller.signal})
+        .then(res => { if (!res.ok) throw new Error('Search unavailable'); return res.json(); })
+        .then(hits => { if (!controller.signal.aborted) setSearch({query, hits}); })
+        .catch(() => { if (!controller.signal.aborted) setSearch({query,hits:[],error:true}); });
+    }, 200);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [query]);
 
   if (!now) return <div className="skeleton" style={{ height: 220 }} aria-hidden="true" />;
 
@@ -155,18 +174,19 @@ export function TodayView() {
 
       {query.trim().length >= 2 && (
         <section className="stack stack-sm" aria-label="Cross-batch search results">
-          {searchHits.length === 0 ? (
+          {search?.query !== query ? <p role="status">Searching master timetables…</p> : search.error ? <p role="alert">Search unavailable. Try again.</p> : searchHits.length === 0 ? (
             <p className="card small text-muted" style={{ margin: 0 }}>No classes match “{query.trim()}”.</p>
           ) : (
             <ul className="tt-search-results">
               {searchHits.map(hit => (
-                <li key={`${hit.day}-${hit.start}-${hit.code}-${hit.room}-${hit.batches.join(',')}`} className="tt-search-hit">
+                <li key={hit.id} className="tt-search-hit">
                   <div className="tt-search-hit-top">
                     <strong>{hit.subject} {hit.code && <span className="small text-muted">({hit.code})</span>}</strong>
                     <span className="badge">{SHORT_DAYS[hit.day - 1]} · {format12(hit.start)}–{format12(hit.end)}</span>
                   </div>
                   <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                     {hit.room && <span className="badge badge-accent"><MapPin size={11} aria-hidden="true" /> {hit.room}</span>}
+                    {hit.optional && <span className="badge badge-warm">Optional / confirm registration</span>}
                     {hit.teacher && <span className="small text-muted">{hit.teacher}</span>}
                     <span className="small text-muted">{hit.batches.slice(0, 8).join(', ')}{hit.batches.length > 8 ? ` +${hit.batches.length - 8}` : ''}</span>
                   </div>
@@ -215,7 +235,7 @@ export function TodayView() {
                 const end = minutesOf(slot.end) ?? 0;
                 const state = activeDay === todayIso ? (minute >= end ? 'done' : minute >= start ? 'now' : 'later') : 'later';
                 const cancelled = slot.change === 'cancelled';
-                const hours = slotDurationHours(slot.start, slot.end);
+                const duration = exactDuration(slot.start, slot.end);
                 const teachers = slot.teacher ? slot.teacher.split(',').map(t => t.trim()).filter(Boolean) : [];
                 const editableSlot = slots.find(s => s.id === slot.id) ?? null;
                 return (
@@ -244,7 +264,7 @@ export function TodayView() {
                         </div>
                       </div>
                       <div className="tt-pulse-sub">
-                        <span>{hours > 1 ? `${hours}h ${KIND_LABEL[slot.kind]}` : KIND_LABEL[slot.kind]}</span>
+                        <span>{duration} · {KIND_LABEL[slot.kind]}</span>
                         {slot.code && <span className="tt-meta-pill">{slot.code}</span>}
                         {slot.room && <span className="tt-meta-pill"><MapPin size={11} aria-hidden="true" /> {slot.room}</span>}
                         {clashIds.has(slot.id) && <span className="tt-clash"><TriangleAlert size={12} aria-hidden="true" /> Overlap</span>}
@@ -438,7 +458,7 @@ export function WeekView() {
                     } : undefined}
                   >
                     {starting.map(slot => {
-                      const hrs = slotDurationHours(slot.start, slot.end);
+                      const duration = exactDuration(slot.start, slot.end);
                       return (
                         <article
                           key={slot.id}
@@ -460,7 +480,7 @@ export function WeekView() {
                             <span className="tt-matrix-code">
                               {customize && <GripVertical size={11} aria-hidden="true" style={{ marginRight: 2, verticalAlign: '-1px' }} />}
                               {slot.code || KIND_LABEL[slot.kind]}
-                              {hrs > 1 ? ` · ${hrs}h` : ''}
+                              {slotDurationHours(slot.start, slot.end) > 1 ? ` · ${duration}` : ''}
                             </span>
                             {slot.room && <span className="tt-matrix-room">{slot.room}</span>}
                           </div>
@@ -506,6 +526,7 @@ export function EditView() {
   const [importNote, setImportNote] = useState('');
   const [termStart, setTermStart] = useState('');
   const [weeks, setWeeks] = useState('16');
+  const termStartField = useEarlyTyping(termStart, setTermStart);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
 
@@ -650,7 +671,7 @@ export function EditView() {
           <Button variant="ghost" onClick={() => download('jiit-timetable-template.csv', 'day,start,end,subject,kind,room,teacher,code\n', 'text/csv;charset=utf-8')}><FileUp size={15} aria-hidden="true" /> Blank template</Button>
         </div>
         <div className="tt-ics">
-          <label className="field"><span className="field-label">First day of term</span><input className="input" type="date" value={termStart} onChange={e => setTermStart(e.target.value)} /></label>
+          <label className="field"><span className="field-label">First day of term</span><input ref={termStartField} className="input" type="date" value={termStart} onChange={e => setTermStart(e.target.value)} /></label>
           <label className="field"><span className="field-label">Weeks</span><input className="input" type="number" min={1} max={30} value={weeks} onChange={e => setWeeks(e.target.value)} /></label>
           <Button variant="primary" onClick={exportIcs} disabled={slots.length === 0 || !termStart}><CalendarPlus size={15} aria-hidden="true" /> Download calendar (.ics)</Button>
         </div>

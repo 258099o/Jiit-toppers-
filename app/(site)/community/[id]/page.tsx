@@ -19,6 +19,8 @@ import { getDiscussion } from '@/lib/server/community';
 import { isId } from '@/lib/server/params';
 import { pageMetadata } from '@/lib/site/seo';
 import { CATEGORY_LABEL } from '@/lib/site/community';
+import { ContributorTierBadge } from '@/components/vault/contributor-badges';
+import { contributorTiers } from '@/lib/server/contributors';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 
 export const dynamic = 'force-dynamic';
@@ -63,9 +65,14 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   if (!found || (found.isHidden && !moderator && !isAuthor)) notFound();
   const discussion = found;
   const accepted = discussion.replies.find(reply => reply.id === discussion.acceptedReplyId);
-  const votes = await loadVotes(discussion.replies.map(reply => reply.id), user?.id ?? null);
+  const [votes, postVote, tiers] = await Promise.all([
+    loadVotes(discussion.replies.map(reply => reply.id), user?.id ?? null),
+    loadDiscussionVotes([id], user?.id).catch(() => null),
+    contributorTiers([discussion.author?.id, ...discussion.replies
+      .filter(reply => !reply.isHidden || moderator || (user && reply.author?.id === user.id))
+      .map(reply => reply.author?.id)]).catch(() => null),
+  ]);
   const replies = orderReplies(discussion.replies.map(reply => ({ ...reply, helpful: votes.counts.get(reply.id) ?? 0 })), { acceptedId: accepted?.id, byHelpful: discussion.category === 'QUESTION' });
-  const postVote = await loadDiscussionVotes([id], user?.id).catch(() => null);
   const visibleCount = discussion.replies.filter(reply => !reply.isHidden).length;
 
   return (
@@ -86,6 +93,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
           <Avatar name={discussion.author?.name} size="sm" />
           {discussion.author ? <Link href={`/community/u/${discussion.author.id}`}>{discussion.author.name ?? 'JIIT student'}</Link> : <span>Former member</span>}
           {discussion.author && <RoleBadge role={discussion.author.role} />}
+          {discussion.author && <ContributorTierBadge tier={tiers?.get(discussion.author.id)} inline />}
           {discussion.author?.college && <VerifiedBadge compact />}
           <span aria-hidden="true">·</span>
           <time dateTime={discussion.createdAt.toISOString()} title={formatDate(discussion.createdAt)}>{timeAgo(discussion.createdAt)}</time>
@@ -113,6 +121,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
                     <Avatar name={reply.author?.name} size="sm" />
                     {reply.author ? <Link href={`/community/u/${reply.author.id}`}>{reply.author.name ?? 'JIIT student'}</Link> : <span>Former member</span>}
                     {reply.author && <RoleBadge role={reply.author.role} />}
+                    {reply.author && <ContributorTierBadge tier={tiers?.get(reply.author.id)} inline />}
                     {reply.author?.college && <VerifiedBadge compact />}
                     <span aria-hidden="true">·</span>
                     <time dateTime={reply.createdAt.toISOString()}>{timeAgo(reply.createdAt)}</time>
