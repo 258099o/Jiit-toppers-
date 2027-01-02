@@ -52,12 +52,12 @@ export function OfficialBatchModalButton({ initialBatch }: { initialBatch?: stri
   const selected = schedule?.page===choice?.page ? schedule : null;
 
   useEffect(()=>{
-    if(!open) return;
+    if(!open && !savedPage) return;
     const controller = new AbortController();
     json<Entry[]>(`${ROOT}/catalog.json`,controller.signal).then(data=>{
       setCatalog(data);
-      const match=data.find(e=>e.page===savedPage) ?? data.find(e=>e.batch===initialBatch && e.programme==='B.Tech' && e.semester===2);
-      if(match){setFilterCampus(match.campus);setProgramme(match.programme);setSemester(String(match.semester ?? 'unspecified'));setPage(match.page);}
+      const match=data.find(e=>e.page===savedPage);
+      if(open && match){setFilterCampus(match.campus);setProgramme(match.programme);setSemester(String(match.semester ?? 'unspecified'));setPage(match.page);}
     }).catch(e=>{if(e.name!=='AbortError')setError('Could not load timetable catalog. Please retry.');});
     const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false);};
     window.addEventListener('keydown',key);

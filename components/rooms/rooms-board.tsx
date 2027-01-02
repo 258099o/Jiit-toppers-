@@ -13,7 +13,6 @@ import { messageFor, request } from '@/lib/client/request';
 import { DAYS, isoDay } from '@/lib/timetable/timetable.mjs';
 import { CAMPUS_STORAGE_KEY } from '@/lib/study/campuses.mjs';
 import { blockOf, buildRoomIndex, DAY_END, DAY_START, freeFor, freePeriods, roomsAt, roomsForPeriod, roomsFromTimetable, searchTeachers, serialiseIndex, teacherAt, teacherKey, type Campus, type RoomUse, type Teacher } from '@/lib/rooms/free-rooms.mjs';
-import { officialCampusRooms } from '@/lib/timetable/even-2027.mjs';
 
 /** The campus a student shares their rooms for, or '' when not sharing. */
 export const SHARE_KEY = 'jiit-toppers:rooms-share:v1';
@@ -45,6 +44,20 @@ function useCampusRooms(campus: Campus): Load {
     return () => { live = false; };
   }, [campus]);
   return result && result.campus === campus ? result.load : { state: 'loading' };
+}
+
+function useMasterCampusRooms(campus: Campus, enabled: boolean): Data | null {
+  const [result,setResult] = useState<{campus:Campus;data:Data}|null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    fetch(`/timetables/even-2027/rooms-${campus}.json`,{signal:controller.signal})
+      .then(res => { if (!res.ok) throw new Error(); return res.json(); })
+      .then(data => { if (!controller.signal.aborted) setResult({campus,data}); })
+      .catch(() => {});
+    return () => controller.abort();
+  },[campus,enabled]);
+  return result?.campus === campus ? result.data : null;
 }
 
 type Cabin = { teacherKey: string; teacherName: string; cabin: string; checkedAt: string | null; addedBy: string | null };
@@ -179,7 +192,8 @@ export function FreeRoomsView() {
   const minute = when === 'now' ? (now ? now.getHours() * 60 + now.getMinutes() : DAY_START) : (Number(pickTime.slice(0, 2)) * 60 + Number(pickTime.slice(3, 5)));
   const closed = day === 7 || minute < DAY_START || minute >= DAY_END;
 
-  const officialRooms = useMemo(() => officialCampusRooms(campus).rooms, [campus]);
+  const master = useMasterCampusRooms(campus,load.state === 'error' || (load.state === 'ready' && load.data.rooms.length === 0));
+  const officialRooms = useMemo(() => master?.rooms ?? [], [master]);
   const localFallbackRooms = useMemo(() => {
     const shared = roomsFromTimetable(localSlots);
     return shared.length > 0 ? serialiseIndex(buildRoomIndex([shared])) : [];
@@ -368,7 +382,8 @@ export function TeacherFinder() {
   const debouncedQuery = useDebouncedValue(query, 200);
   const day = now ? isoDay(now) : 1;
   const minute = now ? now.getHours() * 60 + now.getMinutes() : DAY_START;
-  const officialTeachers = useMemo(() => officialCampusRooms(campus).teachers, [campus]);
+  const master = useMasterCampusRooms(campus,load.state === 'error' || (load.state === 'ready' && load.data.teachers.length === 0));
+  const officialTeachers = useMemo(() => master?.teachers ?? [], [master]);
   const effectiveTeachers = useMemo(() => {
     if (load.state === 'ready' && load.data.teachers.length > 0) return load.data.teachers;
     return officialTeachers;

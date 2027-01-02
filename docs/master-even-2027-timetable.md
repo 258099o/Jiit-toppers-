@@ -17,6 +17,12 @@ semester and enrolment inconsistencies; those require the academic office.
 The 62 Semester 8 source is mostly elective sections, not a complete batch roster.
 The master is authoritative for unavailable programme/semester combinations.
 Faculty initials in the master replace older expanded names where supplied.
+The Today cross-batch search, room/teacher indexes and unique profile-batch
+fallback use the master rather than the retained older semester-2 library.
+Optional room bookings are treated as potentially occupied; room information
+is not a guarantee of real-world availability. Ambiguous profile mappings are
+not guessed; use the explicit programme picker. The grid preserves its existing
+layout, with exact multi-hour duration labels (e.g. 1h 50m instead of 2h).
 
 Existing timetable views and recurring IST calendar export remain in use.
 The picker preserves active timetable slots in local history before replacement

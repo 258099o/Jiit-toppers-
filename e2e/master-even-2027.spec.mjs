@@ -1,6 +1,9 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 
 test('master timetable picker filters both campuses, downloads original page and loads selected classes', async ({ page }) => {
+  // The unchanged desktop 3D background can render slowly on software-only CI GPUs.
+  test.setTimeout(180_000);
   await page.goto('/timetable');
   await page.getByRole('button',{name:'Pick Batch'}).first().click();
   const dialog=page.getByRole('dialog',{name:'Select Your Timetable'});
@@ -19,6 +22,23 @@ test('master timetable picker filters both campuses, downloads original page and
   await expect(dialog).toHaveCount(0);
   const active=await page.evaluate(()=>JSON.parse(localStorage.getItem('jiit-toppers:timetable:v1')));
   expect(active.some(x=>x.code==='24B15CS121'&&x.start==='09:00'&&x.end==='10:50')).toBeTruthy();
+  await page.goto('/timetable?tab=week');
+  const grid=page.getByRole('grid',{name:'Weekly class timetable grid'});
+  await expect(grid).toBeVisible();
+  const lab=grid.locator('.tt-matrix-block').filter({hasText:'24B15CS121'});
+  await expect(lab).toContainText('1h 50m');
+  await expect(lab).toContainText('10:50');
+  await page.goto('/timetable?tab=edit');
+  await page.getByLabel('First day of term').fill('2027-01-04');
+  const calendar=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Download calendar (.ics)'}).click();
+  const calendarFile=await calendar;
+  expect(await readFile(await calendarFile.path(),'utf8')).toMatch(/DTEND;TZID=Asia\/Kolkata:20270104T105000/);
+  await page.goto('/timetable');
+  const search=page.getByPlaceholder('Search subject, code, room or faculty…');
+  await search.fill('24D11CS215');
+  await expect(page.getByRole('region',{name:'Cross-batch search results'}).getByText(/Diploma CSE\/IT/).first()).toBeVisible();
+  await search.fill('');
   await page.getByRole('button',{name:/Sem 2 · F31/}).first().click();
   await dialog.getByLabel('Campus').selectOption('62');
   await dialog.getByLabel('Programme').selectOption('BCA');

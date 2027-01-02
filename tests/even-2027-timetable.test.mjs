@@ -68,3 +68,18 @@ test('F31 exact merged practical, clash and IST calendar; old batch lookup compa
   assert.ok(officialCampusRooms('128').rooms.length>20);
   assert.ok(searchEven2027Batches('PH211').length>0);
 });
+
+test('master search, unique batch fallback and room index use current source rather than legacy semester two', async () => {
+  const {searchMasterSchedules,masterBatchFallback,masterRoomShares,masterCampusRooms}=await import('../lib/timetable/master-query.mjs');
+  const hits=searchMasterSchedules(schedules,'24D11CS215',40);
+  assert.ok(hits.some(h=>h.batches.some(b=>b.includes('Sector 128 · Diploma CSE/IT · Sem 4 · CSIT1'))));
+  const f31=masterBatchFallback(schedules,'128',2,'F31');
+  assert.equal(f31.length,schedules[338].slots.filter(s=>!s.optional).length);
+  assert.ok(f31.some(s=>s.code==='24B15CS121'&&s.end==='10:50'));
+  assert.equal(masterBatchFallback(schedules,'62',2,'F31'),null);
+  assert.equal(masterBatchFallback({a:schedules[338],b:{...schedules[338],programme:'Other'}},'128',2,'F31'),null);
+  const [rooms]=masterRoomShares(schedules,'128');
+  assert.ok(rooms.some(s=>s.room==='EMBEDDED-LAB'&&s.start==='09:00'&&s.end==='10:50'));
+  assert.ok(!rooms.some(s=>s.room==='NOT-LISTED'));
+  assert.ok(masterCampusRooms(schedules,'62').rooms.length>20);
+});
