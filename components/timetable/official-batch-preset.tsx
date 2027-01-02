@@ -52,17 +52,22 @@ export function OfficialBatchModalButton({ initialBatch }: { initialBatch?: stri
   const selected = schedule?.page===choice?.page ? schedule : null;
 
   useEffect(()=>{
-    if(!open && !savedPage) return;
+    if((!open && !savedPage) || catalog.length) return;
     const controller = new AbortController();
     json<Entry[]>(`${ROOT}/catalog.json`,controller.signal).then(data=>{
       setCatalog(data);
       const match=data.find(e=>e.page===savedPage);
       if(open && match){setFilterCampus(match.campus);setProgramme(match.programme);setSemester(String(match.semester ?? 'unspecified'));setPage(match.page);}
     }).catch(e=>{if(e.name!=='AbortError')setError('Could not load timetable catalog. Please retry.');});
+    return ()=>controller.abort();
+  },[open,savedPage,catalog.length]);
+
+  useEffect(()=>{
+    if(!open) return;
     const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false);};
     window.addEventListener('keydown',key);
-    return ()=>{controller.abort();window.removeEventListener('keydown',key);};
-  },[open,savedPage,initialBatch]);
+    return ()=>window.removeEventListener('keydown',key);
+  },[open]);
 
   useEffect(()=>{
     if(!open || !choice) return;
@@ -117,7 +122,7 @@ export function OfficialBatchModalButton({ initialBatch }: { initialBatch?: stri
     download(url,'JIIT-previous-timetable.csv');setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <>
-    <button type="button" className="tt-batch-pill" aria-haspopup="dialog" aria-expanded={open} onClick={()=>{setError('');setOpen(true);}}>
+    <button type="button" className="tt-batch-pill" aria-haspopup="dialog" aria-expanded={open} onClick={()=>{setError('');if(saved){setFilterCampus(saved.campus);setProgramme(saved.programme);setSemester(String(saved.semester ?? 'unspecified'));setPage(saved.page);}setOpen(true);}}>
       <Layers3 size={13} aria-hidden="true"/><span>{saved ? `Sem ${saved.semester ?? '—'} · ${saved.batch}` : 'Pick Batch'}</span><ChevronDown size={13} aria-hidden="true"/>
     </button>
     {open && <div className="tt-modal-backdrop" onClick={e=>{if(e.target===e.currentTarget)setOpen(false);}}>

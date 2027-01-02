@@ -33,7 +33,20 @@ export function SignInNudge({ state }: { state: ViewerState }) {
     let last = 0;
     try { last = Number(window.localStorage.getItem(KEY)) || 0; } catch { /* storage blocked */ }
     if (Date.now() - last < QUIET_DAYS * 864e5) return;
-    const timer = window.setTimeout(() => setOpen(true), 20_000);
+    // Do not place a second modal over a timetable picker or another dialog.
+    // Also avoid interrupting a student who is entering or editing a field.
+    let timer: number;
+    const showWhenIdle = () => {
+      const hasModal = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'))
+        .some(dialog => dialog.getClientRects().length > 0);
+      const editing = document.activeElement?.matches('input, textarea, select, [contenteditable="true"]');
+      if (hasModal || editing || document.hidden) {
+        timer = window.setTimeout(showWhenIdle, 1000);
+        return;
+      }
+      setOpen(true);
+    };
+    timer = window.setTimeout(showWhenIdle, 20_000);
     return () => window.clearTimeout(timer);
   }, [state, pathname]);
 

@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/display';
 import { Button } from '@/components/ui/interactive';
 import { useConfirm } from '@/components/ui/confirm';
 import { useToast } from '@/components/ui/toast';
+import { useEarlyTyping } from '@/components/ui/use-early-typing';
 import { useAttendanceSnapshot } from '@/lib/client/portal-store';
 import type { MasterSearchHit } from '@/lib/timetable/master-query.mjs';
 import {
@@ -525,6 +526,7 @@ export function EditView() {
   const [importNote, setImportNote] = useState('');
   const [termStart, setTermStart] = useState('');
   const [weeks, setWeeks] = useState('16');
+  const termStartField = useEarlyTyping(termStart, setTermStart);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
 
@@ -669,7 +671,7 @@ export function EditView() {
           <Button variant="ghost" onClick={() => download('jiit-timetable-template.csv', 'day,start,end,subject,kind,room,teacher,code\n', 'text/csv;charset=utf-8')}><FileUp size={15} aria-hidden="true" /> Blank template</Button>
         </div>
         <div className="tt-ics">
-          <label className="field"><span className="field-label">First day of term</span><input className="input" type="date" value={termStart} onChange={e => setTermStart(e.target.value)} /></label>
+          <label className="field"><span className="field-label">First day of term</span><input ref={termStartField} className="input" type="date" value={termStart} onChange={e => setTermStart(e.target.value)} /></label>
           <label className="field"><span className="field-label">Weeks</span><input className="input" type="number" min={1} max={30} value={weeks} onChange={e => setWeeks(e.target.value)} /></label>
           <Button variant="primary" onClick={exportIcs} disabled={slots.length === 0 || !termStart}><CalendarPlus size={15} aria-hidden="true" /> Download calendar (.ics)</Button>
         </div>

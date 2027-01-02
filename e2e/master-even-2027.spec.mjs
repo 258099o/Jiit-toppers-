@@ -1,9 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 
-test('master timetable picker filters both campuses, downloads original page and loads selected classes', async ({ page }) => {
+test('master timetable picker filters both campuses, downloads original page and loads selected classes', async ({ page, context }) => {
   // The unchanged desktop 3D background can render slowly on software-only CI GPUs.
   test.setTimeout(180_000);
+  // This journey represents a returning guest who has dismissed the weekly sign-in prompt.
+  // The prompt itself is exercised below on a fresh guest.
+  await context.addInitScript(() => localStorage.setItem('jt-signin-nudge', String(Date.now())));
   await page.goto('/timetable');
   await page.getByRole('button',{name:'Pick Batch'}).first().click();
   const dialog=page.getByRole('dialog',{name:'Select Your Timetable'});
@@ -28,14 +31,18 @@ test('master timetable picker filters both campuses, downloads original page and
   const lab=grid.locator('.tt-matrix-block').filter({hasText:'24B15CS121'});
   await expect(lab).toContainText('1h 50m');
   await expect(lab).toContainText('10:50');
-  await page.goto('/timetable?tab=edit');
-  await page.getByLabel('First day of term').fill('2027-01-04');
-  const calendar=page.waitForEvent('download');
-  await page.getByRole('button',{name:'Download calendar (.ics)'}).click();
-  const calendarFile=await calendar;
+  await page.getByRole('tab',{name:'Customize'}).click();
+  await expect(page.getByRole('button',{name:'Export CSV'})).toBeEnabled();
+  const date=page.getByLabel('First day of term');
+  await date.fill('2027-01-04');
+  await expect(date).toHaveValue('2027-01-04');
+  const calendarButton=page.getByRole('button',{name:'Download calendar (.ics)'});
+  await expect(calendarButton).toBeEnabled();
+  const [calendarFile]=await Promise.all([page.waitForEvent('download',{timeout:30_000}),calendarButton.click()]);
   expect(await readFile(await calendarFile.path(),'utf8')).toMatch(/DTEND;TZID=Asia\/Kolkata:20270104T105000/);
-  await page.goto('/timetable');
+  await page.getByRole('tab',{name:'Today'}).click();
   const search=page.getByPlaceholder('Search subject, code, room or faculty…');
+  await expect(page.getByRole('button',{name:/Sem 2 · F31/}).first()).toBeVisible();
   await search.fill('24D11CS215');
   await expect(page.getByRole('region',{name:'Cross-batch search results'}).getByText(/Diploma CSE\/IT/).first()).toBeVisible();
   await search.fill('');
@@ -48,4 +55,23 @@ test('master timetable picker filters both campuses, downloads original page and
   await expect(dialog.getByLabel('Find registered course / elective')).toBeVisible();
   await expect(dialog.getByRole('button',{name:/Load \d+ classes/})).toBeDisabled();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
+});
+
+// A first-time visitor must be able to finish using the picker without an
+// unrelated modal stealing focus or clicks at the twenty-second mark.
+test('fresh guest sign-in prompt waits for the timetable picker to close', async ({page}) => {
+  test.setTimeout(120_000);
+  await page.goto('/timetable');
+  await page.getByRole('button',{name:'Pick Batch'}).first().click();
+  const picker=page.getByRole('dialog',{name:'Select Your Timetable'});
+  await expect(picker).toBeVisible();
+  await expect(picker.getByText(/regular sessions/)).toBeVisible();
+  await page.waitForTimeout(21_000);
+  const nudge=page.getByRole('dialog',{name:'Sign in for the full experience'});
+  await expect(nudge).toHaveCount(0);
+  await picker.getByRole('button',{name:'Cancel'}).click();
+  await expect(picker).toHaveCount(0);
+  await expect(nudge).toBeVisible({timeout:15_000});
+  await nudge.getByRole('button',{name:'Not now'}).click();
+  await expect(nudge).toHaveCount(0);
 });
