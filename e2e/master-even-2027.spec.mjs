@@ -8,6 +8,7 @@ test('master timetable picker filters both campuses, downloads original page and
   // The prompt itself is exercised below on a fresh guest.
   await context.addInitScript(() => localStorage.setItem('jt-signin-nudge', String(Date.now())));
   await page.goto('/timetable');
+  await expect(page.getByRole('heading',{level:1,name:'Timetable'})).toBeVisible();
   await page.getByRole('button',{name:'Pick Batch'}).first().click();
   const dialog=page.getByRole('dialog',{name:'Select Your Timetable'});
   await expect(dialog.getByLabel('Campus')).toBeVisible();
@@ -26,12 +27,14 @@ test('master timetable picker filters both campuses, downloads original page and
   const active=await page.evaluate(()=>JSON.parse(localStorage.getItem('jiit-toppers:timetable:v1')));
   expect(active.some(x=>x.code==='24B15CS121'&&x.start==='09:00'&&x.end==='10:50')).toBeTruthy();
   await page.goto('/timetable?tab=week');
+  await expect(page.getByRole('heading',{level:1,name:'Timetable'})).toBeVisible();
   const grid=page.getByRole('grid',{name:'Weekly class timetable grid'});
   await expect(grid).toBeVisible();
   const lab=grid.locator('.tt-matrix-block').filter({hasText:'24B15CS121'});
   await expect(lab).toContainText('1h 50m');
   await expect(lab).toContainText('10:50');
   await page.getByRole('tab',{name:'Customize'}).click();
+  await expect(page.getByRole('heading',{level:1,name:'Timetable'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Export CSV'})).toBeEnabled();
   const date=page.getByLabel('First day of term');
   await date.fill('2027-01-04');

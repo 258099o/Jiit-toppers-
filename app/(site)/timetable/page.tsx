@@ -25,6 +25,7 @@ export default async function TimetablePage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="container stack stack-lg">
+      <h1 className="sr-only">Timetable</h1>
       <UrlTabs<Tab>
         idPrefix="timetable"
         label="Timetable views"
