@@ -25,7 +25,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d jiit_toppers"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -92,7 +92,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d jiit_toppers_e2e"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -110,8 +110,27 @@ jobs:
       - run: npm ci
       - run: npx prisma migrate deploy
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --project=${{ matrix.project }}
+      - name: Install Chromium
+        id: browser-install
+        run: npx playwright install --with-deps chromium
+      # The master picker is a guest journey; report it independently of the
+      # account fixture setup. The full suite below still exercises all projects.
+      - name: Master timetable browser smoke
+        id: master-smoke
+        run: npm run test:e2e -- --project=${{ matrix.project }} --no-deps e2e/master-even-2027.spec.mjs
+      - name: Keep master timetable smoke report on failure
+        if: ${{ failure() && steps.master-smoke.conclusion == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: master-timetable-smoke-${{ matrix.project }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Full browser suite
+        if: ${{ !cancelled() && steps.browser-install.conclusion == 'success' }}
+        run: npm run test:e2e -- --project=${{ matrix.project }}
       - name: Keep the report when a journey fails
         if: failure()
         uses: actions/upload-artifact@v7

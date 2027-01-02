@@ -4,7 +4,8 @@ import { databaseUnavailable, guard, jsonNoStore, parseBody } from '@/lib/http/a
 import { studentDb } from '@/lib/db/as-student';
 import { prisma } from '@/lib/prisma';
 import { pickBatchTimetable, sharedSlots, termStart } from '@/lib/timetable/batch.mjs';
-import { officialBatchTimetable } from '@/lib/timetable/even-2027.mjs';
+import { masterBatchFallback } from '@/lib/timetable/master-query.mjs';
+import schedules from '@/lib/timetable/master-schedules.json';
 import { MAX_SLOTS } from '@/lib/timetable/timetable.mjs';
 
 export const runtime = 'nodejs';
@@ -41,12 +42,13 @@ export async function GET(request: NextRequest) {
       select: { userId: true, slots: true, updatedAt: true },
     });
     const peerPick = pickBatchTimetable(rows.filter(row => row.userId !== auth.user.id));
-    const officialSlots = (mine.campus === '62' || mine.campus === '128') && mine.semester === 2 ? officialBatchTimetable(mine.batch, mine.campus) : null;
+    const officialSlots = masterBatchFallback(schedules, mine.campus, mine.semester, mine.batch);
     const fallbackPick = !peerPick && officialSlots ? { slots: officialSlots, students: 1, updatedAt: new Date().toISOString() } : null;
     return jsonNoStore({
       batch: mine.batch,
       sharing: rows.some(row => row.userId === auth.user.id),
       timetable: peerPick ?? fallbackPick,
+      official: Boolean(fallbackPick),
     });
   } catch {
     return databaseUnavailable();

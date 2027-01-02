@@ -10,8 +10,9 @@ import { fieldErrorsFor, messageFor, request } from '@/lib/client/request';
 import type { BatchPick } from '@/lib/timetable/batch.mjs';
 import { sharedSlots } from '@/lib/timetable/batch.mjs';
 import { useNow, useTimetable } from './use-timetable';
+import { OfficialBatchModalButton } from './official-batch-preset';
 
-type Shared = { batch: string | null; sharing: boolean; timetable: BatchPick | null };
+type Shared = { batch: string | null; sharing: boolean; timetable: BatchPick | null; official?: boolean };
 const newId = () =>
   typeof window !== 'undefined' && typeof window.crypto?.randomUUID === 'function'
     ? window.crypto.randomUUID().slice(0, 18)
@@ -62,6 +63,12 @@ export function BatchOffer({ batch }: { batch: string | null }) {
   if (!shared) return null;
   const pick = shared.timetable;
   if (!pick) return <p className="batch-offer small">Nobody in batch {batch} has shared a timetable yet. Add yours and you can share it with them. <Link href="/account">Change batch</Link></p>;
+
+  if (shared.official) return <div className="batch-offer is-ready">
+    <p className="batch-offer-title"><UsersRound size={17} aria-hidden="true" /> <strong>Official timetable for batch {batch}</strong></p>
+    <p className="small muted">Confirm your programme, semester and registered electives against the source before loading classes.</p>
+    <OfficialBatchModalButton initialBatch={batch} />
+  </div>;
 
   const subjects = [...new Set(pick.slots.map(slot => slot.subject))];
   return (

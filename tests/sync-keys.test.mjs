@@ -15,7 +15,7 @@ test('portal sessions and attendance never leave the browser', () => {
 });
 
 test('timetable, planners and trackers are synced and cleared on sign-out', () => {
-  for (const key of ['jiit-toppers:timetable:v1', 'jiit-toppers:exam-events:v1', 'jiit-toppers:study-tasks:v1', 'jiit-toppers:pyq-study-vault:v1']) {
+  for (const key of ['jiit-toppers:timetable:v1', 'jiit-toppers:master-timetable-page:v1', 'jiit-toppers:previous-timetable:v1', 'jiit-toppers:timetable-history:v1', 'jiit-toppers:exam-events:v1', 'jiit-toppers:study-tasks:v1', 'jiit-toppers:pyq-study-vault:v1']) {
     const item = SYNC_ITEMS.find(entry => entry.key === key);
     assert.ok(item, key);
     assert.equal(item.personal, true);

@@ -1,0 +1,2562 @@
+{
+  "shared": {
+    "62-4": 50,
+    "62-6": 130,
+    "128-4": 23,
+    "128-6": 65,
+    "128-8": 50,
+    "62-8": 0
+  },
+  "sha256": "17b90440f4d0394aa31d873f369c5a64b7dfda9a51e9f05acfb917b5837eed57",
+  "pages": [
+    {
+      "page": 1,
+      "title": "JIIT | EVEN SEMESTER 2027",
+      "subtitle": "All available batch-wise timetables — Sector 62 & Sector 128",
+      "kind": "contents"
+    },
+    {
+      "page": 2,
+      "title": "BATCH A1",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 3,
+      "title": "BATCH A2",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 4,
+      "title": "BATCH A3",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 5,
+      "title": "BATCH A4",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 6,
+      "title": "BATCH A5",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 7,
+      "title": "BATCH A6",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 8,
+      "title": "BATCH A7",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 9,
+      "title": "BATCH A8",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 10,
+      "title": "BATCH A10",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 11,
+      "title": "BATCH A15",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 12,
+      "title": "BATCH A16",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 13,
+      "title": "BATCH A17",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 14,
+      "title": "BATCH A18",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 15,
+      "title": "BATCH B1",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 16,
+      "title": "BATCH B2",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 17,
+      "title": "BATCH B3",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 18,
+      "title": "BATCH B4",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 19,
+      "title": "BATCH B5",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 20,
+      "title": "BATCH B6",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 21,
+      "title": "BATCH B7",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 22,
+      "title": "BATCH B8",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 23,
+      "title": "BATCH B9",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 24,
+      "title": "BATCH B10",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 25,
+      "title": "BATCH B11",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 26,
+      "title": "BATCH B12",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 27,
+      "title": "BATCH B13",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 28,
+      "title": "BATCH B14",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 29,
+      "title": "BATCH B15",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 30,
+      "title": "BATCH B16",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 31,
+      "title": "BATCH B17",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 32,
+      "title": "BATCH B18",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 33,
+      "title": "BATCH B20",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 34,
+      "title": "BATCH C1",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 35,
+      "title": "BATCH C2",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 36,
+      "title": "BATCH C3",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 37,
+      "title": "BATCH C4",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 38,
+      "title": "BATCH C5",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 39,
+      "title": "BATCH D1",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 40,
+      "title": "BATCH D2",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 41,
+      "title": "BATCH D3",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 42,
+      "title": "BATCH D4",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 43,
+      "title": "BATCH G1",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 44,
+      "title": "BATCH G2",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 45,
+      "title": "BATCH G3",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 46,
+      "title": "BATCH G4",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 47,
+      "title": "BATCH G5",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 48,
+      "title": "BATCH G6",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 49,
+      "title": "BATCH H1",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 50,
+      "title": "BATCH H2",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 51,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 52,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 53,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 54,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 55,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 56,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 57,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 58,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 59,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 60,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 61,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 62,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 63,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 64,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 65,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 66,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 67,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 68,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 69,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 70,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 71,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 72,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 73,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 74,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 75,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 76,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 77,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 78,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 79,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 2  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 80,
+      "title": "BATCH A1",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 81,
+      "title": "BATCH A2",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 82,
+      "title": "BATCH A3",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 83,
+      "title": "BATCH A4",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 84,
+      "title": "BATCH A5",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 85,
+      "title": "BATCH A6",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 86,
+      "title": "BATCH A7",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 87,
+      "title": "BATCH A8",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 88,
+      "title": "BATCH A10",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 89,
+      "title": "BATCH A15",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 90,
+      "title": "BATCH A16",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 91,
+      "title": "BATCH A17",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 92,
+      "title": "BATCH A18",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 93,
+      "title": "BATCH B1",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 94,
+      "title": "BATCH B2",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 95,
+      "title": "BATCH B3",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 96,
+      "title": "BATCH B4",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 97,
+      "title": "BATCH B5",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 98,
+      "title": "BATCH B6",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 99,
+      "title": "BATCH B7",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 100,
+      "title": "BATCH B8",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 101,
+      "title": "BATCH B9",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 102,
+      "title": "BATCH B10",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 103,
+      "title": "BATCH B11",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 104,
+      "title": "BATCH B12",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 105,
+      "title": "BATCH B14",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 106,
+      "title": "BATCH C1",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 107,
+      "title": "BATCH C2",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 108,
+      "title": "BATCH C3",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 109,
+      "title": "BATCH D1",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 110,
+      "title": "BATCH D2",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 111,
+      "title": "BATCH G1",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 112,
+      "title": "BATCH G2",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 113,
+      "title": "BATCH G3",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 114,
+      "title": "BATCH G4",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 115,
+      "title": "SHARED / PROGRAMME OFFERINGS",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 116,
+      "title": "SHARED / PROGRAMME OFFERINGS",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 117,
+      "title": "SHARED / PROGRAMME OFFERINGS",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 118,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 119,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 120,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 121,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 122,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 123,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 124,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 125,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 126,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 127,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 128,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 129,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 130,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 131,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 132,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 133,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 134,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 135,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 136,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 137,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 138,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 139,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 140,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 141,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 4  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 142,
+      "title": "BATCH A1",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 143,
+      "title": "BATCH A2",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 144,
+      "title": "BATCH A3",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 145,
+      "title": "BATCH A4",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 146,
+      "title": "BATCH A5",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 147,
+      "title": "BATCH A6",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 148,
+      "title": "BATCH A7",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 149,
+      "title": "BATCH A8",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 150,
+      "title": "BATCH A10",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 151,
+      "title": "BATCH A15",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 152,
+      "title": "BATCH A16",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 153,
+      "title": "BATCH A17",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 154,
+      "title": "BATCH A18",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 155,
+      "title": "BATCH B1",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 156,
+      "title": "BATCH B2",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 157,
+      "title": "BATCH B3",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 158,
+      "title": "BATCH B4",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 159,
+      "title": "BATCH B5",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 160,
+      "title": "BATCH B6",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 161,
+      "title": "BATCH B7",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 162,
+      "title": "BATCH B8",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 163,
+      "title": "BATCH B9",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 164,
+      "title": "BATCH B10",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 165,
+      "title": "BATCH B11",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 166,
+      "title": "BATCH B12",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 167,
+      "title": "BATCH B14",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 168,
+      "title": "BATCH B15",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 169,
+      "title": "BATCH C1",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 170,
+      "title": "BATCH C2",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 171,
+      "title": "BATCH C3",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 172,
+      "title": "BATCH G1",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 173,
+      "title": "BATCH G2",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 174,
+      "title": "SHARED / PROGRAMME OFFERINGS",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 175,
+      "title": "SHARED / PROGRAMME OFFERINGS",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 176,
+      "title": "SHARED / PROGRAMME OFFERINGS",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 177,
+      "title": "SHARED / PROGRAMME OFFERINGS",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 178,
+      "title": "SHARED / PROGRAMME OFFERINGS",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 179,
+      "title": "SHARED / PROGRAMME OFFERINGS",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 180,
+      "title": "SHARED / PROGRAMME OFFERINGS",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 181,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 182,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 183,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 184,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 185,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 186,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 187,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 188,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 189,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 190,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 191,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 192,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 193,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 194,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 195,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 196,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 197,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 198,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 199,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 6  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 200,
+      "title": "BATCH A17",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 201,
+      "title": "BATCH A18",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 202,
+      "title": "ELECTIVE SECTION LD7A11",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 203,
+      "title": "ELECTIVE SECTION LD7A21,LD2ACT1",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 204,
+      "title": "ELECTIVE SECTION LD7A31",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 205,
+      "title": "ELECTIVE SECTION LD7A41",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 206,
+      "title": "ELECTIVE SECTION LD7A51,LD2ACT2",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 207,
+      "title": "ELECTIVE SECTION LD7B11",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 208,
+      "title": "ELECTIVE SECTION LD7B12",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 209,
+      "title": "ELECTIVE SECTION LD7B21",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 210,
+      "title": "ELECTIVE SECTION LD7B22",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 211,
+      "title": "ELECTIVE SECTION LD7BT11",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 212,
+      "title": "ELECTIVE SECTION LD7BT21",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 213,
+      "title": "ELECTIVE SECTION LD7BT31",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 214,
+      "title": "ELECTIVE SECTION LD8A11",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 215,
+      "title": "ELECTIVE SECTION LD8A21",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 216,
+      "title": "ELECTIVE SECTION LD8A31",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 217,
+      "title": "ELECTIVE SECTION LD8A41",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 218,
+      "title": "ELECTIVE SECTION LD8A51",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 219,
+      "title": "ELECTIVE SECTION LD8B11",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 220,
+      "title": "ELECTIVE SECTION LD8B12",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 221,
+      "title": "ELECTIVE SECTION LD8B21",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 222,
+      "title": "ELECTIVE SECTION LD8B22",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 223,
+      "title": "ELECTIVE SECTION LD8B31",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 224,
+      "title": "ELECTIVE SECTION LD8B32",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 225,
+      "title": "ELECTIVE SECTION LD8BT11",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 226,
+      "title": "ELECTIVE SECTION LD8BT21",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 227,
+      "title": "ELECTIVE SECTION LD8BT31",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 228,
+      "title": "ELECTIVE SECTION LO3B12",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 229,
+      "title": "ELECTIVE SECTION LO3BT12",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 230,
+      "title": "ELECTIVE SECTION LO3H11",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 231,
+      "title": "ELECTIVE SECTION LO3MA811",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 232,
+      "title": "ELECTIVE SECTION LO3MA831",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 233,
+      "title": "ELECTIVE SECTION LO3P11",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 234,
+      "title": "ELECTIVE SECTION LO3P21",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 235,
+      "title": "ELECTIVE SECTION LO3P31",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 236,
+      "title": "ELECTIVE SECTION LO3P41",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "weekly"
+    },
+    {
+      "page": 237,
+      "title": "SHARED / PROGRAMME OFFERINGS",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 238,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 239,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 240,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 241,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 242,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 243,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 244,
+      "title": "COMPLETE SOURCE-CELL INDEX",
+      "subtitle": "B.Tech  |  Semester 8  |  Even 2027 listing  |  JIIT Sector 62",
+      "kind": "appendix"
+    },
+    {
+      "page": 245,
+      "title": "M.TECH CSE  /  CSE",
+      "subtitle": "JIIT Sector 62 | Year I / Semester II | Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 246,
+      "title": "M.TECH CSE  /  DD8",
+      "subtitle": "JIIT Sector 62 | Year I / Semester II | Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 247,
+      "title": "M.TECH CSE  /  AIDS",
+      "subtitle": "JIIT Sector 62 | Year I / Semester II | Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 248,
+      "title": "M.TECH CSE  /  DD11",
+      "subtitle": "JIIT Sector 62 | Year I / Semester II | Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 249,
+      "title": "M.TECH ECE  /  VLSI",
+      "subtitle": "JIIT Sector 62 | Year I / Semester II | Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 250,
+      "title": "M.TECH ECE  /  DD8",
+      "subtitle": "JIIT Sector 62 | Year I / Semester II | Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 251,
+      "title": "M.TECH ECE  /  R&AI",
+      "subtitle": "JIIT Sector 62 | Year I / Semester II | Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 252,
+      "title": "M.TECH BIOTECHNOLOGY  /  MT",
+      "subtitle": "JIIT Sector 62 | Year I / Semester II | Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 253,
+      "title": "M.TECH BIOTECHNOLOGY  /  DD8",
+      "subtitle": "JIIT Sector 62 | Year I / Semester II | Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 254,
+      "title": "M.TECH QUANTUM TECHNOLOGY  /  MTech",
+      "subtitle": "JIIT Sector 62 | Year I / Semester II | Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 255,
+      "title": "M.DES  /  M.Des",
+      "subtitle": "JIIT Sector 62 | Year I / Semester II | Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 256,
+      "title": "BCA  |  SEM VI",
+      "subtitle": "BCA1  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 257,
+      "title": "BCA  |  SEM VI",
+      "subtitle": "BCA2  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 258,
+      "title": "BCA  |  SEM VI",
+      "subtitle": "BCA3  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 259,
+      "title": "BCA  |  SEM VI",
+      "subtitle": "BCA4  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 260,
+      "title": "BCA  |  SEM VIII",
+      "subtitle": "BCA1  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 261,
+      "title": "BCA  |  SEM VIII",
+      "subtitle": "BCA2  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 262,
+      "title": "BCA  |  SEM VIII",
+      "subtitle": "BCA3  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 263,
+      "title": "BCA  |  SEM VIII",
+      "subtitle": "BCA4  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 264,
+      "title": "BCA  |  SEM II",
+      "subtitle": "BCA1  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 265,
+      "title": "BCA  |  SEM II",
+      "subtitle": "BCA2  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 266,
+      "title": "MCA  |  SEM II",
+      "subtitle": "MCA1  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 267,
+      "title": "MCA  |  SEM II",
+      "subtitle": "MCA2  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 268,
+      "title": "B.Sc. Computer Science  |  SEM II",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 269,
+      "title": "B.Sc. Computer Science  |  SEM IV",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 270,
+      "title": "B.Sc. Computer Science  |  SEM VI",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 271,
+      "title": "B.Sc. Computer Science  |  SEM VIII",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 272,
+      "title": "B.Sc. (Hons) Forensic Science  |  SEM II",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 273,
+      "title": "M.Sc. Mathematics  |  SEM II",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 274,
+      "title": "M.Sc. Mathematics  |  SEM IV",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 275,
+      "title": "M.Sc. Physics  |  SEM II",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 276,
+      "title": "M.Sc. Physics  |  SEM IV",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 277,
+      "title": "M.Sc. Chemistry  |  SEM IV (sheet label)",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 278,
+      "title": "M.Sc. Microbiology  |  SEM II",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 279,
+      "title": "M.Sc. Microbiology  |  SEM IV",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 280,
+      "title": "M.Sc. Bioinformatics  |  SEM II",
+      "subtitle": "Group 1 (P1/T1)  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 281,
+      "title": "M.Sc. Bioinformatics  |  SEM II",
+      "subtitle": "Group 2 (P2/T2)  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 282,
+      "title": "M.Sc. Bioinformatics  |  SEM IV",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 283,
+      "title": "M.Sc. Economics  |  SEM IV",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 284,
+      "title": "M.Sc. Psychology  |  SEM IV (sheet label)",
+      "subtitle": "Programme cohort  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 285,
+      "title": "B.Com  |  SEM II",
+      "subtitle": "B.Com -II  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 286,
+      "title": "B.Com  |  SEM IV",
+      "subtitle": "B.Com-IV  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 287,
+      "title": "BBA  |  SEM II",
+      "subtitle": "BBA-II Sec 1  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 288,
+      "title": "BBA  |  SEM II",
+      "subtitle": "BBA-II Sec 2  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 289,
+      "title": "BBA  |  SEM II",
+      "subtitle": "BBA-II Sec 3  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 290,
+      "title": "BBA  |  SEM II",
+      "subtitle": "BBA-II Sec 4  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 291,
+      "title": "BBA  |  SEM II",
+      "subtitle": "BBA-II Sec 5  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 292,
+      "title": "BBA  |  SEM II",
+      "subtitle": "BBA-II Sec 6  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 293,
+      "title": "BBA  |  SEM IV",
+      "subtitle": "BBA-IV Sec 1  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 294,
+      "title": "BBA  |  SEM IV",
+      "subtitle": "BBA-IV Sec 2  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 295,
+      "title": "BBA  |  SEM IV",
+      "subtitle": "BBA-IV Sec 3  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 296,
+      "title": "BBA  |  SEM IV",
+      "subtitle": "BBA-IV Sec 4  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 297,
+      "title": "BBA  |  SEM IV",
+      "subtitle": "BBA-IV Sec 5  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 298,
+      "title": "BBA  |  SEM VI",
+      "subtitle": "BBA-VI Sec 1  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 299,
+      "title": "BBA  |  SEM VI",
+      "subtitle": "BBA-VI Sec 2  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 300,
+      "title": "BBA  |  SEM VI",
+      "subtitle": "BBA-VI Sec 3  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 301,
+      "title": "BBA  |  SEM VI",
+      "subtitle": "BBA-VI Sec 4  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 302,
+      "title": "M.Com  |  SEM IV (course list)",
+      "subtitle": "M.Com  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 303,
+      "title": "MBA  |  SEM II",
+      "subtitle": "MBA-II  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 304,
+      "title": "MBA  |  SEM IV",
+      "subtitle": "MBA-IV  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 305,
+      "title": "MBA (AI & DS)  |  SEM II",
+      "subtitle": "MBA-II (AI&DS)  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 306,
+      "title": "PhD  |  SEM Not specified",
+      "subtitle": "PHD  •  JIIT Sector 62  •  Official timetable listing: Even 2027",
+      "kind": "weekly"
+    },
+    {
+      "page": 307,
+      "title": "BATCH E1",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 308,
+      "title": "BATCH E2",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 309,
+      "title": "BATCH E3",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 310,
+      "title": "BATCH E4",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 311,
+      "title": "BATCH F1",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 312,
+      "title": "BATCH F2",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 313,
+      "title": "BATCH F3",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 314,
+      "title": "BATCH F4",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 315,
+      "title": "BATCH F5",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 316,
+      "title": "BATCH F6",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 317,
+      "title": "BATCH F7",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 318,
+      "title": "BATCH F8",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 319,
+      "title": "BATCH F9",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 320,
+      "title": "BATCH F10",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 321,
+      "title": "BATCH F11",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 322,
+      "title": "BATCH F12",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 323,
+      "title": "BATCH F13",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 324,
+      "title": "BATCH F14",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 325,
+      "title": "BATCH F15",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 326,
+      "title": "BATCH F16",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 327,
+      "title": "BATCH F17",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 328,
+      "title": "BATCH F18",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 329,
+      "title": "BATCH F19",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 330,
+      "title": "BATCH F20",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 331,
+      "title": "BATCH F21",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 332,
+      "title": "BATCH F22",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 333,
+      "title": "BATCH F25",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 334,
+      "title": "BATCH F26",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 335,
+      "title": "BATCH F27",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 336,
+      "title": "BATCH F28",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 337,
+      "title": "BATCH F30",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 338,
+      "title": "BATCH F31",
+      "subtitle": "B.Tech Year I • Semester II  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 339,
+      "title": "BATCH E1",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 340,
+      "title": "BATCH E2",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 341,
+      "title": "BATCH E3",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 342,
+      "title": "BATCH E4",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 343,
+      "title": "BATCH F1",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 344,
+      "title": "BATCH F2",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 345,
+      "title": "BATCH F3",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 346,
+      "title": "BATCH F4",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 347,
+      "title": "BATCH F5",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 348,
+      "title": "BATCH F6",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 349,
+      "title": "BATCH F7",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 350,
+      "title": "BATCH F8",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 351,
+      "title": "BATCH F9",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 352,
+      "title": "BATCH F10",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 353,
+      "title": "BATCH F11",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 354,
+      "title": "BATCH F12",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 355,
+      "title": "BATCH F13",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 356,
+      "title": "BATCH F14",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 357,
+      "title": "BATCH F17",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 358,
+      "title": "BATCH F18",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 359,
+      "title": "BATCH F21",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 360,
+      "title": "BATCH F22",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 361,
+      "title": "BATCH F24",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 362,
+      "title": "BATCH F25",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 363,
+      "title": "BATCH H1",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 364,
+      "title": "BATCH H2",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 365,
+      "title": "BATCH H3",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 366,
+      "title": "BATCH H4",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 367,
+      "title": "ALL-BATCH COURSE OFFERINGS",
+      "subtitle": "B.Tech Year 2 • Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "appendix"
+    },
+    {
+      "page": 368,
+      "title": "BATCH E1",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 369,
+      "title": "BATCH E2",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 370,
+      "title": "BATCH E3",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 371,
+      "title": "BATCH E4",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 372,
+      "title": "BATCH F1",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 373,
+      "title": "BATCH F2",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 374,
+      "title": "BATCH F3",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 375,
+      "title": "BATCH F4",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 376,
+      "title": "BATCH F5",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 377,
+      "title": "BATCH F6",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 378,
+      "title": "BATCH F7",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 379,
+      "title": "BATCH F8",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 380,
+      "title": "BATCH F9",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 381,
+      "title": "BATCH F10",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 382,
+      "title": "BATCH F11",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 383,
+      "title": "BATCH F12",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 384,
+      "title": "BATCH F13",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 385,
+      "title": "BATCH F14",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 386,
+      "title": "BATCH F16",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 387,
+      "title": "BATCH F17",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 388,
+      "title": "BATCH F18",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 389,
+      "title": "BATCH F19",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 390,
+      "title": "ALL-BATCH COURSE OFFERINGS",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "appendix"
+    },
+    {
+      "page": 391,
+      "title": "ALL-BATCH COURSE OFFERINGS",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "appendix"
+    },
+    {
+      "page": 392,
+      "title": "ALL-BATCH COURSE OFFERINGS",
+      "subtitle": "B.Tech Year 3 • Semester 6 | Even 2027 | JIIT Sector 128",
+      "kind": "appendix"
+    },
+    {
+      "page": 393,
+      "title": "BATCH F1",
+      "subtitle": "B.Tech Year 4 • Semester 8 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 394,
+      "title": "BATCH F2",
+      "subtitle": "B.Tech Year 4 • Semester 8 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 395,
+      "title": "BATCH F3",
+      "subtitle": "B.Tech Year 4 • Semester 8 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 396,
+      "title": "BATCH F4",
+      "subtitle": "B.Tech Year 4 • Semester 8 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 397,
+      "title": "BATCH F5",
+      "subtitle": "B.Tech Year 4 • Semester 8 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 398,
+      "title": "BATCH F6",
+      "subtitle": "B.Tech Year 4 • Semester 8 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 399,
+      "title": "BATCH F7",
+      "subtitle": "B.Tech Year 4 • Semester 8 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 400,
+      "title": "BATCH F8",
+      "subtitle": "B.Tech Year 4 • Semester 8 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 401,
+      "title": "BATCH F9",
+      "subtitle": "B.Tech Year 4 • Semester 8 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 402,
+      "title": "BATCH F10",
+      "subtitle": "B.Tech Year 4 • Semester 8 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 403,
+      "title": "BATCH F11",
+      "subtitle": "B.Tech Year 4 • Semester 8 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 404,
+      "title": "ALL-BATCH COURSE OFFERINGS",
+      "subtitle": "B.Tech Year 4 • Semester 8 | Even 2027 | JIIT Sector 128",
+      "kind": "appendix"
+    },
+    {
+      "page": 405,
+      "title": "ALL-BATCH COURSE OFFERINGS",
+      "subtitle": "B.Tech Year 4 • Semester 8 | Even 2027 | JIIT Sector 128",
+      "kind": "appendix"
+    },
+    {
+      "page": 406,
+      "title": "BATCH BCA3",
+      "subtitle": "BCA Year I | Semester 2 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 407,
+      "title": "BATCH BCA4",
+      "subtitle": "BCA Year I | Semester 2 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 408,
+      "title": "ALL / Backlog",
+      "subtitle": "BCA Year I | Semester 2 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 409,
+      "title": "BATCH BCA1",
+      "subtitle": "BCA Year II | Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 410,
+      "title": "BATCH BCA2",
+      "subtitle": "BCA Year II | Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 411,
+      "title": "BATCH BCA3",
+      "subtitle": "BCA Year II | Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 412,
+      "title": "Common offerings",
+      "subtitle": "BCA Year II | Semester 4 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 413,
+      "title": "BATCH CS1",
+      "subtitle": "MCA Year I | Semester 2 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 414,
+      "title": "BATCH MCA3",
+      "subtitle": "MCA Year I | Semester 2 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 415,
+      "title": "BATCH MCA4",
+      "subtitle": "MCA Year I | Semester 2 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 416,
+      "title": "BATCH MCA5",
+      "subtitle": "MCA Year I | Semester 2 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 417,
+      "title": "BATCH MCA6",
+      "subtitle": "MCA Year I | Semester 2 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 418,
+      "title": "Common offerings",
+      "subtitle": "MCA Year I | Semester 2 | Even 2027 | JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 419,
+      "title": "M.Sc AI / ML",
+      "subtitle": "Year I • Semester II • Batch AIML1 / AIML  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 420,
+      "title": "M.Sc CYBER SECURITY",
+      "subtitle": "Year I • Semester II • Batch CS1  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 421,
+      "title": "Ph.D COURSEWORK",
+      "subtitle": "Combined timetable • ALL  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 422,
+      "title": "BATCH CSIT1",
+      "subtitle": "Diploma CSE/IT  |  Semester 4  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 423,
+      "title": "BATCH CSIT1",
+      "subtitle": "Diploma CSE/IT  |  Semester 6  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    },
+    {
+      "page": 424,
+      "title": "BATCH ME1",
+      "subtitle": "Diploma Electronics Engineering (Microelectronics)  |  Semester 4  |  Even 2027  |  JIIT Sector 128",
+      "kind": "weekly"
+    }
+  ],
+  "warnings": "Read before relying on this compilation\n• Sector 62 B.Tech Semester 4 official filename says 2027; worksheet heading says 2026. Included with\nwarning; verify version.\n• Sector 62 M.Tech workbook filename mentions Semester IV, but all available worksheet schedules are\nSemester II.\n• Sector 62 B.Sc workbook heading says ODD 2027; M.Sc Chemistry and Psychology worksheet headings\nconflict with IV-semester tab labels. Included with source warnings.\n• Sector 62 BCA IV and MCA IV schedules were not present in the current BCA/MCA workbook.\n• Sector 128 Diploma Microelectronics Semester VI link returned HTTP 404. Diploma I year, BJMC and M.Sc\nCS PDFs were dated 2026 and excluded.\n• No separate verified current Integrated M.Tech timetable was listed; shared/eligible courses are\npreserved where the source explicitly names them.\n• All/elective offerings and source clashes do not mean every student attends every listed course; check\npersonal registration.\nSource: JIIT official Time Table announcements",
+  "weekly": 327,
+  "slots": 7238,
+  "optional": 2350,
+  "blocks": 233
+}
