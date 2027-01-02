@@ -1,0 +1,31 @@
+import { test, expect } from '@playwright/test';
+
+test('master timetable picker filters both campuses, downloads original page and loads selected classes', async ({ page }) => {
+  await page.goto('/timetable');
+  await page.getByRole('button',{name:'Pick Batch'}).first().click();
+  const dialog=page.getByRole('dialog',{name:'Select Your Timetable'});
+  await expect(dialog.getByLabel('Campus')).toBeVisible();
+  await dialog.getByLabel('Campus').selectOption('128');
+  await dialog.getByLabel('Programme').selectOption('B.Tech');
+  await dialog.getByLabel('Semester').selectOption('2');
+  await dialog.getByLabel('Batch / section').selectOption({label:'F31'});
+  await expect(dialog.getByText('Source page 338')).toBeVisible();
+  await expect(dialog.getByText(/regular sessions/)).toBeVisible();
+  const download=page.waitForEvent('download');
+  await dialog.getByRole('button',{name:'Download PDF'}).click();
+  expect((await download).suggestedFilename()).toContain('F31');
+  await dialog.getByRole('checkbox',{name:/I checked source warnings/}).check();
+  await dialog.getByRole('button',{name:/Load \d+ classes/}).click();
+  await expect(dialog).toHaveCount(0);
+  const active=await page.evaluate(()=>JSON.parse(localStorage.getItem('jiit-toppers:timetable:v1')));
+  expect(active.some(x=>x.code==='24B15CS121'&&x.start==='09:00'&&x.end==='10:50')).toBeTruthy();
+  await page.getByRole('button',{name:/Sem 2 · F31/}).first().click();
+  await dialog.getByLabel('Campus').selectOption('62');
+  await dialog.getByLabel('Programme').selectOption('BCA');
+  await dialog.getByLabel('Semester').selectOption('6');
+  await dialog.getByLabel('Batch / section').selectOption({label:'BCA1'});
+  await expect(dialog.getByText('Source page 256')).toBeVisible();
+  await expect(dialog.getByLabel('Find registered course / elective')).toBeVisible();
+  await expect(dialog.getByRole('button',{name:/Load \d+ classes/})).toBeDisabled();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
+});
