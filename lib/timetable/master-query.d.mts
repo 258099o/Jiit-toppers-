@@ -1,0 +1,11 @@
+import type { RoomShareEntry, RoomUse, Teacher } from '../rooms/free-rooms.mjs';
+import type { SharedSlot } from './batch.mjs';
+import type { TimetableSlot } from './timetable.mjs';
+type SourceSlot = Omit<TimetableSlot,'kind'> & { kind:string; optional:boolean; raw:string };
+type SourcePage = { campus:string; semester:number|null; programme:string; batch:string; slots:SourceSlot[] };
+type Schedules = Record<string,SourcePage>;
+export type MasterSearchHit = SourceSlot & { batches:string[] };
+export function searchMasterSchedules(schedules:Schedules,query:string,limit?:number): MasterSearchHit[];
+export function masterBatchFallback(schedules:Schedules,campus:string,semester:number,batch:string): SharedSlot[]|null;
+export function masterRoomShares(schedules:Schedules,campus:string): RoomShareEntry[][];
+export function masterCampusRooms(schedules:Schedules,campus:string): {rooms:RoomUse[];teachers:Teacher[];contributors:number};
