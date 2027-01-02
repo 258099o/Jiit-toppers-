@@ -30,7 +30,7 @@ export function OfficialBatchModalButton({ initialBatch }: { initialBatch?: stri
   const toast = useToast();
   const [slots, setSlots] = useTimetable();
   const [campus, setCampus] = useLocalStorageState<Campus>(CAMPUS_STORAGE_KEY, '62', isCampus);
-  const [savedPage, setSavedPage] = useLocalStorageState<number>('jiit-toppers:master-even2027-page', 0, (v): v is number => typeof v === 'number' && Number.isInteger(v));
+  const [savedPage, setSavedPage] = useLocalStorageState<number>('jiit-toppers:master-timetable-page:v1', 0, (v): v is number => typeof v === 'number' && Number.isInteger(v));
   const [catalog, setCatalog] = useState<Entry[]>([]);
   const [open, setOpen] = useState(false);
   const [filterCampus,setFilterCampus] = useState<Campus>(campus);
@@ -43,7 +43,7 @@ export function OfficialBatchModalButton({ initialBatch }: { initialBatch?: stri
   const [ack,setAck] = useState(false);
   const [error,setError] = useState('');
   const [query,setQuery] = useState('');
-  const [previous,setPrevious] = useLocalStorageState<TimetableSlot[]>('jiit-toppers:pre-master-even2027', [], (v): v is TimetableSlot[] => Array.isArray(v) && v.every(x=>normaliseSlot(x).ok));
+  const [previous,setPrevious] = useLocalStorageState<TimetableSlot[]>('jiit-toppers:previous-timetable:v1', [], (v): v is TimetableSlot[] => Array.isArray(v) && v.every(x=>normaliseSlot(x).ok));
   const saved = catalog.find(e=>e.page===savedPage);
   const programmes = [...new Set(catalog.filter(e=>e.campus===filterCampus).map(e=>e.programme))];
   const semesters = [...new Set(catalog.filter(e=>e.campus===filterCampus && e.programme===programme).map(e=>String(e.semester ?? 'unspecified')))];
@@ -139,7 +139,7 @@ export function OfficialBatchModalButton({ initialBatch }: { initialBatch?: stri
           <p className="small">{selected.slots.filter(s=>!s.optional).length} regular sessions · {optional.length} elective/shared/conflicting options (not automatically included).</p>
           {!!optional.length && <><label className="field"><span className="field-label">Find registered course / elective</span><input className="input" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Course name or code"/></label><div style={{maxHeight:180,overflowY:'auto'}}>{optional.filter(s=>s.raw.toLowerCase().includes(query.toLowerCase())).map(s=><label key={s.id} style={{display:'flex',gap:8,alignItems:'start',padding:4}}><input type="checkbox" checked={checked.has(s.id)} onChange={e=>setChecked(old=>{const next=new Set(old);if(e.target.checked)next.add(s.id);else next.delete(s.id);return next;})}/><span className="small">{DAYS[s.day]} {s.start}–{s.end} · {s.subject} · {s.code} {s.room}<details><summary>Source wording</summary><span style={{whiteSpace:'pre-wrap'}}>{s.raw}</span></details></span></label>)}</div></>}
           {!!clashes.length && <p role="alert">Selected classes overlap. Deselect conflicting alternatives before importing.</p>}
-          <label className="small" style={{display:'flex',gap:8}}><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/>I checked source warnings and selected only my registered sessions. Loading replaces my active timetable; the previous copy is backed up locally.</label>
+          <label className="small" style={{display:'flex',gap:8}}><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/>I checked source warnings and selected only my registered sessions. Loading replaces my active timetable; the previous copy is backed up (and synced when signed in).</label>
         </>}
         {previous.length>0 && <Button size="sm" onClick={backup}>Download previous timetable CSV</Button>}
         <div className="tt-modal-foot"><Button variant="ghost" size="sm" onClick={()=>setOpen(false)}>Cancel</Button><Button variant="brand" disabled={!selected || !ack || !active.length || active.length>MAX_SLOTS || !!clashes.length} onClick={apply}>Load {active.length} classes</Button></div>

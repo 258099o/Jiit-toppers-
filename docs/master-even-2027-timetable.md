@@ -20,7 +20,9 @@ Faculty initials in the master replace older expanded names where supplied.
 
 Existing timetable views and recurring IST calendar export remain in use.
 The picker preserves active timetable slots in local history before replacement
-and provides the latest previous CSV for manual restore. Account/DB migrations
+and provides the latest previous CSV for manual restore. Selection and backup
+keys use the existing personal, authenticated account sync (subject to its size
+limit); unsynced data remains local. Account/DB migrations
 and historical records are not modified by this PR.
 
 ## RAG inspection
